@@ -19,7 +19,9 @@ Do not over-engineer or add speculative features. Do not cut data integrity,
 security, trust-boundary validation, necessary error handling, or requested
 behavior. If upstream skills cannot be read, report that fact.
 
-Never merge any pull request yourself. PR #8 stays OPEN until independent
-audit, user acceptance, and verified GitHub Support server-side history cleanup
-(P2-01) are all complete; do not bypass that gate with cherry-picks, replacement
-PRs, force-pushes, or stacked branches.
+Never merge any pull request yourself. On 2026-11-30 the user accepted the
+residual P2-01 risk and waived that merge block. Server-side history is not
+cleaned. PR #8 stays OPEN until independent audit, user acceptance, and explicit
+user authorization are all complete. Do not bypass those requirements with
+cherry-picks, replacement PRs, force-pushes, stacked branches, history rewrites,
+or backup deletion.
