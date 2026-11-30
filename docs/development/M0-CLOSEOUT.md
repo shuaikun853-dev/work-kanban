@@ -658,7 +658,7 @@ base = 更新后的 main，只含 T1-04 的 14 个提交（+ 必要文档对齐�
 | 独立审计 | 第六轮通过（用户 2026-11-27 同步） |
 | 历史 Release 大小 | 10,458,112 字节 |
 | 历史 Release SHA-256 | `4487b3e134d479eb4c71671f561c3008a5b97f72bf7728cf6d08a8ad9d62e7d1` |
-| 计划 UAT 程序路径 | `D:\\WorkManager-UAT-20261127-T104\\WorkManager.exe`（目标目录存在性尚未核验） |
+| 计划 UAT 程序路径 | `D:\WorkManager-UAT-20261127-T104\WorkManager.exe`（目标目录存在性尚未核验） |
 | 用户验收状态 | 尚未开始；等待独立 UAT 程序包准备完成 |
 
 历史 Release SHA 来自 T1-04 第六轮补正报告，仅作为本轮构建对照；不得在未重新构建、复算和复制前宣称它是本轮 UAT 程序哈希。
@@ -697,7 +697,7 @@ T1-04 验收将单独记录于 `docs/testing/reports/T1-04-USER-ACCEPTANCE.md`�
 
 ### 12.5 下一步
 
-1. 恢复 Windows 远程命令通道，核验既有 worktree 与 `D:\\WorkManager-UAT-20261127-T104\\` 目标目录是否存在；若目标非空或 worktree 路径冲突，停止并报告，不覆盖。
+1. 恢复 Windows 远程命令通道，核验既有 worktree 与 `D:\WorkManager-UAT-20261127-T104\` 目标目录是否存在；若目标非空或 worktree 路径冲突，停止并报告，不覆盖。
 2. 在新 worktree 检出固定 HEAD `4bd69f1`，核验 clean 后执行 `npm.cmd run tauri build -- --no-bundle`。
 3. 记录实际构建 HEAD、Node/npm/Rust 版本、EXE 大小和 SHA-256；与历史 SHA 对照，不一致则调查，不擅自改产品代码。
 4. 在确认目标目录不存在或为空且按规则可安全使用后，复制 EXE、复算目标哈希；不复制正式数据库，不触碰 `D:\\WorkManager`，不自动启动程序。
