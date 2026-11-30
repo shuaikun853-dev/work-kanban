@@ -154,9 +154,7 @@ impl Database {
             None => {
                 // 2. 只有在确认主库仍不存在时，非空 WAL/journal 才可能是孤儿残留：
                 //    绝不能当作首次安装，创建新库可能让 SQLite 误用或丢弃其中可能有效的数据。
-                if let Some(error) = Self::orphaned_sidecar_error(&database_path) {
-                    return Err(error);
-                }
+                Self::orphaned_sidecar_error(&database_path)?;
 
                 // 3. 主库、WAL、journal 均不存在，才允许创建全新数据库。
                 Self::remove_stale_initialization_files(&paths.database_dir);
@@ -263,14 +261,14 @@ impl Database {
 
     /// 主库缺失时检查非空 WAL / journal 残留。
     ///
-    /// 存在时 fail-closed：当作首次安装创建新库可能让 SQLite 误用或丢弃
-    /// 这些残留文件中可能有效、尚未 checkpoint 的数据。
-    fn orphaned_sidecar_error(database_path: &Path) -> Option<DatabaseError> {
+    /// 非空残留 fail-closed。只有 `NotFound` 可以当作文件不存在；
+    /// 权限或其他 I/O 错误无法判断残留是否存在，同样停止创建。
+    fn orphaned_sidecar_error(database_path: &Path) -> Result<(), DatabaseError> {
         for (suffix, name) in [("-wal", "WAL"), ("-journal", "journal")] {
             let sidecar = sidecar_path(database_path, suffix);
-            if let Ok(metadata) = fs::metadata(&sidecar) {
+            if let Some(metadata) = sidecar_metadata(&sidecar)? {
                 if metadata.len() > 0 {
-                    return Some(DatabaseError::OrphanedSidecar {
+                    return Err(DatabaseError::OrphanedSidecar {
                         database_path: database_path.to_path_buf(),
                         sidecar_path: sidecar,
                         sidecar_name: name.to_string(),
@@ -279,7 +277,7 @@ impl Database {
                 }
             }
         }
-        None
+        Ok(())
     }
 
     /// 创建全新数据库前清理孤立的 `-shm` 文件。
@@ -392,7 +390,7 @@ impl Database {
         // 5. 健康且兼容，才应用持久化运行参数并验证。
         connection::configure_runtime(&connection, &database_path)?;
 
-        // 6. migration（内部仍会再次校验版本，防止竞态）。
+        // 6. migration。写锁取得后会重新读取 user_version，已提交的版本不再执行。
         let outcome = migrations::apply_migrations(
             &mut connection,
             &database_path,
@@ -400,7 +398,8 @@ impl Database {
             migrations::LATEST_SCHEMA_VERSION,
         )?;
 
-        if outcome.applied_anything() {
+        // 本连接没执行 migration，但其他连接可能已经把版本向前推进。
+        if outcome.applied_anything() || outcome.current_version != schema_version {
             // 7. 迁移后复查数据库完整性与外键。
             connection::run_integrity_check(&connection, &database_path)?;
             connection::run_foreign_key_check(&connection, &database_path)?;
@@ -501,30 +500,101 @@ fn install_initialized_database(
 
 /// 安装前确认临时库没有遗留 WAL/SHM；否则单文件不完整，必须 fail-closed。
 fn ensure_no_sqlite_sidecars(temp_path: &Path) -> Result<(), DatabaseError> {
-    let wal_path = sidecar_path(temp_path, "-wal");
-    let shm_path = sidecar_path(temp_path, "-shm");
-
-    if let Ok(metadata) = fs::metadata(&wal_path) {
-        if metadata.len() > 0 {
-            return Err(DatabaseError::WalConsolidationFailed {
-                detail: format!(
-                    "WAL 文件仍包含 {} 字节数据：{}",
-                    metadata.len(),
-                    wal_path.display()
-                ),
-            });
-        }
-        remove_file_if_exists(&wal_path);
-    }
-    if let Ok(metadata) = fs::metadata(&shm_path) {
-        if metadata.len() > 0 {
-            return Err(DatabaseError::WalConsolidationFailed {
-                detail: format!("SHM 文件未被清理：{}", shm_path.display()),
-            });
-        }
-        remove_file_if_exists(&shm_path);
-    }
+    ensure_empty_sidecar_removed(temp_path, "-wal", true)?;
+    ensure_empty_sidecar_removed(temp_path, "-shm", false)?;
     Ok(())
+}
+
+/// 安装前确认 sidecar 不存在，或是已成功删除的空文件。非空文件原样保留。
+fn ensure_empty_sidecar_removed(
+    temp_path: &Path,
+    suffix: &str,
+    is_wal: bool,
+) -> Result<(), DatabaseError> {
+    let path = sidecar_path(temp_path, suffix);
+    let Some(metadata) = sidecar_metadata(&path)? else {
+        return Ok(());
+    };
+    if metadata.len() > 0 {
+        let detail = if is_wal {
+            format!(
+                "WAL 文件仍包含 {} 字节数据：{}",
+                metadata.len(),
+                path.display()
+            )
+        } else {
+            format!("SHM 文件未被清理：{}", path.display())
+        };
+        return Err(DatabaseError::WalConsolidationFailed { detail });
+    }
+    match fs::remove_file(&path) {
+        Ok(()) => Ok(()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(error) => Err(DatabaseError::FileSystemFailed {
+            context: "清理数据库残留文件",
+            path,
+            source: error,
+        }),
+    }
+}
+
+/// `Ok(None)` 仅表示 `NotFound`。其他 I/O 错误必须向上返回。
+fn sidecar_metadata(path: &Path) -> Result<Option<std::fs::Metadata>, DatabaseError> {
+    #[cfg(test)]
+    if let Some(error) = sidecar_fault::injected_metadata_error(path) {
+        return Err(DatabaseError::FileSystemFailed {
+            context: "检查数据库残留文件",
+            path: path.to_path_buf(),
+            source: error,
+        });
+    }
+    match fs::metadata(path) {
+        Ok(metadata) => Ok(Some(metadata)),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(DatabaseError::FileSystemFailed {
+            context: "检查数据库残留文件",
+            path: path.to_path_buf(),
+            source: error,
+        }),
+    }
+}
+
+#[cfg(test)]
+mod sidecar_fault {
+    use std::cell::Cell;
+    use std::io::{Error, ErrorKind};
+    use std::path::Path;
+
+    thread_local! {
+        static METADATA_KIND: Cell<Option<ErrorKind>> = const { Cell::new(None) };
+    }
+
+    /// 受控故障注入，只存在于测试构建。不是 Windows ACL。
+    pub struct MetadataFault;
+
+    impl MetadataFault {
+        pub fn arm(kind: ErrorKind) -> Self {
+            METADATA_KIND.set(Some(kind));
+            Self
+        }
+    }
+
+    impl Drop for MetadataFault {
+        fn drop(&mut self) {
+            METADATA_KIND.set(None);
+        }
+    }
+
+    pub fn injected_metadata_error(path: &Path) -> Option<Error> {
+        METADATA_KIND.with(|slot| {
+            slot.get().map(|kind| {
+                Error::new(
+                    kind,
+                    format!("受控故障注入：读取 {} 元数据失败", path.display()),
+                )
+            })
+        })
+    }
 }
 
 fn sidecar_path(path: &Path, suffix: &str) -> PathBuf {
@@ -1103,5 +1173,166 @@ mod r2_01_tests {
             "R2-01 测试夹具必须在 D 盘：{}",
             data_root.display()
         );
+    }
+}
+
+#[cfg(test)]
+mod m0_06_sidecar_tests {
+    use std::fs::{self, OpenOptions};
+    use std::io::ErrorKind;
+    use std::os::windows::fs::OpenOptionsExt;
+    use std::path::{Path, PathBuf};
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    use super::{Database, DatabaseError, ensure_no_sqlite_sidecars, sidecar_fault, sidecar_path};
+    use crate::portable_paths::{PortablePaths, RuntimeMode};
+
+    struct IsolatedDir {
+        path: PathBuf,
+    }
+
+    impl IsolatedDir {
+        fn new(label: &str) -> Self {
+            let base = PathBuf::from(r"D:\WorkManager-test-data");
+            fs::create_dir_all(&base).expect("create test base");
+            let unique = SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .map(|duration| duration.as_nanos())
+                .unwrap_or(0);
+            let path = base.join(format!("{label}-{}-{unique}", std::process::id()));
+            fs::create_dir_all(&path).expect("create isolated dir");
+            Self { path }
+        }
+
+        fn path(&self) -> &Path {
+            &self.path
+        }
+    }
+
+    impl Drop for IsolatedDir {
+        fn drop(&mut self) {
+            let text = self.path.to_string_lossy().to_lowercase();
+            if text.starts_with(r"d:\workmanager-test-data\") {
+                let _ = fs::remove_dir_all(&self.path);
+            }
+        }
+    }
+
+    fn debug_paths(data_root: &Path) -> PortablePaths {
+        fs::create_dir_all(data_root).expect("data root");
+        let paths = PortablePaths::resolve(
+            RuntimeMode::DebugTest,
+            &data_root.join("WorkManager.exe"),
+            Some(data_root),
+        )
+        .expect("resolve debug paths");
+        paths.ensure_directories().expect("ensure directories");
+        paths
+    }
+
+    #[test]
+    fn missing_wal_and_journal_are_not_orphaned_sidecars() {
+        let dir = IsolatedDir::new("sidecar-missing");
+        let database_path = dir.path().join("work.db");
+        assert!(
+            Database::orphaned_sidecar_error(&database_path).is_ok(),
+            "文件不存在时不得报错"
+        );
+    }
+
+    #[test]
+    fn non_empty_wal_is_rejected_and_left_in_place() {
+        let dir = IsolatedDir::new("sidecar-wal");
+        let database_path = dir.path().join("work.db");
+        let wal_path = sidecar_path(&database_path, "-wal");
+        let bytes = b"fictional wal bytes";
+        fs::write(&wal_path, bytes).expect("write wal");
+
+        let error =
+            Database::orphaned_sidecar_error(&database_path).expect_err("非空 WAL 必须拒绝继续");
+        assert_eq!(error.code(), "database-orphaned-sidecar");
+        assert_eq!(fs::read(&wal_path).expect("wal remains"), bytes);
+    }
+
+    #[test]
+    fn non_empty_journal_is_rejected_and_left_in_place() {
+        let dir = IsolatedDir::new("sidecar-journal");
+        let database_path = dir.path().join("work.db");
+        let journal_path = sidecar_path(&database_path, "-journal");
+        let bytes = b"fictional journal bytes";
+        fs::write(&journal_path, bytes).expect("write journal");
+
+        let error = Database::orphaned_sidecar_error(&database_path)
+            .expect_err("非空 journal 必须拒绝继续");
+        assert_eq!(error.code(), "database-orphaned-sidecar");
+        assert_eq!(fs::read(&journal_path).expect("journal remains"), bytes);
+    }
+
+    #[test]
+    fn metadata_permission_denied_fails_closed_without_creating_database() {
+        // 受控故障注入：当前进程的 icacls Deny 仍能读到元数据，不能当成真实 ACL 实测。
+        let _fault = sidecar_fault::MetadataFault::arm(ErrorKind::PermissionDenied);
+        let dir = IsolatedDir::new("sidecar-denied");
+        let paths = debug_paths(dir.path());
+
+        let error = Database::initialize(&paths).expect_err("PermissionDenied 必须 fail-closed");
+        assert_eq!(error.code(), "database-file-system-failed");
+        match error {
+            DatabaseError::FileSystemFailed { source, .. } => {
+                assert_eq!(source.kind(), ErrorKind::PermissionDenied);
+            }
+            other => panic!("期望文件系统错误，实际 {other:?}"),
+        }
+        assert!(!paths.database_file().exists(), "检查失败后不得创建数据库");
+    }
+
+    #[test]
+    fn metadata_other_io_error_fails_closed_without_creating_database() {
+        let _fault = sidecar_fault::MetadataFault::arm(ErrorKind::Interrupted);
+        let dir = IsolatedDir::new("sidecar-io");
+        let paths = debug_paths(dir.path());
+
+        let error = Database::initialize(&paths).expect_err("其他 I/O 错误必须 fail-closed");
+        assert_eq!(error.code(), "database-file-system-failed");
+        match error {
+            DatabaseError::FileSystemFailed { source, .. } => {
+                assert_eq!(source.kind(), ErrorKind::Interrupted);
+            }
+            other => panic!("期望文件系统错误，实际 {other:?}"),
+        }
+        assert!(!paths.database_file().exists(), "检查失败后不得创建数据库");
+    }
+
+    #[test]
+    fn empty_sidecar_delete_failure_is_not_success() {
+        let dir = IsolatedDir::new("sidecar-delete");
+        let temp_path = dir.path().join("init.tmp");
+        fs::write(&temp_path, b"temp-db").expect("temp db");
+        let wal_path = sidecar_path(&temp_path, "-wal");
+        fs::write(&wal_path, b"").expect("empty wal");
+
+        let handle = OpenOptions::new()
+            .read(true)
+            .share_mode(0)
+            .open(&wal_path)
+            .expect("lock empty wal");
+
+        let error = ensure_no_sqlite_sidecars(&temp_path).expect_err("删除失败不得返回成功");
+        assert_eq!(error.code(), "database-file-system-failed");
+        assert!(wal_path.is_file(), "删除失败后文件必须仍在");
+        drop(handle);
+    }
+
+    #[test]
+    fn non_empty_install_wal_is_rejected_without_deletion() {
+        let dir = IsolatedDir::new("sidecar-install-wal");
+        let temp_path = dir.path().join("init.tmp");
+        let wal_path = sidecar_path(&temp_path, "-wal");
+        let bytes = b"uncheckpointed";
+        fs::write(&wal_path, bytes).expect("non-empty wal");
+
+        let error = ensure_no_sqlite_sidecars(&temp_path).expect_err("非空 WAL 必须拒绝安装");
+        assert_eq!(error.code(), "database-wal-consolidation-failed");
+        assert_eq!(fs::read(&wal_path).expect("wal kept"), bytes);
     }
 }
