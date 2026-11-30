@@ -158,7 +158,7 @@ impl Database {
 
                 // 3. 主库、WAL、journal 均不存在，才允许创建全新数据库。
                 Self::remove_stale_initialization_files(&paths.database_dir);
-                Self::remove_stale_shm_when_creating_new(&database_path);
+                Self::remove_stale_shm_when_creating_new(&database_path)?;
                 Self::create_new_database(paths)?;
                 Self::open_existing_database(paths, true)
             }
@@ -266,13 +266,13 @@ impl Database {
     fn orphaned_sidecar_error(database_path: &Path) -> Result<(), DatabaseError> {
         for (suffix, name) in [("-wal", "WAL"), ("-journal", "journal")] {
             let sidecar = sidecar_path(database_path, suffix);
-            if let Some(metadata) = sidecar_metadata(&sidecar)? {
-                if metadata.len() > 0 {
+            if let Some(len) = classify_sidecar(&sidecar)? {
+                if len > 0 {
                     return Err(DatabaseError::OrphanedSidecar {
                         database_path: database_path.to_path_buf(),
                         sidecar_path: sidecar,
                         sidecar_name: name.to_string(),
-                        sidecar_size_bytes: metadata.len(),
+                        sidecar_size_bytes: len,
                     });
                 }
             }
@@ -282,10 +282,22 @@ impl Database {
 
     /// 创建全新数据库前清理孤立的 `-shm` 文件。
     ///
-    /// 仅在主库、WAL、journal 都不存在时调用：此时 `-shm` 只是运行时共享内存索引，
-    /// 不含已提交数据；若保留，SQLite 可能因共享内存头与新建数据库不匹配而拒绝打开。
-    fn remove_stale_shm_when_creating_new(database_path: &Path) {
-        remove_file_if_exists(&sidecar_path(database_path, "-shm"));
+    /// 仅在主库、WAL、journal 都不存在时调用。普通 `-shm` 文件是共享内存索引，
+    /// 可以删除；删除失败或无法确认它是普通文件时停止初始化，不创建正式库。
+    fn remove_stale_shm_when_creating_new(database_path: &Path) -> Result<(), DatabaseError> {
+        let path = sidecar_path(database_path, "-shm");
+        if classify_sidecar(&path)?.is_none() {
+            return Ok(());
+        }
+        match fs::remove_file(&path) {
+            Ok(()) => Ok(()),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+            Err(error) => Err(DatabaseError::FileSystemFailed {
+                context: "清理数据库残留文件",
+                path,
+                source: error,
+            }),
+        }
     }
 
     /// 首次初始化：在临时数据库中完成 migration 与检查，再原子安装为正式数据库文件。
@@ -512,16 +524,12 @@ fn ensure_empty_sidecar_removed(
     is_wal: bool,
 ) -> Result<(), DatabaseError> {
     let path = sidecar_path(temp_path, suffix);
-    let Some(metadata) = sidecar_metadata(&path)? else {
+    let Some(len) = classify_sidecar(&path)? else {
         return Ok(());
     };
-    if metadata.len() > 0 {
+    if len > 0 {
         let detail = if is_wal {
-            format!(
-                "WAL 文件仍包含 {} 字节数据：{}",
-                metadata.len(),
-                path.display()
-            )
+            format!("WAL 文件仍包含 {len} 字节数据：{}", path.display())
         } else {
             format!("SHM 文件未被清理：{}", path.display())
         };
@@ -538,8 +546,11 @@ fn ensure_empty_sidecar_removed(
     }
 }
 
-/// `Ok(None)` 仅表示 `NotFound`。其他 I/O 错误必须向上返回。
-fn sidecar_metadata(path: &Path) -> Result<Option<std::fs::Metadata>, DatabaseError> {
+/// `Ok(None)` 只表示目录项本身不存在（`NotFound`）。
+///
+/// 使用 `symlink_metadata`，不跟随符号链接。符号链接、重解析点和其他非普通文件
+/// 一律 fail-closed，避免把悬空链接当成不存在，或通过链接删除目录外的文件。
+fn classify_sidecar(path: &Path) -> Result<Option<u64>, DatabaseError> {
     #[cfg(test)]
     if let Some(error) = sidecar_fault::injected_metadata_error(path) {
         return Err(DatabaseError::FileSystemFailed {
@@ -548,8 +559,21 @@ fn sidecar_metadata(path: &Path) -> Result<Option<std::fs::Metadata>, DatabaseEr
             source: error,
         });
     }
-    match fs::metadata(path) {
-        Ok(metadata) => Ok(Some(metadata)),
+    match fs::symlink_metadata(path) {
+        Ok(metadata) => {
+            let file_type = metadata.file_type();
+            if file_type.is_symlink() || !file_type.is_file() {
+                return Err(DatabaseError::FileSystemFailed {
+                    context: "检查数据库残留文件",
+                    path: path.to_path_buf(),
+                    source: std::io::Error::new(
+                        std::io::ErrorKind::InvalidData,
+                        "sidecar 是符号链接、重解析点或非普通文件，已停止，不会跟随或删除",
+                    ),
+                });
+            }
+            Ok(Some(metadata.len()))
+        }
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
         Err(error) => Err(DatabaseError::FileSystemFailed {
             context: "检查数据库残留文件",
@@ -1321,6 +1345,83 @@ mod m0_06_sidecar_tests {
         assert_eq!(error.code(), "database-file-system-failed");
         assert!(wal_path.is_file(), "删除失败后文件必须仍在");
         drop(handle);
+    }
+
+    #[test]
+    fn locked_empty_shm_stops_initialize_and_keeps_the_file() {
+        let dir = IsolatedDir::new("sidecar-shm-lock");
+        let paths = debug_paths(dir.path());
+        let database_path = paths.database_file().to_path_buf();
+        assert!(!database_path.exists(), "前置条件：正式数据库不存在");
+        let shm_path = sidecar_path(&database_path, "-shm");
+        fs::write(&shm_path, b"").expect("empty shm");
+        let handle = OpenOptions::new()
+            .read(true)
+            .share_mode(0)
+            .open(&shm_path)
+            .expect("lock empty shm");
+
+        let error = Database::initialize(&paths).expect_err("删除失败必须停止初始化");
+        assert_eq!(error.code(), "database-file-system-failed");
+        assert!(!database_path.exists(), "正式数据库不得被创建");
+        assert!(shm_path.is_file(), "SHM 原文件必须仍在");
+        drop(handle);
+    }
+
+    #[test]
+    fn directory_sidecar_stops_initialize_and_is_not_deleted() {
+        let dir = IsolatedDir::new("sidecar-dir");
+        let paths = debug_paths(dir.path());
+        let wal_path = sidecar_path(paths.database_file(), "-wal");
+        fs::create_dir_all(&wal_path).expect("wal path is a directory");
+
+        let error = Database::initialize(&paths).expect_err("非普通文件必须停止初始化");
+        assert_eq!(error.code(), "database-file-system-failed");
+        assert!(!paths.database_file().exists(), "正式数据库不得被创建");
+        assert!(wal_path.is_dir(), "目录项必须原样保留");
+    }
+
+    #[test]
+    fn sidecar_symlink_cases_fail_closed_or_are_not_verified() {
+        let dir = IsolatedDir::new("sidecar-symlink");
+        let outside = dir.path().join("outside-empty.txt");
+        let outside_bytes = b"do-not-touch";
+        fs::write(&outside, outside_bytes).expect("external file");
+        let missing = dir.path().join("missing-target.txt");
+        let paths = debug_paths(dir.path());
+        let wal_path = sidecar_path(paths.database_file(), "-wal");
+
+        match std::os::windows::fs::symlink_file(&missing, &wal_path) {
+            Err(error) if error.raw_os_error() == Some(1314) => {
+                panic!(
+                    "NOT_VERIFIED: 当前进程没有 SeCreateSymbolicLinkPrivilege（os error 1314）。悬空符号链接和指向外部空文件的符号链接都没有创建，因此没有验证 fail-closed。这不是 PASS。"
+                );
+            }
+            Err(error) => panic!("创建符号链接失败，且不是已记录的特权限制：{error}"),
+            Ok(()) => {}
+        }
+
+        let error = Database::initialize(&paths).expect_err("悬空符号链接必须停止初始化");
+        assert_eq!(error.code(), "database-file-system-failed");
+        assert!(
+            !paths.database_file().exists(),
+            "悬空链接后不得创建正式数据库"
+        );
+        fs::remove_file(&wal_path).expect("remove dangling link");
+
+        let shm_path = sidecar_path(paths.database_file(), "-shm");
+        std::os::windows::fs::symlink_file(&outside, &shm_path).expect("external shm symlink");
+        let error = Database::initialize(&paths).expect_err("外部符号链接必须停止初始化");
+        assert_eq!(error.code(), "database-file-system-failed");
+        assert!(
+            !paths.database_file().exists(),
+            "外部链接后不得创建正式数据库"
+        );
+        assert_eq!(
+            fs::read(&outside).expect("external remains"),
+            outside_bytes,
+            "不得通过符号链接修改或删除外部文件"
+        );
     }
 
     #[test]

@@ -380,6 +380,7 @@ mod m0_06_migration_race_tests {
             .expect("count")
     }
 
+    /// 同一操作系统进程里的两个连接。不能把它写成跨进程测试。
     #[test]
     fn peer_commit_is_not_replayed_and_pending_migration_still_runs() {
         let dir = IsolatedDir::new("migration-race");
@@ -583,5 +584,294 @@ mod m0_06_migration_race_tests {
                 .expect("busy handler");
         }
         apply_migrations(&mut connection, database_path, migrations, latest)
+    }
+
+    const RACE_ROLE_ENV: &str = "WM_M0_06_RACE_ROLE";
+    const RACE_DB_ENV: &str = "WM_M0_06_RACE_DB";
+    const RACE_MARKER_ENV: &str = "WM_M0_06_RACE_MARKERS";
+
+    /// 独立进程入口。没有角色环境变量时立即返回，避免普通 `cargo test` 把它当成失败。
+    #[test]
+    fn m0_06_race_child() {
+        let Ok(role) = std::env::var(RACE_ROLE_ENV) else {
+            return;
+        };
+        let database_path = PathBuf::from(std::env::var(RACE_DB_ENV).expect("race db"));
+        let markers = PathBuf::from(std::env::var(RACE_MARKER_ENV).expect("race markers"));
+        let result = match role.as_str() {
+            "leader" => run_process_leader(&database_path, &markers),
+            "follower" => run_process_follower(&database_path, &markers),
+            other => panic!("unknown race role: {other}"),
+        };
+        if let Err(error) = result {
+            eprintln!("m0-06-race {role} failed: {error}");
+            std::process::exit(2);
+        }
+        std::process::exit(0);
+    }
+
+    #[test]
+    fn two_processes_do_not_replay_a_committed_migration() {
+        let dir = IsolatedDir::new("migration-race-process");
+        let database_path = dir.path.join("race.db");
+        let markers = dir.path.join("markers");
+        fs::create_dir_all(&markers).expect("markers");
+        prepare_version_one(&database_path);
+
+        let mut leader = spawn_race_child("leader", &database_path, &markers);
+        let mut follower = spawn_race_child("follower", &database_path, &markers);
+        let leader_exit = leader.wait_with_timeout(Duration::from_secs(30));
+        let follower_exit = follower.wait_with_timeout(Duration::from_secs(30));
+        assert!(
+            leader_exit.status.success(),
+            "leader 进程失败：{}\n{}",
+            leader_exit.status,
+            leader_exit.stderr
+        );
+        assert!(
+            follower_exit.status.success(),
+            "follower 进程失败：{}\n{}",
+            follower_exit.status,
+            follower_exit.stderr
+        );
+
+        assert_eq!(marker_text(&markers.join("leader-observed")), "1");
+        assert_eq!(marker_text(&markers.join("follower-observed")), "1");
+        assert_eq!(marker_text(&markers.join("leader-holding")), "1");
+        assert!(
+            markers.join("follower-blocked").is_file(),
+            "进程 B 必须在 SQLite 写锁竞争时留下标记"
+        );
+
+        let check = Connection::open(&database_path).expect("reopen");
+        assert_eq!(
+            read_schema_version(&check, &database_path).expect("final"),
+            3
+        );
+        assert_eq!(count(&check, "SELECT COUNT(*) FROM schema_migrations"), 3);
+        assert_eq!(
+            count(
+                &check,
+                "SELECT COUNT(*) FROM schema_migrations WHERE version = 2"
+            ),
+            1
+        );
+        assert_eq!(
+            count(
+                &check,
+                "SELECT COUNT(*) FROM schema_migrations WHERE version = 3"
+            ),
+            1
+        );
+        assert_eq!(count(&check, "SELECT COUNT(*) FROM step_two"), 1);
+        assert_eq!(count(&check, "SELECT COUNT(*) FROM step_three"), 1);
+        assert_eq!(
+            run_integrity_check(&check, &database_path).expect("integrity"),
+            "ok"
+        );
+        run_foreign_key_check(&check, &database_path).expect("foreign keys");
+    }
+
+    fn prepare_version_one(database_path: &Path) {
+        let mut setup = Connection::open(database_path).expect("create database");
+        setup
+            .busy_timeout(Duration::from_secs(5))
+            .expect("busy timeout");
+        let mode: String = setup
+            .query_row("PRAGMA journal_mode = WAL", [], |row| row.get(0))
+            .expect("journal mode");
+        assert!(mode.eq_ignore_ascii_case("wal"));
+        apply_migrations(&mut setup, database_path, &[base_migration()], 1).expect("version 1");
+    }
+
+    fn base_migration() -> Migration {
+        migration(
+            1,
+            "0001_base",
+            "CREATE TABLE schema_migrations (
+                version INTEGER PRIMARY KEY,
+                name TEXT NOT NULL UNIQUE,
+                applied_at TEXT NOT NULL
+            );
+            CREATE TABLE base_marker (id INTEGER PRIMARY KEY);",
+        )
+    }
+
+    fn step_two() -> Migration {
+        migration(
+            2,
+            "0002_step",
+            "CREATE TABLE step_two (id INTEGER PRIMARY KEY);
+            INSERT INTO step_two (id) VALUES (1);",
+        )
+    }
+
+    fn step_three() -> Migration {
+        migration(
+            3,
+            "0003_step",
+            "CREATE TABLE step_three (id INTEGER PRIMARY KEY);
+            INSERT INTO step_three (id) VALUES (1);",
+        )
+    }
+
+    fn run_process_leader(
+        database_path: &Path,
+        markers: &Path,
+    ) -> Result<crate::database::MigrationOutcome, crate::error::DatabaseError> {
+        race_gate::arm();
+        race_gate::pause_while_lock_held(true);
+        race_gate::install_observed({
+            let markers = markers.to_path_buf();
+            move |version| {
+                fs::write(markers.join("leader-observed"), version.to_string())
+                    .expect("leader observed");
+                assert!(
+                    wait_for_marker(&markers.join("follower-observed"), Duration::from_secs(20)),
+                    "leader 没有等到 follower 读到旧版本"
+                );
+            }
+        });
+        race_gate::install_lock_held({
+            let markers = markers.to_path_buf();
+            move |version| {
+                fs::write(markers.join("leader-holding"), version.to_string())
+                    .expect("leader holding");
+                assert!(
+                    wait_for_marker(&markers.join("follower-blocked"), Duration::from_secs(20)),
+                    "leader 没有等到 follower 的写锁竞争"
+                );
+            }
+        });
+        let mut connection = Connection::open(database_path).expect("leader open");
+        connection
+            .busy_timeout(Duration::from_secs(5))
+            .expect("busy timeout");
+        apply_migrations(
+            &mut connection,
+            database_path,
+            &[base_migration(), step_two()],
+            2,
+        )
+    }
+
+    fn run_process_follower(
+        database_path: &Path,
+        markers: &Path,
+    ) -> Result<crate::database::MigrationOutcome, crate::error::DatabaseError> {
+        race_gate::arm();
+        race_gate::pause_while_lock_held(false);
+        race_gate::install_observed({
+            let markers = markers.to_path_buf();
+            move |version| {
+                fs::write(markers.join("follower-observed"), version.to_string())
+                    .expect("follower observed");
+                assert!(
+                    wait_for_marker(&markers.join("leader-holding"), Duration::from_secs(20)),
+                    "follower 在 leader 取得写锁前就继续了"
+                );
+            }
+        });
+        let mut connection = Connection::open(database_path).expect("follower open");
+        let markers = markers.to_path_buf();
+        connection
+            .busy_handler(Some(move |_attempts| {
+                let _ = fs::write(
+                    markers.join("follower-blocked"),
+                    format!("{}", std::process::id()),
+                );
+                true
+            }))
+            .expect("busy handler");
+        apply_migrations(
+            &mut connection,
+            database_path,
+            &[base_migration(), step_two(), step_three()],
+            3,
+        )
+    }
+
+    fn wait_for_marker(path: &Path, timeout: Duration) -> bool {
+        let deadline = std::time::Instant::now() + timeout;
+        while std::time::Instant::now() < deadline {
+            if path.is_file() {
+                return true;
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        path.is_file()
+    }
+
+    fn marker_text(path: &Path) -> String {
+        fs::read_to_string(path)
+            .unwrap_or_default()
+            .trim()
+            .to_string()
+    }
+
+    struct RaceChild {
+        child: Option<std::process::Child>,
+        stderr_path: PathBuf,
+    }
+
+    impl RaceChild {
+        fn wait_with_timeout(&mut self, timeout: Duration) -> RaceExit {
+            let deadline = std::time::Instant::now() + timeout;
+            let status = loop {
+                let child = self.child.as_mut().expect("child");
+                match child.try_wait().expect("try_wait") {
+                    Some(status) => break status,
+                    None if std::time::Instant::now() >= deadline => {
+                        let _ = child.kill();
+                        let _ = child.wait();
+                        panic!("race child timed out");
+                    }
+                    None => std::thread::sleep(Duration::from_millis(20)),
+                }
+            };
+            RaceExit {
+                status,
+                stderr: fs::read_to_string(&self.stderr_path).unwrap_or_default(),
+            }
+        }
+    }
+
+    impl Drop for RaceChild {
+        fn drop(&mut self) {
+            if let Some(mut child) = self.child.take() {
+                let _ = child.kill();
+                let _ = child.wait();
+            }
+        }
+    }
+
+    struct RaceExit {
+        status: std::process::ExitStatus,
+        stderr: String,
+    }
+
+    fn spawn_race_child(role: &str, database_path: &Path, markers: &Path) -> RaceChild {
+        let stderr_path = markers.join(format!("{role}.stderr.log"));
+        let stdout_path = markers.join(format!("{role}.stdout.log"));
+        let mut command = std::process::Command::new(std::env::current_exe().expect("test exe"));
+        command.args([
+            "--exact",
+            "database::migrations::m0_06_migration_race_tests::m0_06_race_child",
+            "--nocapture",
+        ]);
+        command.env(RACE_ROLE_ENV, role);
+        command.env(RACE_DB_ENV, database_path);
+        command.env(RACE_MARKER_ENV, markers);
+        command.stdout(std::process::Stdio::from(
+            std::fs::File::create(&stdout_path).expect("stdout"),
+        ));
+        command.stderr(std::process::Stdio::from(
+            std::fs::File::create(&stderr_path).expect("stderr"),
+        ));
+        let child = command.spawn().expect("spawn race child");
+        RaceChild {
+            child: Some(child),
+            stderr_path,
+        }
     }
 }

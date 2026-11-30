@@ -2,14 +2,14 @@
 
 - 任务 ID：M0-06-SUP-01
 - 日期：2026-11-30
-- 状态：待审计
+- 状态：第二轮补正后待审计
 - 基线：`9171fe35a7e080097991f547efe37ff5a504257c`
 - 分支：`task/M0-06-t101-db-hardening`
 - 独立审计：未进行。本报告只记录开发自测。
 
 ## 1. 修复前证据
 
-在只加入失败测试、尚未改变判断逻辑时，`cargo test -p workmanager-core --lib m0_06` 结果为 4 passed / 4 failed。
+第一轮：在只加入失败测试、尚未改变判断逻辑时，`cargo test -p workmanager-core --lib m0_06` 结果为 4 passed / 4 failed。
 
 失败与任务描述一致：
 
@@ -19,6 +19,10 @@
 - `peer_commit_is_not_replayed_and_pending_migration_still_runs`：后一个连接报 `table step_two already exists`。
 
 已有的“文件不存在”和“非空 WAL / journal”用例在修复前就是通过的。
+
+第二轮，修复前 `locked_empty_shm_stops_initialize_and_keeps_the_file` 失败：正式库路径上的空 SHM 被锁住后，`Database::initialize()` 没有返回 `database-file-system-failed`，而是继续创建并在打开时返回 `database-open-failed`。原因是 `remove_stale_shm_when_creating_new()` 经 `remove_file_if_exists()` 忽略了删除失败。
+
+第一轮并发测试是两个 SQLite 连接、同一个操作系统进程。它不能代替跨进程测试。
 
 ## 2. 修改文件
 
@@ -33,7 +37,7 @@
 
 ## 3. 方案
 
-Sidecar：`fs::metadata` 的 `NotFound` 视为不存在。其他 I/O 错误返回 `database-file-system-failed`，调用方在创建或安装前停止。空的 `-wal` / `-shm` 必须 `remove_file` 成功才继续；非空文件返回原有 `database-wal-consolidation-failed` / `database-orphaned-sidecar`，不删除。
+Sidecar：`symlink_metadata` 只看目录项本身。`NotFound` 视为不存在。符号链接、重解析点和其他非普通文件返回 `database-file-system-failed`，不跟随、不删除。其他 I/O 错误同样停止创建或安装。安装前的空 `-wal` / `-shm` 必须删除成功才继续；非空 WAL、journal 仍返回原有错误并且不删除。主库不存在时，普通 `-shm` 文件仍会删除（含已有测试里的非空索引文件）；删除失败现在停止初始化，不再创建正式库。
 
 没有把判断抽成新的文件系统框架。测试构建里有一个线程局部注入点，用来制造真实 API 在本机无法稳定产生的 `PermissionDenied` 和 `Interrupted`。
 
@@ -49,7 +53,13 @@ Migration：外层仍先读一次版本，用来跳过显然已经走过的编�
 
 删除失败是真实 Windows 共享冲突：空 WAL 以 `share_mode(0)` 打开，`remove_file` 返回 os error 32。文件仍在。
 
-并发测试使用两个独立 SQLite 连接和条件变量。两个连接都先读到版本 1。先执行的连接在 `IMMEDIATE` 事务内停住，后一个连接的 `busy_handler` 确认自己堵在写锁上，然后前者提交。后者跳过版本 2，只执行版本 3。`schema_migrations` 每个版本一行，`user_version` 为 3，`integrity_check` 为 `ok`，外键检查通过。同步不依赖固定 sleep。
+同一进程内的两个连接测试仍然保留，名称是 `peer_commit_is_not_replayed_and_pending_migration_still_runs`。它不是跨进程测试。
+
+跨进程测试是 `two_processes_do_not_replay_a_committed_migration`。父进程启动两个 `current_exe --exact` 子进程。两边都先把读到的旧版本写成标记文件。进程 A 在 `IMMEDIATE` 事务里停住并写下锁内版本。进程 B 的 `busy_handler` 在 SQLite 返回忙时写下 `follower-blocked`。A 看到该标记后才提交。B 随后跳过版本 2，只执行版本 3。最终 `user_version` 为 3，`schema_migrations` 的版本 2 和版本 3 各一行，`step_two` 与 `step_three` 各一行，`integrity_check` 为 `ok`，外键检查通过。顺序靠标记文件，等待循环里的 20 毫秒只用于避免空转，不是同步条件。
+
+符号链接：`sidecar_symlink_cases_fail_closed_or_are_not_verified` 在本机失败，消息为 `NOT_VERIFIED`，os error 1314（没有 `SeCreateSymbolicLinkPrivilege`）。悬空链接和指向外部文件的链接都没有创建。这不是 PASS，也没有把跳过记成通过。目录形式的非普通文件由 `directory_sidecar_stops_initialize_and_is_not_deleted` 实际执行并通过：初始化停止，正式库未创建，目录仍在。
+
+正式库 SHM：`locked_empty_shm_stops_initialize_and_keeps_the_file` 用共享冲突锁住空的 `work.db-shm`，`work.db` 不存在。修复后 `Database::initialize()` 返回 `database-file-system-failed`，正式库未创建，SHM 文件仍在。
 
 ## 5. 环境与命令
 
@@ -66,9 +76,10 @@ Migration：外层仍先读一次版本，用来跳过显然已经走过的编�
 | `cargo test -p workmanager-core --test migration_rollback` | 5 passed |
 | `cargo fmt --all -- --check` | exit 0 |
 | `git diff --check` | exit 0 |
-| `cargo test --workspace` | 1 failed：`portable_paths::tests::subst_drive_to_c_volume_is_detected_by_handle_volume_identity`。该测试要求 SUBST 目标卷等于 C 盘。本机 `LOCALAPPDATA` 在 E 盘，夹具因此不是 C 盘卷。`portable_paths.rs` 未修改。 |
-| `cargo test --workspace -- --skip subst_drive_to_c_volume_is_detected_by_handle_volume_identity` | exit 0。97 passed，1 filtered，0 failed。过滤项就是上面的 SUBST 用例。 |
-
+| `cargo test --workspace` | exit 1。lib 测试 36 passed / 2 failed 后停止，集成测试没有继续跑。两个失败是：符号链接用例 `NOT_VERIFIED`（os error 1314，不是 PASS）；`subst_drive_to_c_volume_is_detected_by_handle_volume_identity`。后者已在 main `9171fe35` 的独立 worktree 上用同一环境复现。 |
+| 排除上述两项后的 `cargo test --workspace -- --skip ...` | exit 0。用于确认其余用例，不代替上面的完整命令。 |
+| 第二轮 `cargo test -p workmanager-core --lib m0_06` | 12 passed，1 failed。失败项是符号链接用例，原因是 os error 1314，记为 NOT_VERIFIED，不是 PASS。跨进程 Migration 与锁定 SHM 用例通过。 |
+| main `9171fe35` 独立 worktree：`cargo test -p workmanager-core --lib subst_drive_to_c_volume_is_detected_by_handle_volume_identity` | FAILED。Q: 卷身份是 `harddiskvolume6`，C: 是 `harddiskvolume3`。与本分支上的失败相同，发生在未包含本补正的基线。本机 `LOCALAPPDATA` 在 E 盘，夹具目标不是 C 盘卷。 |
 ## 6. Skill
 
 - Ponytail `ebd8654c2c627f721eb8f9c0d1bd4090a29f9e10`，full
@@ -82,8 +93,9 @@ Spec：实现覆盖两项修复。审查指出第一版并发测试没有钉住�
 
 ## 8. 遗留
 
-- 未做真实 Windows ACL Access Denied 实测。
-- 并发覆盖的是两个连接，不是两个操作系统进程。SQLite 写锁对这两种连接是同一机制。
-- `cargo test --workspace` 中与本改动无关的 SUBST 用例在本机失败，原因是 `LOCALAPPDATA` 不在 C 盘。
-- 普通 SQLite 仍未加密。DEC-029 的 TOCTOU 未处理。
-- 未合并 PR。P2-01 与 PR #8 门禁未改变。
+- 未做真实 Windows ACL Access Denied 实测。权限和其他 I/O 元数据错误仍是受控故障注入。
+- 符号链接行为没有在本机执行。os error 1314。不是 PASS。
+- 同一进程的双连接测试还在，但它不是跨进程证据。跨进程证据是单独的两个子进程测试。
+- 普通 SQLite 仍未加密。DEC-029 未改。
+- P2-01 门禁已按 2026-11-30 的用户决定豁免。服务端历史清理没有完成。DEC-035 在未合并的 PR #12，没有进入 main。PR #8 仍要独立审计、用户验收和用户明确授权。
+- 本 PR 未合并。M0-06 仍是只读核验，这次代码修改不算作 M0-06 原任务的实现。
