@@ -102,6 +102,8 @@ Spec：实现覆盖两项修复。审查指出第一版并发测试没有钉住�
 
 ## 9. 第三轮补正（重解析点属性位）
 
+第三轮实现提交是 `c9eab4c86a2a3b77b1a721354f6c94a5302036b7`。本段所在的后续文档提交只补上这个 SHA，不改变代码。最新 HEAD 以 `git rev-parse HEAD` 为准。
+
 修复前，`sidecar_entry_must_stop` 只看 `is_symlink || !is_file`。`reparse_point_attribute_rejects_a_file_that_is_not_a_symlink` 失败：`0x0020 | 0x0400`、`is_symlink=false`、`is_file=true` 时函数返回 false。这对应非 Name Surrogate 的文件型重解析点。
 
 修复后，`classify_sidecar` 仍用 `symlink_metadata`，不跟随链接。`MetadataExt::file_attributes()` 带有 `FILE_ATTRIBUTE_REPARSE_POINT`（0x0400）时立即返回 `database-file-system-failed`。符号链接和非普通文件仍然拒绝。`NotFound` 仍表示不存在。普通文件仍返回长度。代码不删除、不修改重解析点指向的外部对象。
