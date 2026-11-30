@@ -1,6 +1,6 @@
 # WorkManager
 
-Windows 本地工作管理软件（绿色便携版）。当前处于 **M0 现有代码收口** 阶段：T1-01、T1-02 已通过独立审计和用户验收并合并到 main；T1-03 的开发与自测已完成，PR [#8](https://github.com/shuaikun853-dev/work-kanban/pull/8) 保持 OPEN，等待第四轮独立审计、用户验收和 P2-01 服务端历史清理验证（P2-01 是合并硬门禁）；T1-04 等待第六轮补正后的独立审计，PR #8 未合并前不得通过堆叠分支提前进入 main。V1 正式开发路线（M0～M6）、开发理念和 AI 合并门禁分别见 [开发计划书](docs/development/DEVELOPMENT_PLAN.md)、[开发理念](docs/development/DEVELOPMENT_PHILOSOPHY.md) 和 [AGENTS.md](AGENTS.md)。M1～M6 业务功能尚未开始；本仓库不表示这些功能已经可用。
+Windows 本地工作管理软件（绿色便携版）。当前处于 **M0 现有代码收口** 阶段：T1-01、T1-02 已通过独立审计和用户验收并合并到 main；T1-03 第六轮修复完成，用户验收已于 2026-11-27 通过，正式独立审计仍待专门审计对话，PR [#8](https://github.com/shuaikun853-dev/work-kanban/pull/8) 保持 OPEN；T1-04 第六轮独立审计和用户验收均已通过，产品代码未进入 main。用户于 2026-11-30 接受 P2-01 残留风险，服务端历史清理不再是合并条件，服务端历史没有清理。PR #8 仍须独立审计、用户验收和用户明确授权，AI 不得合并，也不得通过堆叠分支把 T1-04 提前带入 main。V1 正式开发路线（M0～M6）、开发理念和 AI 规则分别见 [开发计划书](docs/development/DEVELOPMENT_PLAN.md)、[开发理念](docs/development/DEVELOPMENT_PHILOSOPHY.md) 和 [AGENTS.md](AGENTS.md)。M1～M6 业务功能尚未开始；本仓库不表示这些功能已经可用。
 
 ## 文档
 
