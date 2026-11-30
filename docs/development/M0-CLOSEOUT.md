@@ -701,6 +701,6 @@ T1-04 验收将单独记录于 `docs/testing/reports/T1-04-USER-ACCEPTANCE.md`�
 1. 恢复 Windows 远程命令通道，核验既有 worktree 与 `D:\WorkManager-UAT-20261127-T104\` 目标目录是否存在；若目标非空或 worktree 路径冲突，停止并报告，不覆盖。
 2. 在新 worktree 检出固定 HEAD `4bd69f1`，核验 clean 后执行 `npm.cmd run tauri build -- --no-bundle`。
 3. 记录实际构建 HEAD、Node/npm/Rust 版本、EXE 大小和 SHA-256；与历史 SHA 对照，不一致则调查，不擅自改产品代码。
-4. 在确认目标目录不存在或为空且按规则可安全使用后，复制 EXE、复算目标哈希；不复制正式数据库，不触碰 `D:\\WorkManager`，不自动启动程序。
+4. 在确认目标目录不存在或为空且按规则可安全使用后，复制 EXE、复算目标哈希；不复制正式数据库，不触碰 `D:\WorkManager`，不自动启动程序。
 5. 更新 `T1-04-USER-ACCEPTANCE.md`、STATUS、DEVELOPMENT_PLAN 与 PR #10 正文，给出准确程序路径和哈希，然后等待用户验收。
 6. P2-01 仍 OPEN；PR #8/PR #10 不合并；M0 未收口，M1 未启动。
