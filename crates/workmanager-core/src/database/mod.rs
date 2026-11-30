@@ -26,6 +26,7 @@ mod init_lock;
 mod migrations;
 
 use std::fs;
+use std::os::windows::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -546,9 +547,22 @@ fn ensure_empty_sidecar_removed(
     }
 }
 
+/// Windows `FILE_ATTRIBUTE_REPARSE_POINT`。`FileType::is_symlink` 只对带
+/// Name Surrogate 标志的重解析标签返回 true，不能代替这一位。
+const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x0400;
+
+/// 目录项不能当作可删除的普通 sidecar。
+///
+/// `attributes` 来自 `symlink_metadata` 的 `MetadataExt::file_attributes`，不跟随链接。
+/// 只要带有 `FILE_ATTRIBUTE_REPARSE_POINT`，立即拒绝，包括 `is_symlink()` 为 false
+/// 的文件型重解析点。符号链接和非普通文件仍然拒绝。
+fn sidecar_entry_must_stop(attributes: u32, is_symlink: bool, is_file: bool) -> bool {
+    attributes & FILE_ATTRIBUTE_REPARSE_POINT != 0 || is_symlink || !is_file
+}
+
 /// `Ok(None)` 只表示目录项本身不存在（`NotFound`）。
 ///
-/// 使用 `symlink_metadata`，不跟随符号链接。符号链接、重解析点和其他非普通文件
+/// 使用 `symlink_metadata`，不跟随链接。重解析点、符号链接和其他非普通文件
 /// 一律 fail-closed，避免把悬空链接当成不存在，或通过链接删除目录外的文件。
 fn classify_sidecar(path: &Path) -> Result<Option<u64>, DatabaseError> {
     #[cfg(test)]
@@ -562,7 +576,11 @@ fn classify_sidecar(path: &Path) -> Result<Option<u64>, DatabaseError> {
     match fs::symlink_metadata(path) {
         Ok(metadata) => {
             let file_type = metadata.file_type();
-            if file_type.is_symlink() || !file_type.is_file() {
+            if sidecar_entry_must_stop(
+                metadata.file_attributes(),
+                file_type.is_symlink(),
+                file_type.is_file(),
+            ) {
                 return Err(DatabaseError::FileSystemFailed {
                     context: "检查数据库残留文件",
                     path: path.to_path_buf(),
@@ -1204,11 +1222,16 @@ mod r2_01_tests {
 mod m0_06_sidecar_tests {
     use std::fs::{self, OpenOptions};
     use std::io::ErrorKind;
-    use std::os::windows::fs::OpenOptionsExt;
+    use std::os::windows::fs::{MetadataExt, OpenOptionsExt};
     use std::path::{Path, PathBuf};
     use std::time::{SystemTime, UNIX_EPOCH};
 
-    use super::{Database, DatabaseError, ensure_no_sqlite_sidecars, sidecar_fault, sidecar_path};
+    use std::process::Command;
+
+    use super::{
+        Database, DatabaseError, classify_sidecar, ensure_no_sqlite_sidecars,
+        sidecar_entry_must_stop, sidecar_fault, sidecar_path,
+    };
     use crate::portable_paths::{PortablePaths, RuntimeMode};
 
     struct IsolatedDir {
@@ -1252,6 +1275,64 @@ mod m0_06_sidecar_tests {
         .expect("resolve debug paths");
         paths.ensure_directories().expect("ensure directories");
         paths
+    }
+
+    /// 目录 Junction 不需要 `SeCreateSymbolicLinkPrivilege`。
+    fn create_junction(link: &Path, target: &Path) -> Result<(), String> {
+        if fs::symlink_metadata(link).is_ok() {
+            return Err(format!("Junction 链接路径已存在：{}", link.display()));
+        }
+        let status = Command::new("cmd")
+            .args(["/c", "mklink", "/J"])
+            .arg(link)
+            .arg(target)
+            .status()
+            .map_err(|error| format!("启动 cmd mklink 失败：{error}"))?;
+        if !status.success() {
+            return Err(format!(
+                "mklink /J 失败（退出码 {status}）：{} -> {}",
+                link.display(),
+                target.display()
+            ));
+        }
+        fs::symlink_metadata(link).map_err(|error| format!("Junction 创建后不可见：{error}"))?;
+        Ok(())
+    }
+
+    /// `RemoveDirectoryW` 只删除链接本身，不进入目标目录。
+    fn remove_junction_link(link: &Path) -> bool {
+        if fs::symlink_metadata(link).is_err() {
+            return true;
+        }
+        let _ = Command::new("cmd").args(["/c", "rmdir"]).arg(link).status();
+        fs::symlink_metadata(link).is_err()
+    }
+
+    struct JunctionGuard {
+        link: Option<PathBuf>,
+    }
+
+    impl JunctionGuard {
+        fn new(link: &Path) -> Self {
+            Self {
+                link: Some(link.to_path_buf()),
+            }
+        }
+
+        fn cleanup(&mut self) -> bool {
+            self.link
+                .take()
+                .map(|link| remove_junction_link(&link))
+                .unwrap_or(true)
+        }
+    }
+
+    impl Drop for JunctionGuard {
+        fn drop(&mut self) {
+            if let Some(link) = self.link.take() {
+                let _ = remove_junction_link(&link);
+            }
+        }
     }
 
     #[test]
@@ -1369,6 +1450,81 @@ mod m0_06_sidecar_tests {
     }
 
     #[test]
+    fn reparse_point_attribute_rejects_a_file_that_is_not_a_symlink() {
+        // 0x0020 = FILE_ATTRIBUTE_ARCHIVE。is_symlink=false 且 is_file=true，
+        // 对应非 Name Surrogate 的文件型重解析点。预期拒绝来自规格，不由实现重算。
+        assert!(sidecar_entry_must_stop(0x0020 | 0x0400, false, true));
+    }
+
+    #[test]
+    fn ordinary_archive_file_attributes_are_not_rejected() {
+        assert!(!sidecar_entry_must_stop(0x0020, false, true));
+        assert!(sidecar_entry_must_stop(0x0020, true, true));
+        assert!(sidecar_entry_must_stop(0x0010, false, false));
+    }
+
+    #[test]
+    fn ordinary_file_sidecar_is_not_rejected_as_reparse_point() {
+        let dir = IsolatedDir::new("sidecar-plain");
+        let database_path = dir.path().join("work.db");
+        let wal_path = sidecar_path(&database_path, "-wal");
+        let bytes = b"plain";
+        fs::write(&wal_path, bytes).expect("plain wal");
+
+        let attributes = fs::symlink_metadata(&wal_path)
+            .expect("plain metadata")
+            .file_attributes();
+        assert_eq!(attributes & 0x0400, 0, "普通文件没有重解析点属性");
+        assert_eq!(
+            classify_sidecar(&wal_path).expect("普通文件必须通过检查"),
+            Some(bytes.len() as u64)
+        );
+    }
+
+    #[test]
+    fn directory_junction_sidecar_stops_initialize_and_leaves_the_target() {
+        let dir = IsolatedDir::new("sidecar-junction");
+        let paths = debug_paths(dir.path());
+        let database_path = paths.database_file().to_path_buf();
+        assert!(!database_path.exists(), "前置条件：正式数据库不存在");
+
+        let target = dir.path().join("outside-target");
+        fs::create_dir_all(&target).expect("external target");
+        let marker = target.join("keep.txt");
+        let marker_bytes = b"junction-target-must-stay";
+        fs::write(&marker, marker_bytes).expect("marker");
+
+        let wal_path = sidecar_path(&database_path, "-wal");
+        create_junction(&wal_path, &target).expect("junction");
+        let mut guard = JunctionGuard::new(&wal_path);
+
+        let attributes = fs::symlink_metadata(&wal_path)
+            .expect("junction metadata")
+            .file_attributes();
+        assert_ne!(
+            attributes & 0x0400,
+            0,
+            "夹具必须带 FILE_ATTRIBUTE_REPARSE_POINT"
+        );
+
+        let error = Database::initialize(&paths).expect_err("重解析点必须停止初始化");
+        assert_eq!(error.code(), "database-file-system-failed");
+        assert!(!database_path.exists(), "正式数据库不得被创建");
+        assert_eq!(fs::read(&marker).expect("target remains"), marker_bytes);
+        assert!(
+            fs::symlink_metadata(&wal_path).is_ok(),
+            "不得删除重解析点目录项"
+        );
+
+        assert!(guard.cleanup(), "只删除 Junction 链接本身");
+        assert!(!wal_path.exists(), "Junction 链接应已移除");
+        assert_eq!(
+            fs::read(&marker).expect("target after unlink"),
+            marker_bytes
+        );
+    }
+
+    #[test]
     fn directory_sidecar_stops_initialize_and_is_not_deleted() {
         let dir = IsolatedDir::new("sidecar-dir");
         let paths = debug_paths(dir.path());
@@ -1381,7 +1537,15 @@ mod m0_06_sidecar_tests {
         assert!(wal_path.is_dir(), "目录项必须原样保留");
     }
 
+    /// 需要 `SeCreateSymbolicLinkPrivilege`（开发人员模式或提升后的进程）。
+    /// 默认套件不运行本用例。`ignored` 不是 PASS。
+    ///
+    /// 手动执行（不要加 `--exact`，短名称配 `--exact` 会匹配 0 个测试）：
+    /// `cargo test -p workmanager-core --lib sidecar_symlink_cases_fail_closed_or_are_not_verified -- --ignored --nocapture`
+    ///
+    /// 没有该特权时，本用例以 `NOT_VERIFIED` 和 os error 1314 失败，不得记为通过。
     #[test]
+    #[ignore = "需要 SeCreateSymbolicLinkPrivilege。无特权时 os error 1314，记为 NOT_VERIFIED，不是 PASS。手动：cargo test -p workmanager-core --lib sidecar_symlink_cases_fail_closed_or_are_not_verified -- --ignored --nocapture"]
     fn sidecar_symlink_cases_fail_closed_or_are_not_verified() {
         let dir = IsolatedDir::new("sidecar-symlink");
         let outside = dir.path().join("outside-empty.txt");

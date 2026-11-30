@@ -2,7 +2,7 @@
 
 - 任务 ID：M0-06-SUP-01
 - 日期：2026-11-30
-- 状态：第二轮补正后待审计
+- 状态：第三轮补正后待审计
 - 基线：`9171fe35a7e080097991f547efe37ff5a504257c`
 - 分支：`task/M0-06-t101-db-hardening`
 - 独立审计：未进行。本报告只记录开发自测。
@@ -99,3 +99,38 @@ Spec：实现覆盖两项修复。审查指出第一版并发测试没有钉住�
 - 普通 SQLite 仍未加密。DEC-029 未改。
 - P2-01 门禁已按 2026-11-30 的用户决定豁免。服务端历史清理没有完成。DEC-035 在未合并的 PR #12，没有进入 main。PR #8 仍要独立审计、用户验收和用户明确授权。
 - 本 PR 未合并。M0-06 仍是只读核验，这次代码修改不算作 M0-06 原任务的实现。
+
+## 9. 第三轮补正（重解析点属性位）
+
+修复前，`sidecar_entry_must_stop` 只看 `is_symlink || !is_file`。`reparse_point_attribute_rejects_a_file_that_is_not_a_symlink` 失败：`0x0020 | 0x0400`、`is_symlink=false`、`is_file=true` 时函数返回 false。这对应非 Name Surrogate 的文件型重解析点。
+
+修复后，`classify_sidecar` 仍用 `symlink_metadata`，不跟随链接。`MetadataExt::file_attributes()` 带有 `FILE_ATTRIBUTE_REPARSE_POINT`（0x0400）时立即返回 `database-file-system-failed`。符号链接和非普通文件仍然拒绝。`NotFound` 仍表示不存在。普通文件仍返回长度。代码不删除、不修改重解析点指向的外部对象。
+
+真实文件系统夹具是目录 Junction（`cmd /c mklink /J`），不需要 `SeCreateSymbolicLinkPrivilege`。`directory_junction_sidecar_stops_initialize_and_leaves_the_target`：Junction 的属性位包含 0x0400；`Database::initialize()` 返回 `database-file-system-failed`；正式数据库不存在；外部目标文件内容不变；只删除 Junction 链接本身。
+
+符号链接用例 `sidecar_symlink_cases_fail_closed_or_are_not_verified` 标为 `#[ignore]`。默认套件不运行它。Ignored 不是 PASS。手动命令：
+
+`cargo test -p workmanager-core --lib sidecar_symlink_cases_fail_closed_or_are_not_verified -- --ignored --nocapture`
+
+本机执行该命令时失败，消息为 `NOT_VERIFIED`，os error 1314。悬空链接和指向外部文件的链接都没有创建。没有把这项写成 PASS。
+
+没有真实 Windows ACL Access Denied 实测。权限错误仍是受控故障注入。
+
+Migration 业务逻辑本轮没有改。跨进程测试 `two_processes_do_not_replay_a_committed_migration` 在 `cargo test -p workmanager-core --lib m0_06` 中通过。`cargo test -p workmanager-core --test migration_rollback` 为 5 passed。
+
+`subst_drive_to_c_volume_is_detected_by_handle_volume_identity` 仍是环境限制。第二轮已在 main `9171fe35` 的独立 worktree 上复现同一失败（Q: 为 `harddiskvolume6`，C: 为 `harddiskvolume3`，本机 `LOCALAPPDATA` 在 E 盘）。本轮没有改 `portable_paths.rs`，保留该对照，不把它记成本次修复的失败或通过。
+
+第三轮完整命令和数量见下方“第三轮命令”表。独立审计未进行。PR 未合并。
+
+### 第三轮命令
+
+| 命令 | 结果 |
+|---|---|
+| 修复前 `cargo test -p workmanager-core --lib reparse_point_attribute_rejects_a_file_that_is_not_a_symlink` | 1 failed。断言 `sidecar_entry_must_stop(0x0020 \| 0x0400, false, true)` 失败 |
+| 修复后 `cargo test -p workmanager-core --lib m0_06` | 16 passed，1 ignored。ignored 是符号链接用例，不是 PASS。其中包含跨进程 `two_processes_do_not_replay_a_committed_migration` 和 Junction 用例 |
+| `cargo test -p workmanager-core --lib sidecar_symlink_cases_fail_closed_or_are_not_verified -- --ignored --nocapture` | 1 failed。`NOT_VERIFIED`，os error 1314。不是 PASS |
+| `cargo test -p workmanager-core --test migration_rollback` | 5 passed |
+| `cargo fmt --all -- --check` | exit 0（最后一次代码修改之后） |
+| `git diff --check` | exit 0（提交前工作区） |
+| `cargo test --workspace` | exit 101。`src-tauri` 单元测试 4 passed 后，`workmanager-core` lib 为 40 passed / 1 failed / 1 ignored，随后 fail-fast，集成测试没有继续。失败项只有 `subst_drive_to_c_volume_is_detected_by_handle_volume_identity`。本轮实测 Q: 为 `harddiskvolume6`，C: 为 `harddiskvolume3`。符号链接用例是 ignored，不是失败，也不是 PASS |
+| 排除 SUBST 后的 `cargo test --workspace -- --skip subst_drive_to_c_volume_is_detected_by_handle_volume_identity` | exit 0。105 passed，1 ignored，1 filtered。ignored 仍是符号链接用例 |
