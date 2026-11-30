@@ -1,9 +1,9 @@
 # WorkManager 开发状态
 
-**更新日期：** 2026-11-30（第六次更新：T1-03 用户验收通过状态保持；T1-04 用户验收准备中，Windows Release 构建/隔离复制待完成；P2-01 仍 OPEN）\
-**开发计划：** [DEVELOPMENT_PLAN.md V3.1](development/DEVELOPMENT_PLAN.md)（PR #9 已于 2026-11-25T06:05:45Z 合并，已进入 main；2026-11-27 状态同步见本文件与 PR #10）\
+**更新日期：** 2026-11-30（第七次更新：新增并细化 T1-04 的 13 项用户验收清单；Windows Release 构建/隔离复制仍待完成；P2-01 仍 OPEN）\
+**开发计划：** [DEVELOPMENT_PLAN.md V3.1](development/DEVELOPMENT_PLAN.md)（PR #9 已于 2026-11-25T06:05:45Z 合并，已进入 main；2026-11-30 状态同步见本文件与 PR #10）\
 **当前里程碑：** M0 — 现有代码收口\
-**收口包：** [M0-CLOSEOUT.md](development/M0-CLOSEOUT.md)（Git 基线、两项审计材料包、P2-01 复核、整合方案、最终验收清单；2026-11-27 追加决策与状态记录）\
+**收口包：** [M0-CLOSEOUT.md](development/M0-CLOSEOUT.md)（Git 基线、两项审计材料包、P2-01 复核、整合方案、最终验收清单；2026-11-30 追加 T1-04 用户验收准备记录）\
 **总体状态：** M0 进行中；M0-05 完成、M0-06 只读核验完成；T1-03 以 `7e317585` 交付，用户于 2026-11-27 明确确认验收通过（独立审计仍为用户豁免/终止，不代表审计通过）；T1-04 第六轮独立审计通过，用户验收准备中（程序尚未构建/复制，用户验收未开始）；P2-01 OPEN，PR #8、PR #10 保持 OPEN；M1 等待 M0 正式收口。
 **开发执行原则：** 不要把简单的个人软件开发任务复杂化；优先复用现有实现，只做当前明确需求的最小必要修改，不增加无用代码或无关工作。
 
@@ -32,7 +32,7 @@
 | T1-03 | `task/T1-03-quick-create-pending`，HEAD `7e317585ec273898907f31a158561bc8358f8500` | 用户验收通过；PR #8 Open，未合并；`CONFLICTING / DIRTY`；base `018e851` 落后 main；P2-01 合并门禁生效 |
 | T1-04 | `task/T1-04-multi-project-copies`，HEAD `4bd69f1e4c715410490496bc9fbe8e2a60623a0f` | 堆叠在 T1-03 的 `e8205ca` 上（不含 T1-03 第六轮 5 个补正/证据提交，产品代码未变）；第六轮独立审计通过（用户 2026-11-27 同步）；UAT 准备中，程序包尚未构建/复制，用户验收未开始；未创建 main PR |
 | 开发理念/计划文档 | `docs/ai-development-principles` → PR #9 | **已合并**（2026-11-25T06:05:45Z），V3.1 计划、STATUS、AGENTS/Skill 规则与 AI 入口已在 main |
-| PR #10 | `docs/m0-closeout-sync` | Open，未合并；承载 M0 状态同步与 T1-03 用户验收清单；不得由 AI 合并 |
+| PR #10 | `docs/m0-closeout-sync` | Open，未合并；承载 M0 状态同步及 T1-03/T1-04 用户验收清单；不得由 AI 合并 |
 | PR #3 | `docs/t1-01-merge-status-sync`，head `a527369` | Open、CONFLICTING；内容已被 PR #6 和 PR #9 覆盖；本轮不关闭、不合并、不删除 |
 
 2026-11-27 重新 fetch 后的 Git 比较结果：main 较 T1-03 领先 12 个提交，T1-03 较 main 领先 30 个；main 较 T1-04 领先 12 个，T1-04 较 main 领先 39 个；T1-03 较 T1-04 领先 5 个（第六轮补正与证据提交）、T1-04 较 T1-03 领先 14 个。T1-03/T1-04 的代码尚未进入 main。完整基线与冲突分析见 [M0-CLOSEOUT.md](development/M0-CLOSEOUT.md) 第 1、7、10 节。
@@ -75,6 +75,7 @@
 - 当前 HEAD：`4bd69f1e4c715410490496bc9fbe8e2a60623a0f`
 - 当前状态：**第六轮独立审计通过（用户 2026-11-27 状态同步）；用户验收准备中，尚未开始用户验收。** 开发与验证报告位于 `task/T1-04-multi-project-copies` 分支的 `docs/testing/reports/T1-04-REPORT.md`（本分支暂不提供相对链接）。
 - UAT 固定基线：分支 `task/T1-04-multi-project-copies`，HEAD `4bd69f1e4c715410490496bc9fbe8e2a60623a0f`。
+- 独立验收清单：[T1-04 用户验收清单](testing/reports/T1-04-USER-ACCEPTANCE.md)，共 13 项；使用四个虚构项目（3 个保持未归档、1 个用于归档过滤），覆盖 0/1/2/3 项目语义、重复批次、归档过滤、重启持久化和 860×640 最小窗口。
 - 历史 Release 证据：10,458,112 字节，SHA-256 `4487b3e134d479eb4c71671f561c3008a5b97f72bf7728cf6d08a8ad9d62e7d1`（2026-11-24 构建记录；**不是本轮新构建/复制结果**）。
 - 计划 UAT 程序路径：`D:\WorkManager-UAT-20261127-T104\WorkManager.exe`；本轮尚未确认目标目录是否存在，也未复制 EXE。
 - 本轮尚未完成 Windows Release 构建、产物哈希复核、独立 UAT 目录创建和数据隔离检查；不得把历史哈希当成本轮产物证据。
@@ -164,5 +165,6 @@
 - 沿用已通过第六轮独立审计的固定交付基线 `4bd69f1e4c715410490496bc9fbe8e2a60623a0f`，不重复 T1-03，不修改产品代码。
 - 已从 T1-04 报告读取历史 Release 证据：10,458,112 字节，SHA-256 `4487b3e134d479eb4c71671f561c3008a5b97f72bf7728cf6d08a8ad9d62e7d1`；该记录仅作本轮重建对照，不代表本轮构建结果。
 - 已核验 GitHub：T1-04 分支 HEAD 仍为 `4bd69f1`；main 为 `9171fe3`；PR #8 OPEN/DIRTY；PR #10 OPEN/CLEAN。
+- 已在 PR #10 文档分支新增并细化 `T1-04-USER-ACCEPTANCE.md`：13 项用户操作清单；M0-CLOSEOUT §12.4 与本 STATUS/DEVELOPMENT_PLAN 同步同一验收范围。
 - Windows 设备列表显示在线，但本轮只读远程命令连续超时；未能核验本机 worktree/目录状态，因此未创建、覆盖或修改任何本机目录，也未构建或复制 EXE。
 - T1-04 用户验收尚未开始；待 Windows 命令通道恢复后继续构建、哈希核验、独立目录复制与数据隔离验证。
