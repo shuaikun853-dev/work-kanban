@@ -94,7 +94,7 @@ T1-01 已实现并完成用户验收的数据库初始化、migration 执行与�
 - main HEAD：`9171fe35a7e080097991f547efe37ff5a504257c`，即 PR #9 的合并提交 `9171fe35`。
 - PR #9：**MERGED**；合并时间 2026-11-25T06:05:45Z；合并提交 `9171fe35`；V3.1 计划、STATUS、AGENTS/Skill 规则和各 AI 入口已进入 main。
 - T1-03 分支：`task/T1-03-quick-create-pending`，最终交付 HEAD `7e317585ec273898907f31a158561bc8358f8500`，PR #8 Open，未合并；base 仍为 `018e851`（落后 main），`CONFLICTING / DIRTY`。
-- T1-04 分支：`task/T1-04-multi-project-copies`，HEAD `4bd69f1e4c715410490496bc9fbe8e2a60623a0f`；堆叠在 T1-03 的 `e8205ca` 上（不含 T1-03 后续 5 个补正/证据提交，产品代码未变），较 T1-03 领先 14 个自身提交、较 main 领先 39 个提交；第六轮独立审计通过，等待用户验收；尚未创建指向 main 的 T1-04 PR。
+- T1-04 分支：`task/T1-04-multi-project-copies`，HEAD `4bd69f1e4c715410490496bc9fbe8e2a60623a0f`；堆叠在 T1-03 的 `e8205ca` 上（不含 T1-03 后续 5 个补正/证据提交，产品代码未变），较 T1-03 领先 14 个自身提交、较 main 领先 39 个提交；第六轮独立审计通过，当前 UAT 准备中，程序包尚未构建/复制、用户验收未开始；尚未创建指向 main 的 T1-04 PR。
 - 本文件所在分支：`docs/m0-closeout-sync`，PR #10 Open，未合并；本次追加 2026-11-27 状态同步。
 - 合并前的 main 基线 `018e851e8daf5835391a7b61caf881bc57c2ad42` 是 PR #8 的 base，仅作为历史对照保留，不再代表当前 main。
 
