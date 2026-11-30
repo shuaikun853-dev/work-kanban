@@ -5,7 +5,7 @@
 **文档状态：** 开发执行基线（阶段 0 已放行；T1-01、T1-02 均已验收完成并合并到 main；T1-03 第三轮独立审计未通过，第四轮 F1/F2 定向修复完成，等待第四轮独立审计；P2-01 待 GitHub Support 服务端历史清理后关闭；TOCTOU 按 DEC-029 接受并延期） \
 **项目目标：** Windows 10 本地工作管理软件  
 **开发方式：** AI Agent 辅助开发 + 独立审计 + 用户验收  
-**当前进度：** 阶段 0 已放行；T1-01、T1-02 均已验收完成并合并到 main。T1-03「工作事项快速创建和待安排区域」第一轮独立审计未通过后，已完成三轮定向修复；第三轮独立审计未通过，阻塞项为 F1（测试根目录未验证就创建沙箱）与 F2（Junction 清理失败仍递归删除）。第四轮已修复 F1/F2：测试根目录在任何写操作前完成 Windows 原生信任锚验证，缺失/身份无法确认时 fail closed 且不自动创建；清理在链接删除失败/链接仍存在/未预期 reparse point/身份变化时停止整个沙箱递归删除并保留现场；路径安全专项 93 项（第三轮 60 项全部保留）、FAILED=0、SKIPPED=1（显式记录），质量门禁、Release E2E、路径安全专项与继承回归均通过；第四轮同时修正了第三轮遗留的 UAT 目录/资产数/提交数/PR 正文与评论数不一致。P2-01 复核仍为具体机器标识 0 命中，但旧提交 `2342828` 仍可经 GitHub API 读取（9 个原始日志仍可列出/下载），GitHub Support 服务端清理未完成（需仓库所有者提交工单），**P2-01 仍未关闭**。PR [#8](https://github.com/shuaikun853-dev/work-kanban/pull/8) 保持 Open，main 未修改；T1-04 已按用户 2026-11-24 授权堆叠开发；第五轮针对第二轮独立审计 T104-01～T104-06 完成定向修复（原生路径守卫与真实 Junction、真实 IPC 响应异常后的幂等重试、TDD Red/Green、真实 0004 migration 回滚、CSP 实际采集、文档状态统一），第六轮针对第五轮修复后的独立复审 R2-01～R2-04 完成定向修复（路径安全测试自身信任锚与 fail-closed 清理、Migration 验证工具原生守卫、Bridge 业务契约校验、创建组 ID 来源文档/注释/契约统一）；第六轮独立审计后针对 R6-01～R6-03 完成小范围补正（Rust/TypeScript 标题 Unicode White_Space 规范化统一、Migration 清理悬空 Junction 原生识别与 fail-closed、Bridge 注释与任务文档状态同步），开发与自测完成，等待独立审计；PR #8 未合并前不创建 T1-04 main PR。T1-05 未启动。TOCTOU 按 DEC-029 接受并延期至[Issue #2](https://github.com/shuaikun853-dev/work-kanban/issues/2)，仍未修复。
+**当前进度：** 阶段 0 已放行；T1-01、T1-02 均已验收完成并合并到 main。T1-03「工作事项快速创建和待安排区域」第一轮独立审计未通过后，已完成三轮定向修复；第三轮独立审计未通过，阻塞项为 F1（测试根目录未验证就创建沙箱）与 F2（Junction 清理失败仍递归删除）。第四轮已修复 F1/F2：测试根目录在任何写操作前完成 Windows 原生信任锚验证，缺失/身份无法确认时 fail closed 且不自动创建；清理在链接删除失败/链接仍存在/未预期 reparse point/身份变化时停止整个沙箱递归删除并保留现场；路径安全专项 93 项（第三轮 60 项全部保留）、FAILED=0、SKIPPED=1（显式记录），质量门禁、Release E2E、路径安全专项与继承回归均通过；第四轮同时修正了第三轮遗留的 UAT 目录/资产数/提交数/PR 正文与评论数不一致。P2-01 复核仍为具体机器标识 0 命中，但旧提交 `2342828` 仍可经 GitHub API 读取（9 个原始日志仍可列出/下载），GitHub Support 服务端清理未完成（需仓库所有者提交工单），**P2-01 仍未关闭**。PR [#8](https://github.com/shuaikun853-dev/work-kanban/pull/8) 保持 Open，main 未修改；T1-04 已按用户 2026-11-24 授权堆叠开发；第五轮针对第二轮独立审计 T104-01～T104-06 完成定向修复（原生路径守卫与真实 Junction、真实 IPC 响应异常后的幂等重试、TDD Red/Green、真实 0004 migration 回滚、CSP 实际采集、文档状态统一），第六轮针对第五轮修复后的独立复审 R2-01～R2-04 完成定向修复（路径安全测试自身信任锚与 fail-closed 清理、Migration 验证工具原生守卫、Bridge 业务契约校验、创建组 ID 来源文档/注释/契约统一）；第六轮独立审计后针对 R6-01～R6-03 完成小范围补正（Rust/TypeScript 标题 Unicode White_Space 规范化统一、Migration 清理悬空 Junction 原生识别与 fail-closed、Bridge 注释与任务文档状态同步）；第六轮独立审计已通过；2026-11-30 固定 Release 的 UI 辅助验收执行完成，双/三项目创建、归档冲突整批拒绝、关闭重启持久化通过，复选框视觉状态仍待用户确认；等待用户明确验收；PR #8 未合并前不创建 T1-04 main PR。T1-05 未启动。TOCTOU 按 DEC-029 接受并延期至[Issue #2](https://github.com/shuaikun853-dev/work-kanban/issues/2)，仍未修复。
 
 ---
 
@@ -169,7 +169,7 @@
 | T1-01 | 正式工程骨架、便携路径接入与 SQLite 基础设施 | Tauri 2 + Svelte 5 + TypeScript + Rust 可构建；SQLite 初始化、user_version migration、外键、WAL、事务和测试通过 |
 | T1-02 | 项目创建、编辑、归档 | 项目 CRUD；归档不删除工作历史 | **验收完成**（用户接受；PR #7 于 2026-11-19 合并，commit `ab6aba32a94d7d091b20f0ab49b25badf26377c4`） |
 | T1-03 | 工作事项快速创建和待安排区域 | 标题快速录入并立即保存；默认待安排；仅可选未归档项目或不归属；待安排列表显示两类记录 | **第三轮独立审计未通过；第四轮 F1/F2 定向修复完成，等待第四轮独立审计**（F1 测试根目录信任锚、F2 清理 fail-closed 已修复并通过真实文件系统对象场景与受控删除失败注入（未修改 Windows ACL、未执行实际 `Access Denied` 测试）；P2-01 仍开放，待 GitHub Support 服务端清理；第四轮修复提交 `d82bdd4`，随后证据/文档同步提交；PR [#8](https://github.com/shuaikun853-dev/work-kanban/pull/8) 保持 Open） |
-| T1-04 | 多项目独立副本创建（整批原子提交） | 多项目创建时每个项目有独立工作记录、状态、日志和附件关联；整批原子提交 | **第六轮独立审计后 R6-01～R6-03 定向补正完成；开发与自测完成，等待独立审计**（DEC-034 / PRD-AT-18；T104-01～T104-06、R2-01～R2-04 与 R6-01～R6-03 已修复；分支 `task/T1-04-multi-project-copies`；Bridge 契约 48/48、Rust/Bridge 交叉契约 1/1；路径安全专项 58 项（1 SKIP）、Migration 路径专项 31 项、真实悬空 Junction 测试 8 PASS / 1 SKIP；Release E2E 与 Release migration 回滚见 T1-04-REPORT 第 12.5 节；PR #8 未合并，暂不创建 T1-04 main PR） |
+| T1-04 | 多项目独立副本创建（整批原子提交） | 多项目创建时每个项目有独立工作记录、状态、日志和附件关联；整批原子提交 | **第六轮独立代码审计通过；Release 构建、自动化验证及 UI 辅助验收执行完成，等待用户明确确认**（DEC-034 / PRD-AT-18；T104-01～T104-06、R2-01～R2-04 与 R6-01～R6-03 已修复；2026-11-30 双/三项目创建、归档冲突整批拒绝、关闭重启持久化已执行；复选框视觉状态有待用户确认；用户验收清单保持未勾选；分支 `task/T1-04-multi-project-copies`；Bridge 契约 48/48、Rust/Bridge 交叉契约 1/1；路径安全专项 58 项（1 SKIP）、Migration 路径专项 31 项、真实悬空 Junction 测试 8 PASS / 1 SKIP；Release E2E 与 Release migration 回滚见 T1-04-REPORT 第 12.5 节；UI 辅助验收见 T1-04-UAT-ASSISTED-20261130.md；PR #8 未合并，暂不创建 T1-04 main PR） |
 | T1-05 | 工作事项状态流转和历史记录 | 待安排、未开始、进行中、已完成、已放弃规则正确；状态变更可追溯 |
 | T1-06 | 六位数字应用密码与锁屏 | 取消（DEC-028）；第一版不实现 |
 | T1-07 | 首次初始化与 SQLite 异常保护 | 初始化原子性；数据库损坏、migration 失败、磁盘不足时不覆盖原数据 |
@@ -390,11 +390,11 @@
 
 **停止条件：** 已停止开发，等待独立代码审计；未合并 PR #8、未创建 T1-04 main PR、未修改 main、未开始 T1-05；不自行宣布独立审计/用户验收通过。
 
-### T1-04 Windows UAT（2026-11-30，等待用户验收）
+### T1-04 Windows UAT（2026-11-30，UI 辅助执行完成，等待用户明确验收）
 
 上一节的“等待独立代码审计”是 2026-11-24 的记录。用户确认第六轮独立代码审计已通过，审计基线为 `4bd69f1e4c715410490496bc9fbe8e2a60623a0f`。
 
-**当前状态：** **Release 构建及自动化验证完成，等待用户验收。** 产品代码未改。`npm run tauri build -- --no-bundle` 退出码 0。EXE 10,458,112 字节，SHA-256 `a33927a83e35c797a5fa328c23ea100349e65ce3d329d78c730ca4803441c348`。验收程序在 `D:\WorkManager-UAT-T1-04-20261130`。清单见 `docs/testing/reports/T1-04-USER-ACCEPTANCE.md`。用户接受之前不标记验收完成，不创建 main PR，不开始 T1-05。
+**当前状态：** **Release 构建、自动化验证及 UI 辅助验收执行完成，等待用户明确验收。** 双/三项目创建、归档冲突整批拒绝、关闭重启持久化已执行；复选框视觉状态仍有观察项，需用户实际操作确认。用户验收清单保持未勾选。产品代码未改。`npm run tauri build -- --no-bundle` 退出码 0。EXE 10,458,112 字节，SHA-256 `a33927a83e35c797a5fa328c23ea100349e65ce3d329d78c730ca4803441c348`。验收程序在 `D:\WorkManager-UAT-T1-04-20261130`。清单见 `docs/testing/reports/T1-04-USER-ACCEPTANCE.md`；UI 辅助执行证据见 `docs/testing/reports/T1-04-UAT-ASSISTED-20261130.md`。用户接受之前不标记验收完成，不创建 main PR，不开始 T1-05。
 
 ## 7. 阶段 2：计划、优先级与当前工作
 
