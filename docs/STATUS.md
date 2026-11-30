@@ -30,7 +30,7 @@
 |---|---|---|
 | main | `9171fe3` Merge pull request #9（PR #10 的 base；PR #8 的 base 仍为合并前的 `018e851`） | 最新主分支基线 |
 | T1-03 | `task/T1-03-quick-create-pending`，HEAD `7e317585ec273898907f31a158561bc8358f8500` | 用户验收通过；PR #8 Open，未合并；`CONFLICTING / DIRTY`；base `018e851` 落后 main；P2-01 合并门禁生效 |
-| T1-04 | `task/T1-04-multi-project-copies`，HEAD `4bd69f1e4c715410490496bc9fbe8e2a60623a0f` | 堆叠在 T1-03 的 `e8205ca` 上（不含 T1-03 第六轮 5 个补正/证据提交，产品代码未变）；第六轮独立审计通过（用户 2026-11-27 同步）；等待用户验收；未创建 main PR |
+| T1-04 | `task/T1-04-multi-project-copies`，HEAD `4bd69f1e4c715410490496bc9fbe8e2a60623a0f` | 堆叠在 T1-03 的 `e8205ca` 上（不含 T1-03 第六轮 5 个补正/证据提交，产品代码未变）；第六轮独立审计通过（用户 2026-11-27 同步）；UAT 准备中，程序包尚未构建/复制，用户验收未开始；未创建 main PR |
 | 开发理念/计划文档 | `docs/ai-development-principles` → PR #9 | **已合并**（2026-11-25T06:05:45Z），V3.1 计划、STATUS、AGENTS/Skill 规则与 AI 入口已在 main |
 | PR #10 | `docs/m0-closeout-sync` | Open，未合并；承载 M0 状态同步与 T1-03 用户验收清单；不得由 AI 合并 |
 | PR #3 | `docs/t1-01-merge-status-sync`，head `a527369` | Open、CONFLICTING；内容已被 PR #6 和 PR #9 覆盖；本轮不关闭、不合并、不删除 |
@@ -76,7 +76,7 @@
 - 当前状态：**第六轮独立审计通过（用户 2026-11-27 状态同步）；用户验收准备中，尚未开始用户验收。** 开发与验证报告位于 `task/T1-04-multi-project-copies` 分支的 `docs/testing/reports/T1-04-REPORT.md`（本分支暂不提供相对链接）。
 - UAT 固定基线：分支 `task/T1-04-multi-project-copies`，HEAD `4bd69f1e4c715410490496bc9fbe8e2a60623a0f`。
 - 历史 Release 证据：10,458,112 字节，SHA-256 `4487b3e134d479eb4c71671f561c3008a5b97f72bf7728cf6d08a8ad9d62e7d1`（2026-11-24 构建记录；**不是本轮新构建/复制结果**）。
-- 计划 UAT 程序路径：`D:\\WorkManager-UAT-20261127-T104\\WorkManager.exe`；本轮尚未确认目标目录是否存在，也未复制 EXE。
+- 计划 UAT 程序路径：`D:\WorkManager-UAT-20261127-T104\WorkManager.exe`；本轮尚未确认目标目录是否存在，也未复制 EXE。
 - 本轮尚未完成 Windows Release 构建、产物哈希复核、独立 UAT 目录创建和数据隔离检查；不得把历史哈希当成本轮产物证据。
 - Windows 设备列表显示在线，但本轮多次只读远程命令均超时、未收到设备响应；因此没有对本机文件、worktree 或 UAT 目录执行写操作。
 - 已实现：多项目独立副本、创建组/成员关系、整批 IMMEDIATE 事务、事务内读回验证、requestId 幂等重试、Migration 0004、路径安全守卫和 Bridge 契约校验。
