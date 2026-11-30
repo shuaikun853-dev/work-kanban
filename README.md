@@ -1,5 +1,7 @@
 # WorkManager
 
+> **2026-11-30 后续决定（追加，不改写本分支当时的任务状态）：** 用户明确接受 P2-01 残留风险，服务端清理不再是 PR #8 的合并条件。不提交 GitHub Support 工单。服务端历史没有清理。下文仍写“待 GitHub Support 服务端清理 / P2-01 保持 OPEN”的进度句，是本分支截至 `7e317585ec273898907f31a158561bc8358f8500` 的记录，该合并条件已被该决定取代。本说明不改写当时的审计等待状态，也不把服务端写成已经清理。PR #8 仍不得由 AI 合并。不得重写历史、强制推送或删除备份。
+
 Windows 本地工作管理软件（绿色便携版）。当前进度：**T1-01 已于 2026-11-18 经第四轮独立审计及用户验收，验收完成**。R3-01/R3-02 修复提交分别为 `ae1eb65`、`4942eb0`；[PR #1](https://github.com/shuaikun853-dev/work-kanban/pull/1) 已于 2026-11-18 合并到 main（commit `260e6c0`）；审计结论见[第四轮独立审计报告](docs/testing/reports/T1-01-FOURTH-AUDIT-REPORT.md)，用户确认见[验收记录](docs/testing/reports/T1-01-USER-ACCEPTANCE.md)。TOCTOU 按 DEC-029 接受并延期至独立[Issue #2](https://github.com/shuaikun853-dev/work-kanban/issues/2)，仍未修复。**T1-02 项目创建、编辑、归档已完成验收并合并到 main**（PR #7，merge commit `ab6aba32a94d7d091b20f0ab49b25badf26377c4`），详见 [T1-02 测试报告](docs/testing/reports/T1-02-REPORT.md)。**T1-03 工作事项快速创建和待安排区域：第四轮独立审计未通过（F1 EvidencePath 写入边界、F2 沙箱入口 `Test-Path` 绕过），本轮 F1/F2 最小修复完成，等待第四轮独立审计复核；P2-01 保持 OPEN（旧提交与 9 个原始日志仍可经 GitHub API 读取，待 GitHub Support 服务端清理）**；[PR #8](https://github.com/shuaikun853-dev/work-kanban/pull/8) 保持 OPEN、未合并；详见 [T1-03 测试与交付报告](docs/testing/reports/T1-03-REPORT.md) 与 [本轮机器可读证据](docs/testing/reports/T1-03-assets/evidence/round5/round5-verification-summary.json)。每日复盘、报表、附件等后续业务功能尚未实现；本仓库不表示这些功能已经可用。
 
 ## 文档
