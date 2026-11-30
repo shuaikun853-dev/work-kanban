@@ -2,7 +2,7 @@
 
 **任务：** T1-04 多项目独立副本创建
 **报告时间：** 2026-11-24（Asia/Shanghai）
-**当前状态：** **开发与自测完成，等待独立代码审计**（开发代理不自行宣布独立审计或用户验收通过）
+**当前状态：** **Release 构建及自动化验证完成，等待用户验收**（第六轮独立代码审计已由用户确认通过；用户尚未验收。第 0–12 节保留 2026-11-24 的历史自测记录，不改写）
 **开发分支：** `task/T1-04-multi-project-copies`
 **堆叠基线：** `e8205cae22e98afce6480f5a5a0695543a61dee3`（T1-03 分支最新真实 HEAD，2026-11-24 重新核实）
 **main 基线：** `018e851e8daf5835391a7b61caf881bc57c2ad42`（未包含 T1-03/T1-04）
@@ -525,3 +525,71 @@ Release EXE（最终重建，全部代码修改后）：**10,458,112 字节**，
 ### 12.8 最终状态
 
 **T1-04 第六轮独立审计后 R6-01～R6-03 补正完成，开发与自测结果待独立代码审计。**
+
+该句是 2026-11-24 的历史结论。2026-11-30 的状态见第 13 节。
+
+## 13. Windows Release 构建与自动化验证（2026-11-30，等待用户验收）
+
+**当前状态：** **Release 构建及自动化验证完成，等待用户验收。** 这不是用户验收通过。
+
+**固定代码：** `4bd69f1e4c715410490496bc9fbe8e2a60623a0f`（`task/T1-04-multi-project-copies` 的本地与远端 HEAD）。本次文档提交之前，产品代码与该 SHA 一致。构建使用独立 worktree，没有 reset、clean 或覆盖其他 worktree 里的未提交文件。
+
+**环境：** Windows 10.0.19045；Node.js v22.20.0；npm 10.9.3；rustc 1.100.0；cargo 1.100.0。
+
+### 13.1 构建
+
+| 命令 | 退出码 | 结果 |
+|---|---|---|
+| `npm ci` | 0 | 49 packages，0 vulnerabilities |
+| `cargo fmt --all -- --check` | 0 | PASS |
+| `cargo check --workspace --all-targets` | 0 | `Finished dev profile` |
+| `cargo test --workspace --no-fail-fast` | 0 | 162 passed / 0 failed / 1 ignored |
+| `npm run check` | 0 | svelte-check 0 errors / 0 warnings；Bridge 48/48；交叉契约 1/1（10 个标题场景）；Design Token 检查 PASS（22 files）；Design Token 测试 49/49 |
+| `npm run build` | 0 | 168 modules |
+| `npm run tauri build -- --no-bundle` | 0 | `Finished release profile [optimized] target(s) in 6m 45s` |
+
+Release EXE：`target\release\workmanager.exe`，10,458,112 字节，SHA-256 `a33927a83e35c797a5fa328c23ea100349e65ce3d329d78c730ca4803441c348`，最后写入时间 2026-11-30 15:04 +08:00。验收副本复制到 `D:\WorkManager-UAT-T1-04-20261130\WorkManager.exe`，复制后哈希相同。
+
+会话把 `LOCALAPPDATA` 重定向到 E 盘时，首次 `cargo test --workspace --no-fail-fast` 退出码 101：`portable_paths::tests::subst_drive_to_c_volume_is_detected_by_handle_volume_identity` 失败，因为 SUBST 目标不在 C 盘。把该变量指回 `C:\Users\13013\AppData\Local` 后，同一测试和完整工作区测试通过。产品代码和测试都没有修改。
+
+### 13.2 T1-04 专项
+
+| 命令 | 退出码 | 结果 |
+|---|---|---|
+| `python -X utf8 scripts/verify/test-t1-04-path.py` | 0 | 58 checks / 0 failed / 1 SKIP（文件符号链接无权限） |
+| `python -X utf8 scripts/verify/test-t1-04-migration-path.py` | 0 | 31 checks / 0 failed |
+| `test-t1-04-migration-cleanup.ps1` | 0 | 8 PASS / 0 FAIL / 1 SKIP |
+| `verify-t1-04-ui.ps1 -OutputDir D:\WorkManager-test-data\t1-04-ui-20261130-1508 -Port 9355` | 0 | 见下表 |
+| `verify-t1-04-migration-failure.ps1 -OutputDir D:\WorkManager-test-data\t1-04-migration-20261130-1508` | 0 | 程序退出码 1；回滚 PASS |
+
+`verify-t1-04-ui.ps1` 使用上述 Release EXE：
+
+| 检查 | 数量 | 失败 | 退出码 |
+|---|---|---|---|
+| 主 UI/IPC | 107 | 0 | 0 |
+| 最小窗口 | 11 | 0 | 0 |
+| 真实 SQLite trigger 原子回滚 | 13 | 0 | 0 |
+| 重启持久化 | 15 | 0 | 0 |
+| 数据库只读探针 | 62 | 0 | 0 |
+| 三次真实关闭 | 0/0/0 | 0 | 0 |
+
+业务结果：两项目生成两条 pending 副本且 ID、项目不同；三项目生成三条且无重复遗漏；归档竞态整批失败并保留选择；同一 requestId 重试不产生第二组；第二条副本插入触发器失败后工作仍为 14、创建组 5、成员 11；重启后再创建后为 16 工作 / 6 组 / 13 成员；完整性 ok，外键违规 0，无孤儿成员。
+
+Migration 失败回滚：原生启动失败对话框出现，程序退出码 1，`user_version=3`，项目 1，工作事项 1，无 version 4，无两张新表，`integrity_check=ok`，清理 PASS。
+
+本次没有重跑 `verify-release-portable.ps1` 与 `verify-release-faults.ps1`。不把历史 EXE 的便携和异常注入结果记到这个新哈希上。
+
+### 13.3 数据隔离
+
+- UAT 根目录：`D:\WorkManager-test-data`
+- 本轮 UI 数据库：`D:\WorkManager-test-data\t1-04-ui-20261130-1508\app\data\database\work.db`
+- 日志、缓存、WebView2：同一 `app\data` 下的 `logs`、`cache`、`cache\webview2`、`temp`
+- `D:\WorkManager` 本次开始前不存在，结束后仍不存在
+- `%LOCALAPPDATA%\com.workmanager.portable` 与 `%APPDATA%\com.workmanager.portable` 在会话目录和真实 C 盘用户目录中都不存在
+- 交给用户的目录只有 EXE 和启动说明，没有测试数据库
+
+### 13.4 未完成
+
+- 用户验收未进行。清单见 [T1-04-USER-ACCEPTANCE.md](T1-04-USER-ACCEPTANCE.md)。
+- 未创建指向 main 的 T1-04 PR，未合并 PR #8 或其他 PR，未开始 T1-05。
+- DEC-029 / Issue #2 的 TOCTOU 风险仍在。普通 SQLite 未加密。
