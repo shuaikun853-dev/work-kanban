@@ -20,7 +20,10 @@ tests for hypothetical cases. Never sacrifice data integrity, security,
 trust-boundary validation, necessary error handling, or requested behavior.
 Report any skill that could not be loaded.
 
-Never merge any pull request yourself. PR #8 stays OPEN until independent
-audit, user acceptance, and verified GitHub Support server-side history cleanup
-(P2-01) are all complete; do not bypass that gate with cherry-picks, replacement
-PRs, force-pushes, or stacked branches.
+Never merge any pull request yourself. On 2026-11-30 the user accepted the residual
+P2-01 risk and waived that merge block. Server-side history is not cleaned.
+This branch keeps its recorded T1-03 facts: the independent-audit gate was waived
+on 2026-11-27 (that waiver is not an audit pass) and user acceptance passed on
+2026-11-27. PR #8 still needs explicit user authorization. Do not bypass those
+requirements with cherry-picks, replacement PRs, force-pushes, stacked branches,
+history rewrites, or backup deletion.

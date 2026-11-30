@@ -10,10 +10,13 @@ personal-use Windows application, not a commercial SaaS product. Implement only
 the user's confirmed requirements using the smallest complete solution.
 Do not complicate simple personal-software tasks or add unnecessary code, abstractions, workflows, or tests. Preserve necessary data integrity, security validation, error handling, and explicitly requested behavior.
 
-Never merge any pull request. PR #8 is blocked by the P2-01 merge gate: it must
-stay OPEN until independent audit, user acceptance, and verified GitHub Support
-server-side history cleanup are all complete. Do not bypass that gate with
-cherry-picks, replacement PRs, force-pushes, or stacked branches.
+Never merge any pull request. On 2026-11-30 the user accepted the residual
+P2-01 risk and waived that merge block. Server-side history is not cleaned.
+This branch keeps its recorded T1-03 facts: the independent-audit gate was
+waived on 2026-11-27 (that waiver is not an audit pass) and user acceptance
+passed on 2026-11-27. PR #8 still needs explicit user authorization. Do not
+bypass those requirements with cherry-picks, replacement PRs, force-pushes,
+stacked branches, history rewrites, or backup deletion.
 
 For every code task, actually load and follow both:
 - Ponytail: https://github.com/DietrichGebert/ponytail/blob/main/skills/ponytail/SKILL.md
