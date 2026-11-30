@@ -12,7 +12,7 @@
 | 分支/PR | 当前事实 | 状态 |
 |---|---|---|
 | main | `9171fe35a7e080097991f547efe37ff5a504257c` | PR #9 已合并；当前主分支基线 |
-| T1-03 | `task/T1-03-quick-create-pending`，HEAD `e8205cae22e98afce6480f5a5a0695543a61dee3` | PR #8 Open，未合并；P2-01 合并门禁生效 |
+| T1-03 | `task/T1-03-quick-create-pending`，HEAD `7e317585ec273898907f31a158561bc8358f8500` | PR #8 Open，未合并；第四轮独立审计待执行；P2-01 合并门禁生效 |
 | T1-04 | `task/T1-04-multi-project-copies`，HEAD `ed414cbdc8623a0b74f0eb32b018757708fe0f63`（产品代码审计基线 `4bd69f1e4c715410490496bc9fbe8e2a60623a0f`） | 第六轮独立审计通过；用户于 2026-11-30 验收通过；产品代码未进入 main；等待 M0-04 集成门禁 |
 | 开发理念/计划文档 | `main` | PR #9 已于 2026-11-25 合并（`9171fe35a7e080097991f547efe37ff5a504257c`） |
 
@@ -39,7 +39,7 @@
 ### T1-03：工作事项快速创建和待安排
 
 - 分支：`task/T1-03-quick-create-pending`
-- 当前 HEAD：`e8205cae22e98afce6480f5a5a0695543a61dee3`
+- 当前 HEAD：`7e317585ec273898907f31a158561bc8358f8500`（与 PR #8 当前 head SHA 一致）
 - PR：[ #8 ](https://github.com/shuaikun853-dev/work-kanban/pull/8)，Open，未合并
 - 当前状态：第四轮 F1/F2 定向修复及自测完成，等待第四轮独立审计。开发与验证报告位于 `task/T1-03-quick-create-pending` 分支的 `docs/testing/reports/T1-03-REPORT.md`（PR #8 合并后进入 main，本分支暂不提供相对链接）。
 - F1：测试根目录写入前信任锚验证和 fail-closed 已完成。
