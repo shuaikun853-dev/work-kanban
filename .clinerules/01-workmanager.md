@@ -18,7 +18,9 @@ tests for hypothetical cases. Never sacrifice data integrity, security,
 trust-boundary validation, necessary error handling, or requested behavior.
 Report any skill that could not be loaded.
 
-Never merge any pull request yourself. PR #8 stays OPEN until independent
-audit, user acceptance, and verified GitHub Support server-side history cleanup
-(P2-01) are all complete; do not bypass that gate with cherry-picks, replacement
-PRs, force-pushes, or stacked branches.
+Never merge any pull request yourself. PR #8 may be merged only after its
+independent audit passes, user acceptance passes, and the user explicitly
+authorizes the merge. The P2-01 residual risk has been accepted; server-side
+history cleanup has not been completed and is no longer a merge gate. Do not
+bypass the required audit, user acceptance, or explicit authorization with
+cherry-picks, replacement PRs, force-pushes, or stacked branches.
