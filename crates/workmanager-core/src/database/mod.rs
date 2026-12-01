@@ -245,12 +245,41 @@ impl Database {
     }
 
     /// 只读检查数据库文件是否存在及其大小；不打开数据库、不修改文件。
+    ///
+    /// 重解析点在这里拒绝。调用方只有在得到 `Ok(Some(_))` 之后才会打开 SQLite。
     fn inspect_existing_database(path: &Path) -> Result<Option<u64>, DatabaseError> {
-        match fs::symlink_metadata(path) {
-            Ok(metadata) if metadata.is_file() => Ok(Some(metadata.len())),
-            Ok(_) => Err(DatabaseError::PathNotAFile {
+        #[cfg(test)]
+        if let Some(error) = sidecar_fault::injected_metadata_error(path) {
+            return Err(DatabaseError::FileSystemFailed {
+                context: "检查数据库文件状态",
                 path: path.to_path_buf(),
-            }),
+                source: error,
+            });
+        }
+        match fs::symlink_metadata(path) {
+            Ok(metadata) => {
+                let file_type = metadata.file_type();
+                let is_symlink = file_type.is_symlink();
+                let is_file = metadata.is_file();
+                if database_file_reparse_must_stop(metadata.file_attributes(), is_symlink, is_file)
+                {
+                    return Err(DatabaseError::FileSystemFailed {
+                        context: "检查数据库文件状态",
+                        path: path.to_path_buf(),
+                        source: std::io::Error::new(
+                            std::io::ErrorKind::InvalidData,
+                            "数据库路径是重解析点，已停止，不会打开或跟随",
+                        ),
+                    });
+                }
+                if is_file {
+                    Ok(Some(metadata.len()))
+                } else {
+                    Err(DatabaseError::PathNotAFile {
+                        path: path.to_path_buf(),
+                    })
+                }
+            }
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
             Err(error) => Err(DatabaseError::FileSystemFailed {
                 context: "检查数据库文件状态",
@@ -551,13 +580,25 @@ fn ensure_empty_sidecar_removed(
 /// Name Surrogate 标志的重解析标签返回 true，不能代替这一位。
 const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x0400;
 
+fn has_reparse_point_attribute(attributes: u32) -> bool {
+    attributes & FILE_ATTRIBUTE_REPARSE_POINT != 0
+}
+
 /// 目录项不能当作可删除的普通 sidecar。
 ///
 /// `attributes` 来自 `symlink_metadata` 的 `MetadataExt::file_attributes`，不跟随链接。
 /// 只要带有 `FILE_ATTRIBUTE_REPARSE_POINT`，立即拒绝，包括 `is_symlink()` 为 false
 /// 的文件型重解析点。符号链接和非普通文件仍然拒绝。
 fn sidecar_entry_must_stop(attributes: u32, is_symlink: bool, is_file: bool) -> bool {
-    attributes & FILE_ATTRIBUTE_REPARSE_POINT != 0 || is_symlink || !is_file
+    has_reparse_point_attribute(attributes) || is_symlink || !is_file
+}
+
+/// 正式数据库文件上，非符号链接的文件型重解析点必须在打开 SQLite 之前拒绝。
+///
+/// `is_file == true` 不能抵消 `FILE_ATTRIBUTE_REPARSE_POINT`。符号链接和目录
+/// 仍由调用方按原有“不是普通文件”结果拒绝，本函数对它们返回 false。
+fn database_file_reparse_must_stop(attributes: u32, is_symlink: bool, is_file: bool) -> bool {
+    has_reparse_point_attribute(attributes) && is_file && !is_symlink
 }
 
 /// `Ok(None)` 只表示目录项本身不存在（`NotFound`）。
@@ -1229,8 +1270,8 @@ mod m0_06_sidecar_tests {
     use std::process::Command;
 
     use super::{
-        Database, DatabaseError, classify_sidecar, ensure_no_sqlite_sidecars,
-        sidecar_entry_must_stop, sidecar_fault, sidecar_path,
+        Database, DatabaseError, classify_sidecar, database_file_reparse_must_stop,
+        ensure_no_sqlite_sidecars, sidecar_entry_must_stop, sidecar_fault, sidecar_path,
     };
     use crate::portable_paths::{PortablePaths, RuntimeMode};
 
@@ -1457,6 +1498,24 @@ mod m0_06_sidecar_tests {
     }
 
     #[test]
+    fn database_file_reparse_attribute_rejects_non_symlink_file() {
+        // 属性组合测试，不是真实 NTFS Reparse Point 集成测试。
+        // 与第三轮失败组合一致：0x0020 | 0x0400，is_symlink=false，is_file=true。
+        assert!(database_file_reparse_must_stop(
+            0x0020 | 0x0400,
+            false,
+            true
+        ));
+        assert!(!database_file_reparse_must_stop(0x0020, false, true));
+        assert!(!database_file_reparse_must_stop(
+            0x0020 | 0x0400,
+            true,
+            true
+        ));
+        assert!(!database_file_reparse_must_stop(0x0010, false, false));
+    }
+
+    #[test]
     fn ordinary_archive_file_attributes_are_not_rejected() {
         assert!(!sidecar_entry_must_stop(0x0020, false, true));
         assert!(sidecar_entry_must_stop(0x0020, true, true));
@@ -1586,6 +1645,88 @@ mod m0_06_sidecar_tests {
             outside_bytes,
             "不得通过符号链接修改或删除外部文件"
         );
+        fs::remove_file(&shm_path).expect("remove shm symlink");
+
+        let database_path = paths.database_file().to_path_buf();
+        std::os::windows::fs::symlink_file(&outside, &database_path).expect("database symlink");
+        let error = Database::initialize(&paths).expect_err("正式数据库符号链接必须拒绝");
+        assert_eq!(error.code(), "database-path-not-file");
+        assert_eq!(
+            fs::read(&outside).expect("external database target remains"),
+            outside_bytes,
+            "不得通过正式数据库符号链接修改外部文件"
+        );
+        assert!(
+            fs::symlink_metadata(&database_path)
+                .expect("database symlink remains")
+                .file_type()
+                .is_symlink(),
+            "不得把符号链接替换成正式数据库"
+        );
+    }
+
+    #[test]
+    fn ordinary_database_file_reports_its_length() {
+        let dir = IsolatedDir::new("db-file-plain");
+        let path = dir.path().join("work.db");
+        let bytes = b"ordinary-db-bytes";
+        fs::write(&path, bytes).expect("ordinary database file");
+
+        let metadata = fs::symlink_metadata(&path).expect("plain metadata");
+        assert_eq!(
+            metadata.file_attributes() & 0x0400,
+            0,
+            "普通文件没有重解析点属性"
+        );
+        assert!(metadata.is_file());
+        assert!(!metadata.file_type().is_symlink());
+        assert_eq!(
+            Database::inspect_existing_database(&path).expect("普通文件必须返回长度"),
+            Some(bytes.len() as u64)
+        );
+    }
+
+    #[test]
+    fn database_directory_is_still_rejected_as_not_a_file() {
+        let dir = IsolatedDir::new("db-file-dir");
+        let path = dir.path().join("work.db");
+        fs::create_dir_all(&path).expect("database path is a directory");
+
+        let error = Database::inspect_existing_database(&path).expect_err("目录必须拒绝");
+        assert_eq!(error.code(), "database-path-not-file");
+        assert!(path.is_dir(), "目录必须原样保留");
+    }
+
+    #[test]
+    fn missing_database_file_is_absent() {
+        let dir = IsolatedDir::new("db-file-missing");
+        let path = dir.path().join("work.db");
+        assert!(
+            matches!(Database::inspect_existing_database(&path), Ok(None)),
+            "文件不存在时必须返回不存在，而不是文件系统错误"
+        );
+    }
+
+    #[test]
+    fn database_file_metadata_error_fails_closed_without_creating_database() {
+        // 受控故障注入。不是真实 Windows ACL Access Denied 实测。
+        let _fault = sidecar_fault::MetadataFault::arm(ErrorKind::PermissionDenied);
+        let dir = IsolatedDir::new("db-file-meta");
+        let paths = debug_paths(dir.path());
+
+        let error = Database::inspect_existing_database(paths.database_file())
+            .expect_err("正式数据库元数据错误必须 fail-closed");
+        assert_eq!(error.code(), "database-file-system-failed");
+        match error {
+            DatabaseError::FileSystemFailed { source, .. } => {
+                assert_eq!(source.kind(), ErrorKind::PermissionDenied);
+            }
+            other => panic!("期望文件系统错误，实际 {other:?}"),
+        }
+
+        let error = Database::initialize(&paths).expect_err("初始化不得越过元数据错误");
+        assert_eq!(error.code(), "database-file-system-failed");
+        assert!(!paths.database_file().exists(), "不得创建正式数据库");
     }
 
     #[test]

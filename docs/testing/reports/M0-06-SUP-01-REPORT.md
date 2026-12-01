@@ -2,7 +2,7 @@
 
 - 任务 ID：M0-06-SUP-01
 - 日期：2026-11-30
-- 状态：第三轮补正后待审计
+- 状态：第四轮补正后待审计
 - 基线：`9171fe35a7e080097991f547efe37ff5a504257c`
 - 分支：`task/M0-06-t101-db-hardening`
 - 独立审计：未进行。本报告只记录开发自测。
@@ -136,3 +136,41 @@ Migration 业务逻辑本轮没有改。跨进程测试 `two_processes_do_not_re
 | `git diff --check` | exit 0（提交前工作区） |
 | `cargo test --workspace` | exit 101。`src-tauri` 单元测试 4 passed 后，`workmanager-core` lib 为 40 passed / 1 failed / 1 ignored，随后 fail-fast，集成测试没有继续。失败项只有 `subst_drive_to_c_volume_is_detected_by_handle_volume_identity`。本轮实测 Q: 为 `harddiskvolume6`，C: 为 `harddiskvolume3`。符号链接用例是 ignored，不是失败，也不是 PASS |
 | 排除 SUBST 后的 `cargo test --workspace -- --skip subst_drive_to_c_volume_is_detected_by_handle_volume_identity` | exit 0。105 passed，1 ignored，1 filtered。ignored 仍是符号链接用例 |
+
+## 10. 第四轮补正（正式数据库文件重解析点与 P2-01 当前规则）
+
+第四轮在第三轮 Sidecar 修复之后，补上正式数据库文件自己的缺口。`inspect_existing_database()` 原来只用 `metadata.is_file()`。Windows 上非 Name Surrogate 的文件型重解析点可以同时是 `is_symlink()==false`、`is_file()==true`，并且 `file_attributes()` 含 `FILE_ATTRIBUTE_REPARSE_POINT`（0x0400）。这种路径不能再被当成普通数据库文件打开。
+
+`database_file_reparse_must_stop` 与 Sidecar 共用 `has_reparse_point_attribute`。它只在“是文件、不是符号链接、带 0x0400”时返回 true。`inspect_existing_database()` 在调用 SQLite 之前执行这个判断，命中后返回 `database-file-system-failed`。符号链接和目录仍返回 `database-path-not-file`。`NotFound` 仍是不存在。其他元数据错误仍是 `database-file-system-failed`。检查失败不创建、不删除、不改写目标。
+
+`database_file_reparse_attribute_rejects_non_symlink_file` 固定属性组合 `0x0020 | 0x0400`、`is_symlink=false`、`is_file=true`。这是纯判断测试，不是真实 NTFS Reparse Point 集成测试。本机用 `FSCTL_SET_REPARSE_POINT` 没有创建出这种文件；`DeviceIoControl` 返回 os error 6。rustc 1.100 的 Windows Unix socket API 仍是 unstable，没有用来冒充夹具。
+
+真实文件覆盖：普通文件返回长度；目录返回 `database-path-not-file` 且目录还在；缺失文件返回 `Ok(None)`；元数据错误用既有受控注入，初始化不创建正式库。这不是真实 ACL 测试。
+
+符号链接用例仍是 `#[ignore]`。Ignored 不是 PASS。第四轮只在该用例已经能创建链接之后，增加正式数据库路径本身的符号链接断言。本机没有 `SeCreateSymbolicLinkPrivilege`，用例在创建第一个链接前就以 `NOT_VERIFIED` 和 os error 1314 失败，正式库符号链接场景没有执行。
+
+P2-01：`AGENTS.md` 8.6、开发理念第 8 节和任务模板不再把 2026-11-25 方案 A 写成当前硬门禁。当前合并条件是独立审计、用户验收和用户明确授权。服务端历史仍未清理，P2-01 没有关闭。方案 A 保留为已被 2026-11-30 决定取代的历史记录。README 和 DEC-033 做了同样区分。DEC-035 仍只在未合并的 PR #12。
+
+第四轮 Skill：Ponytail full `ebd8654c2c627f721eb8f9c0d1bd4090a29f9e10`；Matt Pocock implement 与 tdd，上游 HEAD `fe3b143d813e0d9f0b22531e4e4c5f239745d643`。
+
+第四轮命令见下表。完整 Workspace 的唯一失败仍是 SUBST 环境问题，不能把跳过该项之后的结果写成全部通过。独立审计未进行。PR 未合并。
+
+### 第四轮命令
+
+| 命令 | 退出码 | passed | failed | ignored | filtered |
+|---|---|---|---|---|---|
+| `cargo fmt --all -- --check` | 0 | 不适用 | 不适用 | 不适用 | 不适用 |
+| `cargo test -p workmanager-core --lib m0_06` | 0 | 21 | 0 | 1 | 25 |
+| `cargo test -p workmanager-core --test migration_rollback` | 0 | 5 | 0 | 0 | 0 |
+| `cargo test -p workmanager-core --lib sidecar_symlink_cases_fail_closed_or_are_not_verified -- --ignored --nocapture` | 101 | 0 | 1 | 0 | 46 |
+| `cargo test --workspace` | 101 | 见说明 | 1 | 1 | 0 |
+| `cargo test --workspace -- --skip subst_drive_to_c_volume_is_detected_by_handle_volume_identity` | 0 | 110 | 0 | 1 | 1 |
+| `git diff --check` | 0 | 不适用 | 不适用 | 不适用 | 不适用 |
+
+`m0_06` 的 1 个 ignored 是符号链接用例，不是 PASS。filtered 25 是同一 lib 里不匹配 `m0_06` 的其他测试。
+
+符号链接手动用例失败消息是 `NOT_VERIFIED`，os error 1314。悬空链接、外部文件链接和正式数据库路径上的符号链接都没有创建。正式库符号链接断言没有执行。这不是 PASS。
+
+`cargo test --workspace` 在 `src-tauri` 单元测试 4 passed 和一个 0 测试包之后，`workmanager-core` lib 为 45 passed / 1 failed / 1 ignored，随后 fail-fast，集成测试没有继续。唯一失败是 `subst_drive_to_c_volume_is_detected_by_handle_volume_identity`。本轮 Q: 为 `harddiskvolume6`，C: 为 `harddiskvolume3`。符号链接用例在这次完整命令里是 ignored，不是 failed，也不是 PASS。
+
+排除 SUBST 后的 110 passed 是各包结果相加：比第三轮的 105 多出本轮 5 个正式数据库文件测试。1 ignored 仍是符号链接用例，1 filtered 是被跳过的 SUBST 用例。这个命令不代替上面的完整 Workspace 命令。
