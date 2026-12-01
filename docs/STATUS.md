@@ -12,8 +12,8 @@
 | 分支/PR | 当前事实 | 状态 |
 |---|---|---|
 | main | `9171fe35a7e080097991f547efe37ff5a504257c` | 当前主分支基线（PR #9 已合并） |
-| T1-03 | `task/T1-03-quick-create-pending`，HEAD `e8205cae22e98afce6480f5a5a0695543a61dee3` | PR #8 Open，未合并。2026-11-30 起 P2-01 合并门禁已豁免；合并仍须独立审计、用户验收和用户明确授权 |
-| T1-04 | `task/T1-04-multi-project-copies`，HEAD `4bd69f1e4c715410490496bc9fbe8e2a60623a0f` | 堆叠在 T1-03 上；待独立审计；未创建 main PR；不得用堆叠分支绕过 PR #8 |
+| T1-03 | `task/T1-03-quick-create-pending`，HEAD `65aa43025c3732605109bfdf3e3dc506f498d06c` | PR #8 Open，未合并。2026-11-30 起 P2-01 合并门禁已豁免；合并仍须独立审计、用户验收和用户明确授权 |
+| T1-04 | `task/T1-04-multi-project-copies`，HEAD `ed414cbdc8623a0b74f0eb32b018757708fe0f63` | 堆叠在 T1-03 上；待独立审计；未创建 main PR；不得用堆叠分支绕过 PR #8 |
 | 开发理念/计划文档 | `docs/ai-development-principles` | PR #9 已合并进 main `9171fe35`。后续计划文字修订随具体任务分支提交 |
 
 2026-11-25 Git 比较结果：T1-04 分支较 T1-03 分支领先 14 个提交，较当时的 main 领先 39 个提交。T1-03/T1-04 的代码尚未进入 main。PR #9 已合并，当前 main 基线以上表为准。
