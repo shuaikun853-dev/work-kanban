@@ -111,7 +111,19 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\verify\verify-t1-04-
 
 ### M0-04 整合分支（2026-12-01）
 
-M0-04_RESULTS_PLACEHOLDER
+验证日 2026-12-01。Release EXE 10,464,768 字节，SHA-256 `DAABCEDC312935E5BCB7D2257C7CB9973EEB539965EBFC9898D7B4C3B5DB55D5`。完整命令、日志时间和未重跑项见 `docs/testing/reports/M0-04-REPORT.md`。
+
+| 脚本 | 退出结果 | 结果 |
+|---|---|---|
+| `test-t1-04-path.py` | 汇总 failed=0 | **58 / 0 FAIL / 1 SKIP**。日志 15:55:24，晚于脚本 15:39:29 的四项清理断言 |
+| `verify-t1-04-ui.ps1` | 脚本打印 PASS | 主 UI **107/107**；最小窗口 **11/11**；原子回滚 **13/13**；持久化 **15/15**；数据库探针 **62/62**；三次关闭退出码 0 |
+| `verify-release-faults.ps1` | 0 | TOTAL=73 PASS=64 FAIL=0 WARN=0 INFO=9 |
+| `verify-t1-02-ui.ps1` | 脚本打印 PASS | 主 UI **73/73**；最小窗口 **12/12**；关闭退出码 0 |
+| `verify-release-portable.ps1` | 0（核对既有 summary，本次未重跑） | TOTAL=106 PASS=90 FAIL=0 WARN=1 INFO=15 |
+| `test-t1-03-uat-path.ps1` | 0（15:38 日志） | **128 / FAILED=0 / SKIPPED=1** |
+| `test-t1-04-migration-path.py` | 汇总 failed=0 | **31 / 0 FAIL / 0 SKIP** |
+
+`cargo test --workspace` 沿用本轮已确认的 183 passed / 0 failed / 2 ignored；ignored 不是 PASS。`npm run check` 与 `npm run build` 沿用本轮已确认的通过结果。migration cleanup 的 8/0/1 与 migration failure rollback 的 PASS 本次未重跑。未创建 PR，未合并 PR #8。
 
 ### T1-04（2026-11-24 第五轮开发自测记录；后续第六轮独立审计通过，2026-11-30 用户验收通过）
 
