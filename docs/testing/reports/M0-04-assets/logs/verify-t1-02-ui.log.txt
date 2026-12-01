@@ -1,0 +1,153 @@
+T1-02 UI 验证：exe=<repo>\target\release\workmanager.exe sha256=daabcedc312935e5bcb7d2257c7cb9973eeb539965ebfc9898d7b4c3b5db55d5 output=<test-root>\t1-02-ui-m004-20261201-1559 port=9334
+--- 运行 T1-02 主 UI/IPC 检查 ---
+PASS shell.rendered
+PASS shell.titlebarAppName
+PASS shell.threeWindowControls 鈥?[{"label":"鍏抽棴 WorkManager","title":"鍏抽棴"},{"label":"鏈€灏忓寲绐楀彛","title":"鏈€灏忓寲"},{"label":"鏈€澶у寲绐楀彛","title":"鏈€澶у寲"}]
+PASS shell.windowControlsEnabled
+PASS shell.titlebarNoActionError
+PASS shell.sidebarNavigation 鈥?宸ヤ綔鎬昏 / 浠婃棩宸ヤ綔 / 鏈潵 7 澶?/ 鍘嗗彶璁板綍 / 鎶ュ憡 / 璁剧疆
+PASS shell.defaultOverview
+PASS shell.overviewActiveNav
+PASS shell.noHorizontalOverflow 鈥?{"innerWidth":1100,"docScrollWidth":1100,"clientWidth":1100,"bodyScrollWidth":1100,"offenders":[]}
+PASS nav.todayClicked
+PASS today.pageRendered
+PASS today.noHorizontalOverflow 鈥?{"innerWidth":1100,"docScrollWidth":1100,"clientWidth":1100,"bodyScrollWidth":1100,"offenders":[]}
+PASS nav.settingsClicked
+PASS settings.pageRendered
+PASS settings.noHorizontalOverflow 鈥?{"innerWidth":1100,"docScrollWidth":1100,"clientWidth":1100,"bodyScrollWidth":1100,"offenders":[]}
+PASS projects.openViaSettings
+PASS projects.loadingStateVisible 鈥?{"clicked":true,"loading":true,"statusCount":2,"heading":"椤圭洰绠＄悊"}
+PASS projects.emptyStateRendered 鈥?{"mounted":true,"ready":true,"page":"椤圭洰绠＄悊","loading":false,"empty":true,"rows":0,"error":false,"errorText":null}
+PASS projects.emptyStateCreateAction
+PASS projects.emptyNoHorizontalOverflow 鈥?{"innerWidth":1100,"docScrollWidth":1100,"clientWidth":1100,"bodyScrollWidth":1100,"offenders":[]}
+PASS ipc.listProjectsEmpty 鈥?{"ok":true,"value":[]}
+PASS ipc.diagnosticsAlive
+PASS ipc.schemaVersion4
+PASS ipc.migrations1To4
+PASS ipc.integrityOk
+PASS ipc.noArbitrarySqlCommand 鈥?Command execute_sql not found
+PASS projects.createDialogOpened
+PASS projects.createDialogRendered
+PASS projects.createInputFilled
+PASS projects.createSubmitted
+PASS projects.createRowVisible
+PASS ipc.createPersisted 鈥?[{"id":"1e6f31c2-362e-4d12-a6d1-14c2831d040d","name":"T1-02 楠屾敹椤圭洰","isArchived":false,"createdAt":"2026-12-01T07:59:08.629Z","updatedAt":"2026-12-01T07:59:08.629Z"}]
+PASS projects.longCreateDialogOpened
+PASS projects.longInputFilled
+PASS projects.longSubmitted
+PASS projects.longNameFullTitleAvailable 鈥?title=瓒呴暱椤圭洰鍚嶇О鐢ㄤ簬楠岃瘉椤圭洰绠＄悊鍒楄〃甯冨眬涓嶄細妯悜婧㈠嚭涔熶笉浼氭拺鐮寸獥鍙ｂ€斺€旇繖鏄浜屾鐢ㄤ簬鈥?PASS projects.longNameNoHorizontalOverflow 鈥?{"innerWidth":1100,"docScrollWidth":1100,"clientWidth":1100,"bodyScrollWidth":1100,"offenders":[]}
+PASS ipc.longNamePersisted
+PASS projects.editActionClicked
+PASS projects.editDialogPrefilled
+PASS projects.editInputChanged
+PASS projects.editSubmitted
+PASS projects.editRowUpdated
+PASS ipc.editPersisted 鈥?{"id":"1e6f31c2-362e-4d12-a6d1-14c2831d040d","name":"T1-02 楠屾敹椤圭洰锛堝凡缂栬緫锛?,"isArchived":false,"createdAt":"2026-12-01T07:59:08.629Z","updatedAt":"2026-12-01T07:59:08.988Z"}
+PASS projects.archiveActionClicked
+PASS projects.archiveConfirmExplainsNonDestructive
+PASS projects.archiveConfirmed
+PASS projects.archivedBadgeVisible
+PASS projects.archivedRowHasNoEditOrArchive
+PASS ipc.archivePersistedWithoutDeleting 鈥?{"id":"499de86c-c6ce-463f-941e-972fe59c8f13","name":"瓒呴暱椤圭洰鍚嶇О鐢ㄤ簬楠岃瘉椤圭洰绠＄悊鍒楄〃甯冨眬涓嶄細妯悜婧㈠嚭涔熶笉浼氭拺鐮寸獥鍙ｂ€斺€旇繖鏄浜屾鐢ㄤ簬澧炲姞闀垮害鐨勮櫄鏋勯」鐩悕绉板唴瀹光€斺€擳1-02-LONG-PROJECT-NAME-0123456789-ABCDEFGHIJ","isArchived":true,"createdAt":"2026-12-01T07:59:08.775Z","updatedAt":"2026-12-01T07:59:09.189Z"}
+PASS projects.archivedNoHorizontalOverflow 鈥?{"innerWidth":1100,"docScrollWidth":1100,"clientWidth":1100,"bodyScrollWidth":1100,"offenders":[]}
+PASS projects.errorScenarioEditOpened
+PASS projects.errorScenarioArchiveViaIpc
+PASS projects.errorScenarioSaveClicked
+PASS projects.errorStateVisible
+PASS projects.errorDialogStillOpen
+PASS projects.errorDialogCancelled
+PASS projects.refreshViaSettings
+PASS projects.reopenProjects
+PASS projects.archivedRecordsStillExistAfterReload
+PASS diagnostics.navigateSettings
+PASS diagnostics.open
+PASS diagnostics.heading
+PASS diagnostics.healthOk
+PASS diagnostics.noErrorAlert
+PASS diagnostics.threePortablePaths
+PASS diagnostics.migrationRows
+PASS diagnostics.unencryptedNote
+PASS diagnostics.noHorizontalOverflow 鈥?{"innerWidth":1100,"docScrollWidth":1100,"clientWidth":1100,"bodyScrollWidth":1100,"offenders":[{"tag":"CAPTION","cls":"visually-hidden","text":"宸插簲鐢ㄧ殑鏁版嵁搴?migration 璁板綍","left":253,"right":254,"width":1,"scrollWidth":180,"clientWidth":1}]}
+PASS titlebar.maximizeCallsRealWindowApi 鈥?1100 鈫?1920
+PASS titlebar.restoreCallsRealWindowApi 鈥?1920 鈫?1100 (before 1100)
+PASS csp.noViolations 鈥?[]
+PASS page.noUncaughtErrors
+{
+  "evidencePath": "<test-root>\\t1-02-ui-m004-20261201-1559\\t1-02-ui-evidence.json",
+  "total": 73,
+  "failed": [],
+  "pass": true
+}
+T1_02_RELEASE_UI_CHECK=PASS
+--- 调整到最小支持窗口 860x640 ---
+--- 运行最小窗口/关闭按钮检查 ---
+PASS minWindow.sizeNear860x640 鈥?{"innerWidth":844,"innerHeight":632,"outerWidth":844,"outerHeight":632}
+PASS minWindow.navigateOverview
+PASS minWindow.overviewNoHorizontalOverflow 鈥?{"innerWidth":844,"docScrollWidth":844,"clientWidth":844,"bodyScrollWidth":844,"overflow":false,"offenders":[]}
+PASS minWindow.navigateSettings
+PASS minWindow.openProjects
+PASS minWindow.projectsNoHorizontalOverflow 鈥?{"innerWidth":844,"docScrollWidth":844,"clientWidth":844,"bodyScrollWidth":844,"overflow":false,"offenders":[]}
+PASS minWindow.projectsArchivedRowsVisible 鈥?{"rowCount":2,"archivedRows":2,"newProjectVisible":true,"headerRight":828}
+PASS minWindow.newProjectButtonVisible
+PASS minWindow.openCreateDialog
+PASS minWindow.dialogFullyVisible 鈥?{"top":193.296875,"left":202,"right":642,"bottom":438.703125,"innerWidth":844,"innerHeight":632,"fullyVisible":true}
+PASS minWindow.cancelDialog
+PASS minWindow.closeButtonClicked
+{
+  "total": 12,
+  "failed": [],
+  "pass": true,
+  "evidencePath": "<test-root>\\t1-02-ui-m004-20261201-1559\\t1-02-min-window-evidence.json"
+}
+T1-02 证据摘要：<test-root>\t1-02-ui-m004-20261201-1559\t1-02-ui-orchestration.json
+{
+    "task":  "T1-02",
+    "generatedAt":  "2026-12-01T07:59:15.4844825Z",
+    "exePath":  "<repo>\\target\\release\\workmanager.exe",
+    "exeSha256":  "daabcedc312935e5bcb7d2257c7cb9973eeb539965ebfc9898d7b4c3b5db55d5",
+    "exeSizeBytes":  10464768,
+    "outputDir":  "<test-root>\\t1-02-ui-m004-20261201-1559",
+    "remoteDebugPort":  9334,
+    "mainUiCheckExitCode":  0,
+    "mainUiCheckCount":  73,
+    "mainUiFailedCheckCount":  0,
+    "minWindowCheckExit":  0,
+    "minWindowCheckCount":  12,
+    "minWindowFailedCheckCount":  0,
+    "closeButtonCheckPassed":  true,
+    "closeExitCode":  0,
+    "evidenceFiles":  [
+                          "diagnostics.png",
+                          "overview-min.png",
+                          "overview-normal.png",
+                          "projects-archive-confirm.png",
+                          "projects-archived.png",
+                          "projects-dialog-min.png",
+                          "projects-empty.png",
+                          "projects-error.png",
+                          "projects-list.png",
+                          "projects-loading.png",
+                          "projects-min.png",
+                          "settings-normal.png",
+                          "t1-02-min-window-evidence.json",
+                          "t1-02-ui-evidence.json",
+                          "today-normal.png"
+                      ],
+    "screenshots":  [
+                        "diagnostics.png",
+                        "overview-min.png",
+                        "overview-normal.png",
+                        "projects-archive-confirm.png",
+                        "projects-archived.png",
+                        "projects-dialog-min.png",
+                        "projects-empty.png",
+                        "projects-error.png",
+                        "projects-list.png",
+                        "projects-loading.png",
+                        "projects-min.png",
+                        "settings-normal.png",
+                        "today-normal.png"
+                    ],
+    "pass":  true
+}
+T1_02_RELEASE_UI_E2E=PASS

@@ -5,7 +5,7 @@
 **计划状态：** V1 正式路线基线。PR #9 已合并。PR #13 已由用户合并进 main `ab57bcf7d619e14f6404aeb6a27815335a85fee0`。M0-06-SUP-01 的代码已在该 main 上，审计状态仍是第四轮补正后待审计，不写成独立审计通过或用户验收。\
 **产品定位：** Windows 个人本地工作管理软件\
 **开发方式：** DeepSeek Harness 负责实际代码实现、自测和提交；独立审计由独立审计对话负责；独立审计、用户验收和合并授权分别管理\
-**最近修订：** 2026-12-01。本计划随 T1-03 分支整合 `origin/main`。当前合并条件是独立审计、用户验收和用户明确授权。P2-01 不是硬性合并条件。2026-11-25 的方案 A 保留在下方进度历史中。
+**最近修订：** 2026-12-01。本计划随 T1-03 分支整合 `origin/main`。同日在 `task/M0-04-t104-integration` 记录 T1-04 整合验证，不创建 PR，不合并 PR #8。当前合并条件是独立审计、用户验收和用户明确授权。P2-01 不是硬性合并条件。2026-11-25 的方案 A 保留在下方进度历史中。
 
 ---
 
@@ -134,7 +134,7 @@ T1-01～T1-04 保留为历史实现和审计编号。后续新业务开发统一
 | M0-01 | T1-03 独立审计 | 第五轮独立审计未通过。第六轮 P1–P4 与 B1–B5 定向补正已完成，等待第六轮独立审计。不得写成独立审计通过 | 独立审计核验当前 HEAD 上的第六轮补正及此前遗留问题是否关闭；记录审计对象准确 HEAD、测试证据和结论 |
 | M0-02 | T1-04 第六轮补正后的独立审计 | 待独立审计 | 以 T1-04 当前准确 HEAD 为对象审计；核验 R6-01～R6-03 补正及原有事务、Migration、路径安全和 Bridge 契约；问题关闭 |
 | M0-03 | P2-01 残留风险 | 用户于 2026-11-30 接受残留风险，合并门禁已豁免。不提交 GitHub Support 工单。服务端历史清理没有完成。DEC-035 写在未合并的 PR #12，本计划不声称它已进入 main | 记录用户决定；不把未清理的历史写成已经删除 |
-| M0-04 | T1-03/T1-04 按顺序处理 PR 和合并 | 本提交只把 `origin/main` 整合进 T1-03。PR #8 仍 OPEN，未合并。仍须独立审计、用户验收和用户明确授权 | 用户授权后才合并 PR #8；T1-03 进入 main 后，从更新后的 main 建立 T1-04 集成分支，只迁移 T1-04 自身提交；确认没有重复携带 T1-03 diff；创建并审查 T1-04 PR |
+| M0-04 | T1-03/T1-04 按顺序处理 PR 和合并 | 集成分支 `task/M0-04-t104-integration` 已把 T1-04 `ed414cb` 合并到包含 main `ab57bcf` 的 T1-03 `dde939e` 上，验证记入 `docs/testing/reports/M0-04-REPORT.md`。PR #8 仍 OPEN。未创建 T1-04 PR | 用户授权后才合并 PR #8；T1-03 进入 main 后，核对相对 main 只剩 T1-04 自身提交与整合提交；再由用户决定是否创建 T1-04 PR |
 | M0-05 | PR #9 开发理念、V1 开发计划和 Skill 规则入库 | PR #9 已合并到 main `9171fe35` | AGENTS、开发理念、任务模板、开发计划、STATUS 和各 AI 入口形成一致基线；后续文字修订随具体任务分支提交，不表示本任务重新打开 |
 | M0-06 | 核验 T1-01 已有数据库初始化和异常保护 | 待核验（只读核验源代码与测试证据，不修改产品代码） | 完成条件见下方“M0-06 核验范围与完成条件” |
 | M0-06-SUP-01 | T1-01 数据库 Sidecar 异常保护与 Migration 并发安全补正 | 代码已随用户合并的 PR #13 进入 main `ab57bcf`。审计状态仍是第四轮补正后待审计，本整合不把它写成独立审计通过或用户验收 | 正式数据库文件在打开 SQLite 前拒绝带 `FILE_ATTRIBUTE_REPARSE_POINT` 的非符号链接文件。Sidecar 重解析点规则保留。目录 Junction 已实测；符号链接因 os error 1314 为 ignored / NOT_VERIFIED，不是 PASS。不替代 M0-06 只读核验 |
@@ -407,3 +407,10 @@ M0-06-SUP-01 是独立补充修复，不是 M0-06 本身。M0-06 仍保持只读
 - `migrations.rs` 同时保留 main 的 Sidecar fail-closed、`IMMEDIATE` 事务内重读 `user_version`、并发 Migration 保护和正式数据库文件 Reparse Point 检查，以及 T1-03 的 `LATEST_SCHEMA_VERSION = 3` 和 `0003_work_items`。没有用任一侧整文件覆盖。
 - T1-03 仍是第六轮定向补正后等待独立审计。不把该状态写成独立审计通过或用户验收。
 - P2-01 服务端历史没有清理，也不是 PR #8 的硬性合并条件。PR #8 保持 OPEN，本任务不合并它，不修改 T1-04 分支，不启动 M1。
+
+### 2026-12-01：M0-04 把 T1-04 合并到包含最新 main 的 T1-03 基线并记录验证
+
+- 分支 `task/M0-04-t104-integration`，整合提交 `df7e8a4`。基线是已包含 main `ab57bcf` 的 T1-03 `dde939e`，以 `--no-ff` 合并 T1-04 `ed414cb`。未 rebase，未 cherry-pick，未强制推送。
+- 路径清理断言改为同时要求 `sandbox.identityVerified`、`tree.scannedBeforeLinkDelete`、`tree.noResidualReparsePoint`、`sandbox.identityReVerified`。`test-t1-04-path.py` 在该修改（15:39:29）之后重跑，日志时间 15:55:24，58 checks / 0 FAIL / 1 SKIP。
+- Release EXE SHA-256 `DAABCEDC312935E5BCB7D2257C7CB9973EEB539965EBFC9898D7B4C3B5DB55D5`，10,464,768 字节。T1-04 UI、Release 故障路径和 T1-02 UI 回归在该产物上通过。细节、沿用结果和未重跑项见 `docs/testing/reports/M0-04-REPORT.md`。
+- 2 个 ignored 测试不是 PASS。已披露的复选框视觉观察项不因自动化通过而关闭。未创建 PR，未合并 PR #8，未启动 M1。

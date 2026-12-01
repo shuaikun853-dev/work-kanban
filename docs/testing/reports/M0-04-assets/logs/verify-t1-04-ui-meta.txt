@@ -1,0 +1,6 @@
+RUN_STARTED=2026-12-01 15:56:11.778
+EXE=<repo>\target\release\workmanager.exe
+OUTPUT=<test-root>\t1-04-ui-m004-20261201-1556
+PORT=9355
+EXIT=
+RUN_ENDED=2026-12-01 15:56:50.990

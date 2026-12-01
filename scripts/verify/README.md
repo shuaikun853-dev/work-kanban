@@ -1,7 +1,7 @@
-# Release 运行时验证脚本（T1-01 / T1-02 / T1-03）
+# Release 运行时验证脚本（T1-01 / T1-02 / T1-03 / T1-04）
 
 本目录保存 WorkManager 正式 Release 构建的**运行时**验证工具。单元/集成测试由
-`cargo test` 覆盖，这里验证"真实 EXE + 真实 WebView2 窗口 + 真实便携目录"的行为。
+`cargo test` 覆盖，这里验证“真实 EXE + 真实 WebView2 窗口 + 真实便携目录”的行为。
 
 ## 前置条件
 
@@ -16,21 +16,38 @@
 
 | 文件 | 用途 |
 |---|---|
-| `VerifyCommon.ps1` | 公共库：进程启动/停止、主窗口等待、UI Automation 读取并关闭原生错误对话框、截图、目录快照、SHA-256、python SQLite 只读探针、summary/report 汇总。当前 schema 期望版本为 **3**。 |
-| `verify-release-portable.ps1` | 成功路径（106 项检查）：便携目录创建、WebView2 `EBWebView` profile、SQLite PRAGMA/版本/完整性、正常关闭、重启持久化（虚构 canary）、Release 忽略 `WORKMANAGER_TEST_PORTABLE_ROOT`、C 盘边界抽查。schema 版本期望为 **3**（0001 + 0002 + 0003）。 |
-| `verify-release-faults.ps1` | 异常路径（73 项检查）：垃圾数据库文件、`data` 被文件阻塞、`work.db` 为同名目录、数据库目录 ACL 拒绝写入。要求启动失败、显示"WorkManager 启动失败"对话框、退出码非 0、原文件字节不变、无初始化临时文件残留。 |
-| `inspect-release-ui.mjs` | T1-01 诊断页回归：通过 CDP 从应用壳进入“设置 → 数据库诊断”，读取渲染后 DOM、调用 `get_database_health` IPC、截图并输出 JSON 断言（24 项；schema 期望 3）。 |
+| `VerifyCommon.ps1` | 公共库：进程启动/停止、主窗口等待、UI Automation 读取并关闭原生错误对话框、截图、目录快照、SHA-256、python SQLite 只读探针、summary/report 汇总。当前 schema 期望版本为 **4**。 |
+| `verify-release-portable.ps1` | 成功路径（106 项检查）：便携目录创建、WebView2 `EBWebView` profile、SQLite PRAGMA/版本/完整性、正常关闭、重启持久化（虚构 canary）、Release 忽略 `WORKMANAGER_TEST_PORTABLE_ROOT`、C 盘边界抽查。schema 版本期望为 **4**（0001–0004）。 |
+| `verify-release-faults.ps1` | 异常路径（73 项检查）：垃圾数据库文件、`data` 被文件阻塞、`work.db` 为同名目录、数据库目录 ACL 拒绝写入。要求启动失败、显示“WorkManager 启动失败”对话框、退出码非 0、原文件字节不变、无初始化临时文件残留。 |
+| `inspect-release-ui.mjs` | T1-01 诊断页回归：通过 CDP 从应用壳进入“设置 → 数据库诊断”，读取渲染后 DOM、调用 `get_database_health` IPC、截图并输出 JSON 断言（24 项；schema 期望 4，migrations 1–4）。 |
 | `verify-t1-02-ui.ps1` | **T1-02 真实 Release UI/IPC 端到端编排**：启动 Release → 主检查（73 项）→ 调整到最小窗口 860×640 → 最小窗口检查（12 项，含关闭按钮断言）→ 验证进程真实退出；从证据 JSON 汇总断言数量并输出截图与 JSON 证据。任一检查失败退出码为 1。 |
-| `inspect-t1-02-ui.mjs` | T1-02 主 UI/IPC 检查（由编排脚本调用）：先等待 reload 新文档 boot marker、应用壳和 IPC 就绪，再验证 loading/空/错误态、真实 UI 创建/编辑/归档、长名称、归档后操作消失、诊断页、CSP、最大化/还原窗口 API；项目管理空状态断言改为“Loading 确定性结束后再判断终态”，失败时写页面状态/IPC/异常/截图诊断 JSON。schema 断言为 3。 |
+| `inspect-t1-02-ui.mjs` | T1-02 主 UI/IPC 检查（由编排脚本调用）：先等待 reload 新文档 boot marker、应用壳和 IPC 就绪，再验证 loading/空/错误态、真实 UI 创建/编辑/归档、长名称、归档后操作消失、诊断页、CSP、最大化/还原窗口 API；项目管理空状态断言改为“Loading 确定性结束后再判断终态”，失败时写页面状态/IPC/异常/截图诊断 JSON。schema 断言为 4，诊断页 migrationRows 期望 1–4。 |
 | `inspect-t1-02-min-window.mjs` | T1-02 最小窗口检查（由编排脚本调用）：视口/布局无横向溢出、弹窗完整可见；点击红色关闭圆点后由 Node 进程把包含 `minWindow.closeButtonClicked` 的 **12 项断言**写入证据 JSON，进程真实退出由编排脚本 ExitCode 独立验证。 |
-| `verify-t1-03-ui.ps1` | **T1-03 真实 Release UI/IPC/持久化端到端编排**：启动 Release → 主检查（工作事项快速创建/待安排）→ 最小窗口 860×640 检查并真实关闭 → python 只读数据库探针 → **重新启动同一 UAT 目录**验证持久化 → 再次关闭并探针数据库；输出 `t1-03-ui-orchestration.json`。任一检查失败退出码为 1。P3-02 起会先校验输出目录：只允许专用测试根目录下的新目录，拒绝正式目录/根目录外/`..` 越界/已含数据库/非空目录。 |
+| `verify-t1-03-ui.ps1` | **T1-03 真实 Release UI/IPC/持久化端到端编排**：启动 Release → 主检查（工作事项快速创建/待安排）→ 最小窗口 860×640 检查并真实关闭 → python 只读数据库探针 → **重新启动同一 UAT 目录**验证持久化 → 再次关闭并探针数据库；输出 `t1-03-ui-orchestration.json`。任一检查失败退出码为 1。P3-02 起会先校验输出目录：只允许专用测试根目录下的新目录，拒绝正式目录/根目录外/`..` 越界/已含数据库/非空目录。**注意：** 该脚本以 T1-03 单项目 `<select>` 控件为交互基线；T1-04 把项目选择器改为多选控件后，本脚本不适用于整合分支的 UI，保留为 T1-03 历史证据工具（T1-03 历史证据不修改），T1-03 业务规则回归由 Rust 测试与 `verify-t1-04-ui.ps1` 内的 T1-03 回归场景覆盖。 |
 | `inspect-t1-03-ui.mjs` | T1-03 主 UI/IPC 检查（由编排脚本调用）：六项一级导航不变、今日工作 → 待安排次级视图、loading/empty/list、真实 UI 创建未归属/关联未归档项目工作、**P3-01 创建/刷新成功/刷新失败三态与无重复创建**、重复提交保护、**项目归档竞态被 Core 拒绝（project-archived）**、绕过 UI 直接 IPC 的后端校验、**P2-02 严格 10 字段 DTO 校验**、CDP 故障注入（列表加载失败/重试、Bridge 运行时契约违规）、长标题布局、CSP 与截图。 |
 | `inspect-t1-03-min-window.mjs` | T1-03 最小窗口检查：待安排列表/长标题/按钮在 860×640 下无横向溢出和裁切，快速创建对话框完整可见，最后点击真实关闭按钮（进程退出由编排脚本验证）。 |
 | `inspect-t1-03-persistence.mjs` | T1-03 关闭重开持久化检查：同一 UAT 便携目录重启 Release，验证 5 条虚构待安排工作仍存在、归档项目历史关联保留且显示“项目已归档”、选择器仍只展示未归档项目、重启后仍可创建新工作，最后真实关闭。 |
 | `probe-t1-03-db.py` | T1-03 数据库只读探针（标准库 sqlite3）：`user_version`、完整性、journal_mode、`schema_migrations`、项目/工作事项行数、生命周期状态分布、`project_id` NULL/归档关联计数、`foreign_key_check`；不修改任何数据。 |
-| `T1-03UatPath.ps1` | T1-03 UAT 输出目录安全校验模块（P3-02 + 第四轮 F1/F2 + 本轮 F1/F2）：`GetFullPath` 规范化、限定 `D:\WorkManager-test-data\`、拒绝正式应用目录/根目录外/`..` 越界/已含数据库/非空未知目录；`Assert-T103UatTrustedTestRoot` 信任锚在任何写操作前用 Windows 原生句柄验证真实测试根目录；`Invoke-T103FailClosedSandboxCleanup` 清理前复验沙箱身份、逐个删除并复验链接、扫描未预期 reparse point、身份再复验，任一失败停止递归删除并保留现场；本轮新增 `Assert-T103EvidenceWritePath` / `Write-T103EvidenceFile`（证据写入真实身份/祖先链/严格边界/单硬链接校验）与 `Get-T103EntryNativeState` / `Invoke-T103SandboxCleanupEntrypoint`（沙箱入口原生检查，不再使用 `Test-Path` 判断存在性）。 |
+| `T1-03UatPath.ps1` | T1-03 UAT 输出目录安全校验模块（P3-02 + 第四轮 F1/F2 + 本轮 F1/F2）：`GetFullPath` 规范化、限定 `D:\WorkManager-test-data\`、拒绝正式应用目录/根目录外/`..` 越界/已含数据库/非空未知目录；`Assert-T103UatTrustedTestRoot` 信任锚在任何写操作前用 Windows 原生句柄验证真实测试根目录；`Invoke-T103FailClosedSandboxCleanup` 清理前复验沙箱身份、逐个删除并复验链接、扫描未预期 reparse point、身份再复验，任一失败停止递归删除并保留现场；本轮新增 `Assert-T103EvidenceWritePath` / `Write-T103EvidenceFile`（证据写入真实身份/祖先链/严格边界/单硬链接校验）与 `Get-T103EntryNativeState` / `Invoke-T103SandboxCleanupEntrypoint`（沙箱入口原生检查，不再使用 `Test-Path` 判断存在性）。T1-04 的 `T1-04UatPath.ps1` / `guard-t1-04-*.ps1` 复用本模块（T1-04 分支基于第四轮版本，未修改本文件）。 |
 | `test-t1-03-uat-path.ps1` | T1-03 UAT 路径安全专项测试（第六轮 128 项）：原 115 项全部保留；第六轮新增 F2 外部跟踪链接（真实 `sandbox\evil(Junction)->external` + `external\victim-link(Junction)->victim-target`，必须删除前 fail closed、外部 Canary 不变）、P4 递归删除部分失败 started/completed/partial 语义、F1 证据写入启动身份必需、P3 最终摘要写入守卫（Junction 替换/目录身份变化拒绝）与 B5 `<uat-root>` 占位检查；1 项 Symbolic Link 场景因权限限制明确记录 SKIP、不计 PASS。 |
 | `probe-round6-red.ps1` | 第六轮可重复执行 Red 探针：`git archive e8205cae` 解压修复前基线并用 git blob SHA 校验后，在真实 Windows 文件系统对象上复现 F1 越界写入/覆盖 Canary、F2 穿过未跟踪 Junction 删除外部链接、P4 部分删除语义失真；输出机器可读 JSON + 脱敏原始命令输出；仅使用虚构文件与专用测试目录。 |
+| `T1-04UatPath.ps1` | **T1-04 路径安全扩展（第六轮 R2-01/R2-02 + R6-02）**：复用 T1-03 原生句柄与信任锚；额外校验数据库文件自身、父目录/全部祖先、SQLite sidecar、UAT 根目录、卷身份、最终路径；证据目录固定为 `<uat-root>\evidence`；新增安全创建目标校验（`Assert-T104UatPlannedDirectory` / `Assert-T104UatPlannedDatabaseFile` / `Assert-T104UatPlannedEvidenceDirectory` / `Assert-T104UatEvidenceFileWithinUatRoot`）、正式目录只读身份快照与目录身份摘要；R6-02 新增 `Get-T104UatEntryState` / `Get-T104UatReparseKind`，用原生句柄区分 absent / 普通目录 / 文件 / Junction / Symbolic Link / 其他 reparse point，不依赖 `Test-Path`。只读校验，不创建/删除文件。 |
+| `guard-t1-04-path.ps1` | 上述模块的 CLI 守卫：`test-root`（测试根信任锚）/ `uat-root` / `uat-root-target` / `database` / `database-target` / `evidence-dir` / `evidence-dir-target` / `evidence-file` / `formal-root-status`；stdout 只输出结构化 JSON（含身份摘要与 targetExists/planned），失败退出码 3，供 Python 在创建目录、连接 SQLite、写文件前调用。 |
+| `guard-t1-04-cleanup.ps1` | **第六轮新增** fail-closed 清理守卫 CLI：清理前复验测试根信任锚与沙箱身份（卷序列号 + 文件 ID + 最终路径），逐个删除并复验跟踪链接、扫描未预期重解析点、再次复验身份；任一项不满足即拒绝删除并保留现场，退出码 3。复用 T1-03 `Invoke-T103FailClosedSandboxCleanup`。 |
+| `t1_04_path_guard.py` | Python 适配层：调用 PowerShell 原生守卫与 fail-closed 清理；进程失败/超时/JSON 无法解析/缺少 `ok=true` 全部 fail-closed，抛 `PathGuardError`。 |
+| `t1_04_path_test_support.py` | **第六轮新增** 路径安全专项测试支持代码：信任锚/目录创建前后守卫/Junction 创建与删除/Canary 快照/证据目标/沙箱注册表，全部委托原生守卫。 |
+| `test-t1-04-path.py` | **第六轮重写** Windows 真实 Junction/重解析点专项（**58 项 / 0 FAIL / 1 SKIP**）：任何创建前验证测试根信任锚；测试根被 Junction 重定向/祖先 Junction、UAT 根/数据库目录/证据目录被替换、清理前身份变化、守卫执行失败不创建/不连接/不写入/不删除、外部 Canary 前后一致；证据写入固定 `<UAT根>\evidence\<file>.json` 且写入前后守卫；文件符号链接无权限时显式 SKIP。 |
+| `test-t1-04-migration-path.py` | **第六轮新增** Migration Fixture 路径安全专项（**31 项 / 0 FAIL**）：fixture setup/probe 正常路径与父目录 Junction/文件重解析点/守卫执行失败；真实 PowerShell 迁移脚本拒绝输出目录祖先 Junction、测试根外/正式目录路径；清理身份变化拒绝删除；外部 Canary 不变。 |
+| `T1-04MigrationCleanup.ps1` | **R6-02 Migration 清理核心**：清理入口先由原生句柄识别 absent / 普通目录 / 文件 / Junction / Symbolic Link / 其他 reparse point；悬空 Junction 返回 `danglingJunction` 并 fail-closed；`Test-Path` 只作为交叉检查；只有普通目录且身份记录、UAT 根身份全部复验通过才调用 T1-03 fail-closed 递归清理；清理后再次原生确认入口消失；不删除 UAT 根与 evidence。 |
+| `test-t1-04-migration-cleanup.ps1` | **R6-02 真实 Windows 故障注入测试**：信任锚后创建唯一测试根；真实普通目录清理、已不存在、真实悬空 Junction、真实存活 Junction、文件入口、缺失身份记录、Symbolic Link（无权限时显式 SKIP）与 reparse tag 分类；Canary 前后 SHA-256 一致；不访问正式目录。 |
+| `verify-t1-04-migration-failure.ps1` | **Release migration 失败回滚专项（第六轮 R2-02 原生守卫化 + R6-02 清理原生识别）**：信任锚 → 规划期 UAT 根/数据库目标/证据目录守卫 → 创建后身份复验 → 复制 EXE/启动 Release 前复验 → 真实 schema 3 + 真实 0004 同名冲突索引 → 原生启动失败对话框、非零退出码、回滚后 user_version=3、无新表/version 4、历史数据不变；清理只删除 `migration-failure-uat` 子目录，委托 `T1-04MigrationCleanup.ps1` 做原生入口识别与 fail-closed 身份复验；`t1-04-migration-fixture.py` 在 SQLite 连接前执行原生守卫；支持 `-EvidencePath` 写入受守卫证据 JSON。 |
+| `verify-t1-04-ui.ps1` | **T1-04 真实 Release UI/IPC/原子回滚/持久化端到端编排**：启动 Release → 多项目 E2E 主检查（107 项）→ 最小窗口 860×640（11 项，含真实关闭按钮）→ 关闭 → 原生路径守卫后数据库只读探针 → 关闭时向 UAT 数据库安装真实 SQLite trigger 制造第二条副本插入失败 → 重新启动验证整批回滚且无残留（13 项）→ 移除 trigger → 再次启动验证 14 条记录/创建组持久化并再批量创建（15 项）→ 关闭 → 最终探针（62 项数据库检查）。故障注入只作用于 D 盘独立 UAT 数据库，不进入正式数据目录。 |
+| `inspect-t1-04-ui.mjs` | T1-04 主 UI/IPC 检查（由编排脚本调用）：应用壳/导航不变、多项目选择对话框、两项目/三项目真实 UI 批量创建、T1-03 回归、真实 IPC 响应异常后的 requestId 幂等重试、重复提交保护与提交中锁定、归档竞态整批失败、绕过 UI 直接 IPC、Bridge 严格契约违规、创建成功但刷新失败三态、CSP 实际采集/异常/截图。 |
+| `inspect-t1-04-min-window.mjs` | T1-04 最小窗口检查：等待窗口尺寸变化真实传播到 WebView2 布局；待安排列表无横向溢出、多项目选择对话框完整可见；最后点击真实关闭按钮（进程退出由编排脚本验证）。 |
+| `inspect-t1-04-fault.mjs` | T1-04 原子回滚证据：UAT 数据库已安装真实 SQLite trigger（项目 C 的第二条工作副本插入真实 ABORT），通过真实 UI 批量创建 A+C 必须整批失败、UI 显示数据库错误、标题/选择保留、无部分记录。 |
+| `inspect-t1-04-persistence.mjs` | T1-04 重启持久化：同一 UAT 目录重启后 14 条记录与创建组持久化、归档历史关联保留、选择器只含未归档项目；重启后再批量创建 A+B（16 工作 / 6 组 / 13 成员）；最后真实关闭。 |
+| `probe-t1-04-db.py` | T1-04 数据库只读探针：schema/完整性/schema_migrations、创建组与成员关系行数、组成员数量分布、孤儿成员、多组工作事项、外键违规；不输出标题/项目名称/绝对路径；不修改任何数据；先经原生路径守卫。 |
+| `control-t1-04-fault.py` | T1-04 UAT 故障注入控制器：仅在 `D:\WorkManager-test-data\` 下独立 UAT 安装/移除测试 trigger；先经原生路径守卫，拒绝正式目录；不进入产品代码、不是生产故障开关。 |
 
 ## 用法
 
@@ -57,23 +74,15 @@ node scripts\verify\inspect-release-ui.mjs 9333 D:\WorkManager-test-data\ui-chec
 $null = $process.CloseMainWindow(); $process.WaitForExit(20000)
 ```
 
-T1-02 完整 Release UI/IPC 验证（一条命令编排，包含截图、最小窗口与关闭按钮退出检查）：
+T1-02 / T1-04 完整 Release UI/IPC 验证（一条命令编排，包含截图、最小窗口与关闭按钮退出检查）：
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\verify\verify-t1-02-ui.ps1
-# 也可指定：-OutputDir D:\WorkManager-test-data\t1-02-ui-manual -Port 9341
-```
-
-T1-03 完整 Release UI/IPC/持久化验证（一条命令编排：主检查 → 最小窗口 → 关闭 →
-数据库只读探针 → **重新启动验证持久化** → 再次关闭 → 探针）：
-
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts\verify\verify-t1-03-ui.ps1
-# 也可指定：-ExePath <path> -OutputDir D:\WorkManager-test-data\t1-03-ui-manual -Port 9345
-# 第二个实例使用 Port+1（默认 9346）作为远程调试端口。
-# P3-02：-OutputDir 必须是专用测试根目录 D:\WorkManager-test-data\ 下的新目录/空目录；
-#        已存在的非空目录、含数据库目录、正式目录、根目录外路径都会被拒绝（退出码 2）。
-# 路径安全专项：powershell -File scripts\verify\test-t1-03-uat-path.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\verify\verify-t1-04-ui.ps1
+# 也可指定：-ExePath <path> -OutputDir D:\WorkManager-test-data\t1-04-ui-manual -Port 9355
+# T1-04 后续实例使用 Port+1 / Port+2（默认 9356 / 9357）作为远程调试端口。
+# -OutputDir 必须是专用测试根目录 D:\WorkManager-test-data\ 下的新目录/空目录；
+# 已存在的非空目录、含数据库目录、正式目录、根目录外路径都会被拒绝（退出码 2）。
 ```
 
 说明：Windows PowerShell 5.1 读取无 BOM 的 UTF-8 脚本时可能误解析中文；本目录新增/修改的 `.ps1` 均以 UTF-8 with BOM 保存（修改后必须保留 BOM，否则 PowerShell 5.1 会按本地代码页解码并破坏脚本结构）。
@@ -86,8 +95,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\verify\verify-t1-03-
 |---|---|
 | `node scripts/quality/check-design-tokens.mjs` | 扫描 `src/**/*.svelte` 的 `<style>` 块与静态内联 `style="..."`、`src/**/*.css`（中央 Token 文件除外），识别 HEX/RGB/RGBA/HSL/HSLA 原始颜色；发现违规则退出码 1，检查无法执行退出码 2。不允许忽略整个 Feature/UI 目录。 |
 | `node --test scripts/quality/design-tokens.test.mjs` | 静态检查自身的正反向测试：违规 HEX/RGB/RGBA/HSL 必须失败、使用 Token 必须通过、Token 定义文件不得误报、目录不得整体豁免、真实仓库必须通过。 |
-| `node --test scripts/quality/work-item-bridge.test.mjs` | T1-03 工作事项 Bridge 运行时严格契约测试（17 项）：完整 10 字段 DTO、四个可空字段 NULL/合法值、缺字段、数字/可空字段类型错误、非法 lifecycleStatus、未知字段、列表语义一致性；拒绝时抛 `ipc-contract-violation`。直接加载 `src/lib/bridge/workItemValidation.ts`，不新增前端测试框架依赖。 |
-| `npm run check` | 依次执行 `svelte-check`、工作事项 Bridge 契约测试、Design Token 静态检查与上述正反向测试；任一失败则质量门禁失败。 |
+| `node --test scripts/quality/work-item-bridge.test.mjs` | 工作事项 Bridge 运行时严格契约测试（**48 项**，原 35 项全部保留；R6-01 新增 13 项 Unicode `White_Space` 场景）：完整 10 字段 DTO、四个可空字段 NULL/合法值、缺字段、数字/可空字段类型错误、非法 lifecycleStatus、未知字段、列表语义一致性、批量响应请求上下文/数量/项目一一对应/ID 唯一/全部 pending、非法请求项目列表与非法 requestId；R6-01 覆盖 U+0085、U+FEFF、U+3000、TAB、CR/LF、ASCII 空格、内部空白与混合集合；拒绝时抛 `ipc-contract-violation`。直接加载 `src/lib/bridge/workItemValidation.ts` 与 `contracts/workItemTitle.ts`，不新增前端测试框架依赖。 |
+| `node --test scripts/quality/work-item-title-cross-contract.test.mjs` | **R6-01 真实 Rust / Bridge 交叉契约**：Node 把原始标题传给 Rust 集成执行器，由真实 `WorkItemService::create_copies` + SQLite 保存/读回；Node 再将 Rust 实际返回交给 Bridge 解析。10 个标题场景，同一 requestId 重试返回原批次。 |
+| `npm run check` | 依次执行 `svelte-check`、工作事项 Bridge 契约测试、R6-01 交叉契约测试、Design Token 静态检查与上述正反向测试；任一失败则质量门禁失败。 |
 
 可选参数：`--root <repoRoot>` 指定扫描根目录，`--report <file>` 输出机器可读 JSON（`filesScanned`、`scannedFiles`、`violations`、`pass`）。检查结论与截图证据见 `docs/testing/reports/T1-02-AUDIT-FIX-assets/`。
 
@@ -95,11 +105,48 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\verify\verify-t1-03-
 （EXE 不存在、python 不可用、输出目录非法）。脚本不会伪造 PASS：无法执行的检查会
 如实记录为 FAIL/INFO，并保留可复核证据。
 
-## 当前验证结果（2026-11-27，T1-03 第六轮 P1–P4/B1–B5 定向补正后，等待第六轮独立审计）
+## 当前验证结果
 
-Release 产物：`target\release\workmanager.exe`，10,352,128 字节，
-SHA-256 `f46c9b0cb3c9d094475cab6abd8276276126f2ea0d2e5b38b6d6a4fbf92b2b68`
-（本轮按本分支重建；工作区原有二进制为 schema 4/T1-04 构建，与 T1-03 schema 3 不符）。
+本分支为 M0-04 整合分支（T1-03 `dde939e` + T1-04 `ed414cb`）。以下先记录整合分支自身的验证结果，再保留 T1-04 第五轮和 T1-03 第六轮的历史记录。历史记录描述的是各自分支当时的 Release 产物，不是整合分支的产物；当前 schema 版本期望为 **4**（0001 foundation + 0002 projects + 0003 work_items + 0004 work_item_creation_groups）。
+
+### M0-04 整合分支（2026-12-01）
+
+验证日 2026-12-01。Release EXE 10,464,768 字节，SHA-256 `DAABCEDC312935E5BCB7D2257C7CB9973EEB539965EBFC9898D7B4C3B5DB55D5`。完整命令、日志时间和未重跑项见 `docs/testing/reports/M0-04-REPORT.md`。
+
+| 脚本 | 退出结果 | 结果 |
+|---|---|---|
+| `test-t1-04-path.py` | 汇总 failed=0 | **58 / 0 FAIL / 1 SKIP**。日志 15:55:24，晚于脚本 15:39:29 的四项清理断言 |
+| `verify-t1-04-ui.ps1` | 脚本打印 PASS | 主 UI **107/107**；最小窗口 **11/11**；原子回滚 **13/13**；持久化 **15/15**；数据库探针 **62/62**；三次关闭退出码 0 |
+| `verify-release-faults.ps1` | 0 | TOTAL=73 PASS=64 FAIL=0 WARN=0 INFO=9 |
+| `verify-t1-02-ui.ps1` | 脚本打印 PASS | 主 UI **73/73**；最小窗口 **12/12**；关闭退出码 0 |
+| `verify-release-portable.ps1` | 0（核对既有 summary，本次未重跑） | TOTAL=106 PASS=90 FAIL=0 WARN=1 INFO=15 |
+| `test-t1-03-uat-path.ps1` | 0（15:38 日志） | **128 / FAILED=0 / SKIPPED=1** |
+| `test-t1-04-migration-path.py` | 汇总 failed=0 | **31 / 0 FAIL / 0 SKIP** |
+
+`cargo test --workspace` 沿用本轮已确认的 183 passed / 0 failed / 2 ignored；ignored 不是 PASS。`npm run check` 与 `npm run build` 沿用本轮已确认的通过结果。migration cleanup 的 8/0/1 与 migration failure rollback 的 PASS 本次未重跑。未创建 PR，未合并 PR #8。
+
+### T1-04（2026-11-24 第五轮开发自测记录；后续第六轮独立审计通过，2026-11-30 用户验收通过）
+
+Release 产物（T1-04 分支当时构建）：`target\release\workmanager.exe`，**10,457,600 字节**，
+SHA-256 `0bbe1dc43f59644e51126aeb277abd98cb124e506f69f25d35ef767010ab4166`。
+
+| 脚本 | 退出码 | 结果 |
+|---|---|---|
+| `verify-t1-04-ui.ps1`（UAT `<uat-root>`） | 0 | 主 UI/IPC **107/107**；最小窗口 **11/11**；真实 SQLite trigger 原子回滚 **13/13**；重启持久化 **15/15**；数据库只读探针 **62/62**；三次真实关闭退出码 **0/0/0**；CSP 实际采集 0；未捕获异常 0 |
+| `test-t1-04-path.py`（真实 Junction） | 0 | 9 PASS / 0 FAIL / 1 SKIP（文件符号链接权限不足，显式记录） |
+| Release migration failure（真实 schema 3 + 0004 索引冲突） | 1（预期失败） | 原生“WorkManager 启动失败”对话框；回滚后 user_version=3、无新表/version 4、历史数据不变；验证脚本判定 PASS/退出码 0 |
+| `verify-release-portable.ps1`（继承回归） | 0 | TOTAL=106 PASS=90 FAIL=0 WARN=1（保留既有 WARN） INFO=15 |
+| `verify-release-faults.ps1`（继承回归） | 0 | TOTAL=73 PASS=64 FAIL=0 WARN=0 INFO=9 |
+| `verify-t1-02-ui.ps1`（继承回归） | 0 | 主 UI/IPC **73/73**；最小窗口 **12/12**；关闭按钮后进程退出码 0；CSP 0；页面异常 0 |
+| `scripts/quality/work-item-bridge.test.mjs` | 0 | **27/27** Bridge 严格契约测试通过（R6-01 后扩展为 48 项，见上表） |
+| `scripts/quality/check-design-tokens.mjs` | 0 | 0 违规（22 文件，由 `npm run check` 执行） |
+| `scripts/quality/design-tokens.test.mjs` | 0 | 49/49 正反向测试通过 |
+
+数据库探针：主检查后 14 工作 / 5 创建组 / 11 成员；故障回滚后完全一致；重启并再次批量创建后 16 / 6 / 13；schema 4、完整性 ok、外键 0 违规。真实 IPC 响应异常后同 requestId 重试仍为 1 个创建组 / 2 个副本 / 2 条成员关系。
+
+### T1-03（2026-11-27 第六轮 P1–P4/B1–B5 定向补正后的开发自测记录；独立审计由用户明确豁免，2026-11-27 用户验收通过）
+
+该轮 Release 产物为 T1-03 分支构建（10,352,128 字节，SHA-256 `f46c9b0cb3c9d094475cab6abd8276276126f2ea0d2e5b38b6d6a4fbf92b2b68`；工作区原有二进制为 schema 4/T1-04 构建，与 T1-03 schema 3 不符）。下表为该分支当时的结果，schema 期望为 3：
 
 | 脚本 | 退出码 | 结果 |
 |---|---|---|
@@ -113,10 +160,6 @@ SHA-256 `f46c9b0cb3c9d094475cab6abd8276276126f2ea0d2e5b38b6d6a4fbf92b2b68`
 | `scripts/quality/design-tokens.test.mjs` | 0 | 49/49 正反向测试通过 |
 | `scripts/quality/work-item-bridge.test.mjs` | 0 | 17/17 工作事项 Bridge 严格契约测试通过 |
 
-说明：schema 版本期望为 **3**（0001 foundation + 0002 projects + 0003 work_items）；应用会在数据库目录保留跨进程初始化锁文件
-`.work.db.init.lock`（仅 PID/时间戳诊断），异常路径检查允许该文件存在；`.work.db.init-*` 临时数据库仍必须为空。
+说明：应用会在数据库目录保留跨进程初始化锁文件 `.work.db.init.lock`（仅 PID/时间戳诊断），异常路径检查允许该文件存在；`.work.db.init-*` 临时数据库仍必须为空。
 
-T1-03 的截图、脱敏 JSON 证据与脱敏说明见 `docs/testing/reports/T1-03-assets/`（第四轮证据位于
-`evidence/round4/`，不覆盖第三轮证据）；原始命令日志按 P2-01 要求不进入仓库。详细结果与遗留风险见
-`docs/testing/reports/T1-03-REPORT.md`。T1-02 历史证据保留在 `docs/testing/reports/T1-02-assets/` 与
-`docs/testing/reports/T1-02-AUDIT-FIX-assets/`；历史报告见 `T1-02-REPORT.md` 与 `T1-02-AUDIT-FIX-REPORT.md`。
+T1-03 的截图、脱敏 JSON 证据与脱敏说明见 `docs/testing/reports/T1-03-assets/`（第四轮证据位于 `evidence/round4/`，不覆盖第三轮证据）；原始命令日志按 P2-01 要求不进入仓库。详细结果与遗留风险见 `docs/testing/reports/T1-03-REPORT.md`。T1-04 的截图、脱敏 JSON 证据见 `docs/testing/reports/T1-04-assets/`；T1-02 历史证据保留在 `docs/testing/reports/T1-02-assets/` 与 `docs/testing/reports/T1-02-AUDIT-FIX-assets/`。

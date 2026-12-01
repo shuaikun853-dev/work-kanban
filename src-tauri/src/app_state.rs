@@ -14,8 +14,8 @@ use std::sync::{Arc, Mutex};
 
 use serde::Serialize;
 use workmanager_core::{
-    Database, DatabaseError, DatabaseHealth, PendingWorkItem, PortablePaths, Project, ProjectError,
-    ProjectService, WorkItem, WorkItemError, WorkItemService,
+    CreatedWorkItemCopies, Database, DatabaseError, DatabaseHealth, PendingWorkItem, PortablePaths,
+    Project, ProjectError, ProjectService, WorkItem, WorkItemError, WorkItemService,
 };
 
 use crate::APP_NAME;
@@ -221,6 +221,23 @@ impl WorkItemContext {
             .as_ref()
             .ok_or_else(|| work_item_database_closed_error("查询待安排工作列表"))?;
         WorkItemService::list_pending(database)
+    }
+
+    /// 为多个项目批量创建独立工作副本（整批原子提交在 Rust Core 事务内完成）。
+    ///
+    /// `request_id` 是客户端为一次逻辑创建操作生成的规范 UUID；Rust Core 在真实写事务内
+    /// 以它识别幂等重试并返回既有批次。
+    pub fn create_work_item_copies(
+        &self,
+        request_id: &str,
+        title: &str,
+        project_ids: &[String],
+    ) -> Result<CreatedWorkItemCopies, WorkItemError> {
+        let mut guard = self.lock_database()?;
+        let database = guard
+            .as_mut()
+            .ok_or_else(|| work_item_database_closed_error("批量创建工作事项副本"))?;
+        WorkItemService::create_copies(database, request_id, title, project_ids)
     }
 
     fn lock_database(&self) -> Result<std::sync::MutexGuard<'_, Option<Database>>, WorkItemError> {
@@ -466,6 +483,113 @@ mod tests {
         let error = work_item_context
             .list_pending_work_items()
             .expect_err("数据库关闭后必须返回结构化错误");
+        assert_eq!(error.code(), "database-sqlite-error");
+
+        let _ = std::fs::remove_dir_all(&data_root);
+    }
+
+    /// T1-04：多项目批量创建必须通过 Rust Core 在同一事务内完成；
+    /// 归档项目导致整批失败，不得留下任何部分记录。
+    #[test]
+    fn work_item_context_batch_creates_copies_and_rolls_back_whole_batch() {
+        let data_root = unique_test_data_root();
+        std::fs::create_dir_all(&data_root).expect("create D-drive test data root");
+        let exe_path = data_root.join("WorkManager.exe");
+        let paths = PortablePaths::resolve(RuntimeMode::DebugTest, &exe_path, Some(&data_root))
+            .expect("resolve test portable paths");
+        paths.ensure_directories().expect("ensure portable layout");
+        let database = Database::initialize(&paths).expect("initialize database");
+
+        let state = AppState::new(paths.clone(), database);
+        let work_item_context = state.work_item_context();
+        let project_context = state.project_context();
+        assert_send(&work_item_context);
+
+        let project_a = project_context
+            .create_project("虚构 IPC 批量项目甲")
+            .expect("create project A");
+        let project_b = project_context
+            .create_project("虚构 IPC 批量项目乙")
+            .expect("create project B");
+        let batch_ids = vec![project_a.id.clone(), project_b.id.clone()];
+        let request_id = "9d1c0f6a-5f5e-4a41-9f4b-0f2fc7d1a030";
+
+        let created = work_item_context
+            .create_work_item_copies(request_id, "  IPC 批量创建  ", &batch_ids)
+            .expect("batch create via context");
+        assert_eq!(created.group_id, request_id, "创建组 ID 必须是请求标识");
+        assert_eq!(created.work_items.len(), 2);
+        assert_eq!(created.work_items[0].title, "IPC 批量创建");
+        assert_eq!(created.work_items[0].lifecycle_status, "pending");
+        let pending = work_item_context
+            .list_pending_work_items()
+            .expect("list pending after batch");
+        assert_eq!(pending.len(), 2);
+
+        // 同一请求标识的幂等重试必须返回既有批次，不重复创建。
+        let retried = work_item_context
+            .create_work_item_copies(request_id, "IPC 批量创建", &batch_ids)
+            .expect("idempotent retry via context");
+        assert_eq!(retried, created);
+        assert_eq!(
+            work_item_context
+                .list_pending_work_items()
+                .expect("pending after retry")
+                .len(),
+            2
+        );
+
+        // 同一请求标识对应不同标题必须稳定拒绝。
+        let conflict = work_item_context
+            .create_work_item_copies(request_id, "IPC 修改后的标题", &batch_ids)
+            .expect_err("same request id with different title must conflict");
+        assert_eq!(conflict.code(), "work-item-create-request-conflict");
+
+        // 归档项目乙后：既有请求仍可幂等返回；新的请求标识必须整批失败，
+        // 不得为甲写入部分副本。
+        project_context
+            .archive_project(&project_b.id)
+            .expect("archive project B");
+        let archived_retry = work_item_context
+            .create_work_item_copies(request_id, "IPC 批量创建", &batch_ids)
+            .expect("idempotent retry after archive must return existing batch");
+        assert_eq!(archived_retry, created);
+        let error = work_item_context
+            .create_work_item_copies(
+                "9d1c0f6a-5f5e-4a41-9f4b-0f2fc7d1a031",
+                "整批失败工作",
+                &batch_ids,
+            )
+            .expect_err("archived project must fail whole batch");
+        assert_eq!(error.code(), "project-archived");
+        let pending = work_item_context
+            .list_pending_work_items()
+            .expect("list pending after failed batch");
+        assert_eq!(pending.len(), 2, "失败批次不得留下部分记录");
+        assert!(
+            !pending.iter().any(|item| item.title == "整批失败工作"),
+            "失败批次标题不得落库"
+        );
+
+        // 少于两个项目属于 Rust Core 业务校验。
+        let error = work_item_context
+            .create_work_item_copies(
+                "9d1c0f6a-5f5e-4a41-9f4b-0f2fc7d1a032",
+                "单项目批量请求",
+                &[project_a.id.clone()],
+            )
+            .expect_err("too few projects must fail");
+        assert_eq!(error.code(), "work-item-copies-too-few");
+
+        // 应用退出关闭连接后，批量创建必须返回结构化错误而不是 panic。
+        state.shutdown();
+        let error = work_item_context
+            .create_work_item_copies(
+                "9d1c0f6a-5f5e-4a41-9f4b-0f2fc7d1a033",
+                "数据库关闭后的批量请求",
+                &batch_ids,
+            )
+            .expect_err("database closed must fail with structured error");
         assert_eq!(error.code(), "database-sqlite-error");
 
         let _ = std::fs::remove_dir_all(&data_root);
