@@ -4,6 +4,7 @@
 **报告时间：** 2026-12-01（Asia/Shanghai）
 **当前状态：** 待审计。开发自测已完成。独立审计未进行，用户验收未进行，PR 未合并。
 **分支：** `task/M1-01-work-item-view-edit`
+**实现提交：** `6db99643f89c303319b508b64fa5a27faac5b4f0`
 **基线：** `5b2e19bfdaab1ad6540ff1ddc381698cd9b0678b`（PR #16 合并提交，含 Migration 0001～0004）
 **环境：** Windows 10.0.19045，rustc 1.100.0，Windows PowerShell 5.1，Node 随仓库 `npm run check` / `npm run build`
 **运行入口：** 在本分支执行 `npm run tauri dev`。Debug 构建必须设置 `WORKMANAGER_TEST_PORTABLE_ROOT` 为 D 盘隔离目录；未设置时拒绝启动。正式数据目录 `D:\WorkManager` 未使用。
