@@ -550,7 +550,7 @@ Release EXE（最终重建，全部代码修改后）：**10,458,112 字节**，
 
 Release EXE：`target\release\workmanager.exe`，10,458,112 字节，SHA-256 `a33927a83e35c797a5fa328c23ea100349e65ce3d329d78c730ca4803441c348`，最后写入时间 2026-11-30 15:04 +08:00。验收副本复制到 `D:\WorkManager-UAT-T1-04-20261130\WorkManager.exe`，复制后哈希相同。
 
-会话把 `LOCALAPPDATA` 重定向到 E 盘时，首次 `cargo test --workspace --no-fail-fast` 退出码 101：`portable_paths::tests::subst_drive_to_c_volume_is_detected_by_handle_volume_identity` 失败，因为 SUBST 目标不在 C 盘。把该变量指回 `C:\Users\13013\AppData\Local` 后，同一测试和完整工作区测试通过。产品代码和测试都没有修改。
+会话把 `LOCALAPPDATA` 重定向到 E 盘时，首次 `cargo test --workspace --no-fail-fast` 退出码 101：`portable_paths::tests::subst_drive_to_c_volume_is_detected_by_handle_volume_identity` 失败，因为 SUBST 目标不在 C 盘。把该变量指回 `<LOCALAPPDATA>` 后，同一测试和完整工作区测试通过。产品代码和测试都没有修改。
 
 ### 13.2 T1-04 专项
 
