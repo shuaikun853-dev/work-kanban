@@ -14,7 +14,7 @@ use super::model::{PendingWorkItem, WorkItem};
 
 /// 工作事项表查询列顺序，必须与 [`map_work_item_row`] 一致。
 const WORK_ITEM_COLUMNS: &str = "id, project_id, title, lifecycle_status, importance, urgency, \
-                                 due_date, description, created_at, updated_at";
+                                 due_date, description, work_link, created_at, updated_at";
 
 /// 在同一写事务内读取项目归档状态。
 ///
@@ -51,8 +51,8 @@ pub(crate) fn insert(
         .execute(
             "INSERT INTO work_items (\
                  id, project_id, title, lifecycle_status, importance, urgency, \
-                 due_date, description, created_at, updated_at\
-             ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+                 due_date, description, work_link, created_at, updated_at\
+             ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
             params![
                 work_item.id,
                 work_item.project_id,
@@ -62,6 +62,7 @@ pub(crate) fn insert(
                 work_item.urgency,
                 work_item.due_date,
                 work_item.description,
+                work_item.work_link,
                 work_item.created_at,
                 work_item.updated_at
             ],
@@ -81,6 +82,43 @@ pub(crate) fn find(
         .query_row(&sql, params![work_item_id], map_work_item_row)
         .optional()
         .map_err(|error| map_error("查询工作事项", database_path, error))
+}
+
+/// 更新一项工作的可编辑字段。不改 `id`、`lifecycle_status` 或 `created_at`。
+pub(crate) fn update(
+    transaction: &Transaction<'_>,
+    database_path: &Path,
+    work_item: &WorkItem,
+) -> Result<(), WorkItemError> {
+    let changed = transaction
+        .execute(
+            "UPDATE work_items SET \
+                 project_id = ?2, \
+                 title = ?3, \
+                 importance = ?4, \
+                 urgency = ?5, \
+                 due_date = ?6, \
+                 description = ?7, \
+                 work_link = ?8, \
+                 updated_at = ?9 \
+             WHERE id = ?1",
+            params![
+                work_item.id,
+                work_item.project_id,
+                work_item.title,
+                work_item.importance,
+                work_item.urgency,
+                work_item.due_date,
+                work_item.description,
+                work_item.work_link,
+                work_item.updated_at
+            ],
+        )
+        .map_err(|error| map_error("更新工作事项", database_path, error))?;
+    if changed != 1 {
+        return Err(WorkItemError::PersistenceVerificationFailed);
+    }
+    Ok(())
 }
 
 /// 创建组事务内读回行。
@@ -242,8 +280,9 @@ fn map_work_item_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<WorkItem> {
         urgency: row.get(5)?,
         due_date: row.get(6)?,
         description: row.get(7)?,
-        created_at: row.get(8)?,
-        updated_at: row.get(9)?,
+        work_link: row.get(8)?,
+        created_at: row.get(9)?,
+        updated_at: row.get(10)?,
     })
 }
 

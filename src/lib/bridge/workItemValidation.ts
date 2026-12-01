@@ -11,7 +11,7 @@
  * - 未列出的额外字段 → 拒绝（不静默忽略未知字段）；
  * - `projectId`、`projectName` 支持 `null`（未归属项目）；
  * - `importance` / `urgency` 支持 `null` 或 1–5 的整数；
- * - `dueDate` / `description` 支持 `null` 或字符串；
+ * - `dueDate` / `description` / `workLink` 支持 `null` 或字符串；
  * - 待安排列表与创建响应只接受 `lifecycleStatus = 'pending'`；
  * - 批量创建必须传入完整请求上下文：`requestId` 必须是规范小写连字符 UUID，
  *   响应 `groupId` 必须与 `requestId` 逐字相等（Rust 直接复用请求标识作为创建组主键，
@@ -35,7 +35,7 @@ export const CONTRACT_VIOLATION_CODE = 'ipc-contract-violation';
 /** 与 `contracts/workItems.ts` 中的常量保持一致（本模块不引入运行时依赖，便于 Node 测试）。 */
 const PENDING_STATUS = 'pending';
 
-/** Rust `WorkItem` serialize 后的完整字段集合（10 字段，serde camelCase）。 */
+/** Rust `WorkItem` serialize 后的完整字段集合（11 字段，serde camelCase）。 */
 const WORK_ITEM_KEYS = [
   'id',
   'projectId',
@@ -45,6 +45,7 @@ const WORK_ITEM_KEYS = [
   'urgency',
   'dueDate',
   'description',
+  'workLink',
   'createdAt',
   'updatedAt'
 ] as const;
@@ -101,7 +102,7 @@ export class WorkItemIpcError extends Error {
   }
 }
 
-/** 校验并解析创建接口返回的单个工作事项 DTO（Rust `WorkItem`，10 字段）。 */
+/** 校验并解析工作事项 DTO（Rust `WorkItem`，11 字段）。 */
 export function parseWorkItem(raw: unknown): WorkItemDto {
   return parseWorkItemAt(raw, '工作事项');
 }
@@ -122,6 +123,7 @@ function parseWorkItemAt(raw: unknown, path: string): WorkItemDto {
     urgency: expectNullableScore(record.urgency, `${path}.urgency`),
     dueDate: expectNullableNonEmptyString(record.dueDate, `${path}.dueDate`),
     description: expectNullableString(record.description, `${path}.description`),
+    workLink: expectNullableString(record.workLink, `${path}.workLink`),
     createdAt: expectString(record.createdAt, `${path}.createdAt`),
     updatedAt: expectString(record.updatedAt, `${path}.updatedAt`)
   };

@@ -16,6 +16,7 @@ use serde::Serialize;
 use workmanager_core::{
     CreatedWorkItemCopies, Database, DatabaseError, DatabaseHealth, PendingWorkItem, PortablePaths,
     Project, ProjectError, ProjectService, WorkItem, WorkItemError, WorkItemService,
+    WorkItemUpdate,
 };
 
 use crate::APP_NAME;
@@ -212,6 +213,28 @@ impl WorkItemContext {
             .as_mut()
             .ok_or_else(|| work_item_database_closed_error("创建工作事项"))?;
         WorkItemService::create(database, title, project_id)
+    }
+
+    /// 按稳定 ID 读取一项工作的完整字段。
+    pub fn get_work_item(&self, work_item_id: &str) -> Result<WorkItem, WorkItemError> {
+        let guard = self.lock_database()?;
+        let database = guard
+            .as_ref()
+            .ok_or_else(|| work_item_database_closed_error("查询工作事项"))?;
+        WorkItemService::get(database, work_item_id)
+    }
+
+    /// 保存一项已有工作的可编辑字段。
+    pub fn update_work_item(
+        &self,
+        work_item_id: &str,
+        input: &WorkItemUpdate,
+    ) -> Result<WorkItem, WorkItemError> {
+        let mut guard = self.lock_database()?;
+        let database = guard
+            .as_mut()
+            .ok_or_else(|| work_item_database_closed_error("更新工作事项"))?;
+        WorkItemService::update(database, work_item_id, input)
     }
 
     /// 查询待安排工作事项（只读连接）。

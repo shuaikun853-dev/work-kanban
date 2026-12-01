@@ -34,20 +34,21 @@ fn failed_migration_rolls_back_and_keeps_previous_version() {
         LATEST_SCHEMA_VERSION
     );
 
-    // 在最新内置 schema（版本 4）之后追加自定义 migration：版本 5 成功，版本 6 在创建表后执行失败。
+    // 在最新内置 schema 之后追加自定义 migration：下一版本成功，再下一版本在建表后失败。
     let migrations = [
         MIGRATIONS[0],
         MIGRATIONS[1],
         MIGRATIONS[2],
         MIGRATIONS[3],
+        MIGRATIONS[4],
         Migration {
-            version: 5,
-            name: "0005-create-test-parent",
+            version: 6,
+            name: "0006-create-test-parent",
             sql: "CREATE TABLE test_parent (id INTEGER PRIMARY KEY);",
         },
         Migration {
-            version: 6,
-            name: "0006-broken",
+            version: 7,
+            name: "0007-broken",
             sql: "CREATE TABLE test_child (id INTEGER PRIMARY KEY);\n\
                   INSERT INTO test_child (id, missing_column) VALUES (1, 2);",
         },
@@ -57,22 +58,22 @@ fn failed_migration_rolls_back_and_keeps_previous_version() {
         database.connection_mut(),
         paths.database_file(),
         &migrations,
-        6,
+        7,
     )
-    .expect_err("版本 6 必须失败");
+    .expect_err("版本 7 必须失败");
     match error {
-        DatabaseError::MigrationFailed { version, .. } => assert_eq!(version, 6),
+        DatabaseError::MigrationFailed { version, .. } => assert_eq!(version, 7),
         other => panic!("期望 migration-failed，实际：{other:?}"),
     }
 
-    // 版本 5 已提交，版本 6 完全回滚：user_version 停在 5。
+    // 版本 6 已提交，版本 7 完全回滚：user_version 停在 6。
     assert_eq!(
         read_schema_version(database.connection(), paths.database_file()).expect("version"),
-        5
+        6
     );
     assert!(
         table_exists(database.connection(), "test_parent"),
-        "已提交的版本 5 必须保留"
+        "已提交的版本 6 必须保留"
     );
     assert!(
         !table_exists(database.connection(), "test_child"),
@@ -85,7 +86,7 @@ fn failed_migration_rolls_back_and_keeps_previous_version() {
             row.get(0)
         })
         .expect("migration 行数");
-    assert_eq!(migration_rows, 5, "只应记录已提交的版本 1、2、3、4 与 5");
+    assert_eq!(migration_rows, 6, "只应记录已提交的版本 1～6");
 
     // 数据库仍然完整可用。
     database.check_foreign_keys().expect("回滚后外键检查");
@@ -97,16 +98,16 @@ fn failed_migration_rolls_back_and_keeps_previous_version() {
         database.connection_mut(),
         paths.database_file(),
         &migrations,
-        6,
+        7,
     )
     .expect_err("再次执行仍必须失败");
     assert!(matches!(
         second_error,
-        DatabaseError::MigrationFailed { version: 6, .. }
+        DatabaseError::MigrationFailed { version: 7, .. }
     ));
     assert_eq!(
         read_schema_version(database.connection(), paths.database_file()).expect("version"),
-        5
+        6
     );
 }
 

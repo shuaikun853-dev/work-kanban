@@ -557,6 +557,8 @@ priority_score = importance + urgency
   `schema_migrations`                  数据库版本迁移             `version`、`applied_at`
   ---------------------------------------------------------------------------------------------------------------------------------------------------------------
 
+M1-01 已在 migration `0005_work_item_work_link` 为 `work_items` 增加可空 `work_link`。表中的 `pinned_rank`、子任务和状态历史仍属于后续任务，当前 schema 没有这些表或列。
+
 ### 5.2 必须采用的快照策略
 
 `daily_plan_items` 和 `daily_review_entries` 不应只保存 `work_item_id`。

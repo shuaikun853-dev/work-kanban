@@ -265,12 +265,12 @@ try {
     15000,
     'app shell rendered'
   );
-  // 等待 IPC 就绪（schema 4）。
+  // 等待 IPC 就绪（schema 5）。
   await waitFor(
     `(async () => {
       try {
         const health = await window.__TAURI_INTERNALS__.invoke('get_database_health');
-        return health?.database?.schemaVersion === 4 && health?.database?.status === 'ok';
+        return health?.database?.schemaVersion === 5 && health?.database?.status === 'ok';
       } catch { return false; }
     })()`,
     20000,

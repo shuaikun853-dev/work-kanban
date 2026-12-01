@@ -3,7 +3,7 @@
  *
  * 直接加载 src/lib/bridge/workItemValidation.ts（纯 TypeScript，无 Tauri/DOM 依赖），
  * 验证 Bridge 对成功返回值的严格运行时校验：
- * - Rust `WorkItem` 实际序列化 10 字段（含可空 importance/urgency/dueDate/description）；
+ * - Rust `WorkItem` 实际序列化 11 字段（含可空 importance/urgency/dueDate/description/workLink）；
  * - Rust `PendingWorkItem` 实际序列化 8 字段；
  * - 批量创建必须传入完整请求上下文：请求 requestId 必须是规范小写连字符 UUID，
  *   响应 groupId 必须与之逐字相等（Rust 直接复用请求标识作为创建组主键）；
@@ -31,7 +31,7 @@ import {
   normalizeWorkItemTitle
 } from '../../src/lib/contracts/workItemTitle.ts';
 
-/** 与 Rust `WorkItem` serde(camelCase) 输出一致的 10 字段夹具（可空字段均为 null）。 */
+/** 与 Rust `WorkItem` serde(camelCase) 输出一致的 11 字段夹具（可空字段均为 null）。 */
 function rustSerializedWorkItem(overrides = {}) {
   return {
     id: '9d1c0f6a-5f5e-4a41-9f4b-0f2fc7d1a002',
@@ -42,6 +42,7 @@ function rustSerializedWorkItem(overrides = {}) {
     urgency: null,
     dueDate: null,
     description: null,
+    workLink: null,
     createdAt: '2026-11-19T10:00:00.000Z',
     updatedAt: '2026-11-19T10:00:00.000Z',
     ...overrides
@@ -73,10 +74,10 @@ function expectContractViolation(action) {
 }
 
 // ---------------------------------------------------------------------------
-// 创建响应 DTO（Rust WorkItem，10 字段）
+// 创建响应 DTO（Rust WorkItem，11 字段）
 // ---------------------------------------------------------------------------
 
-test('完整合法创建 DTO（10 字段，四个可空字段为 null）通过校验', () => {
+test('完整合法创建 DTO（11 字段，五个可空字段为 null）通过校验', () => {
   const raw = rustSerializedWorkItem();
   const parsed = parseWorkItem(raw);
   assert.deepEqual(parsed, raw);
@@ -90,16 +91,18 @@ test('完整合法创建 DTO（10 字段，四个可空字段为 null）通过�
     'projectId',
     'title',
     'updatedAt',
-    'urgency'
+    'urgency',
+    'workLink'
   ]);
 });
 
-test('创建 DTO 的四个可空字段为 NULL 时语义正确保留', () => {
+test('创建 DTO 的五个可空字段为 NULL 时语义正确保留', () => {
   const parsed = parseWorkItem(rustSerializedWorkItem());
   assert.equal(parsed.importance, null);
   assert.equal(parsed.urgency, null);
   assert.equal(parsed.dueDate, null);
   assert.equal(parsed.description, null);
+  assert.equal(parsed.workLink, null);
   assert.equal(parsed.projectId, null);
 });
 
@@ -109,13 +112,14 @@ test('创建 DTO 的可空字段具有合法值时通过校验', () => {
     importance: 3,
     urgency: 5,
     dueDate: '2026-12-31',
-    description: '虚构描述：已补齐可选字段'
+    description: '虚构描述：已补齐可选字段',
+    workLink: 'https://example.com/work'
   });
   const parsed = parseWorkItem(raw);
   assert.deepEqual(parsed, raw);
 });
 
-test('创建 DTO 缺少任一字段都被拒绝（10 字段逐一验证）', () => {
+test('创建 DTO 缺少任一字段都被拒绝（11 字段逐一验证）', () => {
   for (const field of Object.keys(rustSerializedWorkItem())) {
     const malformed = rustSerializedWorkItem();
     delete malformed[field];
@@ -139,6 +143,7 @@ test('创建 DTO 可空字段类型错误被拒绝', () => {
   expectContractViolation(() => parseWorkItem(rustSerializedWorkItem({ dueDate: 20261231 })));
   expectContractViolation(() => parseWorkItem(rustSerializedWorkItem({ dueDate: {} })));
   expectContractViolation(() => parseWorkItem(rustSerializedWorkItem({ description: [] })));
+  expectContractViolation(() => parseWorkItem(rustSerializedWorkItem({ workLink: 123 })));
   expectContractViolation(() => parseWorkItem(rustSerializedWorkItem({ importance: 'null' })));
 });
 

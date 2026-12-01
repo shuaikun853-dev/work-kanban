@@ -242,13 +242,13 @@ function Add-ProbeCommonChecks([string]$Prefix, $Probe) {
     Add-DbCheck -Name ($Prefix + '.readable') -Pass ($null -ne $Probe) -Detail 'probe JSON readable'
     if ($null -eq $Probe) { return }
     Add-DbCheck -Name ($Prefix + '.probeStatusOk') -Pass ([string]$Probe.status -eq 'ok' -and [string]$Probe.scope -eq 'uat') -Detail ('status=' + [string]$Probe.status + ' scope=' + [string]$Probe.scope)
-    Add-DbCheck -Name ($Prefix + '.schemaVersion4') -Pass ([int]$Probe.schema_version -eq 4) -Detail ('schema_version=' + [string]$Probe.schema_version)
+    Add-DbCheck -Name ($Prefix + '.schemaVersion5') -Pass ([int]$Probe.schema_version -eq 5) -Detail ('schema_version=' + [string]$Probe.schema_version)
     Add-DbCheck -Name ($Prefix + '.integrityOk') -Pass ([string]$Probe.integrity_check -eq 'ok') -Detail ([string]$Probe.integrity_check)
     Add-DbCheck -Name ($Prefix + '.journalModeWal') -Pass ([string]$Probe.journal_mode -eq 'wal') -Detail ([string]$Probe.journal_mode)
     Add-DbCheck -Name ($Prefix + '.foreignKeysEnabled') -Pass ([bool]$Probe.foreign_keys -eq $true) -Detail ('foreign_keys=' + [string]$Probe.foreign_keys)
     Add-DbCheck -Name ($Prefix + '.requiredTablesPresent') -Pass ([bool]$Probe.required_tables_present -eq $true) -Detail ('required_tables_present=' + [string]$Probe.required_tables_present)
     $migrationVersions = @($Probe.migration_versions)
-    Add-DbCheck -Name ($Prefix + '.migrations1To4') -Pass ($migrationVersions.Count -eq 4 -and [int]$migrationVersions[0] -eq 1 -and [int]$migrationVersions[1] -eq 2 -and [int]$migrationVersions[2] -eq 3 -and [int]$migrationVersions[3] -eq 4) -Detail ($migrationVersions -join ',')
+    Add-DbCheck -Name ($Prefix + '.migrations1To5') -Pass ($migrationVersions.Count -eq 5 -and [int]$migrationVersions[0] -eq 1 -and [int]$migrationVersions[1] -eq 2 -and [int]$migrationVersions[2] -eq 3 -and [int]$migrationVersions[3] -eq 4 -and [int]$migrationVersions[4] -eq 5) -Detail ($migrationVersions -join ',')
     Add-DbCheck -Name ($Prefix + '.foreignKeyViolationsZero') -Pass ([int]$Probe.foreign_key_violations -eq 0) -Detail ('violations=' + [string]$Probe.foreign_key_violations)
     Add-DbCheck -Name ($Prefix + '.allRowsPending') -Pass ([int]$Probe.work_items_pending -eq [int]$Probe.work_items_total -and [int]$Probe.work_items_other_status -eq 0) -Detail ('total=' + [string]$Probe.work_items_total + ' pending=' + [string]$Probe.work_items_pending)
     Add-DbCheck -Name ($Prefix + '.noOrphanMembers') -Pass ([int]$Probe.orphan_creation_group_members -eq 0) -Detail ('orphan=' + [string]$Probe.orphan_creation_group_members)

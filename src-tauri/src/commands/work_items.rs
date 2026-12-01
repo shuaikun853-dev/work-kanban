@@ -9,8 +9,11 @@
 //!   不阻塞 Tauri UI 主线程。
 
 use serde::Deserialize;
+use serde::Deserializer;
 use tauri::Manager;
-use workmanager_core::{CreatedWorkItemCopies, PendingWorkItem, WorkItem, WorkItemError};
+use workmanager_core::{
+    CreatedWorkItemCopies, PendingWorkItem, WorkItem, WorkItemError, WorkItemUpdate,
+};
 
 use super::CommandError;
 use crate::app_state::{AppState, WorkItemContext};
@@ -67,6 +70,67 @@ pub async fn create_work_item_copies(
 ) -> Result<CreatedWorkItemCopies, CommandError> {
     run_work_item_command(app, move |context| {
         context.create_work_item_copies(&input.request_id, &input.title, &input.project_ids)
+    })
+    .await
+}
+
+/// 查看或编辑一项已有工作的请求。
+///
+/// 每个可空字段都必须显式出现：JSON `null` 表示清空。省略字段会被拒绝，避免误清空。
+/// 字段必须出现。Serde 对裸 `Option` 会把缺省字段当成 `None`，这里用
+/// `deserialize_with` 让缺省直接报错，只有显式 `null` 才表示清空。
+fn deserialize_present_option<'de, D, T>(deserializer: D) -> Result<Option<T>, D::Error>
+where
+    D: Deserializer<'de>,
+    T: Deserialize<'de>,
+{
+    Option::<T>::deserialize(deserializer)
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct UpdateWorkItemRequest {
+    pub id: String,
+    pub title: String,
+    #[serde(deserialize_with = "deserialize_present_option")]
+    pub project_id: Option<String>,
+    #[serde(deserialize_with = "deserialize_present_option")]
+    pub importance: Option<i64>,
+    #[serde(deserialize_with = "deserialize_present_option")]
+    pub urgency: Option<i64>,
+    #[serde(deserialize_with = "deserialize_present_option")]
+    pub due_date: Option<String>,
+    #[serde(deserialize_with = "deserialize_present_option")]
+    pub description: Option<String>,
+    #[serde(deserialize_with = "deserialize_present_option")]
+    pub work_link: Option<String>,
+}
+
+/// 按稳定 ID 读取一项工作的完整字段。
+#[tauri::command]
+pub async fn get_work_item(app: tauri::AppHandle, id: String) -> Result<WorkItem, CommandError> {
+    run_work_item_command(app, move |context| context.get_work_item(&id)).await
+}
+
+/// 保存一项已有工作的可编辑字段。不改变生命周期状态，也不改其他工作副本。
+#[tauri::command]
+pub async fn update_work_item(
+    app: tauri::AppHandle,
+    input: UpdateWorkItemRequest,
+) -> Result<WorkItem, CommandError> {
+    run_work_item_command(app, move |context| {
+        context.update_work_item(
+            &input.id,
+            &WorkItemUpdate {
+                title: input.title,
+                project_id: input.project_id,
+                importance: input.importance,
+                urgency: input.urgency,
+                due_date: input.due_date,
+                description: input.description,
+                work_link: input.work_link,
+            },
+        )
     })
     .await
 }
@@ -152,7 +216,7 @@ mod tests {
     }
 
     /// Rust `WorkItem` 的 serde 输出字段必须与 TypeScript `WorkItemDto` 逐字段一致：
-    /// 10 个 camelCase 字段，四个可空字段为 JSON null，禁止 snake_case 字段。
+    /// 11 个 camelCase 字段，五个可空字段为 JSON null，禁止 snake_case 字段。
     #[test]
     fn created_work_item_serializes_full_camel_case_contract() {
         let work_item = WorkItem {
@@ -164,6 +228,7 @@ mod tests {
             urgency: None,
             due_date: None,
             description: None,
+            work_link: None,
             created_at: "2026-11-19T10:00:00.000Z".to_string(),
             updated_at: "2026-11-19T10:00:00.000Z".to_string(),
         };
@@ -179,13 +244,14 @@ mod tests {
             "urgency",
             "dueDate",
             "description",
+            "workLink",
             "createdAt",
             "updatedAt",
         ];
         assert_eq!(
             object.len(),
             expected_keys.len(),
-            "创建 DTO 必须只包含 10 个已定义字段"
+            "创建 DTO 必须只包含 11 个已定义字段"
         );
         for key in expected_keys {
             assert!(
@@ -198,6 +264,7 @@ mod tests {
             "project_id",
             "lifecycle_status",
             "due_date",
+            "work_link",
             "created_at",
             "updated_at",
         ] {
@@ -212,6 +279,7 @@ mod tests {
         assert_eq!(value["urgency"], serde_json::Value::Null);
         assert_eq!(value["dueDate"], serde_json::Value::Null);
         assert_eq!(value["description"], serde_json::Value::Null);
+        assert_eq!(value["workLink"], serde_json::Value::Null);
         assert_eq!(value["lifecycleStatus"], "pending");
         assert_eq!(value["createdAt"], "2026-11-19T10:00:00.000Z");
         assert_eq!(value["updatedAt"], "2026-11-19T10:00:00.000Z");
@@ -229,15 +297,17 @@ mod tests {
             urgency: Some(5),
             due_date: Some("2026-12-31".to_string()),
             description: Some("虚构描述：已补齐可选字段".to_string()),
+            work_link: Some("https://example.com/work".to_string()),
             created_at: "2026-11-19T10:00:00.000Z".to_string(),
             updated_at: "2026-11-19T10:00:00.000Z".to_string(),
         };
         let value = serde_json::to_value(&work_item).expect("序列化工作事项");
-        assert_eq!(value.as_object().expect("对象").len(), 10);
+        assert_eq!(value.as_object().expect("对象").len(), 11);
         assert_eq!(value["importance"], 3);
         assert_eq!(value["urgency"], 5);
         assert_eq!(value["dueDate"], "2026-12-31");
         assert_eq!(value["description"], "虚构描述：已补齐可选字段");
+        assert_eq!(value["workLink"], "https://example.com/work");
         assert_eq!(value["projectId"], "3f0b8f28-5d5a-4f73-9a52-3a8a0f0f0000");
         assert!(value["importance"].is_number(), "importance 必须是数字");
         assert!(value["urgency"].is_number(), "urgency 必须是数字");
@@ -322,7 +392,7 @@ mod tests {
     }
 
     /// Rust `CreatedWorkItemCopies` 的 serde 输出必须恰好为 `{groupId, workItems}`，
-    /// `workItems` 每项复用 `WorkItem` 的 10 字段 camelCase 契约。
+    /// `workItems` 每项复用 `WorkItem` 的 11 字段 camelCase 契约。
     #[test]
     fn created_copies_serialize_full_camel_case_contract() {
         let first = WorkItem {
@@ -334,6 +404,7 @@ mod tests {
             urgency: None,
             due_date: None,
             description: None,
+            work_link: None,
             created_at: "2026-11-24T10:00:00.000Z".to_string(),
             updated_at: "2026-11-24T10:00:00.000Z".to_string(),
         };
@@ -355,16 +426,67 @@ mod tests {
         assert_eq!(items.len(), 2);
         for item in items {
             let item_object = item.as_object().expect("工作副本对象");
-            assert_eq!(item_object.len(), 10, "每个副本必须是 10 字段 WorkItem");
+            assert_eq!(item_object.len(), 11, "每个副本必须是 11 字段 WorkItem");
             assert_eq!(item["lifecycleStatus"], "pending");
             assert_eq!(item["importance"], serde_json::Value::Null);
             assert_eq!(item["urgency"], serde_json::Value::Null);
             assert_eq!(item["dueDate"], serde_json::Value::Null);
             assert_eq!(item["description"], serde_json::Value::Null);
+            assert_eq!(item["workLink"], serde_json::Value::Null);
             assert!(item["projectId"].is_string());
         }
         assert_eq!(items[0]["id"], "9d1c0f6a-5f5e-4a41-9f4b-0f2fc7d1a010");
         assert_eq!(items[1]["id"], "9d1c0f6a-5f5e-4a41-9f4b-0f2fc7d1a011");
+    }
+
+    #[test]
+    fn update_request_requires_explicit_nulls_and_camel_case() {
+        let request: UpdateWorkItemRequest = serde_json::from_value(json!({
+            "id": "9d1c0f6a-5f5e-4a41-9f4b-0f2fc7d1a001",
+            "title": "修改后的工作",
+            "projectId": null,
+            "importance": 2,
+            "urgency": null,
+            "dueDate": "2026-12-31",
+            "description": null,
+            "workLink": "https://example.com/work"
+        }))
+        .expect("完整编辑请求");
+        assert_eq!(request.importance, Some(2));
+        assert_eq!(request.urgency, None);
+        assert_eq!(
+            request.work_link.as_deref(),
+            Some("https://example.com/work")
+        );
+
+        assert!(
+            serde_json::from_value::<UpdateWorkItemRequest>(json!({
+                "id": "9d1c0f6a-5f5e-4a41-9f4b-0f2fc7d1a001",
+                "title": "修改后的工作",
+                "projectId": null,
+                "urgency": null,
+                "dueDate": null,
+                "description": null,
+                "workLink": null
+            }))
+            .is_err(),
+            "省略 importance 不得被当成清空"
+        );
+        assert!(
+            serde_json::from_value::<UpdateWorkItemRequest>(json!({
+                "id": "9d1c0f6a-5f5e-4a41-9f4b-0f2fc7d1a001",
+                "title": "修改后的工作",
+                "projectId": null,
+                "importance": null,
+                "urgency": null,
+                "dueDate": null,
+                "description": null,
+                "workLink": null,
+                "lifecycleStatus": "completed"
+            }))
+            .is_err(),
+            "编辑请求不得携带生命周期状态"
+        );
     }
 
     #[test]
@@ -389,6 +511,13 @@ mod tests {
                 WorkItemError::CreateRequestConflict,
                 "work-item-create-request-conflict",
             ),
+            (WorkItemError::NotFound, "work-item-not-found"),
+            (
+                WorkItemError::InvalidImportance,
+                "work-item-importance-invalid",
+            ),
+            (WorkItemError::InvalidUrgency, "work-item-urgency-invalid"),
+            (WorkItemError::InvalidDueDate, "work-item-due-date-invalid"),
         ] {
             let command_error = CommandError::from(error);
             assert_eq!(command_error.code, expected_code);

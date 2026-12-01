@@ -123,7 +123,9 @@ pub fn run() {
             commands::projects::archive_project,
             commands::work_items::create_work_item,
             commands::work_items::create_work_item_copies,
+            commands::work_items::get_work_item,
             commands::work_items::list_pending_work_items,
+            commands::work_items::update_work_item,
         ])
         .setup(|app| {
             setup_app(app)?;

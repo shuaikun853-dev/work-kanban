@@ -14,14 +14,15 @@
 
 use std::collections::{HashMap, HashSet};
 
-use chrono::{SecondsFormat, Utc};
+use chrono::{NaiveDate, SecondsFormat, Utc};
 use uuid::Uuid;
 
 use crate::database::Database;
 
 use super::error::WorkItemError;
 use super::model::{
-    CreatedWorkItemCopies, PendingWorkItem, WORK_ITEM_STATUS_PENDING, WorkItem, normalize_title,
+    CreatedWorkItemCopies, PendingWorkItem, WORK_ITEM_STATUS_PENDING, WorkItem, WorkItemUpdate,
+    normalize_title,
 };
 use super::repository;
 
@@ -53,6 +54,7 @@ impl WorkItemService {
             urgency: None,
             due_date: None,
             description: None,
+            work_link: None,
             created_at: timestamp.clone(),
             updated_at: timestamp,
         };
@@ -72,6 +74,72 @@ impl WorkItemService {
             repository::insert(transaction, &database_path, &work_item)?;
             repository::find(transaction, &database_path, &work_item.id)?
                 .ok_or(WorkItemError::PersistenceVerificationFailed)
+        })
+    }
+
+    /// 按稳定 ID 读取一项工作的完整字段。
+    pub fn get(database: &Database, work_item_id: &str) -> Result<WorkItem, WorkItemError> {
+        repository::find(
+            database.connection(),
+            database.database_path(),
+            work_item_id,
+        )?
+        .ok_or(WorkItemError::NotFound)
+    }
+
+    /// 保存一项已有工作的可编辑字段，并返回数据库中的最终记录。
+    ///
+    /// 规则：
+    /// - 只更新当前 ID；不改生命周期状态、创建时间，也不改其他工作副本或创建组；
+    /// - 标题沿用创建时的首尾空白规则，空标题拒绝且不写库；
+    /// - 重要程度、紧急程度留空为 NULL，已填写时必须是 1～5；
+    /// - 截止日期、描述、工作链接留空或纯空白为 NULL；截止日期已填写时必须是有效公历 `YYYY-MM-DD`；
+    /// - 工作链接只保存修剪后的文本；
+    /// - 项目留空表示未归属；改到另一个项目时，在同一写事务内要求该项目存在且未归档；
+    /// - 项目 ID 未变化时，即使该项目已归档也保留原关联；
+    /// - 校验失败或写入失败时事务回滚，原记录保持完整。
+    pub fn update(
+        database: &mut Database,
+        work_item_id: &str,
+        input: &WorkItemUpdate,
+    ) -> Result<WorkItem, WorkItemError> {
+        let fields = normalize_update(input)?;
+        let timestamp = now_utc();
+        let database_path = database.database_path().to_path_buf();
+        let work_item_id = work_item_id.to_string();
+
+        database.write_transaction(move |transaction| {
+            let existing = repository::find(transaction, &database_path, &work_item_id)?
+                .ok_or(WorkItemError::NotFound)?;
+            if let Some(project_id) = fields.project_id.as_deref() {
+                if existing.project_id.as_deref() != Some(project_id) {
+                    match repository::project_is_archived(transaction, &database_path, project_id)?
+                    {
+                        None => return Err(WorkItemError::ProjectNotFound),
+                        Some(true) => return Err(WorkItemError::ProjectArchived),
+                        Some(false) => {}
+                    }
+                }
+            }
+
+            let updated = WorkItem {
+                project_id: fields.project_id,
+                title: fields.title,
+                importance: fields.importance,
+                urgency: fields.urgency,
+                due_date: fields.due_date,
+                description: fields.description,
+                work_link: fields.work_link,
+                updated_at: timestamp,
+                ..existing
+            };
+            repository::update(transaction, &database_path, &updated)?;
+            let stored = repository::find(transaction, &database_path, &updated.id)?
+                .ok_or(WorkItemError::PersistenceVerificationFailed)?;
+            if stored != updated {
+                return Err(WorkItemError::PersistenceVerificationFailed);
+            }
+            Ok(stored)
         })
     }
 
@@ -132,6 +200,7 @@ impl WorkItemService {
                 urgency: None,
                 due_date: None,
                 description: None,
+                work_link: None,
                 created_at: timestamp.clone(),
                 updated_at: timestamp.clone(),
             })
@@ -337,6 +406,59 @@ fn validate_copy_batch(project_ids: &[String]) -> Result<(), WorkItemError> {
         }
     }
     Ok(())
+}
+
+struct NormalizedUpdate {
+    title: String,
+    project_id: Option<String>,
+    importance: Option<i64>,
+    urgency: Option<i64>,
+    due_date: Option<String>,
+    description: Option<String>,
+    work_link: Option<String>,
+}
+
+/// 在打开写事务之前规范化编辑输入。空白可选字段变成 NULL，非法评分或日期直接拒绝。
+fn normalize_update(input: &WorkItemUpdate) -> Result<NormalizedUpdate, WorkItemError> {
+    Ok(NormalizedUpdate {
+        title: normalize_title(&input.title)?,
+        project_id: blank_to_none(input.project_id.as_deref()),
+        importance: normalize_score(input.importance, WorkItemError::InvalidImportance)?,
+        urgency: normalize_score(input.urgency, WorkItemError::InvalidUrgency)?,
+        due_date: normalize_due_date(input.due_date.as_deref())?,
+        description: blank_to_none(input.description.as_deref()),
+        work_link: blank_to_none(input.work_link.as_deref()),
+    })
+}
+
+fn blank_to_none(value: Option<&str>) -> Option<String> {
+    let trimmed = value?.trim();
+    if trimmed.is_empty() {
+        None
+    } else {
+        Some(trimmed.to_string())
+    }
+}
+
+fn normalize_score(
+    value: Option<i64>,
+    invalid: WorkItemError,
+) -> Result<Option<i64>, WorkItemError> {
+    match value {
+        None => Ok(None),
+        Some(score) if (1..=5).contains(&score) => Ok(Some(score)),
+        Some(_) => Err(invalid),
+    }
+}
+
+fn normalize_due_date(value: Option<&str>) -> Result<Option<String>, WorkItemError> {
+    let Some(trimmed) = blank_to_none(value) else {
+        return Ok(None);
+    };
+    match NaiveDate::parse_from_str(&trimmed, "%Y-%m-%d") {
+        Ok(date) => Ok(Some(date.format("%Y-%m-%d").to_string())),
+        Err(_) => Err(WorkItemError::InvalidDueDate),
+    }
 }
 
 /// 工作事项时间戳统一使用 UTC RFC3339（毫秒精度），展示时由前端转换为业务时区。

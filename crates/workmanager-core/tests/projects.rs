@@ -315,24 +315,28 @@ fn new_database_runs_all_migrations_and_integrity_checks() {
         database.schema_version().expect("schema 版本"),
         LATEST_SCHEMA_VERSION
     );
-    assert_eq!(LATEST_SCHEMA_VERSION, 4, "T1-04 引入 schema version 4");
+    assert_eq!(LATEST_SCHEMA_VERSION, 5, "M1-01 引入 schema version 5");
     let health = database.health_report().expect("健康检查");
     assert_eq!(health.integrity_check, "ok");
     assert_eq!(health.foreign_key_violations, 0);
-    assert_eq!(health.applied_migrations.len(), 4);
+    assert_eq!(health.applied_migrations.len(), 5);
     assert_eq!(
         health
             .applied_migrations
             .iter()
             .map(|migration| migration.version)
             .collect::<Vec<_>>(),
-        vec![1, 2, 3, 4]
+        vec![1, 2, 3, 4, 5]
     );
     assert_eq!(health.applied_migrations[1].name, "0002_projects");
     assert_eq!(health.applied_migrations[2].name, "0003_work_items");
     assert_eq!(
         health.applied_migrations[3].name,
         "0004_work_item_creation_groups"
+    );
+    assert_eq!(
+        health.applied_migrations[4].name,
+        "0005_work_item_work_link"
     );
 
     let tables: Vec<String> = database
@@ -419,7 +423,7 @@ fn upgrades_schema_version_1_database_and_preserves_existing_data() {
     assert_eq!(health.integrity_check, "ok");
     assert_eq!(health.foreign_key_violations, 0);
     assert_eq!(health.schema_version, LATEST_SCHEMA_VERSION);
-    assert_eq!(health.applied_migrations.len(), 4);
+    assert_eq!(health.applied_migrations.len(), 5);
 
     // 升级后的数据库必须可正常创建项目。
     let project = ProjectService::create(&mut database, "升级后新建项目").expect("创建项目");
@@ -432,15 +436,16 @@ fn failed_migration_after_projects_rolls_back_without_touching_project_data() {
     let (_dir, paths, mut database) = open_database("projects-migration-rollback");
     let created = ProjectService::create(&mut database, "迁移失败前的项目").expect("创建项目");
 
-    // 在最新内置 schema（当前 v4）基础上追加一个“先建表、后失败”的 v5 migration。
+    // 在最新内置 schema 之后追加一个“先建表、后失败”的 migration。
     let migrations = [
         MIGRATIONS[0],
         MIGRATIONS[1],
         MIGRATIONS[2],
         MIGRATIONS[3],
+        MIGRATIONS[4],
         Migration {
-            version: 5,
-            name: "0005-broken-probe",
+            version: 6,
+            name: "0006-broken-probe",
             sql: "CREATE TABLE migration_probe (id INTEGER PRIMARY KEY);\n\
                   INSERT INTO migration_probe (id, missing_column) VALUES (1, 2);",
         },
@@ -449,17 +454,17 @@ fn failed_migration_after_projects_rolls_back_without_touching_project_data() {
         database.connection_mut(),
         paths.database_file(),
         &migrations,
-        5,
+        6,
     )
     .expect_err("损坏 migration 必须失败");
     assert!(matches!(
         error,
-        DatabaseError::MigrationFailed { version: 5, .. }
+        DatabaseError::MigrationFailed { version: 6, .. }
     ));
 
     assert_eq!(
         read_schema_version(database.connection(), paths.database_file()).expect("版本"),
-        4,
+        LATEST_SCHEMA_VERSION,
         "失败 migration 不得前进 user_version"
     );
     let probe_count: i64 = database

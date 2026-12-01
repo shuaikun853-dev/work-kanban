@@ -1,8 +1,8 @@
 //! 工作事项领域模型。
 //!
 //! 字段范围严格对应 PRD 5.2 / 5.3 与技术设计 5.1 / 5.4：
-//! 稳定 ID、可空项目关联、标题、生命周期状态、可选的重要程度/紧急程度/截止日期/描述、
-//! 创建与更新时间。T1-03 只创建“待安排”状态，不提供评分、计划日期或排序字段的写入入口。
+//! 稳定 ID、可空项目关联、标题、生命周期状态、可选的重要程度/紧急程度/截止日期/描述/工作链接、
+//! 创建与更新时间。创建仍只写入“待安排”和标题、项目；查看与编辑补齐其余可空字段。
 
 use serde::Serialize;
 
@@ -21,12 +21,12 @@ pub const WORK_ITEM_STATUS_PENDING: &str = "pending";
 /// - 时间字段：UTC RFC3339 字符串，展示时由前端按业务时区 Asia/Shanghai 格式化。
 ///
 /// **序列化契约（与 `src/lib/contracts/workItems.ts` 的 `WorkItemDto` 逐字段一致）：**
-/// serde `camelCase` 输出且恰好包含 10 个字段：
+/// serde `camelCase` 输出且恰好包含 11 个字段：
 /// `id`、`projectId`、`title`、`lifecycleStatus`、`importance`、`urgency`、`dueDate`、
-/// `description`、`createdAt`、`updatedAt`。其中 `projectId`、`importance`、`urgency`、
-/// `dueDate`、`description` 未设置时序列化为 JSON `null`（不省略字段）；`importance`/
-/// `urgency` 已设置时为 1–5 的整数。前端 Bridge 对该字段集合做严格运行时校验，新增或
-/// 删除字段必须同步更新 TypeScript 契约与测试。
+/// `description`、`workLink`、`createdAt`、`updatedAt`。其中 `projectId`、`importance`、
+/// `urgency`、`dueDate`、`description`、`workLink` 未设置时序列化为 JSON `null`（不省略字段）；
+/// `importance`/`urgency` 已设置时为 1–5 的整数。`workLink` 只保存文本。前端 Bridge 对该字段
+/// 集合做严格运行时校验，新增或删除字段必须同步更新 TypeScript 契约与测试。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct WorkItem {
@@ -38,8 +38,25 @@ pub struct WorkItem {
     pub urgency: Option<i64>,
     pub due_date: Option<String>,
     pub description: Option<String>,
+    /// 工作链接。`None` 表示未填写；只保存文本，不抓取链接内容。
+    pub work_link: Option<String>,
     pub created_at: String,
     pub updated_at: String,
+}
+
+/// 编辑一项已有工作的可写字段。
+///
+/// 不包含生命周期状态、创建时间或工作事项 ID。保存时只改当前事项的这些字段。
+/// 可空字段用 `None` 或空白字符串表示清空，与创建时“未设置保持 NULL”的语义一致。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WorkItemUpdate {
+    pub title: String,
+    pub project_id: Option<String>,
+    pub importance: Option<i64>,
+    pub urgency: Option<i64>,
+    pub due_date: Option<String>,
+    pub description: Option<String>,
+    pub work_link: Option<String>,
 }
 
 /// 多项目批量创建的权威结果（T1-04）。
@@ -50,7 +67,7 @@ pub struct WorkItem {
 ///   每个工作副本的 `WorkItem::id` 仍由 Rust Core 生成（UUID v4），与 `group_id` 无关。
 ///
 /// **序列化契约（与 `src/lib/contracts/workItems.ts` 的 `CreatedWorkItemCopiesDto` 一致）：**
-/// 恰好两个 camelCase 字段 `groupId`、`workItems`；`workItems` 复用 [`WorkItem`] 的 10 字段
+/// 恰好两个 camelCase 字段 `groupId`、`workItems`；`workItems` 复用 [`WorkItem`] 的 11 字段
 /// camelCase 契约。整批创建采用原子提交（DEC-034），任一项目或任一写入失败都不返回该结构。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]

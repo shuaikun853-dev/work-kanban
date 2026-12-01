@@ -1,6 +1,7 @@
 /**
  * 工作事项 Tauri Bridge：类型安全地封装
- * `create_work_item` / `create_work_item_copies` / `list_pending_work_items`。
+ * `create_work_item` / `create_work_item_copies` / `list_pending_work_items` /
+ * `get_work_item` / `update_work_item`。
  *
  * 职责：
  * - 只调用明确的业务命令，不提供任意 SQL / 任意文件读写入口；
@@ -18,13 +19,16 @@ import type { IpcErrorPayload } from '../contracts/ipc';
 import {
   CREATE_WORK_ITEM_COMMAND,
   CREATE_WORK_ITEM_COPIES_COMMAND,
-  LIST_PENDING_WORK_ITEMS_COMMAND
+  GET_WORK_ITEM_COMMAND,
+  LIST_PENDING_WORK_ITEMS_COMMAND,
+  UPDATE_WORK_ITEM_COMMAND
 } from '../contracts/workItems';
 import type {
   CreateWorkItemCopiesInput,
   CreateWorkItemInput,
   CreatedWorkItemCopiesDto,
   PendingWorkItemDto,
+  UpdateWorkItemInput,
   WorkItemDto
 } from '../contracts/workItems';
 import {
@@ -75,6 +79,25 @@ export async function createWorkItemCopies(
   };
   const raw = await invokeWorkItemCommand(CREATE_WORK_ITEM_COPIES_COMMAND, { input });
   return parseCreatedWorkItemCopies(raw, { requestId, title, projectIds });
+}
+
+/** 按稳定 ID 读取一项工作的完整字段。 */
+export async function getWorkItem(id: string): Promise<WorkItemDto> {
+  ensureDesktopRuntime();
+  const raw = await invokeWorkItemCommand(GET_WORK_ITEM_COMMAND, { id });
+  return parseWorkItem(raw);
+}
+
+/**
+ * 保存一项已有工作的可编辑字段。
+ *
+ * 可空字段必须显式为 `null` 或值。返回值是数据库读回的最终记录。
+ * 本命令不修改生命周期状态，也不修改其他工作副本。
+ */
+export async function updateWorkItem(input: UpdateWorkItemInput): Promise<WorkItemDto> {
+  ensureDesktopRuntime();
+  const raw = await invokeWorkItemCommand(UPDATE_WORK_ITEM_COMMAND, { input });
+  return parseWorkItem(raw);
 }
 
 /** 查询待安排工作事项（排序由 Rust Core 决定：created_at DESC, id DESC）。 */
