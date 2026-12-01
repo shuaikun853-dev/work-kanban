@@ -147,7 +147,7 @@ Migration 业务逻辑本轮没有改。跨进程测试 `two_processes_do_not_re
 
 真实文件覆盖：普通文件返回长度；目录返回 `database-path-not-file` 且目录还在；缺失文件返回 `Ok(None)`。正式数据库文件的元数据错误使用单独的受控注入槽，上下文是“检查数据库文件状态”，初始化不创建正式库。这不是真实 ACL 测试。Sidecar 原来的注入槽没有改用途：`metadata_permission_denied_fails_closed_without_creating_database` 和 `metadata_other_io_error_fails_closed_without_creating_database` 仍断言上下文是“检查数据库残留文件”。
 
-实现提交是 `a8ae975aed8e337adb26defc87c58d119afefe0e`。上面的注入槽分开是随后的复核修正，不改变生产环境的重解析点判断。
+实现提交是 `a8ae975aed8e337adb26defc87c58d119afefe0e`。注入槽分开的复核提交是 `9df44d19f94c17b0b8263d1fdbc839e46b28e16e`。它不改变生产环境的重解析点判断。记录这两个 SHA 的文档提交是第四轮最终 HEAD。
 
 符号链接用例仍是 `#[ignore]`。Ignored 不是 PASS。第四轮只在该用例已经能创建链接之后，增加正式数据库路径本身的符号链接断言。本机没有 `SeCreateSymbolicLinkPrivilege`，用例在创建第一个链接前就以 `NOT_VERIFIED` 和 os error 1314 失败，正式库符号链接场景没有执行。
 
