@@ -501,7 +501,9 @@ def evaluate_cleanup(results: list[dict]) -> None:
     check(
         "cleanup.failClosedMechanismUsed",
         ("sandbox.identityVerified" in steps)
-        and ("tree.noUnexpectedReparsePoint" in steps),
+        and ("tree.scannedBeforeLinkDelete" in steps)
+        and ("tree.noResidualReparsePoint" in steps)
+        and ("sandbox.identityReVerified" in steps),
         f"stepsObserved={len(steps)}",
     )
 
