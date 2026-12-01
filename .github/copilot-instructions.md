@@ -9,9 +9,11 @@ M0–M6 stage, task IDs, dependencies and delivery order. The project is a
 personal-use Windows application, not a commercial SaaS product. Implement only
 the user's confirmed requirements using the smallest complete solution.
 
-Never merge any pull request. PR #8 is blocked by the P2-01 merge gate: it must
-stay OPEN until independent audit, user acceptance, and verified GitHub Support
-server-side history cleanup are all complete. Do not bypass that gate with
+Never merge any pull request yourself. PR #8 may be merged only after its
+independent audit passes, user acceptance passes, and the user explicitly
+authorizes the merge. The P2-01 residual risk has been accepted; server-side
+history cleanup has not been completed and is no longer a merge gate. Do not
+bypass the required audit, user acceptance, or explicit authorization with
 cherry-picks, replacement PRs, force-pushes, or stacked branches.
 
 For every code task, actually load and follow both:
