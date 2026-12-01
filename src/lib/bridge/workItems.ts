@@ -1,10 +1,14 @@
 /**
- * 工作事项 Tauri Bridge：类型安全地封装 `create_work_item` / `list_pending_work_items`。
+ * 工作事项 Tauri Bridge：类型安全地封装
+ * `create_work_item` / `create_work_item_copies` / `list_pending_work_items`。
  *
  * 职责：
  * - 只调用明确的业务命令，不提供任意 SQL / 任意文件读写入口；
  * - 防御式解析 Tauri invoke 失败载荷，统一转换为 `WorkItemIpcError`；
  * - 对成功返回值做运行时契约校验（`workItemValidation.ts`），拒绝后端字段漂移；
+ * - 批量创建响应校验必须带上完整请求上下文：`groupId` 必须等于请求 `requestId`
+ *   （Rust 直接复用请求标识作为创建组主键），每个副本 `title` 必须等于请求标题
+ *   按 Unicode `White_Space` 规范化后的结果（不改变大小写、内部空白或 U+FEFF）；
  * - 不缓存、不持久化工作事项业务状态（Rust Core 是唯一权威来源）。
  */
 
@@ -13,20 +17,24 @@ import { invoke, isTauri } from '@tauri-apps/api/core';
 import type { IpcErrorPayload } from '../contracts/ipc';
 import {
   CREATE_WORK_ITEM_COMMAND,
+  CREATE_WORK_ITEM_COPIES_COMMAND,
   LIST_PENDING_WORK_ITEMS_COMMAND
 } from '../contracts/workItems';
 import type {
+  CreateWorkItemCopiesInput,
   CreateWorkItemInput,
+  CreatedWorkItemCopiesDto,
   PendingWorkItemDto,
   WorkItemDto
 } from '../contracts/workItems';
 import {
   WorkItemIpcError,
+  parseCreatedWorkItemCopies,
   parsePendingWorkItemList,
   parseWorkItem
 } from './workItemValidation';
 
-export { WorkItemIpcError, parsePendingWorkItemList, parseWorkItem };
+export { WorkItemIpcError, parseCreatedWorkItemCopies, parsePendingWorkItemList, parseWorkItem };
 
 const COMMAND_FAILED_CODE = 'ipc-command-failed';
 const UNKNOWN_IPC_ERROR_CODE = 'ipc-unknown-error';
@@ -41,6 +49,32 @@ export async function createWorkItem(
   const input: CreateWorkItemInput = { title, projectId };
   const raw = await invokeWorkItemCommand(CREATE_WORK_ITEM_COMMAND, { input });
   return parseWorkItem(raw);
+}
+
+/**
+ * 为多个项目批量创建互相独立的工作事项副本（整批原子提交，DEC-034）。
+ *
+ * - `requestId` 是调用方为一次逻辑创建操作生成的规范小写连字符 UUID；同一次操作在 IPC
+ *   失败、Bridge 解析失败或用户重试时必须复用，成功确认后才可丢弃；Rust Core 直接把它
+ *   作为创建组主键，因此响应 `groupId` 必须与本次 `requestId` 逐字相等；
+ * - `projectIds` 必须包含 2 个及以上不同项目；少于 2 个或重复项目由 Rust Core 拒绝；
+ * - 响应必须通过严格运行时契约校验（groupId == requestId、title == 请求标题的
+ *   Unicode `White_Space` 规范化结果、数量、项目一一对应、ID 唯一、全部 pending）；
+ * - 任一项目不存在/已归档时后端整批失败，不会返回部分成功。
+ */
+export async function createWorkItemCopies(
+  requestId: string,
+  title: string,
+  projectIds: readonly string[]
+): Promise<CreatedWorkItemCopiesDto> {
+  ensureDesktopRuntime();
+  const input: CreateWorkItemCopiesInput = {
+    requestId,
+    title,
+    projectIds: [...projectIds]
+  };
+  const raw = await invokeWorkItemCommand(CREATE_WORK_ITEM_COPIES_COMMAND, { input });
+  return parseCreatedWorkItemCopies(raw, { requestId, title, projectIds });
 }
 
 /** 查询待安排工作事项（排序由 Rust Core 决定：created_at DESC, id DESC）。 */

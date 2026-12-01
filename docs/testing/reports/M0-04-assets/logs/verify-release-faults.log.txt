@@ -1,0 +1,329 @@
+
+==================== WorkManager T1-01 Release 启动异常路径（fail-closed）验证（task-2） ====================
+
+==================== 0. 环境与 Release EXE 记录 ====================
+[15:57:53][INFO] Release EXE：<repo>\target\release\workmanager.exe
+[15:57:53][INFO] 大小（字节）：10464768
+[15:57:53][INFO] SHA-256：DAABCEDC312935E5BCB7D2257C7CB9973EEB539965EBFC9898D7B4C3B5DB55D5
+[15:57:53][INFO] 输出目录：<test-root>\release-verify-faults-20261201-1558
+[15:57:53][INFO] PowerShell：5.1.19041.6456，OS：Microsoft Windows NT 10.0.19045.0
+[15:57:53][INFO] python（本脚本不强制依赖）：<python> 3.14.5
+[15:57:53][INFO] precondition.release_exe :: path=<repo>\target\release\workmanager.exe；size_bytes=10464768；sha256=DAABCEDC312935E5BCB7D2257C7CB9973EEB539965EBFC9898D7B4C3B5DB55D5
+[15:57:53][INFO] precondition.output_dir :: <test-root>\release-verify-faults-20261201-1558
+[15:57:53][INFO] precondition.current_identity :: <computer>\<user>
+[15:57:53][PASS] precondition.icacls_available :: C:\WINDOWS\System32\icacls.exe
+
+==================== 用例 A：数据库文件为非 SQLite 垃圾内容 → 启动必须失败且原文件不变 ====================
+[15:57:53][PASS] fault.corrupt_db.exe_copy_sha256_matches :: sha256=DAABCEDC312935E5BCB7D2257C7CB9973EEB539965EBFC9898D7B4C3B5DB55D5
+[15:57:53][STEP] 已写入非 SQLite 垃圾数据库文件：<test-root>\release-verify-faults-20261201-1558\fault-corrupt-db\data\database\work.db；size=1024；sha256=6FD682CA9CBE8BA33EB92935E2AE3027434CF7D0D733A8887CF697AC1BC35CF4
+[15:57:53][PASS] fault.corrupt_db.fixture_created :: size_bytes=1024；sha256=6FD682CA9CBE8BA33EB92935E2AE3027434CF7D0D733A8887CF697AC1BC35CF4；内容标记=NOT-A-SQLITE-DB: WorkManager fault-injection fixture (fictitious data).
+[15:57:53][STEP] fault-corrupt-db 检测到启动失败对话框：title=WorkManager 启动失败；elapsed_ms=416
+[15:57:53][EVID] --- JSON 证据开始: fault-corrupt-db 启动失败对话框 UI 内容 ---
+[15:57:53][EVID]     {
+[15:57:53][EVID]         "title":  "WorkManager 启动失败",
+[15:57:53][EVID]         "class_name":  "#32770",
+[15:57:53][EVID]         "button_names":  [
+[15:57:53][EVID]                              "确定"
+[15:57:53][EVID]                          ],
+[15:57:53][EVID]         "text_details":  [
+[15:57:53][EVID]                              {
+[15:57:53][EVID]                                  "name":  "数据库初始化失败，已停止启动，原始数据库未被删除或覆盖。\n\n错误码：database-not-a-database\n数据库文件不是有效的 SQLite 数据库：<test-root>\\release-verify-faults-20261201-1558\\fault-corrupt-db\\data\\database\\work.db；详情：file is not a database。已停止启动，不会删除、重建或覆盖原文件。",
+[15:57:53][EVID]                                  "control_type":  "ControlType.Pane",
+[15:57:53][EVID]                                  "class_name":  "Static",
+[15:57:53][EVID]                                  "automation_id":  "65535"
+[15:57:53][EVID]                              }
+[15:57:54][EVID]                          ]
+[15:57:54][EVID]     }
+[15:57:54][EVID] --- JSON 证据结束: fault-corrupt-db 启动失败对话框 UI 内容 ---
+[15:57:55][INFO] fault-corrupt-db 对话框关闭方式：CloseMainWindow
+[15:57:55][INFO] fault-corrupt-db 进程输出捕获：stdout 0 字符；stderr 284 字符；读取错误=
+[15:57:55][PASS] fault.corrupt_db.failure_dialog_found :: title=WorkManager 启动失败；texts=数据库初始化失败，已停止启动，原始数据库未被删除或覆盖。
+
+错误码：database-not-a-database
+数据库文件不是有效的 SQLite 数据库：<test-root>\release-verify-faults-20261201-1558\fault-corrupt-db\data\database\work.db；详情：file is not a database。已停止启动，不会删除、重建或覆盖原文件。
+[15:57:55][PASS] fault.corrupt_db.failure_dialog_title :: 对话框标题=WorkManager 启动失败（要求含 “WorkManager 启动失败”）
+[15:57:55][PASS] fault.corrupt_db.failure_dialog_message :: 对话框文本包含预期关键字 “数据库”：数据库初始化失败，已停止启动，原始数据库未被删除或覆盖。
+
+错误码：database-not-a-database
+数据库文件不是有效的 SQLite 数据库：<test-root>\release-verify-faults-20261201-1558\fault-corrupt-db\data\database\work.db；详情：file is not a database。已停止启动，不会删除、重建或覆盖原文件。
+[15:57:55][PASS] fault.corrupt_db.process_exited :: 对话框关闭后进程已退出；close_method=CloseMainWindow
+[15:57:55][PASS] fault.corrupt_db.exit_code_nonzero :: exit_code=1
+[15:57:55][PASS] fault.corrupt_db.dialog_dismissed_cleanly :: 对话框关闭后应用自行退出，未强制结束
+[15:57:55][INFO] fault.corrupt_db.stderr_output :: stderr（启动日志证据）=[WorkManager][fatal] 鏁版嵁搴撳垵濮嬪寲澶辫触锛屽凡鍋滄鍚姩锛屽師濮嬫暟鎹簱鏈鍒犻櫎鎴栬鐩栥€?
+閿欒鐮侊細database-not-a-database
+鏁版嵁搴撴枃浠朵笉鏄湁鏁堢殑 SQLite 鏁版嵁搴擄細<test-root>\release-verify-faults-20261201-1558\fault-corrupt-db\data\database\work.db锛涜鎯咃細file is not a database銆傚凡鍋滄鍚姩锛屼笉浼氬垹闄ゃ€侀噸寤烘垨瑕嗙洊鍘熸枃浠躲€?
+[15:57:55][PASS] fault.corrupt_db.no_init_temp_files :: 未发现 .work.db.init-* 初始化临时文件残留
+[15:57:55][PASS] fault.corrupt_db.original_still_file :: 原数据库文件仍存在：<test-root>\release-verify-faults-20261201-1558\fault-corrupt-db\data\database\work.db
+[15:57:55][PASS] fault.corrupt_db.original_bytes_unchanged :: size=1024；sha256=6FD682CA9CBE8BA33EB92935E2AE3027434CF7D0D733A8887CF697AC1BC35CF4
+[15:57:55][PASS] fault.corrupt_db.no_new_database_files :: 数据库目录中除原 work.db 与初始化锁文件外没有新增文件（未创建空库/临时库）
+
+==================== 用例 A2：已存在 0 字节 work.db → 启动必须失败且原文件不变 ====================
+[15:57:55][PASS] fault.zero_byte_db.exe_copy_sha256_matches :: sha256=DAABCEDC312935E5BCB7D2257C7CB9973EEB539965EBFC9898D7B4C3B5DB55D5
+[15:57:55][STEP] 已写入 0 字节 work.db：<test-root>\release-verify-faults-20261201-1558\fault-zero-byte-db\data\database\work.db；size=0；sha256=E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855
+[15:57:55][PASS] fault.zero_byte_db.fixture_created :: size_bytes=0；sha256=E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855；期望 size=0
+[15:57:56][STEP] fault-zero-byte-db 检测到启动失败对话框：title=WorkManager 启动失败；elapsed_ms=519
+[15:57:56][EVID] --- JSON 证据开始: fault-zero-byte-db 启动失败对话框 UI 内容 ---
+[15:57:56][EVID]     {
+[15:57:56][EVID]         "title":  "WorkManager 启动失败",
+[15:57:56][EVID]         "class_name":  "#32770",
+[15:57:56][EVID]         "button_names":  [
+[15:57:56][EVID]                              "确定"
+[15:57:56][EVID]                          ],
+[15:57:56][EVID]         "text_details":  [
+[15:57:56][EVID]                              {
+[15:57:56][EVID]                                  "name":  "数据库初始化失败，已停止启动，原始数据库未被删除或覆盖。\n\n错误码：database-empty-existing-file\n检测到已存在的数据库文件为 0 字节（异常空文件）：<test-root>\\release-verify-faults-20261201-1558\\fault-zero-byte-db\\data\\database\\work.db。已停止启动，未删除、截断或覆盖原文件；不会把异常空文件当作首次安装，也不会自动重建。请从备份恢复，或在确认数据不可恢复后由用户手动处理后重试。",
+[15:57:56][EVID]                                  "control_type":  "ControlType.Pane",
+[15:57:56][EVID]                                  "class_name":  "Static",
+[15:57:56][EVID]                                  "automation_id":  "65535"
+[15:57:56][EVID]                              }
+[15:57:56][EVID]                          ]
+[15:57:56][EVID]     }
+[15:57:56][EVID] --- JSON 证据结束: fault-zero-byte-db 启动失败对话框 UI 内容 ---
+[15:57:56][INFO] fault-zero-byte-db 对话框关闭方式：CloseMainWindow
+[15:57:57][INFO] fault-zero-byte-db 进程输出捕获：stdout 0 字符；stderr 348 字符；读取错误=
+[15:57:57][PASS] fault.zero_byte_db.failure_dialog_found :: title=WorkManager 启动失败；texts=数据库初始化失败，已停止启动，原始数据库未被删除或覆盖。
+
+错误码：database-empty-existing-file
+检测到已存在的数据库文件为 0 字节（异常空文件）：<test-root>\release-verify-faults-20261201-1558\fault-zero-byte-db\data\database\work.db。已停止启动，未删除、截断或覆盖原文件；不会把异常空文件当作首次安装，也不会自动重建。请从备份恢复，或在确认数据不可恢复后由用户手动处理后重试。
+[15:57:57][PASS] fault.zero_byte_db.failure_dialog_title :: 对话框标题=WorkManager 启动失败（要求含 “WorkManager 启动失败”）
+[15:57:57][PASS] fault.zero_byte_db.failure_dialog_message :: 对话框文本包含预期关键字 “0 字节”：数据库初始化失败，已停止启动，原始数据库未被删除或覆盖。
+
+错误码：database-empty-existing-file
+检测到已存在的数据库文件为 0 字节（异常空文件）：<test-root>\release-verify-faults-20261201-1558\fault-zero-byte-db\data\database\work.db。已停止启动，未删除、截断或覆盖原文件；不会把异常空文件当作首次安装，也不会自动重建。请从备份恢复，或在确认数据不可恢复后由用户手动处理后重试。
+[15:57:57][PASS] fault.zero_byte_db.process_exited :: 对话框关闭后进程已退出；close_method=CloseMainWindow
+[15:57:57][PASS] fault.zero_byte_db.exit_code_nonzero :: exit_code=1
+[15:57:57][PASS] fault.zero_byte_db.dialog_dismissed_cleanly :: 对话框关闭后应用自行退出，未强制结束
+[15:57:57][INFO] fault.zero_byte_db.stderr_output :: stderr（启动日志证据）=[WorkManager][fatal] 鏁版嵁搴撳垵濮嬪寲澶辫触锛屽凡鍋滄鍚姩锛屽師濮嬫暟鎹簱鏈鍒犻櫎鎴栬鐩栥€?
+閿欒鐮侊細database-empty-existing-file
+妫€娴嬪埌宸插瓨鍦ㄧ殑鏁版嵁搴撴枃浠朵负 0 瀛楄妭锛堝紓甯哥┖鏂囦欢锛夛細<test-root>\release-verify-faults-20261201-1558\fault-zero-byte-db\data\database\work.db銆傚凡鍋滄鍚姩锛屾湭鍒犻櫎銆佹埅鏂垨瑕嗙洊鍘熸枃浠讹紱涓嶄細鎶婂紓甯哥┖鏂囦欢褰撲綔棣栨瀹夎锛屼篃涓嶄細鑷姩閲嶅缓銆傝浠庡浠芥仮澶嶏紝鎴栧湪纭鏁版嵁涓嶅彲鎭㈠鍚庣敱鐢ㄦ埛鎵嬪姩澶勭悊鍚庨噸璇曘€?
+[15:57:57][PASS] fault.zero_byte_db.no_init_temp_files :: 未发现 .work.db.init-* 初始化临时文件残留
+[15:57:57][PASS] fault.zero_byte_db.original_still_file :: 原 0 字节数据库文件仍存在：<test-root>\release-verify-faults-20261201-1558\fault-zero-byte-db\data\database\work.db
+[15:57:57][PASS] fault.zero_byte_db.original_bytes_unchanged :: size=0；sha256=E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855；文件保持 0 字节
+[15:57:57][PASS] fault.zero_byte_db.no_sidecars_created :: 未创建 WAL/SHM 文件（未把 0 字节文件交给 SQLite 打开）
+[15:57:57][PASS] fault.zero_byte_db.no_schema_created :: 数据库目录中只有原 work.db（0 字节）与初始化锁文件，没有生成任何 schema/数据库文件
+
+==================== 用例 B：data/ 被同名文件阻塞 → 启动必须失败且阻塞文件不变 ====================
+[15:57:57][PASS] fault.data_blocker.exe_copy_sha256_matches :: sha256=DAABCEDC312935E5BCB7D2257C7CB9973EEB539965EBFC9898D7B4C3B5DB55D5
+[15:57:57][STEP] 已创建阻塞文件：<test-root>\release-verify-faults-20261201-1558\fault-data-blocked-by-file\data；size=122；sha256=CF5C29B83DA5F046CDB07B88D3240CB5CD92FC21275CCF1830259E492C6EAF67
+[15:57:57][PASS] fault.data_blocker.fixture_created :: size_bytes=122；sha256=CF5C29B83DA5F046CDB07B88D3240CB5CD92FC21275CCF1830259E492C6EAF67
+[15:57:57][STEP] fault-data-blocked-by-file 检测到启动失败对话框：title=WorkManager 启动失败；elapsed_ms=484
+[15:57:57][EVID] --- JSON 证据开始: fault-data-blocked-by-file 启动失败对话框 UI 内容 ---
+[15:57:57][EVID]     {
+[15:57:57][EVID]         "title":  "WorkManager 启动失败",
+[15:57:57][EVID]         "class_name":  "#32770",
+[15:57:57][EVID]         "button_names":  [
+[15:57:57][EVID]                              "确定"
+[15:57:57][EVID]                          ],
+[15:57:57][EVID]         "text_details":  [
+[15:57:57][EVID]                              {
+[15:57:57][EVID]                                  "name":  "便携数据目录不可用，已停止启动。\n\n错误码：path-not-directory\ndata 数据根目录 路径已存在但不是普通目录（可能是文件或符号链接）：<test-root>\\release-verify-faults-20261201-1558\\fault-data-blocked-by-file\\data。已停止启动，不会删除或覆盖该路径，也不会回退到 C 盘、AppData 或系统 Temp。",
+[15:57:57][EVID]                                  "control_type":  "ControlType.Pane",
+[15:57:57][EVID]                                  "class_name":  "Static",
+[15:57:57][EVID]                                  "automation_id":  "65535"
+[15:57:57][EVID]                              }
+[15:57:57][EVID]                          ]
+[15:57:57][EVID]     }
+[15:57:57][EVID] --- JSON 证据结束: fault-data-blocked-by-file 启动失败对话框 UI 内容 ---
+[15:57:58][INFO] fault-data-blocked-by-file 对话框关闭方式：CloseMainWindow
+[15:57:58][INFO] fault-data-blocked-by-file 进程输出捕获：stdout 0 字符；stderr 276 字符；读取错误=
+[15:57:58][PASS] fault.data_blocker.failure_dialog_found :: title=WorkManager 启动失败；texts=便携数据目录不可用，已停止启动。
+
+错误码：path-not-directory
+data 数据根目录 路径已存在但不是普通目录（可能是文件或符号链接）：<test-root>\release-verify-faults-20261201-1558\fault-data-blocked-by-file\data。已停止启动，不会删除或覆盖该路径，也不会回退到 C 盘、AppData 或系统 Temp。
+[15:57:58][PASS] fault.data_blocker.failure_dialog_title :: 对话框标题=WorkManager 启动失败（要求含 “WorkManager 启动失败”）
+[15:57:58][PASS] fault.data_blocker.failure_dialog_message :: 对话框文本包含预期关键字 “便携数据目录”：便携数据目录不可用，已停止启动。
+
+错误码：path-not-directory
+data 数据根目录 路径已存在但不是普通目录（可能是文件或符号链接）：<test-root>\release-verify-faults-20261201-1558\fault-data-blocked-by-file\data。已停止启动，不会删除或覆盖该路径，也不会回退到 C 盘、AppData 或系统 Temp。
+[15:57:58][PASS] fault.data_blocker.process_exited :: 对话框关闭后进程已退出；close_method=CloseMainWindow
+[15:57:58][PASS] fault.data_blocker.exit_code_nonzero :: exit_code=1
+[15:57:58][PASS] fault.data_blocker.dialog_dismissed_cleanly :: 对话框关闭后应用自行退出，未强制结束
+[15:57:58][INFO] fault.data_blocker.stderr_output :: stderr（启动日志证据）=[WorkManager][fatal] 渚挎惡鏁版嵁鐩綍涓嶅彲鐢紝宸插仠姝㈠惎鍔ㄣ€?
+閿欒鐮侊細path-not-directory
+data 鏁版嵁鏍圭洰褰?璺緞宸插瓨鍦ㄤ絾涓嶆槸鏅€氱洰褰曪紙鍙兘鏄枃浠舵垨绗﹀彿閾炬帴锛夛細<test-root>\release-verify-faults-20261201-1558\fault-data-blocked-by-file\data銆傚凡鍋滄鍚姩锛屼笉浼氬垹闄ゆ垨瑕嗙洊璇ヨ矾寰勶紝涔熶笉浼氬洖閫€鍒?C 鐩樸€丄ppData 鎴栫郴缁?Temp銆?
+[15:57:58][PASS] fault.data_blocker.no_init_temp_files :: 未发现 .work.db.init-* 初始化临时文件残留
+[15:57:58][PASS] fault.data_blocker.still_regular_file :: 阻塞文件仍为普通文件：<test-root>\release-verify-faults-20261201-1558\fault-data-blocked-by-file\data
+[15:57:58][PASS] fault.data_blocker.original_bytes_unchanged :: size=122；sha256=CF5C29B83DA5F046CDB07B88D3240CB5CD92FC21275CCF1830259E492C6EAF67
+
+==================== 用例 C：work.db 为同名目录 → 启动必须失败且目录仍存在 ====================
+[15:57:58][PASS] fault.db_directory.exe_copy_sha256_matches :: sha256=DAABCEDC312935E5BCB7D2257C7CB9973EEB539965EBFC9898D7B4C3B5DB55D5
+[15:57:58][PASS] fault.db_directory.fixture_created :: 已创建同名目录：<test-root>\release-verify-faults-20261201-1558\fault-db-is-directory\data\database\work.db
+[15:57:59][STEP] fault-db-is-directory 检测到启动失败对话框：title=WorkManager 启动失败；elapsed_ms=400
+[15:57:59][EVID] --- JSON 证据开始: fault-db-is-directory 启动失败对话框 UI 内容 ---
+[15:57:59][EVID]     {
+[15:57:59][EVID]         "title":  "WorkManager 启动失败",
+[15:57:59][EVID]         "class_name":  "#32770",
+[15:57:59][EVID]         "button_names":  [
+[15:57:59][EVID]                              "确定"
+[15:57:59][EVID]                          ],
+[15:57:59][EVID]         "text_details":  [
+[15:57:59][EVID]                              {
+[15:57:59][EVID]                                  "name":  "数据库初始化失败，已停止启动，原始数据库未被删除或覆盖。\n\n错误码：database-path-not-file\n数据库路径已存在但不是普通文件，已停止启动：<test-root>\\release-verify-faults-20261201-1558\\fault-db-is-directory\\data\\database\\work.db。不会删除或覆盖该路径。",
+[15:57:59][EVID]                                  "control_type":  "ControlType.Pane",
+[15:57:59][EVID]                                  "class_name":  "Static",
+[15:57:59][EVID]                                  "automation_id":  "65535"
+[15:57:59][EVID]                              }
+[15:57:59][EVID]                          ]
+[15:57:59][EVID]     }
+[15:57:59][EVID] --- JSON 证据结束: fault-db-is-directory 启动失败对话框 UI 内容 ---
+[15:58:00][INFO] fault-db-is-directory 对话框关闭方式：CloseMainWindow
+[15:58:00][INFO] fault-db-is-directory 进程输出捕获：stdout 0 字符；stderr 250 字符；读取错误=
+[15:58:00][PASS] fault.db_directory.failure_dialog_found :: title=WorkManager 启动失败；texts=数据库初始化失败，已停止启动，原始数据库未被删除或覆盖。
+
+错误码：database-path-not-file
+数据库路径已存在但不是普通文件，已停止启动：<test-root>\release-verify-faults-20261201-1558\fault-db-is-directory\data\database\work.db。不会删除或覆盖该路径。
+[15:58:00][PASS] fault.db_directory.failure_dialog_title :: 对话框标题=WorkManager 启动失败（要求含 “WorkManager 启动失败”）
+[15:58:00][PASS] fault.db_directory.failure_dialog_message :: 对话框文本包含预期关键字 “数据库”：数据库初始化失败，已停止启动，原始数据库未被删除或覆盖。
+
+错误码：database-path-not-file
+数据库路径已存在但不是普通文件，已停止启动：<test-root>\release-verify-faults-20261201-1558\fault-db-is-directory\data\database\work.db。不会删除或覆盖该路径。
+[15:58:00][PASS] fault.db_directory.process_exited :: 对话框关闭后进程已退出；close_method=CloseMainWindow
+[15:58:00][PASS] fault.db_directory.exit_code_nonzero :: exit_code=1
+[15:58:00][PASS] fault.db_directory.dialog_dismissed_cleanly :: 对话框关闭后应用自行退出，未强制结束
+[15:58:00][INFO] fault.db_directory.stderr_output :: stderr（启动日志证据）=[WorkManager][fatal] 鏁版嵁搴撳垵濮嬪寲澶辫触锛屽凡鍋滄鍚姩锛屽師濮嬫暟鎹簱鏈鍒犻櫎鎴栬鐩栥€?
+閿欒鐮侊細database-path-not-file
+鏁版嵁搴撹矾寰勫凡瀛樺湪浣嗕笉鏄櫘閫氭枃浠讹紝宸插仠姝㈠惎鍔細<test-root>\release-verify-faults-20261201-1558\fault-db-is-directory\data\database\work.db銆備笉浼氬垹闄ゆ垨瑕嗙洊璇ヨ矾寰勩€?
+[15:58:00][PASS] fault.db_directory.no_init_temp_files :: 未发现 .work.db.init-* 初始化临时文件残留
+[15:58:00][PASS] fault.db_directory.still_directory :: work.db 仍为目录：<test-root>\release-verify-faults-20261201-1558\fault-db-is-directory\data\database\work.db
+[15:58:00][PASS] fault.db_directory.not_replaced_by_database :: work.db 目录内没有写入任何条目（未覆盖/替换为数据库文件）
+
+==================== 用例 D：数据库目录 ACL 拒绝写入 → 启动必须失败（finally 恢复 ACL） ====================
+[15:58:00][PASS] fault.acl_denied.exe_copy_sha256_matches :: sha256=DAABCEDC312935E5BCB7D2257C7CB9973EEB539965EBFC9898D7B4C3B5DB55D5
+[15:58:00][STEP] icacls /deny <computer>\<user>:(W) <test-root>\release-verify-faults-20261201-1558\fault-acl-denied\data\database：exit_code=0；已处理的文件: <test-root>\release-verify-faults-20261201-1558\fault-acl-denied\data\database
+已成功处理 1 个文件; 处理 0 个文件时失败
+[15:58:00][PASS] fault.acl_denied.deny_applied :: icacls /deny <computer>\<user>:(W) 执行成功
+[15:58:00][PASS] fault.acl_denied.deny_enforced :: ACL 实际阻止当前用户写入数据库目录（自检探测文件创建失败）
+[15:58:01][STEP] fault-acl-denied 检测到启动失败对话框：title=WorkManager 启动失败；elapsed_ms=400
+[15:58:01][EVID] --- JSON 证据开始: fault-acl-denied 启动失败对话框 UI 内容 ---
+[15:58:01][EVID]     {
+[15:58:01][EVID]         "title":  "WorkManager 启动失败",
+[15:58:01][EVID]         "class_name":  "#32770",
+[15:58:01][EVID]         "button_names":  [
+[15:58:01][EVID]                              "确定"
+[15:58:01][EVID]                          ],
+[15:58:01][EVID]         "text_details":  [
+[15:58:01][EVID]                              {
+[15:58:01][EVID]                                  "name":  "便携数据目录不可用，已停止启动。\n\n错误码：directory-inspect-failed\n检查路径的真实存储位置失败（拒绝访问）：<test-root>\\release-verify-faults-20261201-1558\\fault-acl-denied\\data\\database；系统错误：拒绝访问。 (os error 5)。已停止启动，不会回退到 C 盘、AppData 或系统 Temp。",
+[15:58:01][EVID]                                  "control_type":  "ControlType.Pane",
+[15:58:01][EVID]                                  "class_name":  "Static",
+[15:58:01][EVID]                                  "automation_id":  "65535"
+[15:58:01][EVID]                              }
+[15:58:01][EVID]                          ]
+[15:58:01][EVID]     }
+[15:58:01][EVID] --- JSON 证据结束: fault-acl-denied 启动失败对话框 UI 内容 ---
+[15:58:01][INFO] fault-acl-denied 对话框关闭方式：CloseMainWindow
+[15:58:01][INFO] fault-acl-denied 进程输出捕获：stdout 0 字符；stderr 271 字符；读取错误=
+[15:58:01][PASS] fault.acl_denied.failure_dialog_found :: title=WorkManager 启动失败；texts=便携数据目录不可用，已停止启动。
+
+错误码：directory-inspect-failed
+检查路径的真实存储位置失败（拒绝访问）：<test-root>\release-verify-faults-20261201-1558\fault-acl-denied\data\database；系统错误：拒绝访问。 (os error 5)。已停止启动，不会回退到 C 盘、AppData 或系统 Temp。
+[15:58:01][PASS] fault.acl_denied.failure_dialog_title :: 对话框标题=WorkManager 启动失败（要求含 “WorkManager 启动失败”）
+[15:58:01][PASS] fault.acl_denied.failure_dialog_message :: 对话框文本包含预期关键字 “便携数据目录”：便携数据目录不可用，已停止启动。
+
+错误码：directory-inspect-failed
+检查路径的真实存储位置失败（拒绝访问）：<test-root>\release-verify-faults-20261201-1558\fault-acl-denied\data\database；系统错误：拒绝访问。 (os error 5)。已停止启动，不会回退到 C 盘、AppData 或系统 Temp。
+[15:58:01][PASS] fault.acl_denied.process_exited :: 对话框关闭后进程已退出；close_method=CloseMainWindow
+[15:58:01][PASS] fault.acl_denied.exit_code_nonzero :: exit_code=1
+[15:58:01][PASS] fault.acl_denied.dialog_dismissed_cleanly :: 对话框关闭后应用自行退出，未强制结束
+[15:58:01][INFO] fault.acl_denied.stderr_output :: stderr（启动日志证据）=[WorkManager][fatal] 渚挎惡鏁版嵁鐩綍涓嶅彲鐢紝宸插仠姝㈠惎鍔ㄣ€?
+閿欒鐮侊細directory-inspect-failed
+妫€鏌ヨ矾寰勭殑鐪熷疄瀛樺偍浣嶇疆澶辫触锛堟嫆缁濊闂級锛欴:\WorkManager-test-data\release-verify-faults-20261201-1558\fault-acl-denied\data\database锛涚郴缁熼敊璇細鎷掔粷璁块棶銆?(os error 5)銆傚凡鍋滄鍚姩锛屼笉浼氬洖閫€鍒?C 鐩樸€丄ppData 鎴栫郴缁?Temp銆?
+[15:58:01][STEP] icacls /remove:d <computer>\<user> <test-root>\release-verify-faults-20261201-1558\fault-acl-denied\data\database：exit_code=0；已处理的文件: <test-root>\release-verify-faults-20261201-1558\fault-acl-denied\data\database
+已成功处理 1 个文件; 处理 0 个文件时失败
+[15:58:01][PASS] fault.acl_denied.deny_removed_in_finally :: icacls /remove:d <computer>\<user> 执行成功（finally 中恢复）
+[15:58:01][PASS] fault.acl_denied.write_restored :: ACL 恢复后当前用户可正常写入数据库目录
+[15:58:02][PASS] fault.acl_denied.database_dir_still_exists :: 数据库目录仍存在：<test-root>\release-verify-faults-20261201-1558\fault-acl-denied\data\database
+[15:58:02][PASS] fault.acl_denied.no_database_created :: ACL 拒绝写入时未创建 work.db
+[15:58:02][PASS] fault.acl_denied.no_init_temp_files :: 未发现 .work.db.init-* 初始化临时文件残留
+
+==================== 清理 ====================
+[15:58:02][PASS] cleanup.process_cleanup :: 没有遗留的被测进程
+[15:58:02][INFO] 清理：已删除用例目录 fault-corrupt-db：<test-root>\release-verify-faults-20261201-1558\fault-corrupt-db
+[15:58:02][INFO] 清理：已删除用例目录 fault-zero-byte-db：<test-root>\release-verify-faults-20261201-1558\fault-zero-byte-db
+[15:58:02][INFO] 清理：已删除用例目录 fault-data-blocked-by-file：<test-root>\release-verify-faults-20261201-1558\fault-data-blocked-by-file
+[15:58:02][INFO] 清理：已删除用例目录 fault-db-is-directory：<test-root>\release-verify-faults-20261201-1558\fault-db-is-directory
+[15:58:02][INFO] 清理：已删除用例目录 fault-acl-denied：<test-root>\release-verify-faults-20261201-1558\fault-acl-denied
+[15:58:02][PASS] cleanup.case_directories :: 已删除本脚本创建的用例沙箱目录（证据在 evidence/ 与 summary/report 中保留）
+[15:58:02][INFO] cleanup.evidence_retained :: 证据与汇总保留在：<test-root>\release-verify-faults-20261201-1558
+
+
+==================== verify-release-faults 检查汇总 ====================
+
+status name                                        detail
+------ ----                                        ------
+INFO   precondition.release_exe                    path=<repo>\target\release\workmanager.exe；size_bytes=10464768；sha256=DAABCEDC312935E5BCB7D2257C7CB9973EEB539965EBFC9898D7B4C3B5DB55D5
+INFO   precondition.output_dir                     <test-root>\release-verify-faults-20261201-1558
+INFO   precondition.current_identity               <computer>\<user>
+PASS   precondition.icacls_available               C:\WINDOWS\System32\icacls.exe
+PASS   fault.corrupt_db.exe_copy_sha256_matches    sha256=DAABCEDC312935E5BCB7D2257C7CB9973EEB539965EBFC9898D7B4C3B5DB55D5
+PASS   fault.corrupt_db.fixture_created            size_bytes=1024；sha256=6FD682CA9CBE8BA33EB92935E2AE3027434CF7D0D733A8887CF697AC1BC35CF4；内容标记=NOT-A-SQLITE-DB: WorkManager fault-injection fixture (fictitious data).
+PASS   fault.corrupt_db.failure_dialog_found       title=WorkManager 启动失败；texts=数据库初始化失败，已停止启动，原始数据库未被删除或覆盖。...
+PASS   fault.corrupt_db.failure_dialog_title       对话框标题=WorkManager 启动失败（要求含 “WorkManager 启动失败”）
+PASS   fault.corrupt_db.failure_dialog_message     对话框文本包含预期关键字 “数据库”：数据库初始化失败，已停止启动，原始数据库未被删除或覆盖。...
+PASS   fault.corrupt_db.process_exited             对话框关闭后进程已退出；close_method=CloseMainWindow
+PASS   fault.corrupt_db.exit_code_nonzero          exit_code=1
+PASS   fault.corrupt_db.dialog_dismissed_cleanly   对话框关闭后应用自行退出，未强制结束
+INFO   fault.corrupt_db.stderr_output              stderr（启动日志证据）=[WorkManager][fatal] 鏁版嵁搴撳垵濮嬪寲澶辫触锛屽凡鍋滄鍚姩锛屽師濮嬫暟鎹簱鏈鍒犻櫎鎴栬鐩栥€?...
+PASS   fault.corrupt_db.no_init_temp_files         未发现 .work.db.init-* 初始化临时文件残留
+PASS   fault.corrupt_db.original_still_file        原数据库文件仍存在：<test-root>\release-verify-faults-20261201-1558\fault-corrupt-db\data\database\work.db
+PASS   fault.corrupt_db.original_bytes_unchanged   size=1024；sha256=6FD682CA9CBE8BA33EB92935E2AE3027434CF7D0D733A8887CF697AC1BC35CF4
+PASS   fault.corrupt_db.no_new_database_files      数据库目录中除原 work.db 与初始化锁文件外没有新增文件（未创建空库/临时库）
+PASS   fault.zero_byte_db.exe_copy_sha256_matches  sha256=DAABCEDC312935E5BCB7D2257C7CB9973EEB539965EBFC9898D7B4C3B5DB55D5
+PASS   fault.zero_byte_db.fixture_created          size_bytes=0；sha256=E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855；期望 size=0
+PASS   fault.zero_byte_db.failure_dialog_found     title=WorkManager 启动失败；texts=数据库初始化失败，已停止启动，原始数据库未被删除或覆盖。...
+PASS   fault.zero_byte_db.failure_dialog_title     对话框标题=WorkManager 启动失败（要求含 “WorkManager 启动失败”）
+PASS   fault.zero_byte_db.failure_dialog_message   对话框文本包含预期关键字 “0 字节”：数据库初始化失败，已停止启动，原始数据库未被删除或覆盖。...
+PASS   fault.zero_byte_db.process_exited           对话框关闭后进程已退出；close_method=CloseMainWindow
+PASS   fault.zero_byte_db.exit_code_nonzero        exit_code=1
+PASS   fault.zero_byte_db.dialog_dismissed_cleanly 对话框关闭后应用自行退出，未强制结束
+INFO   fault.zero_byte_db.stderr_output            stderr（启动日志证据）=[WorkManager][fatal] 鏁版嵁搴撳垵濮嬪寲澶辫触锛屽凡鍋滄鍚姩锛屽師濮嬫暟鎹簱鏈鍒犻櫎鎴栬鐩栥€?...
+PASS   fault.zero_byte_db.no_init_temp_files       未发现 .work.db.init-* 初始化临时文件残留
+PASS   fault.zero_byte_db.original_still_file      原 0 字节数据库文件仍存在：<test-root>\release-verify-faults-20261201-1558\fault-zero-byte-db\data\database\work.db
+PASS   fault.zero_byte_db.original_bytes_unchanged size=0；sha256=E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855；文件保持 0 字节
+PASS   fault.zero_byte_db.no_sidecars_created      未创建 WAL/SHM 文件（未把 0 字节文件交给 SQLite 打开）
+PASS   fault.zero_byte_db.no_schema_created        数据库目录中只有原 work.db（0 字节）与初始化锁文件，没有生成任何 schema/数据库文件
+PASS   fault.data_blocker.exe_copy_sha256_matches  sha256=DAABCEDC312935E5BCB7D2257C7CB9973EEB539965EBFC9898D7B4C3B5DB55D5
+PASS   fault.data_blocker.fixture_created          size_bytes=122；sha256=CF5C29B83DA5F046CDB07B88D3240CB5CD92FC21275CCF1830259E492C6EAF67
+PASS   fault.data_blocker.failure_dialog_found     title=WorkManager 启动失败；texts=便携数据目录不可用，已停止启动。...
+PASS   fault.data_blocker.failure_dialog_title     对话框标题=WorkManager 启动失败（要求含 “WorkManager 启动失败”）
+PASS   fault.data_blocker.failure_dialog_message   对话框文本包含预期关键字 “便携数据目录”：便携数据目录不可用，已停止启动。...
+PASS   fault.data_blocker.process_exited           对话框关闭后进程已退出；close_method=CloseMainWindow
+PASS   fault.data_blocker.exit_code_nonzero        exit_code=1
+PASS   fault.data_blocker.dialog_dismissed_cleanly 对话框关闭后应用自行退出，未强制结束
+INFO   fault.data_blocker.stderr_output            stderr（启动日志证据）=[WorkManager][fatal] 渚挎惡鏁版嵁鐩綍涓嶅彲鐢紝宸插仠姝㈠惎鍔ㄣ€?...
+PASS   fault.data_blocker.no_init_temp_files       未发现 .work.db.init-* 初始化临时文件残留
+PASS   fault.data_blocker.still_regular_file       阻塞文件仍为普通文件：<test-root>\release-verify-faults-20261201-1558\fault-data-blocked-by-file\data
+PASS   fault.data_blocker.original_bytes_unchanged size=122；sha256=CF5C29B83DA5F046CDB07B88D3240CB5CD92FC21275CCF1830259E492C6EAF67
+PASS   fault.db_directory.exe_copy_sha256_matches  sha256=DAABCEDC312935E5BCB7D2257C7CB9973EEB539965EBFC9898D7B4C3B5DB55D5
+PASS   fault.db_directory.fixture_created          已创建同名目录：<test-root>\release-verify-faults-20261201-1558\fault-db-is-directory\data\database\work.db
+PASS   fault.db_directory.failure_dialog_found     title=WorkManager 启动失败；texts=数据库初始化失败，已停止启动，原始数据库未被删除或覆盖。...
+PASS   fault.db_directory.failure_dialog_title     对话框标题=WorkManager 启动失败（要求含 “WorkManager 启动失败”）
+PASS   fault.db_directory.failure_dialog_message   对话框文本包含预期关键字 “数据库”：数据库初始化失败，已停止启动，原始数据库未被删除或覆盖。...
+PASS   fault.db_directory.process_exited           对话框关闭后进程已退出；close_method=CloseMainWindow
+PASS   fault.db_directory.exit_code_nonzero        exit_code=1
+PASS   fault.db_directory.dialog_dismissed_cleanly 对话框关闭后应用自行退出，未强制结束
+INFO   fault.db_directory.stderr_output            stderr（启动日志证据）=[WorkManager][fatal] 鏁版嵁搴撳垵濮嬪寲澶辫触锛屽凡鍋滄鍚姩锛屽師濮嬫暟鎹簱鏈鍒犻櫎鎴栬鐩栥€?...
+PASS   fault.db_directory.no_init_temp_files       未发现 .work.db.init-* 初始化临时文件残留
+PASS   fault.db_directory.still_directory          work.db 仍为目录：<test-root>\release-verify-faults-20261201-1558\fault-db-is-directory\data\database\work.db
+PASS   fault.db_directory.not_replaced_by_database work.db 目录内没有写入任何条目（未覆盖/替换为数据库文件）
+PASS   fault.acl_denied.exe_copy_sha256_matches    sha256=DAABCEDC312935E5BCB7D2257C7CB9973EEB539965EBFC9898D7B4C3B5DB55D5
+PASS   fault.acl_denied.deny_applied               icacls /deny <computer>\<user>:(W) 执行成功
+PASS   fault.acl_denied.deny_enforced              ACL 实际阻止当前用户写入数据库目录（自检探测文件创建失败）
+PASS   fault.acl_denied.failure_dialog_found       title=WorkManager 启动失败；texts=便携数据目录不可用，已停止启动。...
+PASS   fault.acl_denied.failure_dialog_title       对话框标题=WorkManager 启动失败（要求含 “WorkManager 启动失败”）
+PASS   fault.acl_denied.failure_dialog_message     对话框文本包含预期关键字 “便携数据目录”：便携数据目录不可用，已停止启动。...
+PASS   fault.acl_denied.process_exited             对话框关闭后进程已退出；close_method=CloseMainWindow
+PASS   fault.acl_denied.exit_code_nonzero          exit_code=1
+PASS   fault.acl_denied.dialog_dismissed_cleanly   对话框关闭后应用自行退出，未强制结束
+INFO   fault.acl_denied.stderr_output              stderr（启动日志证据）=[WorkManager][fatal] 渚挎惡鏁版嵁鐩綍涓嶅彲鐢紝宸插仠姝㈠惎鍔ㄣ€?...
+PASS   fault.acl_denied.deny_removed_in_finally    icacls /remove:d <computer>\<user> 执行成功（finally 中恢复）
+PASS   fault.acl_denied.write_restored             ACL 恢复后当前用户可正常写入数据库目录
+PASS   fault.acl_denied.database_dir_still_exists  数据库目录仍存在：<test-root>\release-verify-faults-20261201-1558\fault-acl-denied\data\database
+PASS   fault.acl_denied.no_database_created        ACL 拒绝写入时未创建 work.db
+PASS   fault.acl_denied.no_init_temp_files         未发现 .work.db.init-* 初始化临时文件残留
+PASS   cleanup.process_cleanup                     没有遗留的被测进程
+PASS   cleanup.case_directories                    已删除本脚本创建的用例沙箱目录（证据在 evidence/ 与 summary/report 中保留）
+INFO   cleanup.evidence_retained                   证据与汇总保留在：<test-root>\release-verify-faults-20261201-1558
+TOTAL=73 PASS=64 FAIL=0 WARN=0 INFO=9 OVERALL=PASS
+SUMMARY=<test-root>\release-verify-faults-20261201-1558\summary.json
+结论：全部检查通过（允许 WARN/INFO），退出码 0。
