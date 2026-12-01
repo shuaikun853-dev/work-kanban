@@ -14,7 +14,7 @@ Modules、ADR、Research、TDD、Vertical Slices）
 
 ------------------------------------------------------------------------
 
-## 已确认的架构与产品决策（更新至 2026-11-17）
+## 已确认的架构与产品决策（更新至 2026-11-24）
 
 以下决策已由用户明确确认，后续设计和代码不得擅自改变：
 
@@ -31,6 +31,7 @@ Modules、ADR、Research、TDD、Vertical Slices）
 11. **Windows 集成：** 点击关闭按钮隐藏到系统托盘并保持后台提醒；只有用户主动退出才完全停止；开机启动是已确认需求，由用户设置；Windows Toast 默认关闭，只有用户主动授权后启用。
 12. **工作日历与到岗：** 工作日历支持中国大陆法定节假日、官方调休、周末加班和公司临时调整；用户手动覆盖优先级最高；具体数据来源仍待确认。应用提供「我已到工位」操作，实际到岗时间与计划上班时间必须分别保存。
 13. **工作事项字段与恢复规则：** 工作事项包含工作链接字段；允许恢复已放弃工作，但恢复后的具体目标状态和是否重新参与自动排序仍待用户确认（OPEN-012），不得按本设计旧状态图直接实现。
+14. **多项目批量创建（T1-04 历史编号 DEC-034）：** 用户于 2026-11-24 确认：一次选择 2 个及以上项目创建独立工作副本时采用整批原子提交；同一 `IMMEDIATE` 事务内验证全部项目、写入创建组/副本/成员关系并做事务内读回验证，任一步失败整批回滚，不允许部分成功或补偿删除。客户端为一次逻辑操作生成规范 UUID `requestId`，Rust Core 校验后直接复用为创建组主键实现幂等重试；每个工作副本 ID 仍由 Rust Core 生成，不新增数据库字段或 migration。本文和 [DECISIONS.md](../decisions/DECISIONS.md) 中的「DEC-034」指 V1 范围；T1-04 任务说明、报告和代码里的「DEC-034」指本条批量创建事务规则，编号冲突说明见 DECISIONS.md。
 
 仍待确认的事项包括自动备份、备份轮转和恢复策略，具体上班时间默认值、重复工作规则、工作日历数据来源、三个月保留期边界，以及已放弃工作恢复规则；最终 UI 布局与视觉方向已按 DEC-030/DEC-031/DEC-032 确认。
 
@@ -610,6 +611,53 @@ priority_score = importance + urgency
 
 两条工作记录的状态、进度、日志、计划和附件全部独立。
 
+### 5.4.1 多项目批量创建与创建组（T1-04，T1-04 历史编号 DEC-034）
+
+**创建组表（schema 4）：**
+
+``` sql
+CREATE TABLE work_item_creation_groups (
+    id           TEXT PRIMARY KEY NOT NULL,
+    source_title TEXT NOT NULL CHECK (length(trim(source_title)) > 0),
+    created_at   TEXT NOT NULL
+) STRICT;
+
+CREATE TABLE work_item_creation_group_members (
+    group_id     TEXT NOT NULL
+                 REFERENCES work_item_creation_groups(id) ON DELETE CASCADE ON UPDATE RESTRICT,
+    work_item_id TEXT NOT NULL UNIQUE
+                 REFERENCES work_items(id) ON DELETE CASCADE ON UPDATE RESTRICT,
+    PRIMARY KEY (group_id, work_item_id)
+) STRICT;
+```
+
+约束语义：
+
+- `work_item_id UNIQUE`：每个工作事项最多属于一个创建组；
+- 删除工作事项时只清除该事项自身的成员关联（`ON DELETE CASCADE`），不得连带删除同组其他副本或创建组；
+- 删除创建组时只清除成员关系，不删除任何工作副本；
+- 创建组只记录来源标题与创建时间，不共享工作状态、进度、日志、计划或附件。
+
+**创建组 ID 与工作副本 ID 的来源（与当前实现一致）：**
+
+- 一次逻辑批量创建由**客户端**生成规范小写连字符 UUID `requestId`；同一次操作在 IPC 失败、Bridge 契约校验失败或用户重试时必须复用，成功确认后才丢弃；
+- Rust Core 在同一个 `IMMEDIATE` 写事务内校验 `requestId`（`Uuid::parse_str` 后要求 `hyphenated()` 与原文逐字相等，否则返回 `work-item-create-request-id-invalid`），并把它**直接用作** `work_item_creation_groups.id`；不新增 `request_id` 字段，也不需要新增 schema 版本或 migration；
+- 每个工作副本的 `work_items.id` 仍由 Rust Core 生成独立 UUID v4，与 `requestId` 无关，不得混淆；
+- 相同 `requestId` + 相同标题 + 相同项目列表：在写事务内返回既有创建组与既有副本，不写入任何行；即使项目后来已归档，重试仍返回既有结果；
+- 相同 `requestId` + 不同标题或不同项目列表：返回稳定错误码 `work-item-create-request-conflict`，不得覆盖或追加；
+- 不同 `requestId` 允许使用相同标题创建新的独立批次（新的创建组与新的独立工作副本）；
+- 并发相同 `requestId` 由 SQLite `IMMEDIATE` 写事务串行化，同一请求标识只允许存在一个批次。
+
+**整批原子事务规则（用户 2026-11-24 确认）：**
+
+1. 标题 trim 后非空；项目数量 >= 2；项目 ID 不重复（不得静默去重）。
+2. 客户端 `requestId` 必须是规范小写连字符 UUID；Rust Core 在同一 `IMMEDIATE` 写事务内先按该标识查找既有批次，再验证全部项目。
+3. 在同一个 SQLite `IMMEDIATE` 写事务内**先验证全部项目**存在且未归档，验证完成前不插入任何记录。
+4. 同一事务内依次写入创建组（主键直接复用 `requestId`）、全部独立工作副本（每个副本 ID 由 Rust Core 生成独立 UUID）、全部成员关系。
+5. 提交前在事务内读回创建组、全部工作副本与成员关系并逐项比对；任一项不一致按持久化验证失败处理。
+6. 任意项目无效、任意一条写入失败或读回验证失败时整批回滚；不允许部分成功、静默跳过无效项目，也不允许先创建部分记录再补偿删除。
+7. 0 / 1 个项目沿用单条创建语义；相同标题可再次批量创建（必须使用新的 `requestId`），产生新的创建组与新的独立副本。
+
 ### 5.5 关键索引
 
 建议至少建立：
@@ -755,6 +803,7 @@ SQLite 连接打开后，初始化以下配置：
 
 - 使用参数化 SQL，禁止拼接用户输入构造 SQL。
 - 所有多表写入必须在同一明确事务中完成。
+- 多项目批量创建（T1-04 历史编号 DEC-034）必须在同一个 `IMMEDIATE` 事务内完成“验证全部项目 → 写创建组 → 写全部工作副本 → 写全部成员关系 → 事务内读回验证”；任一步失败整批回滚，不允许部分成功或补偿删除。
 - migration 使用 `PRAGMA user_version` 管理版本，并在事务中执行；migration 失败时回滚。
 - 外键约束必须启用：`PRAGMA foreign_keys = ON`。
 - 推荐 WAL 模式，设置合理的 `busy_timeout`；`synchronous` 根据可靠性和性能测试确定，默认优先数据可靠性。
