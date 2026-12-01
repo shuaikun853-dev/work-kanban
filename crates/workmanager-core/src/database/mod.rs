@@ -26,6 +26,7 @@ mod init_lock;
 mod migrations;
 
 use std::fs;
+use std::os::windows::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -154,13 +155,11 @@ impl Database {
             None => {
                 // 2. 只有在确认主库仍不存在时，非空 WAL/journal 才可能是孤儿残留：
                 //    绝不能当作首次安装，创建新库可能让 SQLite 误用或丢弃其中可能有效的数据。
-                if let Some(error) = Self::orphaned_sidecar_error(&database_path) {
-                    return Err(error);
-                }
+                Self::orphaned_sidecar_error(&database_path)?;
 
                 // 3. 主库、WAL、journal 均不存在，才允许创建全新数据库。
                 Self::remove_stale_initialization_files(&paths.database_dir);
-                Self::remove_stale_shm_when_creating_new(&database_path);
+                Self::remove_stale_shm_when_creating_new(&database_path)?;
                 Self::create_new_database(paths)?;
                 Self::open_existing_database(paths, true)
             }
@@ -246,12 +245,41 @@ impl Database {
     }
 
     /// 只读检查数据库文件是否存在及其大小；不打开数据库、不修改文件。
+    ///
+    /// 重解析点在这里拒绝。调用方只有在得到 `Ok(Some(_))` 之后才会打开 SQLite。
     fn inspect_existing_database(path: &Path) -> Result<Option<u64>, DatabaseError> {
-        match fs::symlink_metadata(path) {
-            Ok(metadata) if metadata.is_file() => Ok(Some(metadata.len())),
-            Ok(_) => Err(DatabaseError::PathNotAFile {
+        #[cfg(test)]
+        if let Some(error) = sidecar_fault::injected_database_file_metadata_error(path) {
+            return Err(DatabaseError::FileSystemFailed {
+                context: "检查数据库文件状态",
                 path: path.to_path_buf(),
-            }),
+                source: error,
+            });
+        }
+        match fs::symlink_metadata(path) {
+            Ok(metadata) => {
+                let file_type = metadata.file_type();
+                let is_symlink = file_type.is_symlink();
+                let is_file = metadata.is_file();
+                if database_file_reparse_must_stop(metadata.file_attributes(), is_symlink, is_file)
+                {
+                    return Err(DatabaseError::FileSystemFailed {
+                        context: "检查数据库文件状态",
+                        path: path.to_path_buf(),
+                        source: std::io::Error::new(
+                            std::io::ErrorKind::InvalidData,
+                            "数据库路径是重解析点，已停止，不会打开或跟随",
+                        ),
+                    });
+                }
+                if is_file {
+                    Ok(Some(metadata.len()))
+                } else {
+                    Err(DatabaseError::PathNotAFile {
+                        path: path.to_path_buf(),
+                    })
+                }
+            }
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
             Err(error) => Err(DatabaseError::FileSystemFailed {
                 context: "检查数据库文件状态",
@@ -263,31 +291,43 @@ impl Database {
 
     /// 主库缺失时检查非空 WAL / journal 残留。
     ///
-    /// 存在时 fail-closed：当作首次安装创建新库可能让 SQLite 误用或丢弃
-    /// 这些残留文件中可能有效、尚未 checkpoint 的数据。
-    fn orphaned_sidecar_error(database_path: &Path) -> Option<DatabaseError> {
+    /// 非空残留 fail-closed。只有 `NotFound` 可以当作文件不存在；
+    /// 权限或其他 I/O 错误无法判断残留是否存在，同样停止创建。
+    fn orphaned_sidecar_error(database_path: &Path) -> Result<(), DatabaseError> {
         for (suffix, name) in [("-wal", "WAL"), ("-journal", "journal")] {
             let sidecar = sidecar_path(database_path, suffix);
-            if let Ok(metadata) = fs::metadata(&sidecar) {
-                if metadata.len() > 0 {
-                    return Some(DatabaseError::OrphanedSidecar {
+            if let Some(len) = classify_sidecar(&sidecar)? {
+                if len > 0 {
+                    return Err(DatabaseError::OrphanedSidecar {
                         database_path: database_path.to_path_buf(),
                         sidecar_path: sidecar,
                         sidecar_name: name.to_string(),
-                        sidecar_size_bytes: metadata.len(),
+                        sidecar_size_bytes: len,
                     });
                 }
             }
         }
-        None
+        Ok(())
     }
 
     /// 创建全新数据库前清理孤立的 `-shm` 文件。
     ///
-    /// 仅在主库、WAL、journal 都不存在时调用：此时 `-shm` 只是运行时共享内存索引，
-    /// 不含已提交数据；若保留，SQLite 可能因共享内存头与新建数据库不匹配而拒绝打开。
-    fn remove_stale_shm_when_creating_new(database_path: &Path) {
-        remove_file_if_exists(&sidecar_path(database_path, "-shm"));
+    /// 仅在主库、WAL、journal 都不存在时调用。普通 `-shm` 文件是共享内存索引，
+    /// 可以删除；删除失败或无法确认它是普通文件时停止初始化，不创建正式库。
+    fn remove_stale_shm_when_creating_new(database_path: &Path) -> Result<(), DatabaseError> {
+        let path = sidecar_path(database_path, "-shm");
+        if classify_sidecar(&path)?.is_none() {
+            return Ok(());
+        }
+        match fs::remove_file(&path) {
+            Ok(()) => Ok(()),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+            Err(error) => Err(DatabaseError::FileSystemFailed {
+                context: "清理数据库残留文件",
+                path,
+                source: error,
+            }),
+        }
     }
 
     /// 首次初始化：在临时数据库中完成 migration 与检查，再原子安装为正式数据库文件。
@@ -392,7 +432,7 @@ impl Database {
         // 5. 健康且兼容，才应用持久化运行参数并验证。
         connection::configure_runtime(&connection, &database_path)?;
 
-        // 6. migration（内部仍会再次校验版本，防止竞态）。
+        // 6. migration。写锁取得后会重新读取 user_version，已提交的版本不再执行。
         let outcome = migrations::apply_migrations(
             &mut connection,
             &database_path,
@@ -400,7 +440,8 @@ impl Database {
             migrations::LATEST_SCHEMA_VERSION,
         )?;
 
-        if outcome.applied_anything() {
+        // 本连接没执行 migration，但其他连接可能已经把版本向前推进。
+        if outcome.applied_anything() || outcome.current_version != schema_version {
             // 7. 迁移后复查数据库完整性与外键。
             connection::run_integrity_check(&connection, &database_path)?;
             connection::run_foreign_key_check(&connection, &database_path)?;
@@ -501,30 +542,168 @@ fn install_initialized_database(
 
 /// 安装前确认临时库没有遗留 WAL/SHM；否则单文件不完整，必须 fail-closed。
 fn ensure_no_sqlite_sidecars(temp_path: &Path) -> Result<(), DatabaseError> {
-    let wal_path = sidecar_path(temp_path, "-wal");
-    let shm_path = sidecar_path(temp_path, "-shm");
-
-    if let Ok(metadata) = fs::metadata(&wal_path) {
-        if metadata.len() > 0 {
-            return Err(DatabaseError::WalConsolidationFailed {
-                detail: format!(
-                    "WAL 文件仍包含 {} 字节数据：{}",
-                    metadata.len(),
-                    wal_path.display()
-                ),
-            });
-        }
-        remove_file_if_exists(&wal_path);
-    }
-    if let Ok(metadata) = fs::metadata(&shm_path) {
-        if metadata.len() > 0 {
-            return Err(DatabaseError::WalConsolidationFailed {
-                detail: format!("SHM 文件未被清理：{}", shm_path.display()),
-            });
-        }
-        remove_file_if_exists(&shm_path);
-    }
+    ensure_empty_sidecar_removed(temp_path, "-wal", true)?;
+    ensure_empty_sidecar_removed(temp_path, "-shm", false)?;
     Ok(())
+}
+
+/// 安装前确认 sidecar 不存在，或是已成功删除的空文件。非空文件原样保留。
+fn ensure_empty_sidecar_removed(
+    temp_path: &Path,
+    suffix: &str,
+    is_wal: bool,
+) -> Result<(), DatabaseError> {
+    let path = sidecar_path(temp_path, suffix);
+    let Some(len) = classify_sidecar(&path)? else {
+        return Ok(());
+    };
+    if len > 0 {
+        let detail = if is_wal {
+            format!("WAL 文件仍包含 {len} 字节数据：{}", path.display())
+        } else {
+            format!("SHM 文件未被清理：{}", path.display())
+        };
+        return Err(DatabaseError::WalConsolidationFailed { detail });
+    }
+    match fs::remove_file(&path) {
+        Ok(()) => Ok(()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(error) => Err(DatabaseError::FileSystemFailed {
+            context: "清理数据库残留文件",
+            path,
+            source: error,
+        }),
+    }
+}
+
+/// Windows `FILE_ATTRIBUTE_REPARSE_POINT`。`FileType::is_symlink` 只对带
+/// Name Surrogate 标志的重解析标签返回 true，不能代替这一位。
+const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x0400;
+
+fn has_reparse_point_attribute(attributes: u32) -> bool {
+    attributes & FILE_ATTRIBUTE_REPARSE_POINT != 0
+}
+
+/// 目录项不能当作可删除的普通 sidecar。
+///
+/// `attributes` 来自 `symlink_metadata` 的 `MetadataExt::file_attributes`，不跟随链接。
+/// 只要带有 `FILE_ATTRIBUTE_REPARSE_POINT`，立即拒绝，包括 `is_symlink()` 为 false
+/// 的文件型重解析点。符号链接和非普通文件仍然拒绝。
+fn sidecar_entry_must_stop(attributes: u32, is_symlink: bool, is_file: bool) -> bool {
+    has_reparse_point_attribute(attributes) || is_symlink || !is_file
+}
+
+/// 正式数据库文件上，非符号链接的文件型重解析点必须在打开 SQLite 之前拒绝。
+///
+/// `is_file == true` 不能抵消 `FILE_ATTRIBUTE_REPARSE_POINT`。符号链接和目录
+/// 仍由调用方按原有“不是普通文件”结果拒绝，本函数对它们返回 false。
+fn database_file_reparse_must_stop(attributes: u32, is_symlink: bool, is_file: bool) -> bool {
+    has_reparse_point_attribute(attributes) && is_file && !is_symlink
+}
+
+/// `Ok(None)` 只表示目录项本身不存在（`NotFound`）。
+///
+/// 使用 `symlink_metadata`，不跟随链接。重解析点、符号链接和其他非普通文件
+/// 一律 fail-closed，避免把悬空链接当成不存在，或通过链接删除目录外的文件。
+fn classify_sidecar(path: &Path) -> Result<Option<u64>, DatabaseError> {
+    #[cfg(test)]
+    if let Some(error) = sidecar_fault::injected_metadata_error(path) {
+        return Err(DatabaseError::FileSystemFailed {
+            context: "检查数据库残留文件",
+            path: path.to_path_buf(),
+            source: error,
+        });
+    }
+    match fs::symlink_metadata(path) {
+        Ok(metadata) => {
+            let file_type = metadata.file_type();
+            if sidecar_entry_must_stop(
+                metadata.file_attributes(),
+                file_type.is_symlink(),
+                file_type.is_file(),
+            ) {
+                return Err(DatabaseError::FileSystemFailed {
+                    context: "检查数据库残留文件",
+                    path: path.to_path_buf(),
+                    source: std::io::Error::new(
+                        std::io::ErrorKind::InvalidData,
+                        "sidecar 是符号链接、重解析点或非普通文件，已停止，不会跟随或删除",
+                    ),
+                });
+            }
+            Ok(Some(metadata.len()))
+        }
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(DatabaseError::FileSystemFailed {
+            context: "检查数据库残留文件",
+            path: path.to_path_buf(),
+            source: error,
+        }),
+    }
+}
+
+#[cfg(test)]
+mod sidecar_fault {
+    use std::cell::Cell;
+    use std::io::{Error, ErrorKind};
+    use std::path::Path;
+
+    thread_local! {
+        static METADATA_KIND: Cell<Option<ErrorKind>> = const { Cell::new(None) };
+        static DATABASE_FILE_METADATA_KIND: Cell<Option<ErrorKind>> = const { Cell::new(None) };
+    }
+
+    /// 受控故障注入，只存在于测试构建。不是 Windows ACL。
+    ///
+    /// 这个槽只给 sidecar。正式数据库文件使用另一个槽，避免初始化时先检查主库
+    /// 就把 sidecar 用例提前拦住。
+    pub struct MetadataFault;
+
+    impl MetadataFault {
+        pub fn arm(kind: ErrorKind) -> Self {
+            METADATA_KIND.set(Some(kind));
+            Self
+        }
+    }
+
+    impl Drop for MetadataFault {
+        fn drop(&mut self) {
+            METADATA_KIND.set(None);
+        }
+    }
+
+    /// 正式数据库文件元数据的受控故障注入。不是 Windows ACL。
+    pub struct DatabaseFileMetadataFault;
+
+    impl DatabaseFileMetadataFault {
+        pub fn arm(kind: ErrorKind) -> Self {
+            DATABASE_FILE_METADATA_KIND.set(Some(kind));
+            Self
+        }
+    }
+
+    impl Drop for DatabaseFileMetadataFault {
+        fn drop(&mut self) {
+            DATABASE_FILE_METADATA_KIND.set(None);
+        }
+    }
+
+    pub fn injected_metadata_error(path: &Path) -> Option<Error> {
+        METADATA_KIND.with(|slot| injected_from_slot(slot, path))
+    }
+
+    pub fn injected_database_file_metadata_error(path: &Path) -> Option<Error> {
+        DATABASE_FILE_METADATA_KIND.with(|slot| injected_from_slot(slot, path))
+    }
+
+    fn injected_from_slot(slot: &Cell<Option<ErrorKind>>, path: &Path) -> Option<Error> {
+        slot.get().map(|kind| {
+            Error::new(
+                kind,
+                format!("受控故障注入：读取 {} 元数据失败", path.display()),
+            )
+        })
+    }
 }
 
 fn sidecar_path(path: &Path, suffix: &str) -> PathBuf {
@@ -1103,5 +1282,498 @@ mod r2_01_tests {
             "R2-01 测试夹具必须在 D 盘：{}",
             data_root.display()
         );
+    }
+}
+
+#[cfg(test)]
+mod m0_06_sidecar_tests {
+    use std::fs::{self, OpenOptions};
+    use std::io::ErrorKind;
+    use std::os::windows::fs::{MetadataExt, OpenOptionsExt};
+    use std::path::{Path, PathBuf};
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    use std::process::Command;
+
+    use super::{
+        Database, DatabaseError, classify_sidecar, database_file_reparse_must_stop,
+        ensure_no_sqlite_sidecars, sidecar_entry_must_stop, sidecar_fault, sidecar_path,
+    };
+    use crate::portable_paths::{PortablePaths, RuntimeMode};
+
+    struct IsolatedDir {
+        path: PathBuf,
+    }
+
+    impl IsolatedDir {
+        fn new(label: &str) -> Self {
+            let base = PathBuf::from(r"D:\WorkManager-test-data");
+            fs::create_dir_all(&base).expect("create test base");
+            let unique = SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .map(|duration| duration.as_nanos())
+                .unwrap_or(0);
+            let path = base.join(format!("{label}-{}-{unique}", std::process::id()));
+            fs::create_dir_all(&path).expect("create isolated dir");
+            Self { path }
+        }
+
+        fn path(&self) -> &Path {
+            &self.path
+        }
+    }
+
+    impl Drop for IsolatedDir {
+        fn drop(&mut self) {
+            let text = self.path.to_string_lossy().to_lowercase();
+            if text.starts_with(r"d:\workmanager-test-data\") {
+                let _ = fs::remove_dir_all(&self.path);
+            }
+        }
+    }
+
+    fn debug_paths(data_root: &Path) -> PortablePaths {
+        fs::create_dir_all(data_root).expect("data root");
+        let paths = PortablePaths::resolve(
+            RuntimeMode::DebugTest,
+            &data_root.join("WorkManager.exe"),
+            Some(data_root),
+        )
+        .expect("resolve debug paths");
+        paths.ensure_directories().expect("ensure directories");
+        paths
+    }
+
+    /// 目录 Junction 不需要 `SeCreateSymbolicLinkPrivilege`。
+    fn create_junction(link: &Path, target: &Path) -> Result<(), String> {
+        if fs::symlink_metadata(link).is_ok() {
+            return Err(format!("Junction 链接路径已存在：{}", link.display()));
+        }
+        let status = Command::new("cmd")
+            .args(["/c", "mklink", "/J"])
+            .arg(link)
+            .arg(target)
+            .status()
+            .map_err(|error| format!("启动 cmd mklink 失败：{error}"))?;
+        if !status.success() {
+            return Err(format!(
+                "mklink /J 失败（退出码 {status}）：{} -> {}",
+                link.display(),
+                target.display()
+            ));
+        }
+        fs::symlink_metadata(link).map_err(|error| format!("Junction 创建后不可见：{error}"))?;
+        Ok(())
+    }
+
+    /// `RemoveDirectoryW` 只删除链接本身，不进入目标目录。
+    fn remove_junction_link(link: &Path) -> bool {
+        if fs::symlink_metadata(link).is_err() {
+            return true;
+        }
+        let _ = Command::new("cmd").args(["/c", "rmdir"]).arg(link).status();
+        fs::symlink_metadata(link).is_err()
+    }
+
+    struct JunctionGuard {
+        link: Option<PathBuf>,
+    }
+
+    impl JunctionGuard {
+        fn new(link: &Path) -> Self {
+            Self {
+                link: Some(link.to_path_buf()),
+            }
+        }
+
+        fn cleanup(&mut self) -> bool {
+            self.link
+                .take()
+                .map(|link| remove_junction_link(&link))
+                .unwrap_or(true)
+        }
+    }
+
+    impl Drop for JunctionGuard {
+        fn drop(&mut self) {
+            if let Some(link) = self.link.take() {
+                let _ = remove_junction_link(&link);
+            }
+        }
+    }
+
+    #[test]
+    fn missing_wal_and_journal_are_not_orphaned_sidecars() {
+        let dir = IsolatedDir::new("sidecar-missing");
+        let database_path = dir.path().join("work.db");
+        assert!(
+            Database::orphaned_sidecar_error(&database_path).is_ok(),
+            "文件不存在时不得报错"
+        );
+    }
+
+    #[test]
+    fn non_empty_wal_is_rejected_and_left_in_place() {
+        let dir = IsolatedDir::new("sidecar-wal");
+        let database_path = dir.path().join("work.db");
+        let wal_path = sidecar_path(&database_path, "-wal");
+        let bytes = b"fictional wal bytes";
+        fs::write(&wal_path, bytes).expect("write wal");
+
+        let error =
+            Database::orphaned_sidecar_error(&database_path).expect_err("非空 WAL 必须拒绝继续");
+        assert_eq!(error.code(), "database-orphaned-sidecar");
+        assert_eq!(fs::read(&wal_path).expect("wal remains"), bytes);
+    }
+
+    #[test]
+    fn non_empty_journal_is_rejected_and_left_in_place() {
+        let dir = IsolatedDir::new("sidecar-journal");
+        let database_path = dir.path().join("work.db");
+        let journal_path = sidecar_path(&database_path, "-journal");
+        let bytes = b"fictional journal bytes";
+        fs::write(&journal_path, bytes).expect("write journal");
+
+        let error = Database::orphaned_sidecar_error(&database_path)
+            .expect_err("非空 journal 必须拒绝继续");
+        assert_eq!(error.code(), "database-orphaned-sidecar");
+        assert_eq!(fs::read(&journal_path).expect("journal remains"), bytes);
+    }
+
+    #[test]
+    fn metadata_permission_denied_fails_closed_without_creating_database() {
+        // 受控故障注入：当前进程的 icacls Deny 仍能读到元数据，不能当成真实 ACL 实测。
+        let _fault = sidecar_fault::MetadataFault::arm(ErrorKind::PermissionDenied);
+        let dir = IsolatedDir::new("sidecar-denied");
+        let paths = debug_paths(dir.path());
+
+        let error = Database::initialize(&paths).expect_err("PermissionDenied 必须 fail-closed");
+        assert_eq!(error.code(), "database-file-system-failed");
+        match error {
+            DatabaseError::FileSystemFailed {
+                context, source, ..
+            } => {
+                assert_eq!(context, "检查数据库残留文件");
+                assert_eq!(source.kind(), ErrorKind::PermissionDenied);
+            }
+            other => panic!("期望文件系统错误，实际 {other:?}"),
+        }
+        assert!(!paths.database_file().exists(), "检查失败后不得创建数据库");
+    }
+
+    #[test]
+    fn metadata_other_io_error_fails_closed_without_creating_database() {
+        let _fault = sidecar_fault::MetadataFault::arm(ErrorKind::Interrupted);
+        let dir = IsolatedDir::new("sidecar-io");
+        let paths = debug_paths(dir.path());
+
+        let error = Database::initialize(&paths).expect_err("其他 I/O 错误必须 fail-closed");
+        assert_eq!(error.code(), "database-file-system-failed");
+        match error {
+            DatabaseError::FileSystemFailed {
+                context, source, ..
+            } => {
+                assert_eq!(context, "检查数据库残留文件");
+                assert_eq!(source.kind(), ErrorKind::Interrupted);
+            }
+            other => panic!("期望文件系统错误，实际 {other:?}"),
+        }
+        assert!(!paths.database_file().exists(), "检查失败后不得创建数据库");
+    }
+
+    #[test]
+    fn empty_sidecar_delete_failure_is_not_success() {
+        let dir = IsolatedDir::new("sidecar-delete");
+        let temp_path = dir.path().join("init.tmp");
+        fs::write(&temp_path, b"temp-db").expect("temp db");
+        let wal_path = sidecar_path(&temp_path, "-wal");
+        fs::write(&wal_path, b"").expect("empty wal");
+
+        let handle = OpenOptions::new()
+            .read(true)
+            .share_mode(0)
+            .open(&wal_path)
+            .expect("lock empty wal");
+
+        let error = ensure_no_sqlite_sidecars(&temp_path).expect_err("删除失败不得返回成功");
+        assert_eq!(error.code(), "database-file-system-failed");
+        assert!(wal_path.is_file(), "删除失败后文件必须仍在");
+        drop(handle);
+    }
+
+    #[test]
+    fn locked_empty_shm_stops_initialize_and_keeps_the_file() {
+        let dir = IsolatedDir::new("sidecar-shm-lock");
+        let paths = debug_paths(dir.path());
+        let database_path = paths.database_file().to_path_buf();
+        assert!(!database_path.exists(), "前置条件：正式数据库不存在");
+        let shm_path = sidecar_path(&database_path, "-shm");
+        fs::write(&shm_path, b"").expect("empty shm");
+        let handle = OpenOptions::new()
+            .read(true)
+            .share_mode(0)
+            .open(&shm_path)
+            .expect("lock empty shm");
+
+        let error = Database::initialize(&paths).expect_err("删除失败必须停止初始化");
+        assert_eq!(error.code(), "database-file-system-failed");
+        assert!(!database_path.exists(), "正式数据库不得被创建");
+        assert!(shm_path.is_file(), "SHM 原文件必须仍在");
+        drop(handle);
+    }
+
+    #[test]
+    fn reparse_point_attribute_rejects_a_file_that_is_not_a_symlink() {
+        // 0x0020 = FILE_ATTRIBUTE_ARCHIVE。is_symlink=false 且 is_file=true，
+        // 对应非 Name Surrogate 的文件型重解析点。预期拒绝来自规格，不由实现重算。
+        assert!(sidecar_entry_must_stop(0x0020 | 0x0400, false, true));
+    }
+
+    #[test]
+    fn database_file_reparse_attribute_rejects_non_symlink_file() {
+        // 属性组合测试，不是真实 NTFS Reparse Point 集成测试。
+        // 与第三轮失败组合一致：0x0020 | 0x0400，is_symlink=false，is_file=true。
+        assert!(database_file_reparse_must_stop(
+            0x0020 | 0x0400,
+            false,
+            true
+        ));
+        assert!(!database_file_reparse_must_stop(0x0020, false, true));
+        assert!(!database_file_reparse_must_stop(
+            0x0020 | 0x0400,
+            true,
+            true
+        ));
+        assert!(!database_file_reparse_must_stop(0x0010, false, false));
+    }
+
+    #[test]
+    fn ordinary_archive_file_attributes_are_not_rejected() {
+        assert!(!sidecar_entry_must_stop(0x0020, false, true));
+        assert!(sidecar_entry_must_stop(0x0020, true, true));
+        assert!(sidecar_entry_must_stop(0x0010, false, false));
+    }
+
+    #[test]
+    fn ordinary_file_sidecar_is_not_rejected_as_reparse_point() {
+        let dir = IsolatedDir::new("sidecar-plain");
+        let database_path = dir.path().join("work.db");
+        let wal_path = sidecar_path(&database_path, "-wal");
+        let bytes = b"plain";
+        fs::write(&wal_path, bytes).expect("plain wal");
+
+        let attributes = fs::symlink_metadata(&wal_path)
+            .expect("plain metadata")
+            .file_attributes();
+        assert_eq!(attributes & 0x0400, 0, "普通文件没有重解析点属性");
+        assert_eq!(
+            classify_sidecar(&wal_path).expect("普通文件必须通过检查"),
+            Some(bytes.len() as u64)
+        );
+    }
+
+    #[test]
+    fn directory_junction_sidecar_stops_initialize_and_leaves_the_target() {
+        let dir = IsolatedDir::new("sidecar-junction");
+        let paths = debug_paths(dir.path());
+        let database_path = paths.database_file().to_path_buf();
+        assert!(!database_path.exists(), "前置条件：正式数据库不存在");
+
+        let target = dir.path().join("outside-target");
+        fs::create_dir_all(&target).expect("external target");
+        let marker = target.join("keep.txt");
+        let marker_bytes = b"junction-target-must-stay";
+        fs::write(&marker, marker_bytes).expect("marker");
+
+        let wal_path = sidecar_path(&database_path, "-wal");
+        create_junction(&wal_path, &target).expect("junction");
+        let mut guard = JunctionGuard::new(&wal_path);
+
+        let attributes = fs::symlink_metadata(&wal_path)
+            .expect("junction metadata")
+            .file_attributes();
+        assert_ne!(
+            attributes & 0x0400,
+            0,
+            "夹具必须带 FILE_ATTRIBUTE_REPARSE_POINT"
+        );
+
+        let error = Database::initialize(&paths).expect_err("重解析点必须停止初始化");
+        assert_eq!(error.code(), "database-file-system-failed");
+        assert!(!database_path.exists(), "正式数据库不得被创建");
+        assert_eq!(fs::read(&marker).expect("target remains"), marker_bytes);
+        assert!(
+            fs::symlink_metadata(&wal_path).is_ok(),
+            "不得删除重解析点目录项"
+        );
+
+        assert!(guard.cleanup(), "只删除 Junction 链接本身");
+        assert!(!wal_path.exists(), "Junction 链接应已移除");
+        assert_eq!(
+            fs::read(&marker).expect("target after unlink"),
+            marker_bytes
+        );
+    }
+
+    #[test]
+    fn directory_sidecar_stops_initialize_and_is_not_deleted() {
+        let dir = IsolatedDir::new("sidecar-dir");
+        let paths = debug_paths(dir.path());
+        let wal_path = sidecar_path(paths.database_file(), "-wal");
+        fs::create_dir_all(&wal_path).expect("wal path is a directory");
+
+        let error = Database::initialize(&paths).expect_err("非普通文件必须停止初始化");
+        assert_eq!(error.code(), "database-file-system-failed");
+        assert!(!paths.database_file().exists(), "正式数据库不得被创建");
+        assert!(wal_path.is_dir(), "目录项必须原样保留");
+    }
+
+    /// 需要 `SeCreateSymbolicLinkPrivilege`（开发人员模式或提升后的进程）。
+    /// 默认套件不运行本用例。`ignored` 不是 PASS。
+    ///
+    /// 手动执行（不要加 `--exact`，短名称配 `--exact` 会匹配 0 个测试）：
+    /// `cargo test -p workmanager-core --lib sidecar_symlink_cases_fail_closed_or_are_not_verified -- --ignored --nocapture`
+    ///
+    /// 没有该特权时，本用例以 `NOT_VERIFIED` 和 os error 1314 失败，不得记为通过。
+    #[test]
+    #[ignore = "需要 SeCreateSymbolicLinkPrivilege。无特权时 os error 1314，记为 NOT_VERIFIED，不是 PASS。手动：cargo test -p workmanager-core --lib sidecar_symlink_cases_fail_closed_or_are_not_verified -- --ignored --nocapture"]
+    fn sidecar_symlink_cases_fail_closed_or_are_not_verified() {
+        let dir = IsolatedDir::new("sidecar-symlink");
+        let outside = dir.path().join("outside-empty.txt");
+        let outside_bytes = b"do-not-touch";
+        fs::write(&outside, outside_bytes).expect("external file");
+        let missing = dir.path().join("missing-target.txt");
+        let paths = debug_paths(dir.path());
+        let wal_path = sidecar_path(paths.database_file(), "-wal");
+
+        match std::os::windows::fs::symlink_file(&missing, &wal_path) {
+            Err(error) if error.raw_os_error() == Some(1314) => {
+                panic!(
+                    "NOT_VERIFIED: 当前进程没有 SeCreateSymbolicLinkPrivilege（os error 1314）。悬空符号链接和指向外部空文件的符号链接都没有创建，因此没有验证 fail-closed。这不是 PASS。"
+                );
+            }
+            Err(error) => panic!("创建符号链接失败，且不是已记录的特权限制：{error}"),
+            Ok(()) => {}
+        }
+
+        let error = Database::initialize(&paths).expect_err("悬空符号链接必须停止初始化");
+        assert_eq!(error.code(), "database-file-system-failed");
+        assert!(
+            !paths.database_file().exists(),
+            "悬空链接后不得创建正式数据库"
+        );
+        fs::remove_file(&wal_path).expect("remove dangling link");
+
+        let shm_path = sidecar_path(paths.database_file(), "-shm");
+        std::os::windows::fs::symlink_file(&outside, &shm_path).expect("external shm symlink");
+        let error = Database::initialize(&paths).expect_err("外部符号链接必须停止初始化");
+        assert_eq!(error.code(), "database-file-system-failed");
+        assert!(
+            !paths.database_file().exists(),
+            "外部链接后不得创建正式数据库"
+        );
+        assert_eq!(
+            fs::read(&outside).expect("external remains"),
+            outside_bytes,
+            "不得通过符号链接修改或删除外部文件"
+        );
+        fs::remove_file(&shm_path).expect("remove shm symlink");
+
+        let database_path = paths.database_file().to_path_buf();
+        std::os::windows::fs::symlink_file(&outside, &database_path).expect("database symlink");
+        let error = Database::initialize(&paths).expect_err("正式数据库符号链接必须拒绝");
+        assert_eq!(error.code(), "database-path-not-file");
+        assert_eq!(
+            fs::read(&outside).expect("external database target remains"),
+            outside_bytes,
+            "不得通过正式数据库符号链接修改外部文件"
+        );
+        assert!(
+            fs::symlink_metadata(&database_path)
+                .expect("database symlink remains")
+                .file_type()
+                .is_symlink(),
+            "不得把符号链接替换成正式数据库"
+        );
+    }
+
+    #[test]
+    fn ordinary_database_file_reports_its_length() {
+        let dir = IsolatedDir::new("db-file-plain");
+        let path = dir.path().join("work.db");
+        let bytes = b"ordinary-db-bytes";
+        fs::write(&path, bytes).expect("ordinary database file");
+
+        let metadata = fs::symlink_metadata(&path).expect("plain metadata");
+        assert_eq!(
+            metadata.file_attributes() & 0x0400,
+            0,
+            "普通文件没有重解析点属性"
+        );
+        assert!(metadata.is_file());
+        assert!(!metadata.file_type().is_symlink());
+        assert_eq!(
+            Database::inspect_existing_database(&path).expect("普通文件必须返回长度"),
+            Some(bytes.len() as u64)
+        );
+    }
+
+    #[test]
+    fn database_directory_is_still_rejected_as_not_a_file() {
+        let dir = IsolatedDir::new("db-file-dir");
+        let path = dir.path().join("work.db");
+        fs::create_dir_all(&path).expect("database path is a directory");
+
+        let error = Database::inspect_existing_database(&path).expect_err("目录必须拒绝");
+        assert_eq!(error.code(), "database-path-not-file");
+        assert!(path.is_dir(), "目录必须原样保留");
+    }
+
+    #[test]
+    fn missing_database_file_is_absent() {
+        let dir = IsolatedDir::new("db-file-missing");
+        let path = dir.path().join("work.db");
+        assert!(
+            matches!(Database::inspect_existing_database(&path), Ok(None)),
+            "文件不存在时必须返回不存在，而不是文件系统错误"
+        );
+    }
+
+    #[test]
+    fn database_file_metadata_error_fails_closed_without_creating_database() {
+        // 受控故障注入。不是真实 Windows ACL Access Denied 实测。
+        let _fault = sidecar_fault::DatabaseFileMetadataFault::arm(ErrorKind::PermissionDenied);
+        let dir = IsolatedDir::new("db-file-meta");
+        let paths = debug_paths(dir.path());
+
+        let error = Database::inspect_existing_database(paths.database_file())
+            .expect_err("正式数据库元数据错误必须 fail-closed");
+        assert_eq!(error.code(), "database-file-system-failed");
+        match error {
+            DatabaseError::FileSystemFailed {
+                context, source, ..
+            } => {
+                assert_eq!(context, "检查数据库文件状态");
+                assert_eq!(source.kind(), ErrorKind::PermissionDenied);
+            }
+            other => panic!("期望文件系统错误，实际 {other:?}"),
+        }
+
+        let error = Database::initialize(&paths).expect_err("初始化不得越过元数据错误");
+        assert_eq!(error.code(), "database-file-system-failed");
+        assert!(!paths.database_file().exists(), "不得创建正式数据库");
+    }
+
+    #[test]
+    fn non_empty_install_wal_is_rejected_without_deletion() {
+        let dir = IsolatedDir::new("sidecar-install-wal");
+        let temp_path = dir.path().join("init.tmp");
+        let wal_path = sidecar_path(&temp_path, "-wal");
+        let bytes = b"uncheckpointed";
+        fs::write(&wal_path, bytes).expect("non-empty wal");
+
+        let error = ensure_no_sqlite_sidecars(&temp_path).expect_err("非空 WAL 必须拒绝安装");
+        assert_eq!(error.code(), "database-wal-consolidation-failed");
+        assert_eq!(fs::read(&wal_path).expect("wal kept"), bytes);
     }
 }
