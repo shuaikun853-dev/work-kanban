@@ -1,6 +1,6 @@
 # WorkManager
 
-Windows 本地工作管理软件（绿色便携版）。当前处于 **M0 现有代码收口** 阶段：T1-01、T1-02 已通过独立审计和用户验收并合并到 main；T1-03 的开发与自测已完成，PR [#8](https://github.com/shuaikun853-dev/work-kanban/pull/8) 保持 OPEN，当前合并条件是第四轮独立审计、用户验收和用户明确授权。P2-01 服务端历史仍未清理，但自 2026-11-30 起不再是合并硬门禁；T1-04 等待第六轮补正后的独立审计，PR #8 未合并前不得通过堆叠分支提前进入 main。V1 正式开发路线（M0～M6）、开发理念和 AI 合并门禁分别见 [开发计划书](docs/development/DEVELOPMENT_PLAN.md)、[开发理念](docs/development/DEVELOPMENT_PHILOSOPHY.md) 和 [AGENTS.md](AGENTS.md)。M1～M6 业务功能尚未开始；本仓库不表示这些功能已经可用。
+Windows 本地工作管理软件（绿色便携版）。当前处于 **M0 现有代码收口** 阶段：T1-01、T1-02 已通过独立审计和用户验收并合并到 main。T1-03 的开发与自测已完成；第五轮独立审计未通过，第六轮定向补正已完成，等待第六轮独立审计，不得写成独立审计通过。PR [#8](https://github.com/shuaikun853-dev/work-kanban/pull/8) 保持 OPEN。当前合并条件是独立审计通过、用户验收通过和用户明确授权。P2-01 服务端历史仍未清理，自 2026-11-30 起不再是合并硬门禁。T1-04 等待第六轮补正后的独立审计，PR #8 未合并前不得通过堆叠分支提前进入 main。V1 正式开发路线（M0～M6）、开发理念和 AI 合并门禁分别见 [开发计划书](docs/development/DEVELOPMENT_PLAN.md)、[开发理念](docs/development/DEVELOPMENT_PHILOSOPHY.md) 和 [AGENTS.md](AGENTS.md)。M1～M6 业务功能尚未开始；本仓库不表示这些功能已经可用。
 
 ## 文档
 
@@ -14,6 +14,7 @@ Windows 本地工作管理软件（绿色便携版）。当前处于 **M0 现有
 - [开发与协作规范](AGENTS.md)
 - [T1-01 测试报告](docs/testing/reports/T1-01-REPORT.md)
 - [T1-02 测试报告](docs/testing/reports/T1-02-REPORT.md) / [第一轮独立审计报告](docs/testing/reports/T1-02-INDEPENDENT-AUDIT-REPORT.md) / [返工修复报告](docs/testing/reports/T1-02-AUDIT-FIX-REPORT.md)
+- [T1-03 测试与交付报告](docs/testing/reports/T1-03-REPORT.md) / [T1-03 证据索引](docs/testing/reports/T1-03-assets/README.md) / [T1-03 任务说明](docs/development/tasks/T1-03-Quick-Work-Item-Creation.md)
 
 ## 项目基线
 
@@ -77,7 +78,17 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\verify\verify-releas
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\verify\verify-release-faults.ps1
 ```
 
-详见 [scripts/verify/README.md](scripts/verify/README.md) 与 [T1-01 测试报告](docs/testing/reports/T1-01-REPORT.md)。
+T1-03 专项验证使用新的 `D:\WorkManager-test-data` 子目录，不覆盖历史证据，不触碰正式目录 `D:\WorkManager`：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\verify\test-t1-03-uat-path.ps1 `
+    -EvidencePath docs\testing\reports\T1-03-assets\evidence\<new-directory>\t1-03-uat-path-evidence.json
+
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\verify\verify-t1-03-ui.ps1 `
+    -OutputDir D:\WorkManager-test-data\t1-03-ui-<timestamp>
+```
+
+详见 [scripts/verify/README.md](scripts/verify/README.md)、[T1-01 测试报告](docs/testing/reports/T1-01-REPORT.md) 与 [T1-03 测试与交付报告](docs/testing/reports/T1-03-REPORT.md)。
 
 ## 数据目录（Release）
 
