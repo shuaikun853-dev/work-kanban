@@ -1,7 +1,7 @@
 # M0-06-SUP-01 测试与交付报告
 
 - 任务 ID：M0-06-SUP-01
-- 日期：2026-11-30
+- 日期：2026-11-30 起；第四轮更新于 2026-12-01
 - 状态：第四轮补正后待审计
 - 基线：`9171fe35a7e080097991f547efe37ff5a504257c`
 - 分支：`task/M0-06-t101-db-hardening`
@@ -145,7 +145,9 @@ Migration 业务逻辑本轮没有改。跨进程测试 `two_processes_do_not_re
 
 `database_file_reparse_attribute_rejects_non_symlink_file` 固定属性组合 `0x0020 | 0x0400`、`is_symlink=false`、`is_file=true`。这是纯判断测试，不是真实 NTFS Reparse Point 集成测试。本机用 `FSCTL_SET_REPARSE_POINT` 没有创建出这种文件；`DeviceIoControl` 返回 os error 6。rustc 1.100 的 Windows Unix socket API 仍是 unstable，没有用来冒充夹具。
 
-真实文件覆盖：普通文件返回长度；目录返回 `database-path-not-file` 且目录还在；缺失文件返回 `Ok(None)`；元数据错误用既有受控注入，初始化不创建正式库。这不是真实 ACL 测试。
+真实文件覆盖：普通文件返回长度；目录返回 `database-path-not-file` 且目录还在；缺失文件返回 `Ok(None)`。正式数据库文件的元数据错误使用单独的受控注入槽，上下文是“检查数据库文件状态”，初始化不创建正式库。这不是真实 ACL 测试。Sidecar 原来的注入槽没有改用途：`metadata_permission_denied_fails_closed_without_creating_database` 和 `metadata_other_io_error_fails_closed_without_creating_database` 仍断言上下文是“检查数据库残留文件”。
+
+实现提交是 `a8ae975aed8e337adb26defc87c58d119afefe0e`。上面的注入槽分开是随后的复核修正，不改变生产环境的重解析点判断。
 
 符号链接用例仍是 `#[ignore]`。Ignored 不是 PASS。第四轮只在该用例已经能创建链接之后，增加正式数据库路径本身的符号链接断言。本机没有 `SeCreateSymbolicLinkPrivilege`，用例在创建第一个链接前就以 `NOT_VERIFIED` 和 os error 1314 失败，正式库符号链接场景没有执行。
 

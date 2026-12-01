@@ -249,7 +249,7 @@ impl Database {
     /// 重解析点在这里拒绝。调用方只有在得到 `Ok(Some(_))` 之后才会打开 SQLite。
     fn inspect_existing_database(path: &Path) -> Result<Option<u64>, DatabaseError> {
         #[cfg(test)]
-        if let Some(error) = sidecar_fault::injected_metadata_error(path) {
+        if let Some(error) = sidecar_fault::injected_database_file_metadata_error(path) {
             return Err(DatabaseError::FileSystemFailed {
                 context: "检查数据库文件状态",
                 path: path.to_path_buf(),
@@ -650,9 +650,13 @@ mod sidecar_fault {
 
     thread_local! {
         static METADATA_KIND: Cell<Option<ErrorKind>> = const { Cell::new(None) };
+        static DATABASE_FILE_METADATA_KIND: Cell<Option<ErrorKind>> = const { Cell::new(None) };
     }
 
     /// 受控故障注入，只存在于测试构建。不是 Windows ACL。
+    ///
+    /// 这个槽只给 sidecar。正式数据库文件使用另一个槽，避免初始化时先检查主库
+    /// 就把 sidecar 用例提前拦住。
     pub struct MetadataFault;
 
     impl MetadataFault {
@@ -668,14 +672,36 @@ mod sidecar_fault {
         }
     }
 
+    /// 正式数据库文件元数据的受控故障注入。不是 Windows ACL。
+    pub struct DatabaseFileMetadataFault;
+
+    impl DatabaseFileMetadataFault {
+        pub fn arm(kind: ErrorKind) -> Self {
+            DATABASE_FILE_METADATA_KIND.set(Some(kind));
+            Self
+        }
+    }
+
+    impl Drop for DatabaseFileMetadataFault {
+        fn drop(&mut self) {
+            DATABASE_FILE_METADATA_KIND.set(None);
+        }
+    }
+
     pub fn injected_metadata_error(path: &Path) -> Option<Error> {
-        METADATA_KIND.with(|slot| {
-            slot.get().map(|kind| {
-                Error::new(
-                    kind,
-                    format!("受控故障注入：读取 {} 元数据失败", path.display()),
-                )
-            })
+        METADATA_KIND.with(|slot| injected_from_slot(slot, path))
+    }
+
+    pub fn injected_database_file_metadata_error(path: &Path) -> Option<Error> {
+        DATABASE_FILE_METADATA_KIND.with(|slot| injected_from_slot(slot, path))
+    }
+
+    fn injected_from_slot(slot: &Cell<Option<ErrorKind>>, path: &Path) -> Option<Error> {
+        slot.get().map(|kind| {
+            Error::new(
+                kind,
+                format!("受控故障注入：读取 {} 元数据失败", path.display()),
+            )
         })
     }
 }
@@ -1424,7 +1450,10 @@ mod m0_06_sidecar_tests {
         let error = Database::initialize(&paths).expect_err("PermissionDenied 必须 fail-closed");
         assert_eq!(error.code(), "database-file-system-failed");
         match error {
-            DatabaseError::FileSystemFailed { source, .. } => {
+            DatabaseError::FileSystemFailed {
+                context, source, ..
+            } => {
+                assert_eq!(context, "检查数据库残留文件");
                 assert_eq!(source.kind(), ErrorKind::PermissionDenied);
             }
             other => panic!("期望文件系统错误，实际 {other:?}"),
@@ -1441,7 +1470,10 @@ mod m0_06_sidecar_tests {
         let error = Database::initialize(&paths).expect_err("其他 I/O 错误必须 fail-closed");
         assert_eq!(error.code(), "database-file-system-failed");
         match error {
-            DatabaseError::FileSystemFailed { source, .. } => {
+            DatabaseError::FileSystemFailed {
+                context, source, ..
+            } => {
+                assert_eq!(context, "检查数据库残留文件");
                 assert_eq!(source.kind(), ErrorKind::Interrupted);
             }
             other => panic!("期望文件系统错误，实际 {other:?}"),
@@ -1710,7 +1742,7 @@ mod m0_06_sidecar_tests {
     #[test]
     fn database_file_metadata_error_fails_closed_without_creating_database() {
         // 受控故障注入。不是真实 Windows ACL Access Denied 实测。
-        let _fault = sidecar_fault::MetadataFault::arm(ErrorKind::PermissionDenied);
+        let _fault = sidecar_fault::DatabaseFileMetadataFault::arm(ErrorKind::PermissionDenied);
         let dir = IsolatedDir::new("db-file-meta");
         let paths = debug_paths(dir.path());
 
@@ -1718,7 +1750,10 @@ mod m0_06_sidecar_tests {
             .expect_err("正式数据库元数据错误必须 fail-closed");
         assert_eq!(error.code(), "database-file-system-failed");
         match error {
-            DatabaseError::FileSystemFailed { source, .. } => {
+            DatabaseError::FileSystemFailed {
+                context, source, ..
+            } => {
+                assert_eq!(context, "检查数据库文件状态");
                 assert_eq!(source.kind(), ErrorKind::PermissionDenied);
             }
             other => panic!("期望文件系统错误，实际 {other:?}"),
