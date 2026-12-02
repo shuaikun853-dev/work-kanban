@@ -11,6 +11,7 @@
 #       -Kind evidence-dir-target -UatRoot <uatRoot> -Path <plannedEvidenceDir>
 #       -Kind evidence-file -DatabasePath <databasePath> -EvidenceDirectory <evidenceDir> -Path <jsonPath>
 #       -Kind evidence-file -UatRoot <uatRoot> -EvidenceDirectory <evidenceDir> -Path <jsonPath>
+#       -Kind screenshot-file -UatRoot <uatRoot> -Path <pngPath>
 #       -Kind formal-root-status
 #
 # stdout 只输出一行 JSON：{ok:true,...,identity:{...}} 或
@@ -27,6 +28,7 @@
 #   （父目录链、卷身份、最终路径、目标非重解析点），不创建任何目录/文件；
 # - evidence-file（-UatRoot 形式）：无数据库场景下仍约束证据文件只能是
 #   <UAT根>\evidence\<file>.json 的直接子文件；
+# - screenshot-file：隔离目录的直接 .png 子文件，目标必须尚不存在；
 # - formal-root-status：只读正式目录身份快照（不写入），用于证明测试前后正式目录
 #   本身未被替换；不宣称正式目录内容未被外部进程修改（DEC-029 / Issue #2 延期）。
 #
@@ -45,6 +47,7 @@ param(
         'evidence-dir',
         'evidence-dir-target',
         'evidence-file',
+        'screenshot-file',
         'formal-root-status'
     )]
     [string]$Kind,
@@ -232,6 +235,17 @@ try {
                         plannedPath  = [string]$record.plannedPath
                     }
                 }
+            }
+        }
+        'screenshot-file' {
+            $requested = Read-RequiredParameter -Value $Path -Name 'Path'
+            $uatRootValue = Read-RequiredParameter -Value $UatRoot -Name 'UatRoot'
+            $record = Assert-T104UatPlannedScreenshotFile -UatRoot $uatRootValue -Path $requested
+            $extra = [ordered]@{
+                planned      = $true
+                targetExists = $false
+                identity     = $null
+                plannedPath  = [string]$record.path
             }
         }
         'formal-root-status' {

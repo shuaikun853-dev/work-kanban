@@ -255,7 +255,7 @@ async function waitForIpcReady(timeoutMs = 20000) {
     if (
       lastProbe.ok === true &&
       lastProbe.value?.database?.status === 'ok' &&
-      lastProbe.value?.database?.schemaVersion === 5
+      lastProbe.value?.database?.schemaVersion === 6
     ) {
       return lastProbe;
     }
@@ -604,16 +604,23 @@ try {
   const health = await directIpc('get_database_health');
   const healthDatabase = health.ok === true ? health.value?.database : null;
   check('ipc.diagnosticsAlive', health.ok === true && healthDatabase?.status === 'ok');
-  check('ipc.schemaVersion5', healthDatabase?.schemaVersion === 5);
+  check('ipc.schemaVersion6', healthDatabase?.schemaVersion === 6);
   check(
-    'ipc.migrations1To5',
+    'ipc.migrations1To6',
     Array.isArray(healthDatabase?.appliedMigrations) &&
-      healthDatabase.appliedMigrations.length === 5 &&
+      healthDatabase.appliedMigrations.length === 6 &&
       healthDatabase.appliedMigrations[0]?.version === 1 &&
+      healthDatabase.appliedMigrations[0]?.name === '0001_initial_foundation' &&
       healthDatabase.appliedMigrations[1]?.version === 2 &&
+      healthDatabase.appliedMigrations[1]?.name === '0002_projects' &&
       healthDatabase.appliedMigrations[2]?.version === 3 &&
+      healthDatabase.appliedMigrations[2]?.name === '0003_work_items' &&
       healthDatabase.appliedMigrations[3]?.version === 4 &&
-      healthDatabase.appliedMigrations[4]?.version === 5
+      healthDatabase.appliedMigrations[3]?.name === '0004_work_item_creation_groups' &&
+      healthDatabase.appliedMigrations[4]?.version === 5 &&
+      healthDatabase.appliedMigrations[4]?.name === '0005_work_item_work_link' &&
+      healthDatabase.appliedMigrations[5]?.version === 6 &&
+      healthDatabase.appliedMigrations[5]?.name === '0006_creation_group_source_project'
   );
   check('ipc.integrityOk', healthDatabase?.integrityCheck === 'ok');
 
@@ -789,12 +796,19 @@ try {
   check('diagnostics.threePortablePaths', diagnostics.pathValues.length === 3);
   check(
     'diagnostics.migrationRows',
-    diagnostics.migrationRows.length === 5 &&
+    diagnostics.migrationRows.length === 6 &&
       diagnostics.migrationRows[0][0] === '1' &&
+      diagnostics.migrationRows[0][1] === '0001_initial_foundation' &&
       diagnostics.migrationRows[1][0] === '2' &&
+      diagnostics.migrationRows[1][1] === '0002_projects' &&
       diagnostics.migrationRows[2][0] === '3' &&
+      diagnostics.migrationRows[2][1] === '0003_work_items' &&
       diagnostics.migrationRows[3][0] === '4' &&
-      diagnostics.migrationRows[4][0] === '5'
+      diagnostics.migrationRows[3][1] === '0004_work_item_creation_groups' &&
+      diagnostics.migrationRows[4][0] === '5' &&
+      diagnostics.migrationRows[4][1] === '0005_work_item_work_link' &&
+      diagnostics.migrationRows[5][0] === '6' &&
+      diagnostics.migrationRows[5][1] === '0006_creation_group_source_project'
   );
   check('diagnostics.unencryptedNote', (diagnostics.note || '').includes('未加密'));
   await checkNoOverflow('diagnostics.noHorizontalOverflow');

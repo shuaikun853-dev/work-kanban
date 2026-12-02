@@ -80,12 +80,11 @@ def build_report(connection: sqlite3.Connection, stage: str) -> dict:
     foreign_key_violations = len(
         connection.execute("PRAGMA foreign_key_check").fetchall()
     )
-    migration_versions = [
-        int(row[0])
-        for row in connection.execute(
-            "SELECT version FROM schema_migrations ORDER BY version"
-        ).fetchall()
-    ]
+    migration_rows = connection.execute(
+        "SELECT version, name FROM schema_migrations ORDER BY version"
+    ).fetchall()
+    migration_versions = [int(row[0]) for row in migration_rows]
+    migration_names = [str(row[1]) for row in migration_rows]
 
     histogram: dict[str, int] = {}
     for size, count in connection.execute(
@@ -103,6 +102,7 @@ def build_report(connection: sqlite3.Connection, stage: str) -> dict:
         "scope": "uat",
         "schema_version": int(scalar(connection, "PRAGMA user_version")),
         "migration_versions": migration_versions,
+        "migration_names": migration_names,
         "integrity_check": integrity_check,
         "journal_mode": str(scalar(connection, "PRAGMA journal_mode")),
         "foreign_keys": bool(scalar(connection, "PRAGMA foreign_keys")),

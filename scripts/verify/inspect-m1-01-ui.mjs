@@ -13,9 +13,15 @@
  * `--restart` 在同一数据库上重新打开应用后，只读回已保存的值。
  *
  * 创建目录、写截图和写 JSON 之前，必须通过 `guard-t1-04-path.ps1`。
+ * 截图目标还必须通过 `screenshot-file`：隔离目录的直接 .png 子文件，
+ * 且目标尚不存在。写入使用独占创建，拒绝覆盖。
  * 创建测试项目或工作事项之前，必须确认当前连接是 `debug-test`，
  * 且数据根目录和数据库文件就是本次隔离目录。路径越界、实例不符或
  * 无法确认时以退出码 2 停止，不写截图，不写 JSON。
+ *
+ * 截图守卫探针（不连接应用）：
+ *   node scripts/verify/inspect-m1-01-ui.mjs --probe-screenshot <outputDir> write
+ *   node scripts/verify/inspect-m1-01-ui.mjs --probe-screenshot <outputDir> reject <target>
  */
 
 import fs from 'node:fs';
@@ -24,8 +30,13 @@ import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
-const port = Number(process.argv[2] ?? '9341');
-const outputDir = process.argv[3] ?? `D:\\WorkManager-test-data\\m1-01-ui-${Date.now()}`;
+const probeMode = process.argv[2] === '--probe-screenshot';
+const probeAction = probeMode ? process.argv[4] ?? 'write' : '';
+const probeTarget = probeMode ? process.argv[5] ?? '' : '';
+const port = probeMode ? 0 : Number(process.argv[2] ?? '9341');
+const outputDir = probeMode
+  ? process.argv[3]
+  : process.argv[3] ?? `D:\\WorkManager-test-data\\m1-01-ui-${Date.now()}`;
 const restartMode = process.argv.includes('--restart');
 const TEST_ROOT = 'D:\\WorkManager-test-data';
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
@@ -160,6 +171,51 @@ function writeGuardedJson(name, payload) {
   return filePath;
 }
 
+function writeExclusiveBytes(filePath, bytes) {
+  let handle;
+  try {
+    handle = fs.openSync(filePath, 'wx');
+  } catch (error) {
+    failClosed(`截图目标无法独占创建：${error.message}。已在写入前停止。`);
+  }
+  try {
+    fs.writeFileSync(handle, bytes);
+  } finally {
+    fs.closeSync(handle);
+  }
+}
+
+function assertScreenshotTarget(filePath) {
+  guard('uat-root', { Path: outputDir });
+  guard('screenshot-file', { UatRoot: outputDir, Path: filePath });
+}
+
+async function runScreenshotProbe() {
+  if (!outputDir) {
+    failClosed('缺少隔离目录。已在写入前停止。');
+  }
+  prepareOutputDirectory();
+  if (probeAction === 'write') {
+    const filePath = path.join(outputDir, 'pending-list.png');
+    assertScreenshotTarget(filePath);
+    writeExclusiveBytes(filePath, Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+    console.log('PROBE_WRITE_OK');
+    process.exit(0);
+  }
+  if (probeAction === 'reject') {
+    if (!probeTarget) {
+      failClosed('缺少不合规截图目标。已在写入前停止。');
+    }
+    assertScreenshotTarget(probeTarget);
+    failClosed('不合规截图目标未被拒绝。');
+  }
+  failClosed('未知截图探针动作。已在写入前停止。');
+}
+
+if (probeMode) {
+  await runScreenshotProbe();
+}
+
 prepareOutputDirectory();
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -278,10 +334,10 @@ async function screenshot(name) {
   if (!SCREENSHOT_NAMES.has(name)) {
     failClosed('截图文件名不在允许列表内。已在写入前停止。');
   }
-  guard('uat-root', { Path: outputDir });
-  const shot = await send('Page.captureScreenshot', { format: 'png', fromSurface: true });
   const filePath = path.join(outputDir, name);
-  fs.writeFileSync(filePath, Buffer.from(shot.data, 'base64'));
+  assertScreenshotTarget(filePath);
+  const shot = await send('Page.captureScreenshot', { format: 'png', fromSurface: true });
+  writeExclusiveBytes(filePath, Buffer.from(shot.data, 'base64'));
   return filePath;
 }
 

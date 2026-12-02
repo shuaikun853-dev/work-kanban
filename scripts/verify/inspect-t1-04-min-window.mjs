@@ -265,7 +265,7 @@ try {
   check('minWindow.navigateToday', (await clickByText('nav.sidebar', '今日工作', false)) === true);
   await waitFor(`(document.querySelector('h1') || {}).textContent === '今日工作'`, 5000);
   check('minWindow.pendingEntryVisible', (await clickByText('.view-switcher', '待安排', true)) === true);
-  await waitFor(`document.querySelectorAll('[data-work-item-id]').length === ${EXPECTED_ROWS}`, 15000);
+  await waitFor(`document.querySelectorAll('article[data-work-item-id]').length === ${EXPECTED_ROWS}`, 15000);
   await sleep(400);
 
   const pendingProbe = await settledOverflowProbe();
@@ -276,7 +276,7 @@ try {
   );
 
   const pendingLayout = await evaluate(`(() => {
-    const rows = Array.from(document.querySelectorAll('[data-work-item-id]'));
+    const rows = Array.from(document.querySelectorAll('article[data-work-item-id]'));
     const toolbarButton = Array.from(document.querySelectorAll('main button')).find(
       (button) => (button.textContent || '').trim() === '新增工作'
     );

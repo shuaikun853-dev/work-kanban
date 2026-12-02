@@ -446,6 +446,47 @@ function Assert-T104UatPlannedDatabaseFile {
     }
 }
 
+# 截图创建目标：隔离目录必须已通过完整身份校验，目标必须是它的直接 .png 子文件。
+# 复用原生路径链拒绝测试根外、正式目录和重解析点；目标已存在时拒绝覆盖。
+function Assert-T104UatPlannedScreenshotFile {
+    param(
+        [Parameter(Mandatory = $true)][string]$UatRoot,
+        [Parameter(Mandatory = $true)][string]$Path
+    )
+    $uatRootRecord = Assert-T104UatDirectoryPath -Path $UatRoot -Label '截图隔离目录'
+    $normalized = Get-T103UatNormalizedPath $Path
+    Assert-T103UatRequestedPathFormat -RequestedPath $normalized -TestRoot $script:T104UatTestRoot
+    if (-not (Test-T103FinalPathEquals (Split-Path -Parent $normalized) $uatRootRecord.path)) {
+        throw ("截图必须是隔离目录的直接子文件：{0}。已按 fail-closed 拒绝。" -f $normalized)
+    }
+    if (-not ([System.IO.Path]::GetExtension($normalized).Equals('.png', [System.StringComparison]::OrdinalIgnoreCase))) {
+        throw ("截图扩展名必须为 .png：{0}。已按 fail-closed 拒绝。" -f $normalized)
+    }
+    [void](Assert-T103NativePathSafety `
+        -RequestedPath $normalized `
+        -TestRoot $script:T104UatTestRoot `
+        -FormalRoot $script:T104UatFormalRoot)
+    $leafInfo = Get-T103NativePathInfo -Path $normalized -OpenReparsePoint $true
+    if ($leafInfo.Exists) {
+        if ($leafInfo.IsReparsePoint) {
+            throw ("截图目标是未获批准的 Windows 重解析点（tag=0x{0:X8}）：{1}。已按 fail-closed 拒绝。" -f $leafInfo.ReparseTag, $normalized)
+        }
+        if ($leafInfo.IsDirectory) {
+            throw ("截图目标是目录而不是普通文件：{0}。已按 fail-closed 拒绝。" -f $normalized)
+        }
+        throw ("截图目标已存在，拒绝覆盖：{0}。已按 fail-closed 拒绝。" -f $normalized)
+    }
+    return [pscustomobject]@{
+        path         = $normalized
+        finalPath    = $normalized
+        planned      = $true
+        targetExists = $false
+        identity     = $null
+        uatRoot      = $uatRootRecord
+        checkedAt    = (Get-Date).ToUniversalTime().ToString('o')
+    }
+}
+
 # 安全创建目标校验（证据目录可以尚不存在）：
 # 证据目录固定为 UAT 根目录下直接名为 evidence 的目录；UAT 根目录必须已存在并
 # 通过完整身份校验，evidence 目录可以尚不存在但必须通过安全创建目标校验。

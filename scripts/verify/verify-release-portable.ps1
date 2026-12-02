@@ -263,16 +263,29 @@ function Add-DatabaseInspectionChecks {
     }
     $expectedVersions = @(1..[int]$script:VerifyExpectedSchemaVersion)
     $missingVersions = @($expectedVersions | Where-Object { $migrationVersions -notcontains $_ })
-    if ($missingVersions.Count -eq 0) {
-        Add-VerifyCheck -Name ($Prefix + '.schema_migration_versions') -Status 'PASS' -Detail ('versions=' + ($migrationVersions -join ','))
+    $expectedNames = @($script:VerifyExpectedMigrationNames)
+    $actualNames = @()
+    if ($null -ne $Inspection.schema_migrations) {
+        $actualNames = @($Inspection.schema_migrations | ForEach-Object { [string]$_.name })
+    }
+    $namesMatch = ($actualNames.Count -eq $expectedNames.Count)
+    if ($namesMatch) {
+        for ($nameIndex = 0; $nameIndex -lt $expectedNames.Count; $nameIndex++) {
+            if ($actualNames[$nameIndex] -ne [string]$expectedNames[$nameIndex]) {
+                $namesMatch = $false
+            }
+        }
+    }
+    if (($missingVersions.Count -eq 0) -and $namesMatch) {
+        Add-VerifyCheck -Name ($Prefix + '.schema_migration_versions') -Status 'PASS' -Detail ('versions=' + ($migrationVersions -join ',') + ' names=' + ($actualNames -join ','))
     }
     else {
-        Add-VerifyCheck -Name ($Prefix + '.schema_migration_versions') -Status 'FAIL' -Detail ('versions=' + ($migrationVersions -join ',') + '（缺少 ' + ($missingVersions -join ',') + '）')
+        Add-VerifyCheck -Name ($Prefix + '.schema_migration_versions') -Status 'FAIL' -Detail ('versions=' + ($migrationVersions -join ',') + ' names=' + ($actualNames -join ',') + '（期望 ' + ($expectedNames -join ',') + '）')
     }
 
     # 外部只读连接无法读取应用进程内的 PRAGMA foreign_keys（SQLite 每连接配置），
     # 用“schema_migrations 包含全部版本”证明初始化/迁移路径已执行。
-    if (($tables -contains 'schema_migrations') -and ($missingVersions.Count -eq 0)) {
+    if (($tables -contains 'schema_migrations') -and ($missingVersions.Count -eq 0) -and $namesMatch) {
         Add-VerifyCheck -Name ($Prefix + '.foreign_keys_enabled_evidence') -Status 'PASS' -Detail ('schema_migrations 完整（versions=' + ($migrationVersions -join ',') + '，作为 foreign_keys=ON 初始化路径证据）')
     }
     else {
