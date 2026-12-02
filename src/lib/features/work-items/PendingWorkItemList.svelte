@@ -4,15 +4,17 @@
 
   interface Props {
     workItems: readonly PendingWorkItemDto[];
+    busy?: boolean;
+    onEdit: (workItemId: string) => void;
   }
 
-  let { workItems }: Props = $props();
+  let { workItems, busy = false, onEdit }: Props = $props();
 </script>
 
 <ul class="work-item-list" aria-label="待安排工作列表" data-pending-list>
   {#each workItems as workItem (workItem.id)}
     <li class="work-item-list__item">
-      <PendingWorkItemRow {workItem} />
+      <PendingWorkItemRow {workItem} {busy} {onEdit} />
     </li>
   {/each}
 </ul>

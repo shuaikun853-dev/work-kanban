@@ -265,22 +265,22 @@ try {
     15000,
     'app shell rendered'
   );
-  // 等待 IPC 就绪（schema 4）。
+  // 等待 IPC 就绪（schema 6）。
   await waitFor(
     `(async () => {
       try {
         const health = await window.__TAURI_INTERNALS__.invoke('get_database_health');
-        return health?.database?.schemaVersion === 4 && health?.database?.status === 'ok';
+        return health?.database?.schemaVersion === 6 && health?.database?.status === 'ok';
       } catch { return false; }
     })()`,
     20000,
-    'IPC ready with schema 4'
+    'IPC ready with schema 6'
   );
 
   check('fault.navigateToday', (await clickByText('nav.sidebar', '今日工作', false)) === true);
   await waitFor(`(document.querySelector('h1') || {}).textContent === '今日工作'`, 5000);
   check('fault.pendingEntryClicked', (await clickByText('.view-switcher', '待安排', true)) === true);
-  await waitFor(`document.querySelectorAll('[data-work-item-id]').length === ${EXPECTED_ROWS}`, 15000);
+  await waitFor(`document.querySelectorAll('article[data-work-item-id]').length === ${EXPECTED_ROWS}`, 15000);
   await waitFor(
     `(() => {
       const text = (document.querySelector('main') || {}).innerText || '';
@@ -347,7 +347,7 @@ try {
 
   // 整批回滚：待安排列表仍为 14 条；失败批次不产生任何部分记录。
   await waitFor(
-    `document.querySelectorAll('[data-work-item-id]').length === ${EXPECTED_ROWS}`,
+    `document.querySelectorAll('article[data-work-item-id]').length === ${EXPECTED_ROWS}`,
     10000,
     'pending rows unchanged after rollback'
   );

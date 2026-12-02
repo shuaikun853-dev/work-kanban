@@ -14,14 +14,15 @@
 
 use std::collections::{HashMap, HashSet};
 
-use chrono::{SecondsFormat, Utc};
+use chrono::{NaiveDate, SecondsFormat, Utc};
 use uuid::Uuid;
 
 use crate::database::Database;
 
 use super::error::WorkItemError;
 use super::model::{
-    CreatedWorkItemCopies, PendingWorkItem, WORK_ITEM_STATUS_PENDING, WorkItem, normalize_title,
+    CreatedWorkItemCopies, PendingWorkItem, WORK_ITEM_STATUS_PENDING, WorkItem, WorkItemUpdate,
+    normalize_title,
 };
 use super::repository;
 
@@ -53,6 +54,7 @@ impl WorkItemService {
             urgency: None,
             due_date: None,
             description: None,
+            work_link: None,
             created_at: timestamp.clone(),
             updated_at: timestamp,
         };
@@ -75,6 +77,72 @@ impl WorkItemService {
         })
     }
 
+    /// 按稳定 ID 读取一项工作的完整字段。
+    pub fn get(database: &Database, work_item_id: &str) -> Result<WorkItem, WorkItemError> {
+        repository::find(
+            database.connection(),
+            database.database_path(),
+            work_item_id,
+        )?
+        .ok_or(WorkItemError::NotFound)
+    }
+
+    /// 保存一项已有工作的可编辑字段，并返回数据库中的最终记录。
+    ///
+    /// 规则：
+    /// - 只更新当前 ID；不改生命周期状态、创建时间，也不改其他工作副本或创建组；
+    /// - 标题沿用创建时的首尾空白规则，空标题拒绝且不写库；
+    /// - 重要程度、紧急程度留空为 NULL，已填写时必须是 1～5；
+    /// - 截止日期、描述、工作链接留空或纯空白为 NULL；截止日期已填写时必须是有效公历 `YYYY-MM-DD`；
+    /// - 工作链接只保存修剪后的文本；
+    /// - 项目留空表示未归属；改到另一个项目时，在同一写事务内要求该项目存在且未归档；
+    /// - 项目 ID 未变化时，即使该项目已归档也保留原关联；
+    /// - 校验失败或写入失败时事务回滚，原记录保持完整。
+    pub fn update(
+        database: &mut Database,
+        work_item_id: &str,
+        input: &WorkItemUpdate,
+    ) -> Result<WorkItem, WorkItemError> {
+        let fields = normalize_update(input)?;
+        let timestamp = now_utc();
+        let database_path = database.database_path().to_path_buf();
+        let work_item_id = work_item_id.to_string();
+
+        database.write_transaction(move |transaction| {
+            let existing = repository::find(transaction, &database_path, &work_item_id)?
+                .ok_or(WorkItemError::NotFound)?;
+            if let Some(project_id) = fields.project_id.as_deref() {
+                if existing.project_id.as_deref() != Some(project_id) {
+                    match repository::project_is_archived(transaction, &database_path, project_id)?
+                    {
+                        None => return Err(WorkItemError::ProjectNotFound),
+                        Some(true) => return Err(WorkItemError::ProjectArchived),
+                        Some(false) => {}
+                    }
+                }
+            }
+
+            let updated = WorkItem {
+                project_id: fields.project_id,
+                title: fields.title,
+                importance: fields.importance,
+                urgency: fields.urgency,
+                due_date: fields.due_date,
+                description: fields.description,
+                work_link: fields.work_link,
+                updated_at: timestamp,
+                ..existing
+            };
+            repository::update(transaction, &database_path, &updated)?;
+            let stored = repository::find(transaction, &database_path, &updated.id)?
+                .ok_or(WorkItemError::PersistenceVerificationFailed)?;
+            if stored != updated {
+                return Err(WorkItemError::PersistenceVerificationFailed);
+            }
+            Ok(stored)
+        })
+    }
+
     /// 查询全部待安排工作事项（`lifecycle_status = 'pending'`）。
     pub fn list_pending(database: &Database) -> Result<Vec<PendingWorkItem>, WorkItemError> {
         repository::list_pending(
@@ -86,12 +154,15 @@ impl WorkItemService {
 
     /// 为多个项目批量创建互相独立的工作事项副本，整批原子提交（DEC-034）。
     ///
-    /// 幂等语义（T104-02）：
+    /// 幂等语义（T104-02；M1-01 补正后按创建当时的参数判断）：
     /// - `request_id` 是客户端为一次逻辑创建操作生成的规范 UUID，并直接复用为
-    ///   `work_item_creation_groups.id`（不新增 schema 字段）；
-    /// - 同一请求标识 + 相同标题 + 相同项目列表：在真实 `IMMEDIATE` 写事务内返回既有批次，
-    ///   不重复创建任何工作副本；即使项目后来已归档，仍返回已提交的既有结果；
-    /// - 同一请求标识 + 不同标题或不同项目列表：返回稳定的
+    ///   `work_item_creation_groups.id`；
+    /// - 身份是创建当时的请求标识、标题（`source_title`）和项目集合（`source_project_id`）。
+    ///   副本后来改标题、改派项目或清空归属，都不改变这三项；
+    /// - 同一请求标识 + 相同创建标题 + 相同创建项目集合：在真实 `IMMEDIATE` 写事务内返回
+    ///   既有批次和既有副本，不重复创建。返回的是已经保存的副本，包含后来的编辑。
+    ///   即使项目后来已归档，仍返回已提交的既有结果；
+    /// - 同一请求标识 + 不同创建标题或不同创建项目集合：返回稳定的
     ///   `work-item-create-request-conflict`，不得覆盖或追加；
     /// - 不同请求标识允许使用相同标题创建新的独立批次；
     /// - 并发相同请求标识由 SQLite `IMMEDIATE` 写事务串行化，只允许一个批次。
@@ -132,6 +203,7 @@ impl WorkItemService {
                 urgency: None,
                 due_date: None,
                 description: None,
+                work_link: None,
                 created_at: timestamp.clone(),
                 updated_at: timestamp.clone(),
             })
@@ -141,7 +213,7 @@ impl WorkItemService {
         // 5. 整批原子事务：先幂等查重 → 验证全部项目 → 写创建组 → 写全部副本
         //    → 写全部成员关系 → 读回验证。
         database.write_transaction(move |transaction| {
-            // 5.1 相同请求标识的已提交批次必须原样返回；标题/项目列表不一致则稳定拒绝。
+            // 5.1 相同请求标识的已提交批次必须返回既有副本；创建时的标题或项目集合不一致则稳定拒绝。
             if let Some(existing) =
                 find_existing_batch(transaction, &database_path, &group_id, &title, project_ids)?
             {
@@ -179,11 +251,15 @@ impl WorkItemService {
 
             // 5.5 全部成员关系。
             for work_item in &work_items {
+                let Some(source_project_id) = work_item.project_id.as_deref() else {
+                    return Err(WorkItemError::CopiesTooFewProjects);
+                };
                 repository::insert_creation_group_member(
                     transaction,
                     &database_path,
                     &group_id,
                     &work_item.id,
+                    source_project_id,
                 )?;
             }
 
@@ -227,7 +303,10 @@ impl WorkItemService {
                 if matching_members.len() != 1 {
                     return Err(WorkItemError::PersistenceVerificationFailed);
                 }
-                if matching_members[0].project_id != work_item.project_id {
+                if matching_members[0].project_id != work_item.project_id
+                    || matching_members[0].source_project_id.as_deref()
+                        != work_item.project_id.as_deref()
+                {
                     return Err(WorkItemError::PersistenceVerificationFailed);
                 }
                 verified_work_items.push(stored);
@@ -244,8 +323,8 @@ impl WorkItemService {
 /// 在写事务内按客户端请求标识查找既有批次。
 ///
 /// 返回 `Ok(None)` 表示请求标识尚未处理，可创建新批次；
-/// 返回 `Ok(Some(..))` 表示幂等重试，必须原样返回既有权威记录，不写入任何行；
-/// 相同请求标识对应不同标题/项目列表时返回 [`WorkItemError::CreateRequestConflict`]。
+/// 返回 `Ok(Some(..))` 表示幂等重试，返回既有副本的当前内容，不写入任何行；
+/// 相同请求标识对应不同创建标题或不同创建项目集合时返回 [`WorkItemError::CreateRequestConflict`]。
 /// 批次内部数据不一致时 fail-closed 返回持久化验证失败，绝不静默重建。
 fn find_existing_batch(
     transaction: &rusqlite::Transaction<'_>,
@@ -275,34 +354,31 @@ fn find_existing_batch(
         return Err(WorkItemError::CreateRequestConflict);
     }
 
-    // 以真实 project_id 建立索引；重复项目或缺失项目都表示请求内容与既有批次不一致。
-    let mut members_by_project: HashMap<String, repository::CreationGroupMemberRow> =
+    // 身份使用创建时写入的 source_project_id。副本当前项目可以已改派或已清空。
+    let mut members_by_source: HashMap<String, repository::CreationGroupMemberRow> =
         HashMap::with_capacity(stored_members.len());
     for member in stored_members {
         if member.group_id != request_id {
             return Err(WorkItemError::PersistenceVerificationFailed);
         }
-        let Some(project_id) = member.project_id.clone() else {
-            return Err(WorkItemError::PersistenceVerificationFailed);
+        let Some(project_id) = member.source_project_id.clone() else {
+            return Err(WorkItemError::CreateRequestConflict);
         };
-        if members_by_project.insert(project_id, member).is_some() {
+        if members_by_source.insert(project_id, member).is_some() {
             return Err(WorkItemError::PersistenceVerificationFailed);
         }
     }
 
     let mut work_items = Vec::with_capacity(project_ids.len());
     for project_id in project_ids {
-        let Some(member) = members_by_project.remove(project_id) else {
+        let Some(member) = members_by_source.remove(project_id) else {
             return Err(WorkItemError::CreateRequestConflict);
         };
         let stored = repository::find(transaction, database_path, &member.work_item_id)?
             .ok_or(WorkItemError::PersistenceVerificationFailed)?;
-        if stored.project_id.as_deref() != Some(project_id.as_str()) {
-            return Err(WorkItemError::PersistenceVerificationFailed);
-        }
         work_items.push(stored);
     }
-    if !members_by_project.is_empty() {
+    if !members_by_source.is_empty() {
         return Err(WorkItemError::CreateRequestConflict);
     }
 
@@ -337,6 +413,59 @@ fn validate_copy_batch(project_ids: &[String]) -> Result<(), WorkItemError> {
         }
     }
     Ok(())
+}
+
+struct NormalizedUpdate {
+    title: String,
+    project_id: Option<String>,
+    importance: Option<i64>,
+    urgency: Option<i64>,
+    due_date: Option<String>,
+    description: Option<String>,
+    work_link: Option<String>,
+}
+
+/// 在打开写事务之前规范化编辑输入。空白可选字段变成 NULL，非法评分或日期直接拒绝。
+fn normalize_update(input: &WorkItemUpdate) -> Result<NormalizedUpdate, WorkItemError> {
+    Ok(NormalizedUpdate {
+        title: normalize_title(&input.title)?,
+        project_id: blank_to_none(input.project_id.as_deref()),
+        importance: normalize_score(input.importance, WorkItemError::InvalidImportance)?,
+        urgency: normalize_score(input.urgency, WorkItemError::InvalidUrgency)?,
+        due_date: normalize_due_date(input.due_date.as_deref())?,
+        description: blank_to_none(input.description.as_deref()),
+        work_link: blank_to_none(input.work_link.as_deref()),
+    })
+}
+
+fn blank_to_none(value: Option<&str>) -> Option<String> {
+    let trimmed = value?.trim();
+    if trimmed.is_empty() {
+        None
+    } else {
+        Some(trimmed.to_string())
+    }
+}
+
+fn normalize_score(
+    value: Option<i64>,
+    invalid: WorkItemError,
+) -> Result<Option<i64>, WorkItemError> {
+    match value {
+        None => Ok(None),
+        Some(score) if (1..=5).contains(&score) => Ok(Some(score)),
+        Some(_) => Err(invalid),
+    }
+}
+
+fn normalize_due_date(value: Option<&str>) -> Result<Option<String>, WorkItemError> {
+    let Some(trimmed) = blank_to_none(value) else {
+        return Ok(None);
+    };
+    match NaiveDate::parse_from_str(&trimmed, "%Y-%m-%d") {
+        Ok(date) => Ok(Some(date.format("%Y-%m-%d").to_string())),
+        Err(_) => Err(WorkItemError::InvalidDueDate),
+    }
 }
 
 /// 工作事项时间戳统一使用 UTC RFC3339（毫秒精度），展示时由前端转换为业务时区。

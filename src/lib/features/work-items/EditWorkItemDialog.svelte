@@ -1,0 +1,460 @@
+<script lang="ts">
+  import type { ProjectDto } from '../../contracts/projects';
+  import { normalizeWorkItemTitle } from '../../contracts/workItemTitle';
+  import type { UpdateWorkItemInput, WorkItemDto } from '../../contracts/workItems';
+  import Button from '../../ui/components/Button.svelte';
+
+  interface EditFailure {
+    readonly code: string;
+    readonly message: string;
+  }
+
+  interface Props {
+    open: boolean;
+    /** 已从数据库读回的完整事项；读取中为 `null`。 */
+    item: WorkItemDto | null;
+    loading?: boolean;
+    /** 未归档项目，加上当前事项仍关联的已归档项目。 */
+    projects: readonly ProjectDto[];
+    projectsLoading?: boolean;
+    projectsError?: string | null;
+    submitting?: boolean;
+    error?: EditFailure | null;
+    onSubmit: (input: UpdateWorkItemInput) => void;
+    onCancel: () => void;
+  }
+
+  let {
+    open,
+    item,
+    loading = false,
+    projects,
+    projectsLoading = false,
+    projectsError = null,
+    submitting = false,
+    error = null,
+    onSubmit,
+    onCancel
+  }: Props = $props();
+
+  const SCORE_OPTIONS = ['1', '2', '3', '4', '5'] as const;
+
+  let dialogElement = $state<HTMLDialogElement | null>(null);
+  let titleInput = $state<HTMLInputElement | null>(null);
+  let loadedItemId = $state<string | null>(null);
+  let title = $state('');
+  /** 空字符串表示未归属项目。 */
+  let selectedProjectId = $state('');
+  let importance = $state('');
+  let urgency = $state('');
+  let dueDate = $state('');
+  let description = $state('');
+  let workLink = $state('');
+  let touched = $state(false);
+
+  const normalizedTitle = $derived(normalizeWorkItemTitle(title));
+  const availableProjectIds = $derived(new Set(projects.map((project) => project.id)));
+  const projectSelectionMissing = $derived(
+    selectedProjectId !== '' &&
+      !projectsLoading &&
+      projectsError === null &&
+      !availableProjectIds.has(selectedProjectId)
+  );
+  const canSubmit = $derived(
+    item !== null &&
+      !loading &&
+      normalizedTitle.length > 0 &&
+      !submitting &&
+      !projectsLoading &&
+      !projectSelectionMissing
+  );
+  const showEmptyHint = $derived(touched && item !== null && normalizedTitle.length === 0 && !submitting);
+
+  $effect(() => {
+    const dialog = dialogElement;
+    if (dialog === null) {
+      return;
+    }
+
+    if (!open) {
+      if (dialog.open) {
+        dialog.close();
+      }
+      loadedItemId = null;
+      return;
+    }
+
+    if (!dialog.open) {
+      dialog.showModal();
+    }
+
+    if (item !== null && loadedItemId !== item.id) {
+      title = item.title;
+      selectedProjectId = item.projectId ?? '';
+      importance = item.importance === null ? '' : String(item.importance);
+      urgency = item.urgency === null ? '' : String(item.urgency);
+      dueDate = item.dueDate ?? '';
+      description = item.description ?? '';
+      workLink = item.workLink ?? '';
+      touched = false;
+      loadedItemId = item.id;
+      queueMicrotask(() => titleInput?.focus());
+    }
+  });
+
+  function optionalText(value: string): string | null {
+    return value.trim() === '' ? null : value;
+  }
+
+  function optionalScore(value: string): number | null {
+    if (value === '') {
+      return null;
+    }
+    return Number(value);
+  }
+
+  function handleSubmit(event: SubmitEvent): void {
+    event.preventDefault();
+    touched = true;
+    if (!canSubmit || item === null) {
+      return;
+    }
+    onSubmit({
+      id: item.id,
+      title: normalizedTitle,
+      projectId: selectedProjectId === '' ? null : selectedProjectId,
+      importance: optionalScore(importance),
+      urgency: optionalScore(urgency),
+      dueDate: optionalText(dueDate),
+      description: optionalText(description),
+      workLink: optionalText(workLink)
+    });
+  }
+
+  function requestCancel(): void {
+    if (!submitting) {
+      onCancel();
+    }
+  }
+</script>
+
+<dialog
+  bind:this={dialogElement}
+  class="edit-dialog"
+  aria-labelledby="edit-work-item-title"
+  data-edit-work-item-dialog
+  data-work-item-id={item?.id ?? ''}
+  oncancel={(event) => {
+    event.preventDefault();
+    requestCancel();
+  }}
+  onclick={(event) => {
+    if (event.target === dialogElement) {
+      requestCancel();
+    }
+  }}
+>
+  <form class="dialog-form" onsubmit={handleSubmit}>
+    <div class="dialog-body">
+      <h2 id="edit-work-item-title" class="dialog-title">查看 / 编辑工作</h2>
+      <p class="dialog-description">
+        修改后保存只更新这一项。生命周期状态在这里只展示，不在这里改变。
+      </p>
+
+      {#if loading}
+        <p class="field-hint" role="status">正在读取这项工作…</p>
+      {:else if item === null}
+        <p class="field-hint">还没有读到这项工作。</p>
+      {:else}
+        <p class="status-line">
+          <span class="status-label">当前状态</span>
+          <span class="status-value" data-edit-lifecycle>待安排</span>
+        </p>
+
+        <label class="field" for="edit-work-item-title-input">
+          <span class="field-label">工作标题</span>
+          <input
+            bind:this={titleInput}
+            bind:value={title}
+            id="edit-work-item-title-input"
+            class="field-input"
+            type="text"
+            autocomplete="off"
+            spellcheck="false"
+            data-edit-field="title"
+            disabled={submitting}
+            aria-invalid={showEmptyHint}
+            onblur={() => {
+              touched = true;
+            }}
+          />
+        </label>
+        {#if showEmptyHint}
+          <p class="field-hint field-hint--error" id="edit-work-item-title-hint">工作标题不能为空。</p>
+        {/if}
+
+        <label class="field" for="edit-work-item-project">
+          <span class="field-label">所属项目</span>
+          <select
+            bind:value={selectedProjectId}
+            id="edit-work-item-project"
+            class="field-input"
+            data-edit-field="project"
+            disabled={submitting || projectsLoading}
+          >
+            <option value="">未归属项目</option>
+            {#each projects as project (project.id)}
+              <option value={project.id}>
+                {project.name}{project.isArchived ? '（已归档，保留当前关联）' : ''}
+              </option>
+            {/each}
+            {#if projectSelectionMissing}
+              <option value={selectedProjectId}>原所属项目已不可用</option>
+            {/if}
+          </select>
+        </label>
+        {#if projectsLoading}
+          <p class="field-hint">正在读取可选项目…</p>
+        {:else if projectsError}
+          <p class="field-hint field-hint--warning">{projectsError}</p>
+        {:else if projectSelectionMissing}
+          <p class="field-hint field-hint--error" data-edit-project-missing>
+            原所属项目已不可用。请改选其他项目或改为未归属后再保存。
+          </p>
+        {/if}
+
+        <div class="score-row">
+          <label class="field" for="edit-work-item-importance">
+            <span class="field-label">重要程度</span>
+            <select
+              bind:value={importance}
+              id="edit-work-item-importance"
+              class="field-input"
+              data-edit-field="importance"
+              disabled={submitting}
+            >
+              <option value="">未设置</option>
+              {#each SCORE_OPTIONS as score (score)}
+                <option value={score}>{score}</option>
+              {/each}
+            </select>
+          </label>
+          <label class="field" for="edit-work-item-urgency">
+            <span class="field-label">紧急程度</span>
+            <select
+              bind:value={urgency}
+              id="edit-work-item-urgency"
+              class="field-input"
+              data-edit-field="urgency"
+              disabled={submitting}
+            >
+              <option value="">未设置</option>
+              {#each SCORE_OPTIONS as score (score)}
+                <option value={score}>{score}</option>
+              {/each}
+            </select>
+          </label>
+        </div>
+        <p class="field-hint">已填写时为 1～5。留空表示未设置。</p>
+
+        <label class="field" for="edit-work-item-due-date">
+          <span class="field-label">截止日期</span>
+          <input
+            bind:value={dueDate}
+            id="edit-work-item-due-date"
+            class="field-input"
+            type="date"
+            data-edit-field="dueDate"
+            disabled={submitting}
+          />
+        </label>
+
+        <label class="field" for="edit-work-item-description">
+          <span class="field-label">描述</span>
+          <textarea
+            bind:value={description}
+            id="edit-work-item-description"
+            class="field-input field-text"
+            rows="4"
+            data-edit-field="description"
+            disabled={submitting}
+          ></textarea>
+        </label>
+
+        <label class="field" for="edit-work-item-link">
+          <span class="field-label">工作链接</span>
+          <input
+            bind:value={workLink}
+            id="edit-work-item-link"
+            class="field-input"
+            type="text"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="只保存链接文本，不打开页面"
+            data-edit-field="workLink"
+            disabled={submitting}
+          />
+        </label>
+      {/if}
+
+      {#if error}
+        <div class="dialog-error" role="alert" data-edit-error>
+          <p>{error.message}</p>
+          <p class="dialog-error-code">错误码：{error.code}</p>
+        </div>
+      {/if}
+    </div>
+
+    <div class="dialog-actions">
+      <Button variant="secondary" onclick={requestCancel} disabled={submitting}>关闭</Button>
+      <Button type="submit" loading={submitting} disabled={!canSubmit}>保存</Button>
+    </div>
+  </form>
+</dialog>
+
+<style>
+  .edit-dialog {
+    width: min(92vw, 560px);
+    max-height: 90vh;
+    margin: auto;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-xl);
+    background-color: var(--color-surface);
+    box-shadow: var(--shadow-dialog);
+    color: var(--color-text-primary);
+  }
+
+  .edit-dialog::backdrop {
+    background-color: var(--color-backdrop);
+  }
+
+  .dialog-form {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .dialog-body {
+    padding: var(--space-6) var(--space-6) var(--space-2);
+    overflow-y: auto;
+  }
+
+  .dialog-title {
+    font-size: var(--font-size-section-title);
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+
+  .dialog-description {
+    margin-top: var(--space-1);
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-auxiliary);
+  }
+
+  .status-line {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin-top: var(--space-4);
+  }
+
+  .status-label {
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-auxiliary);
+  }
+
+  .status-value {
+    padding: 1px 8px;
+    border-radius: var(--radius-pill);
+    background-color: var(--color-surface-muted);
+    color: var(--color-text-primary);
+    font-size: var(--font-size-caption);
+    font-weight: 600;
+  }
+
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: var(--space-4);
+    min-width: 0;
+  }
+
+  .score-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-3);
+  }
+
+  .field-label {
+    color: var(--color-text-primary);
+    font-size: var(--font-size-auxiliary);
+    font-weight: 600;
+  }
+
+  .field-input {
+    width: 100%;
+    min-height: 38px;
+    padding: 8px 12px;
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius-md);
+    background-color: var(--color-surface);
+    color: var(--color-text-primary);
+    font-size: var(--font-size-body);
+  }
+
+  .field-text {
+    min-height: 96px;
+    resize: vertical;
+    font-family: inherit;
+  }
+
+  .field-input:focus {
+    border-color: var(--color-accent);
+    outline: var(--focus-ring);
+    outline-offset: 1px;
+  }
+
+  .field-input[aria-invalid='true'] {
+    border-color: var(--color-danger);
+  }
+
+  .field-hint {
+    margin-top: 6px;
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-caption);
+  }
+
+  .field-hint--error {
+    color: var(--color-danger-text);
+  }
+
+  .field-hint--warning {
+    color: var(--color-warning-text);
+  }
+
+  .dialog-error {
+    margin-top: var(--space-3);
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--color-danger-border);
+    border-radius: var(--radius-sm);
+    background-color: var(--color-danger-bg);
+    color: var(--color-danger-text);
+    font-size: var(--font-size-auxiliary);
+    overflow-wrap: anywhere;
+  }
+
+  .dialog-error-code {
+    margin-top: 2px;
+    color: var(--color-text-secondary);
+    font-family: var(--font-mono);
+    font-size: var(--font-size-caption);
+  }
+
+  .dialog-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--space-2);
+    padding: var(--space-4) var(--space-6) var(--space-5);
+  }
+</style>

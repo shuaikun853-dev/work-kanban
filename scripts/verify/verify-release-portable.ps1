@@ -6,11 +6,11 @@
 # 覆盖检查（a-g）：
 #   a. 记录 Release EXE 路径、大小、SHA-256；
 #   b. 在隔离目录复制 EXE 并启动，验证主窗口标题、data/ 子目录、work.db 创建；
-#   c. 用 python sqlite3 只读验证 user_version=4、integrity_check=ok、
-#      journal_mode=wal、schema_migrations 表及版本 1、2、3、主数据库文件大于 0；
+#   c. 用 python sqlite3 只读验证 user_version 等于 VerifyCommon 中的当前 schema、
+#      integrity_check=ok、journal_mode=wal、schema_migrations 含版本 1～当前版本、主数据库文件大于 0；
 #   d. 关闭应用后验证 WAL/SHM 无残留数据、数据库仍可只读打开且完整性 ok；
 #   e. 持久化：关闭后写入虚构 canary 到 settings(key='test-canary')，重启应用，
-#      验证 canary 仍在、user_version 仍为 4、schema_migrations 仍只有 4 条；
+#      验证 canary 仍在、user_version 仍为当前 schema、schema_migrations 条数与当前版本一致；
 #   f. Release 忽略 WORKMANAGER_TEST_PORTABLE_ROOT：设置诱饵目录后启动，验证
 #      数据库创建在 EXE 同级 data/ 而诱饵目录保持为空；
 #   g. 汇总 PASS/FAIL，任一 FAIL 时退出码 1。
@@ -263,16 +263,29 @@ function Add-DatabaseInspectionChecks {
     }
     $expectedVersions = @(1..[int]$script:VerifyExpectedSchemaVersion)
     $missingVersions = @($expectedVersions | Where-Object { $migrationVersions -notcontains $_ })
-    if ($missingVersions.Count -eq 0) {
-        Add-VerifyCheck -Name ($Prefix + '.schema_migration_versions') -Status 'PASS' -Detail ('versions=' + ($migrationVersions -join ','))
+    $expectedNames = @($script:VerifyExpectedMigrationNames)
+    $actualNames = @()
+    if ($null -ne $Inspection.schema_migrations) {
+        $actualNames = @($Inspection.schema_migrations | ForEach-Object { [string]$_.name })
+    }
+    $namesMatch = ($actualNames.Count -eq $expectedNames.Count)
+    if ($namesMatch) {
+        for ($nameIndex = 0; $nameIndex -lt $expectedNames.Count; $nameIndex++) {
+            if ($actualNames[$nameIndex] -ne [string]$expectedNames[$nameIndex]) {
+                $namesMatch = $false
+            }
+        }
+    }
+    if (($missingVersions.Count -eq 0) -and $namesMatch) {
+        Add-VerifyCheck -Name ($Prefix + '.schema_migration_versions') -Status 'PASS' -Detail ('versions=' + ($migrationVersions -join ',') + ' names=' + ($actualNames -join ','))
     }
     else {
-        Add-VerifyCheck -Name ($Prefix + '.schema_migration_versions') -Status 'FAIL' -Detail ('versions=' + ($migrationVersions -join ',') + '（缺少 ' + ($missingVersions -join ',') + '）')
+        Add-VerifyCheck -Name ($Prefix + '.schema_migration_versions') -Status 'FAIL' -Detail ('versions=' + ($migrationVersions -join ',') + ' names=' + ($actualNames -join ',') + '（期望 ' + ($expectedNames -join ',') + '）')
     }
 
     # 外部只读连接无法读取应用进程内的 PRAGMA foreign_keys（SQLite 每连接配置），
     # 用“schema_migrations 包含全部版本”证明初始化/迁移路径已执行。
-    if (($tables -contains 'schema_migrations') -and ($missingVersions.Count -eq 0)) {
+    if (($tables -contains 'schema_migrations') -and ($missingVersions.Count -eq 0) -and $namesMatch) {
         Add-VerifyCheck -Name ($Prefix + '.foreign_keys_enabled_evidence') -Status 'PASS' -Detail ('schema_migrations 完整（versions=' + ($migrationVersions -join ',') + '，作为 foreign_keys=ON 初始化路径证据）')
     }
     else {

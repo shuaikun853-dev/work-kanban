@@ -186,6 +186,7 @@ test('R6-01 Rust Core 真实保存/返回标题与 Bridge 规范化完全一致'
         urgency: null,
         dueDate: null,
         description: null,
+        workLink: null,
         createdAt: item.createdAt,
         updatedAt: item.updatedAt
       }))

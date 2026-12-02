@@ -17,5 +17,7 @@ mod repository;
 mod service;
 
 pub use error::WorkItemError;
-pub use model::{CreatedWorkItemCopies, PendingWorkItem, WORK_ITEM_STATUS_PENDING, WorkItem};
+pub use model::{
+    CreatedWorkItemCopies, PendingWorkItem, WORK_ITEM_STATUS_PENDING, WorkItem, WorkItemUpdate,
+};
 pub use service::WorkItemService;

@@ -1,18 +1,21 @@
 <script lang="ts">
   import type { PendingWorkItemDto } from '../../contracts/workItems';
+  import Button from '../../ui/components/Button.svelte';
 
   interface Props {
     workItem: PendingWorkItemDto;
+    busy?: boolean;
+    onEdit: (workItemId: string) => void;
   }
 
-  let { workItem }: Props = $props();
+  let { workItem, busy = false, onEdit }: Props = $props();
 
   const projectLabel = $derived(
     workItem.projectId === null ? '未归属项目' : (workItem.projectName ?? '未归属项目')
   );
 </script>
 
-<article class="work-item-row" data-work-item-id={workItem.id}>
+<article class="work-item-row" data-work-item-id={workItem.id} data-edit-work-item={workItem.id}>
   <div class="work-item-main">
     <p class="work-item-title" title={workItem.title}>{workItem.title}</p>
     <p class="work-item-meta">
@@ -27,6 +30,15 @@
       {/if}
     </p>
   </div>
+  <Button
+    variant="secondary"
+    size="sm"
+    disabled={busy}
+    ariaLabel={`查看或编辑 ${workItem.title}`}
+    onclick={() => onEdit(workItem.id)}
+  >
+    查看 / 编辑
+  </Button>
 </article>
 
 <style>

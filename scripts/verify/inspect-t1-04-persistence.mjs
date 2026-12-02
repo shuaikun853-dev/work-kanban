@@ -273,17 +273,17 @@ try {
     `(async () => {
       try {
         const health = await window.__TAURI_INTERNALS__.invoke('get_database_health');
-        return health?.database?.schemaVersion === 4 && health?.database?.status === 'ok';
+        return health?.database?.schemaVersion === 6 && health?.database?.status === 'ok';
       } catch { return false; }
     })()`,
     20000,
-    'IPC ready with schema 4 after restart'
+    'IPC ready with schema 6 after restart'
   );
 
   check('persistence.navigateToday', (await clickByText('nav.sidebar', '今日工作', false)) === true);
   await waitFor(`(document.querySelector('h1') || {}).textContent === '今日工作'`, 5000);
   check('persistence.pendingEntryClicked', (await clickByText('.view-switcher', '待安排', true)) === true);
-  await waitFor(`document.querySelectorAll('[data-work-item-id]').length === ${ROWS_BEFORE}`, 15000);
+  await waitFor(`document.querySelectorAll('article[data-work-item-id]').length === ${ROWS_BEFORE}`, 15000);
   await waitFor(
     `(() => {
       const text = (document.querySelector('main') || {}).innerText || '';
@@ -357,7 +357,7 @@ try {
   );
   check('persistence.saveClicked', (await clickByText('dialog[open]', '保存', true)) === true);
   await waitFor(`document.querySelector('dialog[open]') === null`, 15000, 'dialog closed');
-  await waitFor(`document.querySelectorAll('[data-work-item-id]').length === ${ROWS_AFTER}`, 15000);
+  await waitFor(`document.querySelectorAll('article[data-work-item-id]').length === ${ROWS_AFTER}`, 15000);
   await waitFor(
     `(() => {
       const element = document.querySelector('[data-create-outcome]');

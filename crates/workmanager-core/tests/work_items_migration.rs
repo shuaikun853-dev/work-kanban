@@ -71,8 +71,11 @@ fn upgrades_real_schema_two_database_and_preserves_projects() {
     prepare_schema_two_database(&paths);
 
     let database = Database::initialize(&paths).expect("打开并升级 schema 2 数据库");
-    assert_eq!(database.schema_version().expect("schema version"), 4);
-    assert_eq!(LATEST_SCHEMA_VERSION, 4);
+    assert_eq!(
+        database.schema_version().expect("schema version"),
+        LATEST_SCHEMA_VERSION
+    );
+    assert_eq!(LATEST_SCHEMA_VERSION, 6);
 
     // 项目数据完整保留，归档标记不变。
     let projects: Vec<(String, String, i64)> = {
@@ -120,12 +123,12 @@ fn upgrades_real_schema_two_database_and_preserves_projects() {
             .collect::<Result<_, _>>()
             .expect("收集 migration 版本")
     };
-    assert_eq!(migrations, vec![1, 2, 3, 4]);
+    assert_eq!(migrations, vec![1, 2, 3, 4, 5, 6]);
 
     database.check_foreign_keys().expect("升级后外键检查");
     let health = database.health_report().expect("升级后健康检查");
     assert_eq!(health.integrity_check, "ok");
-    assert_eq!(health.schema_version, 4);
+    assert_eq!(health.schema_version, LATEST_SCHEMA_VERSION);
 }
 
 #[test]
@@ -139,7 +142,10 @@ fn reopening_latest_schema_does_not_reapply_migrations_or_lose_data() {
 
     let paths = dir.release_paths();
     let database = Database::initialize(&paths).expect("再次打开最新 schema");
-    assert_eq!(database.schema_version().expect("schema version"), 4);
+    assert_eq!(
+        database.schema_version().expect("schema version"),
+        LATEST_SCHEMA_VERSION
+    );
 
     let migration_count: i64 = database
         .connection()
@@ -147,7 +153,10 @@ fn reopening_latest_schema_does_not_reapply_migrations_or_lose_data() {
             row.get(0)
         })
         .expect("migration 记录数");
-    assert_eq!(migration_count, 4, "重复打开不得重复执行 migration");
+    assert_eq!(
+        migration_count, LATEST_SCHEMA_VERSION,
+        "重复打开不得重复执行 migration"
+    );
     let project_count: i64 = database
         .connection()
         .query_row("SELECT COUNT(*) FROM projects", [], |row| row.get(0))
@@ -214,7 +223,10 @@ fn injected_work_items_migration_failure_rolls_back_and_keeps_schema_two() {
     // 数据库仍可正常升级。
     drop(connection);
     let database = Database::initialize(&paths).expect("回滚后重新升级");
-    assert_eq!(database.schema_version().expect("schema version"), 4);
+    assert_eq!(
+        database.schema_version().expect("schema version"),
+        LATEST_SCHEMA_VERSION
+    );
 }
 
 #[test]
@@ -302,4 +314,110 @@ fn work_items_table_enforces_strict_schema_constraints() {
         )
         .expect("读取默认状态");
     assert_eq!(default_status, "pending");
+}
+
+#[test]
+fn upgrades_schema_four_database_and_preserves_work_items_with_null_work_link() {
+    let dir = TestDir::new("work-items-migration-work-link");
+    let paths = dir.release_paths();
+    {
+        let mut connection =
+            Connection::open(paths.database_file()).expect("打开 schema 4 测试数据库");
+        apply_migrations(&mut connection, paths.database_file(), &MIGRATIONS[..4], 4)
+            .expect("应用 0001～0004");
+        connection
+            .execute(
+                "INSERT INTO projects (id, name, is_archived, created_at, updated_at) \
+                 VALUES (?1, '虚构保留项目', 0, '2026-11-20T00:00:00.000Z', '2026-11-20T00:00:00.000Z')",
+                params![ACTIVE_PROJECT_ID],
+            )
+            .expect("写入项目");
+        connection
+            .execute(
+                "INSERT INTO work_items (\
+                     id, project_id, title, lifecycle_status, importance, urgency, due_date, \
+                     description, created_at, updated_at\
+                 ) VALUES (?1, ?2, '虚构保留工作', 'in_progress', 2, 4, '2026-12-01', \
+                    '升级前描述', '2026-11-20T01:00:00.000Z', '2026-11-20T02:00:00.000Z')",
+                params!["cccccccc-cccc-4ccc-8ccc-cccccccccccc", ACTIVE_PROJECT_ID],
+            )
+            .expect("写入 schema 4 工作事项");
+        assert_eq!(
+            read_schema_version(&connection, paths.database_file()).expect("schema version"),
+            4
+        );
+    }
+
+    let database = Database::initialize(&paths).expect("升级 schema 4 数据库");
+    assert_eq!(
+        database.schema_version().expect("schema version"),
+        LATEST_SCHEMA_VERSION
+    );
+    assert_eq!(LATEST_SCHEMA_VERSION, 6);
+
+    let row: (
+        Option<String>,
+        String,
+        String,
+        Option<i64>,
+        Option<i64>,
+        Option<String>,
+        Option<String>,
+        Option<String>,
+        String,
+        String,
+    ) = database
+        .connection()
+        .query_row(
+            "SELECT project_id, title, lifecycle_status, importance, urgency, due_date, \
+                    description, work_link, created_at, updated_at \
+             FROM work_items WHERE id = ?1",
+            params!["cccccccc-cccc-4ccc-8ccc-cccccccccccc"],
+            |row| {
+                Ok((
+                    row.get(0)?,
+                    row.get(1)?,
+                    row.get(2)?,
+                    row.get(3)?,
+                    row.get(4)?,
+                    row.get(5)?,
+                    row.get(6)?,
+                    row.get(7)?,
+                    row.get(8)?,
+                    row.get(9)?,
+                ))
+            },
+        )
+        .expect("升级后读取原工作事项");
+    assert_eq!(
+        row,
+        (
+            Some(ACTIVE_PROJECT_ID.to_string()),
+            "虚构保留工作".to_string(),
+            "in_progress".to_string(),
+            Some(2),
+            Some(4),
+            Some("2026-12-01".to_string()),
+            Some("升级前描述".to_string()),
+            None,
+            "2026-11-20T01:00:00.000Z".to_string(),
+            "2026-11-20T02:00:00.000Z".to_string(),
+        )
+    );
+    let migrations: Vec<i64> = {
+        let mut statement = database
+            .connection()
+            .prepare("SELECT version FROM schema_migrations ORDER BY version")
+            .expect("查询 migration");
+        statement
+            .query_map([], |row| row.get(0))
+            .expect("读取 migration")
+            .collect::<Result<_, _>>()
+            .expect("收集 migration")
+    };
+    assert_eq!(migrations, vec![1, 2, 3, 4, 5, 6]);
+    database.check_foreign_keys().expect("升级后外键检查");
+    let health = database.health_report().expect("升级后健康检查");
+    assert_eq!(health.integrity_check, "ok");
+    assert_eq!(health.schema_version, 6);
 }

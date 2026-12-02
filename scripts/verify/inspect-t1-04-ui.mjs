@@ -376,7 +376,7 @@ async function waitForIpcReady(timeoutMs = 20000) {
     if (
       lastProbe.ok === true &&
       lastProbe.value?.database?.status === 'ok' &&
-      lastProbe.value?.database?.schemaVersion === 4
+      lastProbe.value?.database?.schemaVersion === 6
     ) {
       return lastProbe;
     }
@@ -402,7 +402,7 @@ const pendingStateExpression = `(() => {
     loading,
     refreshing,
     empty: text.includes('暂无待安排工作'),
-    rows: document.querySelectorAll('[data-work-item-id]').length,
+    rows: document.querySelectorAll('article[data-work-item-id]').length,
     error: alertElement !== null,
     errorText: alertElement
       ? (alertElement.innerText || '').replace(/\\s+/g, ' ').trim().slice(0, 400)
@@ -442,7 +442,7 @@ async function remountPendingViewAndSettle() {
 }
 
 async function rowSnapshots() {
-  return evaluate(`(() => Array.from(document.querySelectorAll('[data-work-item-id]')).map((row) => ({
+  return evaluate(`(() => Array.from(document.querySelectorAll('article[data-work-item-id]')).map((row) => ({
     id: row.getAttribute('data-work-item-id'),
     title: ((row.querySelector('.work-item-title') || {}).textContent || '').trim(),
     meta: ((row.querySelector('.work-item-meta') || {}).innerText || '').replace(/\\s+/g, ' ').trim(),
@@ -577,7 +577,7 @@ async function waitDialogClosed(timeoutMs = 15000) {
 
 async function waitForRows(expectedRows, timeoutMs = 15000) {
   return waitFor(
-    `document.querySelectorAll('[data-work-item-id]').length === ${expectedRows}`,
+    `document.querySelectorAll('article[data-work-item-id]').length === ${expectedRows}`,
     timeoutMs,
     `pending rows === ${expectedRows}`,
     pendingStateExpression

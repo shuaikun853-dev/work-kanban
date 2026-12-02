@@ -26,5 +26,5 @@ pub use portable_paths::{
 pub use projects::{Project, ProjectError, ProjectService};
 pub use work_items::{
     CreatedWorkItemCopies, PendingWorkItem, WORK_ITEM_STATUS_PENDING, WorkItem, WorkItemError,
-    WorkItemService,
+    WorkItemService, WorkItemUpdate,
 };

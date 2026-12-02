@@ -12,7 +12,7 @@
 #    绕过 UI 直接 IPC 校验、重复提交保护、Bridge 严格契约、刷新失败三态、截图与证据；
 # 3. 调整为最小支持窗口 860×640，运行 inspect-t1-04-min-window.mjs（最后点击红色关闭圆点），
 #    本脚本验证进程真实退出码为 0；
-# 4. python 标准库只读探针检查 UAT 数据库（schema 4、12 条 pending、4 个创建组、
+# 4. python 标准库只读探针检查 UAT 数据库（schema 6、12 条 pending、4 个创建组、
 #    9 条成员关系、无孤儿成员、无多组工作副本、外键干净）；
 # 5. 原子回滚故障注入：应用关闭时向 UAT 数据库安装真实 SQLite TRIGGER（项目 C 的
 #    第二条工作副本插入真实 ABORT），重新启动应用 → UI 批量创建 A+C 必须整批失败；
@@ -242,13 +242,30 @@ function Add-ProbeCommonChecks([string]$Prefix, $Probe) {
     Add-DbCheck -Name ($Prefix + '.readable') -Pass ($null -ne $Probe) -Detail 'probe JSON readable'
     if ($null -eq $Probe) { return }
     Add-DbCheck -Name ($Prefix + '.probeStatusOk') -Pass ([string]$Probe.status -eq 'ok' -and [string]$Probe.scope -eq 'uat') -Detail ('status=' + [string]$Probe.status + ' scope=' + [string]$Probe.scope)
-    Add-DbCheck -Name ($Prefix + '.schemaVersion4') -Pass ([int]$Probe.schema_version -eq 4) -Detail ('schema_version=' + [string]$Probe.schema_version)
+    Add-DbCheck -Name ($Prefix + '.schemaVersion6') -Pass ([int]$Probe.schema_version -eq 6) -Detail ('schema_version=' + [string]$Probe.schema_version)
     Add-DbCheck -Name ($Prefix + '.integrityOk') -Pass ([string]$Probe.integrity_check -eq 'ok') -Detail ([string]$Probe.integrity_check)
     Add-DbCheck -Name ($Prefix + '.journalModeWal') -Pass ([string]$Probe.journal_mode -eq 'wal') -Detail ([string]$Probe.journal_mode)
     Add-DbCheck -Name ($Prefix + '.foreignKeysEnabled') -Pass ([bool]$Probe.foreign_keys -eq $true) -Detail ('foreign_keys=' + [string]$Probe.foreign_keys)
     Add-DbCheck -Name ($Prefix + '.requiredTablesPresent') -Pass ([bool]$Probe.required_tables_present -eq $true) -Detail ('required_tables_present=' + [string]$Probe.required_tables_present)
     $migrationVersions = @($Probe.migration_versions)
-    Add-DbCheck -Name ($Prefix + '.migrations1To4') -Pass ($migrationVersions.Count -eq 4 -and [int]$migrationVersions[0] -eq 1 -and [int]$migrationVersions[1] -eq 2 -and [int]$migrationVersions[2] -eq 3 -and [int]$migrationVersions[3] -eq 4) -Detail ($migrationVersions -join ',')
+    $migrationNames = @($Probe.migration_names)
+    $expectedMigrationNames = @(
+        '0001_initial_foundation',
+        '0002_projects',
+        '0003_work_items',
+        '0004_work_item_creation_groups',
+        '0005_work_item_work_link',
+        '0006_creation_group_source_project'
+    )
+    $migrationListOk = ($migrationVersions.Count -eq 6 -and $migrationNames.Count -eq 6)
+    if ($migrationListOk) {
+        for ($migrationIndex = 0; $migrationIndex -lt 6; $migrationIndex++) {
+            if (([int]$migrationVersions[$migrationIndex] -ne ($migrationIndex + 1)) -or ([string]$migrationNames[$migrationIndex] -ne [string]$expectedMigrationNames[$migrationIndex])) {
+                $migrationListOk = $false
+            }
+        }
+    }
+    Add-DbCheck -Name ($Prefix + '.migrations1To6') -Pass $migrationListOk -Detail (($migrationVersions -join ',') + ' ' + ($migrationNames -join ','))
     Add-DbCheck -Name ($Prefix + '.foreignKeyViolationsZero') -Pass ([int]$Probe.foreign_key_violations -eq 0) -Detail ('violations=' + [string]$Probe.foreign_key_violations)
     Add-DbCheck -Name ($Prefix + '.allRowsPending') -Pass ([int]$Probe.work_items_pending -eq [int]$Probe.work_items_total -and [int]$Probe.work_items_other_status -eq 0) -Detail ('total=' + [string]$Probe.work_items_total + ' pending=' + [string]$Probe.work_items_pending)
     Add-DbCheck -Name ($Prefix + '.noOrphanMembers') -Pass ([int]$Probe.orphan_creation_group_members -eq 0) -Detail ('orphan=' + [string]$Probe.orphan_creation_group_members)

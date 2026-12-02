@@ -6,13 +6,16 @@
     WorkItemIpcError,
     createWorkItem,
     createWorkItemCopies,
-    listPendingWorkItems
+    getWorkItem,
+    listPendingWorkItems,
+    updateWorkItem
   } from '../../bridge/workItems';
   import type { ProjectDto } from '../../contracts/projects';
   import { normalizeWorkItemTitle } from '../../contracts/workItemTitle';
-  import type { PendingWorkItemDto } from '../../contracts/workItems';
+  import type { PendingWorkItemDto, UpdateWorkItemInput, WorkItemDto } from '../../contracts/workItems';
   import Button from '../../ui/components/Button.svelte';
   import EmptyState from '../../ui/components/EmptyState.svelte';
+  import EditWorkItemDialog from './EditWorkItemDialog.svelte';
   import PendingWorkItemList from './PendingWorkItemList.svelte';
   import QuickCreateWorkItemDialog from './QuickCreateWorkItemDialog.svelte';
 
@@ -59,6 +62,24 @@
   let projectOptions = $state<ProjectDto[]>([]);
   let projectsLoading = $state(false);
   let projectsError = $state<string | null>(null);
+
+  /** 查看 / 编辑对话框。字段初值来自 get_work_item，保存走 update_work_item。 */
+  let editOpen = $state(false);
+  let editLoading = $state(false);
+  let editSubmitting = $state(false);
+  let editError = $state<ViewFailure | null>(null);
+  let editingItem = $state<WorkItemDto | null>(null);
+  let editRequest = $state(0);
+  let editOutcome = $state<CreateOutcome | null>(null);
+  let editProjects = $state<ProjectDto[]>([]);
+  let editProjectsLoading = $state(false);
+  let editProjectsError = $state<string | null>(null);
+
+  const editProjectOptions = $derived(
+    editProjects.filter(
+      (project) => !project.isArchived || project.id === editingItem?.projectId
+    )
+  );
 
   const countLabel = $derived(
     pendingWorkItems === null ? '正在读取' : `共 ${pendingWorkItems.length} 项`
@@ -168,13 +189,69 @@
     }
   }
 
+  async function loadEditProjects(): Promise<void> {
+    editProjectsLoading = true;
+    editProjectsError = null;
+    try {
+      editProjects = await listProjects();
+    } catch (cause: unknown) {
+      editProjects = [];
+      const code = cause instanceof ProjectIpcError ? cause.code : 'frontend-unexpected-error';
+      editProjectsError = `项目列表加载失败（错误码：${code}）。仍可保存当前标题和其他字段。`;
+    } finally {
+      editProjectsLoading = false;
+    }
+  }
+
   function openCreateDialog(): void {
-    if (creating) {
+    if (creating || editOpen || editSubmitting) {
       return;
     }
     createError = null;
     createOpen = true;
     void loadProjectOptions();
+  }
+
+  async function openEdit(workItemId: string): Promise<void> {
+    if (creating || createOpen || editSubmitting || editLoading) {
+      return;
+    }
+    const request = editRequest + 1;
+    editRequest = request;
+    editError = null;
+    editingItem = null;
+    editOpen = true;
+    editLoading = true;
+    const projectsPromise = loadEditProjects();
+    try {
+      const item = await getWorkItem(workItemId);
+      await projectsPromise;
+      if (request !== editRequest || !editOpen) {
+        return;
+      }
+      editingItem = item;
+    } catch (cause: unknown) {
+      await projectsPromise;
+      if (request !== editRequest || !editOpen) {
+        return;
+      }
+      editError = toFailure(cause);
+    } finally {
+      if (request === editRequest) {
+        editLoading = false;
+      }
+    }
+  }
+
+  function closeEditDialog(): void {
+    if (editSubmitting) {
+      return;
+    }
+    editRequest += 1;
+    editOpen = false;
+    editError = null;
+    editingItem = null;
+    editLoading = false;
   }
 
   function closeCreateDialog(): void {
@@ -250,6 +327,45 @@
     }
   }
 
+  /**
+   * 保存当前打开的这一项。失败时保留对话框里的输入，不改写已加载的原记录对象。
+   */
+  async function submitEdit(input: UpdateWorkItemInput): Promise<void> {
+    if (editSubmitting || !editOpen || editingItem === null || editingItem.id !== input.id) {
+      return;
+    }
+    editSubmitting = true;
+    editError = null;
+    try {
+      await updateWorkItem(input);
+      editOpen = false;
+      editingItem = null;
+      editOutcome = {
+        kind: 'success',
+        text: '已保存这项工作，正在从数据库刷新待安排列表…'
+      };
+      const refreshed = await loadPending(false);
+      if (refreshed) {
+        editOutcome = {
+          kind: 'success',
+          text: '已保存这项工作，待安排列表已从数据库更新。'
+        };
+      } else {
+        editOutcome = {
+          kind: 'warning',
+          text: '已保存这项工作，但待安排列表刷新失败；请使用“重新加载”确认最新状态。'
+        };
+      }
+    } catch (cause: unknown) {
+      editError = toFailure(cause);
+      if (editError.code === 'project-archived' || editError.code === 'project-not-found') {
+        await loadEditProjects();
+      }
+    } finally {
+      editSubmitting = false;
+    }
+  }
+
   /** 重新读取待安排列表；若此前是“创建成功但刷新失败”，成功后更新状态提示。 */
   async function retryLoad(): Promise<void> {
     const refreshed = await loadPending(pendingWorkItems === null);
@@ -260,10 +376,22 @@
           text: '工作已创建，但待安排列表刷新仍然失败；请稍后再次重新加载。'
         };
       }
+      if (editOutcome?.kind === 'warning') {
+        editOutcome = {
+          kind: 'warning',
+          text: '工作已保存，但待安排列表刷新仍然失败；请稍后再次重新加载。'
+        };
+      }
       return;
     }
     if (createOutcome !== null) {
       createOutcome = {
+        kind: 'success',
+        text: '待安排列表已从数据库重新读取。'
+      };
+    }
+    if (editOutcome !== null) {
+      editOutcome = {
         kind: 'success',
         text: '待安排列表已从数据库重新读取。'
       };
@@ -281,8 +409,19 @@
       <h2 id="pending-work-title">待安排</h2>
       <p class="pending-count">{countLabel}</p>
     </div>
-    <Button onclick={openCreateDialog} disabled={creating}>新增工作</Button>
+    <Button onclick={openCreateDialog} disabled={creating || editOpen}>新增工作</Button>
   </div>
+
+  {#if editOutcome}
+    <p
+      class="created-notice"
+      class:created-notice--warning={editOutcome.kind === 'warning'}
+      role="status"
+      data-edit-outcome={editOutcome.kind}
+    >
+      {editOutcome.text}
+    </p>
+  {/if}
 
   {#if createOutcome}
     <p
@@ -326,7 +465,11 @@
       {/snippet}
     </EmptyState>
   {:else if pendingWorkItems !== null}
-    <PendingWorkItemList workItems={pendingWorkItems} />
+    <PendingWorkItemList
+      workItems={pendingWorkItems}
+      busy={refreshing || creating || editLoading || editSubmitting}
+      onEdit={(workItemId) => void openEdit(workItemId)}
+    />
     {#if refreshing}
       <p class="refresh-hint" role="status">正在同步待安排列表…</p>
     {/if}
@@ -342,6 +485,19 @@
   error={createError}
   onSubmit={(title, projectIds) => void submitCreate(title, projectIds)}
   onCancel={closeCreateDialog}
+/>
+
+<EditWorkItemDialog
+  open={editOpen}
+  item={editingItem}
+  loading={editLoading}
+  projects={editProjectOptions}
+  projectsLoading={editProjectsLoading}
+  projectsError={editProjectsError}
+  submitting={editSubmitting}
+  error={editError}
+  onSubmit={(input) => void submitEdit(input)}
+  onCancel={closeEditDialog}
 />
 
 <style>

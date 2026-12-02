@@ -53,6 +53,22 @@ pub enum WorkItemError {
     #[error("工作事项已写入但无法读取，请重试或检查数据库状态。")]
     PersistenceVerificationFailed,
 
+    /// 要查看或编辑的工作事项不存在。
+    #[error("找不到这项工作，请刷新列表后重试。")]
+    NotFound,
+
+    /// 重要程度已填写但不在 1～5。
+    #[error("重要程度只能是 1 到 5，或留空。")]
+    InvalidImportance,
+
+    /// 紧急程度已填写但不在 1～5。
+    #[error("紧急程度只能是 1 到 5，或留空。")]
+    InvalidUrgency,
+
+    /// 截止日期已填写但不是有效公历日期。
+    #[error("截止日期格式不正确，请使用有效日期或留空。")]
+    InvalidDueDate,
+
     /// 底层数据库错误（SQLite 打开、写入、完整性等）。
     #[error("{0}")]
     Database(#[from] DatabaseError),
@@ -70,6 +86,10 @@ impl WorkItemError {
             Self::InvalidCreateRequestId => "work-item-create-request-id-invalid",
             Self::CreateRequestConflict => "work-item-create-request-conflict",
             Self::PersistenceVerificationFailed => "work-item-persistence-verification-failed",
+            Self::NotFound => "work-item-not-found",
+            Self::InvalidImportance => "work-item-importance-invalid",
+            Self::InvalidUrgency => "work-item-urgency-invalid",
+            Self::InvalidDueDate => "work-item-due-date-invalid",
             Self::Database(error) => error.code(),
         }
     }
@@ -90,6 +110,10 @@ mod tests {
             WorkItemError::InvalidCreateRequestId,
             WorkItemError::CreateRequestConflict,
             WorkItemError::PersistenceVerificationFailed,
+            WorkItemError::NotFound,
+            WorkItemError::InvalidImportance,
+            WorkItemError::InvalidUrgency,
+            WorkItemError::InvalidDueDate,
         ] {
             let message = error.to_string();
             assert!(!message.contains("整理中核商品数据"));
@@ -122,6 +146,19 @@ mod tests {
         assert_eq!(
             WorkItemError::PersistenceVerificationFailed.code(),
             "work-item-persistence-verification-failed"
+        );
+        assert_eq!(WorkItemError::NotFound.code(), "work-item-not-found");
+        assert_eq!(
+            WorkItemError::InvalidImportance.code(),
+            "work-item-importance-invalid"
+        );
+        assert_eq!(
+            WorkItemError::InvalidUrgency.code(),
+            "work-item-urgency-invalid"
+        );
+        assert_eq!(
+            WorkItemError::InvalidDueDate.code(),
+            "work-item-due-date-invalid"
         );
     }
 }

@@ -17,9 +17,10 @@ use std::time::Duration;
 use rusqlite::functions::FunctionFlags;
 use rusqlite::params;
 use support::TestDir;
+use workmanager_core::database::{apply_migrations, read_schema_version};
 use workmanager_core::{
-    CreatedWorkItemCopies, Database, Project, ProjectService, WORK_ITEM_STATUS_PENDING,
-    WorkItemError, WorkItemService,
+    CreatedWorkItemCopies, Database, LATEST_SCHEMA_VERSION, MIGRATIONS, Project, ProjectService,
+    WORK_ITEM_STATUS_PENDING, WorkItem, WorkItemError, WorkItemService, WorkItemUpdate,
 };
 
 fn setup(label: &str) -> (TestDir, Database) {
@@ -560,6 +561,451 @@ fn different_request_ids_allow_same_title_as_new_independent_batches() {
     assert_eq!(count_work_items(&database), 4);
     assert_eq!(count_groups(&database), 2);
     assert_eq!(count_members(&database), 4);
+}
+
+fn kept_update(item: &WorkItem, title: &str, project_id: Option<String>) -> WorkItemUpdate {
+    WorkItemUpdate {
+        title: title.to_string(),
+        project_id,
+        importance: item.importance,
+        urgency: item.urgency,
+        due_date: item.due_date.clone(),
+        description: item.description.clone(),
+        work_link: item.work_link.clone(),
+    }
+}
+
+/// 编辑一个副本后再重试创建时的原始请求：身份只看 requestId、创建时标题和创建时项目集合。
+#[test]
+fn retry_after_editing_one_copy_returns_the_original_batch() {
+    let (_dir, mut database) = setup("copies-retry-after-edit");
+    let project_a = create_project(&mut database, "虚构编辑后重试甲");
+    let project_b = create_project(&mut database, "虚构编辑后重试乙");
+    let project_c = create_project(&mut database, "虚构编辑后改派丙");
+    let project_ids = vec![project_a.id.clone(), project_b.id.clone()];
+    let request_id = new_request_id();
+    let original_title = "创建时的批次标题";
+
+    let created =
+        WorkItemService::create_copies(&mut database, &request_id, original_title, &project_ids)
+            .expect("第一次批量创建");
+    let original_ids: Vec<String> = created
+        .work_items
+        .iter()
+        .map(|item| item.id.clone())
+        .collect();
+    let edited = &created.work_items[0];
+    let sibling_id = created.work_items[1].id.clone();
+
+    let title_changed = WorkItemService::update(
+        &mut database,
+        &edited.id,
+        &kept_update(edited, "副本已改标题", Some(project_a.id.clone())),
+    )
+    .expect("修改副本标题");
+    let after_title =
+        WorkItemService::create_copies(&mut database, &request_id, original_title, &project_ids)
+            .expect("改标题后重试原始请求");
+    assert_eq!(after_title.group_id, request_id);
+    assert_eq!(after_title.work_items.len(), 2);
+    assert_eq!(after_title.work_items[0].id, original_ids[0]);
+    assert_eq!(after_title.work_items[1].id, original_ids[1]);
+    assert_eq!(after_title.work_items[0].title, "副本已改标题");
+    assert_eq!(after_title.work_items[0], title_changed);
+    assert_eq!(count_work_items(&database), 2);
+    assert_eq!(count_groups(&database), 1);
+    assert_eq!(count_members(&database), 2);
+
+    let reassigned = WorkItemService::update(
+        &mut database,
+        &edited.id,
+        &kept_update(
+            &after_title.work_items[0],
+            "副本已改标题",
+            Some(project_c.id.clone()),
+        ),
+    )
+    .expect("把副本改派到另一个项目");
+    let before_reassign_retry = snapshot_rows(&database);
+    let after_reassign =
+        WorkItemService::create_copies(&mut database, &request_id, original_title, &project_ids)
+            .expect("改派后重试原始请求必须返回原批次");
+    assert_eq!(after_reassign.group_id, request_id);
+    assert_eq!(
+        after_reassign
+            .work_items
+            .iter()
+            .map(|item| item.id.clone())
+            .collect::<Vec<_>>(),
+        original_ids
+    );
+    assert_eq!(after_reassign.work_items[0], reassigned);
+    assert_eq!(
+        after_reassign.work_items[0].project_id.as_deref(),
+        Some(project_c.id.as_str())
+    );
+    assert_eq!(after_reassign.work_items[1].id, sibling_id);
+    assert_eq!(after_reassign.work_items[1].title, original_title);
+    assert_eq!(snapshot_rows(&database), before_reassign_retry);
+    assert_eq!(count_members(&database), 2);
+
+    let cleared = WorkItemService::update(
+        &mut database,
+        &edited.id,
+        &kept_update(&after_reassign.work_items[0], "副本已改标题", None),
+    )
+    .expect("清空副本归属");
+    let before_clear_retry = snapshot_rows(&database);
+    let after_clear =
+        WorkItemService::create_copies(&mut database, &request_id, original_title, &project_ids)
+            .expect("清空归属后重试原始请求必须返回原批次");
+    assert_eq!(after_clear.work_items[0], cleared);
+    assert_eq!(after_clear.work_items[0].project_id, None);
+    assert_eq!(
+        after_clear
+            .work_items
+            .iter()
+            .map(|item| item.id.clone())
+            .collect::<Vec<_>>(),
+        original_ids
+    );
+    assert_eq!(snapshot_rows(&database), before_clear_retry);
+    assert_eq!(count_work_items(&database), 2);
+    assert_eq!(count_groups(&database), 1);
+    assert_eq!(count_members(&database), 2);
+
+    let conflict =
+        WorkItemService::create_copies(&mut database, &request_id, "另一套原始标题", &project_ids)
+            .expect_err("同一 requestId 携带不同原始标题仍然冲突");
+    assert_eq!(conflict.code(), "work-item-create-request-conflict");
+    let project_conflict = WorkItemService::create_copies(
+        &mut database,
+        &request_id,
+        original_title,
+        &[project_a.id.clone(), project_c.id.clone()],
+    )
+    .expect_err("同一 requestId 携带不同原始项目集合仍然冲突");
+    assert_eq!(project_conflict.code(), "work-item-create-request-conflict");
+    assert_eq!(snapshot_rows(&database), before_clear_retry);
+}
+
+/// schema 5 已有批次没有 source_project_id 列。升级回填后，原始请求仍返回原副本。
+#[test]
+fn existing_schema_five_batch_retries_after_upgrade() {
+    let dir = TestDir::new("copies-schema-five-batch");
+    let paths = dir.release_paths();
+    let request_id = "11111111-1111-4111-8111-111111111111";
+    let project_a = "22222222-2222-4222-8222-222222222222";
+    let project_b = "33333333-3333-4333-8333-333333333333";
+    let item_a = "44444444-4444-4444-8444-444444444444";
+    let item_b = "55555555-5555-4555-8555-555555555555";
+    let created_at = "2026-12-01T01:00:00.000Z";
+
+    {
+        let mut connection =
+            rusqlite::Connection::open(paths.database_file()).expect("打开 schema 5 数据库");
+        apply_migrations(&mut connection, paths.database_file(), &MIGRATIONS[..5], 5)
+            .expect("只应用到 schema 5");
+        assert_eq!(
+            read_schema_version(&connection, paths.database_file()).expect("schema version"),
+            5
+        );
+        connection
+            .execute(
+                "INSERT INTO projects (id, name, is_archived, created_at, updated_at) \
+                 VALUES (?1, '虚构旧批次甲', 0, ?2, ?2), (?3, '虚构旧批次乙', 0, ?2, ?2)",
+                params![project_a, created_at, project_b],
+            )
+            .expect("写入旧项目");
+        connection
+            .execute(
+                "INSERT INTO work_items (\
+                     id, project_id, title, lifecycle_status, importance, urgency, due_date, \
+                     description, work_link, created_at, updated_at\
+                 ) VALUES \
+                 (?1, ?2, '既有批次', 'pending', NULL, NULL, NULL, NULL, NULL, ?3, ?3), \
+                 (?4, ?5, '既有批次', 'pending', NULL, NULL, NULL, NULL, NULL, ?3, ?3)",
+                params![item_a, project_a, created_at, item_b, project_b],
+            )
+            .expect("写入旧副本");
+        connection
+            .execute(
+                "INSERT INTO work_item_creation_groups (id, source_title, created_at) \
+                 VALUES (?1, '既有批次', ?2)",
+                params![request_id, created_at],
+            )
+            .expect("写入旧创建组");
+        connection
+            .execute(
+                "INSERT INTO work_item_creation_group_members (group_id, work_item_id) \
+                 VALUES (?1, ?2), (?1, ?3)",
+                params![request_id, item_a, item_b],
+            )
+            .expect("写入旧成员关系");
+    }
+
+    let mut database = Database::initialize(&paths).expect("升级已有批次");
+    assert_eq!(
+        database.schema_version().expect("升级后版本"),
+        LATEST_SCHEMA_VERSION
+    );
+    let source_projects: Vec<(String, String)> = {
+        let mut statement = database
+            .connection()
+            .prepare(
+                "SELECT work_item_id, source_project_id \
+                 FROM work_item_creation_group_members \
+                 WHERE group_id = ?1 \
+                 ORDER BY work_item_id",
+            )
+            .expect("准备回填查询");
+        statement
+            .query_map(params![request_id], |row| Ok((row.get(0)?, row.get(1)?)))
+            .expect("读取回填项目")
+            .collect::<Result<_, _>>()
+            .expect("收集回填项目")
+    };
+    assert_eq!(
+        source_projects,
+        vec![
+            (item_a.to_string(), project_a.to_string()),
+            (item_b.to_string(), project_b.to_string()),
+        ]
+    );
+
+    let project_ids = vec![project_a.to_string(), project_b.to_string()];
+    let retry = WorkItemService::create_copies(&mut database, request_id, "既有批次", &project_ids)
+        .expect("升级后的原始请求必须返回原批次");
+    assert_eq!(retry.group_id, request_id);
+    assert_eq!(retry.work_items[0].id, item_a);
+    assert_eq!(retry.work_items[1].id, item_b);
+    assert_eq!(count_work_items(&database), 2);
+    assert_eq!(count_groups(&database), 1);
+    assert_eq!(count_members(&database), 2);
+
+    let edited = WorkItemService::update(
+        &mut database,
+        item_a,
+        &WorkItemUpdate {
+            title: "旧副本已改标题".to_string(),
+            project_id: None,
+            importance: None,
+            urgency: None,
+            due_date: None,
+            description: None,
+            work_link: None,
+        },
+    )
+    .expect("升级后编辑旧副本");
+    let before_retry = snapshot_rows(&database);
+    let again = WorkItemService::create_copies(&mut database, request_id, "既有批次", &project_ids)
+        .expect("编辑旧副本后仍返回原批次");
+    assert_eq!(again.work_items[0], edited);
+    assert_eq!(again.work_items[0].project_id, None);
+    assert_eq!(again.work_items[1].id, item_b);
+    assert_eq!(again.work_items[1].title, "既有批次");
+    assert_eq!(snapshot_rows(&database), before_retry);
+    assert_eq!(count_members(&database), 2);
+}
+
+/// schema 5 没有创建时项目。升级前已改派或已清空的旧行不能被回填成“原项目”。
+#[test]
+fn schema_five_batch_edited_before_upgrade_does_not_invent_creation_projects() {
+    let dir = TestDir::new("copies-schema-five-edited-before-upgrade");
+    let paths = dir.release_paths();
+    let request_id = "66666666-6666-4666-8666-666666666666";
+    let project_a = "77777777-7777-4777-8777-777777777777";
+    let project_b = "88888888-8888-4888-8888-888888888888";
+    let project_c = "99999999-9999-4999-8999-999999999999";
+    let item_reassigned = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+    let item_cleared = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+    let created_at = "2026-12-01T01:00:00.000Z";
+
+    {
+        let mut connection =
+            rusqlite::Connection::open(paths.database_file()).expect("打开 schema 5 数据库");
+        apply_migrations(&mut connection, paths.database_file(), &MIGRATIONS[..5], 5)
+            .expect("只应用到 schema 5");
+        connection
+            .execute(
+                "INSERT INTO projects (id, name, is_archived, created_at, updated_at) VALUES \
+                 (?1, '虚构升级前甲', 0, ?4, ?4), \
+                 (?2, '虚构升级前乙', 0, ?4, ?4), \
+                 (?3, '虚构升级前丙', 0, ?4, ?4)",
+                params![project_a, project_b, project_c, created_at],
+            )
+            .expect("写入旧项目");
+        connection
+            .execute(
+                "INSERT INTO work_items (\
+                     id, project_id, title, lifecycle_status, importance, urgency, due_date, \
+                     description, work_link, created_at, updated_at\
+                 ) VALUES \
+                 (?1, ?2, '升级前已改派', 'pending', NULL, NULL, NULL, NULL, NULL, ?3, ?3), \
+                 (?4, NULL, '升级前已清空', 'pending', NULL, NULL, NULL, NULL, NULL, ?3, ?3)",
+                params![item_reassigned, project_c, created_at, item_cleared],
+            )
+            .expect("写入升级前已编辑的旧副本");
+        connection
+            .execute(
+                "INSERT INTO work_item_creation_groups (id, source_title, created_at) \
+                 VALUES (?1, '升级前已编辑批次', ?2)",
+                params![request_id, created_at],
+            )
+            .expect("写入旧创建组");
+        connection
+            .execute(
+                "INSERT INTO work_item_creation_group_members (group_id, work_item_id) \
+                 VALUES (?1, ?2), (?1, ?3)",
+                params![request_id, item_reassigned, item_cleared],
+            )
+            .expect("写入旧成员关系");
+    }
+
+    let mut database = Database::initialize(&paths).expect("升级已编辑的旧批次");
+    let source_projects: Vec<(String, Option<String>)> = {
+        let mut statement = database
+            .connection()
+            .prepare(
+                "SELECT work_item_id, source_project_id \
+                 FROM work_item_creation_group_members \
+                 WHERE group_id = ?1 \
+                 ORDER BY work_item_id",
+            )
+            .expect("准备回填查询");
+        statement
+            .query_map(params![request_id], |row| Ok((row.get(0)?, row.get(1)?)))
+            .expect("读取回填项目")
+            .collect::<Result<_, _>>()
+            .expect("收集回填项目")
+    };
+    assert_eq!(
+        source_projects,
+        vec![
+            (item_reassigned.to_string(), Some(project_c.to_string())),
+            (item_cleared.to_string(), None),
+        ]
+    );
+
+    let before = snapshot_rows(&database);
+    let original_projects = vec![project_a.to_string(), project_b.to_string()];
+    let conflict = WorkItemService::create_copies(
+        &mut database,
+        request_id,
+        "升级前已编辑批次",
+        &original_projects,
+    )
+    .expect_err("无法还原的旧批次不得按猜测的原项目重试成功");
+    assert_eq!(conflict.code(), "work-item-create-request-conflict");
+    assert_eq!(snapshot_rows(&database), before);
+    assert_eq!(count_work_items(&database), 2);
+    assert_eq!(count_groups(&database), 1);
+    assert_eq!(count_members(&database), 2);
+}
+
+/// schema 5 只改派、未清空后再升级。迁移分不清创建时的项目和后来改派的项目，
+/// 会把新项目回填成 source_project_id。创建时的项目集合因此无法确认，原请求必须冲突，
+/// 已保存的副本保持原样。
+#[test]
+fn schema_five_reassigned_only_upgrade_conflicts_and_keeps_rows() {
+    let dir = TestDir::new("copies-schema-five-reassigned-only");
+    let paths = dir.release_paths();
+    let request_id = "12121212-1212-4121-8121-121212121212";
+    let project_a = "13131313-1313-4131-8131-131313131313";
+    let project_b = "14141414-1414-4141-8141-141414141414";
+    let project_c = "15151515-1515-4151-8151-151515151515";
+    let item_reassigned = "16161616-1616-4161-8161-161616161616";
+    let item_kept = "17171717-1717-4171-8171-171717171717";
+    let created_at = "2026-12-02T01:00:00.000Z";
+
+    {
+        let mut connection =
+            rusqlite::Connection::open(paths.database_file()).expect("打开 schema 5 数据库");
+        apply_migrations(&mut connection, paths.database_file(), &MIGRATIONS[..5], 5)
+            .expect("只应用到 schema 5");
+        connection
+            .execute(
+                "INSERT INTO projects (id, name, is_archived, created_at, updated_at) VALUES \
+                 (?1, '虚构只改派甲', 0, ?4, ?4), \
+                 (?2, '虚构只改派乙', 0, ?4, ?4), \
+                 (?3, '虚构只改派丙', 0, ?4, ?4)",
+                params![project_a, project_b, project_c, created_at],
+            )
+            .expect("写入旧项目");
+        connection
+            .execute(
+                "INSERT INTO work_items (\
+                     id, project_id, title, lifecycle_status, importance, urgency, due_date, \
+                     description, work_link, created_at, updated_at\
+                 ) VALUES \
+                 (?1, ?2, '只改派未清空', 'pending', NULL, NULL, NULL, NULL, NULL, ?3, ?3), \
+                 (?4, ?5, '只改派未清空', 'pending', NULL, NULL, NULL, NULL, NULL, ?3, ?3)",
+                params![item_reassigned, project_c, created_at, item_kept, project_b],
+            )
+            .expect("写入只改派的旧副本");
+        connection
+            .execute(
+                "INSERT INTO work_item_creation_groups (id, source_title, created_at) \
+                 VALUES (?1, '只改派未清空', ?2)",
+                params![request_id, created_at],
+            )
+            .expect("写入旧创建组");
+        connection
+            .execute(
+                "INSERT INTO work_item_creation_group_members (group_id, work_item_id) \
+                 VALUES (?1, ?2), (?1, ?3)",
+                params![request_id, item_reassigned, item_kept],
+            )
+            .expect("写入旧成员关系");
+    }
+
+    let mut database = Database::initialize(&paths).expect("升级只改派的旧批次");
+    let source_projects: Vec<(String, Option<String>)> = {
+        let mut statement = database
+            .connection()
+            .prepare(
+                "SELECT work_item_id, source_project_id \
+                 FROM work_item_creation_group_members \
+                 WHERE group_id = ?1 \
+                 ORDER BY work_item_id",
+            )
+            .expect("准备回填查询");
+        statement
+            .query_map(params![request_id], |row| Ok((row.get(0)?, row.get(1)?)))
+            .expect("读取回填项目")
+            .collect::<Result<_, _>>()
+            .expect("收集回填项目")
+    };
+    assert_eq!(
+        source_projects,
+        vec![
+            (item_reassigned.to_string(), Some(project_c.to_string())),
+            (item_kept.to_string(), Some(project_b.to_string())),
+        ]
+    );
+
+    let before = snapshot_rows(&database);
+    let original_projects = vec![project_a.to_string(), project_b.to_string()];
+    let conflict = WorkItemService::create_copies(
+        &mut database,
+        request_id,
+        "只改派未清空",
+        &original_projects,
+    )
+    .expect_err("无法确认的创建时项目集合必须冲突");
+    assert_eq!(conflict.code(), "work-item-create-request-conflict");
+    let again = WorkItemService::create_copies(
+        &mut database,
+        request_id,
+        "只改派未清空",
+        &original_projects,
+    )
+    .expect_err("来源仍无法确认时再次重试必须继续冲突");
+    assert_eq!(again.code(), "work-item-create-request-conflict");
+    assert_eq!(snapshot_rows(&database), before);
+    assert_eq!(count_work_items(&database), 2);
+    assert_eq!(count_groups(&database), 1);
+    assert_eq!(count_members(&database), 2);
 }
 
 #[test]
