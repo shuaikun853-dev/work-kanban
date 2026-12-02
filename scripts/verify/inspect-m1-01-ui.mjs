@@ -22,6 +22,8 @@
  * 截图守卫探针（不连接应用）：
  *   node scripts/verify/inspect-m1-01-ui.mjs --probe-screenshot <outputDir> write
  *   node scripts/verify/inspect-m1-01-ui.mjs --probe-screenshot <outputDir> reject <target>
+ * reject 在写 PNG 之前结束：守卫拒绝时退出码 2，并输出实际拒绝原因；
+ * 守卫放行时退出码 1，并输出 PROBE_UNEXPECTED_ACCEPT。
  */
 
 import fs from 'node:fs';
@@ -206,8 +208,10 @@ async function runScreenshotProbe() {
     if (!probeTarget) {
       failClosed('缺少不合规截图目标。已在写入前停止。');
     }
+    // 拒绝时 guard() 已以退出码 2 带上实际原因结束。这里只处理守卫放行。
     assertScreenshotTarget(probeTarget);
-    failClosed('不合规截图目标未被拒绝。');
+    fs.writeSync(2, 'PROBE_UNEXPECTED_ACCEPT\n');
+    process.exit(1);
   }
   failClosed('未知截图探针动作。已在写入前停止。');
 }
