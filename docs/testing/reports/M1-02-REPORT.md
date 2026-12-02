@@ -6,7 +6,7 @@
 **主线基线：** main `f9c852aa`（PR #18 合并提交）\
 **数据库：** schema 6 → schema 7（新增 `0007_work_item_status_history`）\
 **实现提交：** `e6cdfd9ee0fca9225c5cc2d43d4a1383d02d877a`\
-**当前状态：** 开发自测通过，待独立审计；用户验收未做；PR 等待用户合并授权\
+**当前状态：** 开发自测通过，待独立审计；用户验收未做；[PR #19](https://github.com/shuaikun853-dev/work-kanban/pull/19) 等待用户合并授权\
 **更新日期：** 2026-12-02
 
 ---

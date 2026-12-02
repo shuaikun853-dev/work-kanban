@@ -3,7 +3,7 @@
 **更新日期** 2026-12-02（M1-01 已合并，M1-02 开发自测完成、待独立审计）\
 **开发计划：** [DEVELOPMENT_PLAN.md V3.1](development/DEVELOPMENT_PLAN.md)\
 **当前里程碑** M1 — 完整工作事项管理\
-**总体状态** M1-01 独立复审与用户验收通过，[PR #18](https://github.com/shuaikun853-dev/work-kanban/pull/18) 已合入 main `f9c852aa`。M1-02 状态流转与历史开发自测完成，等待独立审计和用户验收；PR 等待用户合并授权。
+**总体状态** M1-01 独立复审与用户验收通过，[PR #18](https://github.com/shuaikun853-dev/work-kanban/pull/18) 已合入 main `f9c852aa`。M1-02 状态流转与历史开发自测完成，[PR #19](https://github.com/shuaikun853-dev/work-kanban/pull/19) 等待独立审计和用户验收；合并等待用户另行授权。
 
 ---
 
@@ -80,7 +80,7 @@
 
 ### M1-02：工作事项状态流转与历史
 
-- 分支：`task/M1-02-work-item-lifecycle`。开工基线是远端 HEAD `40a43f5c`（记录 OPEN-012 已确认）、main `f9c852aa`、schema 6。实现提交 `e6cdfd9ee0fca9225c5cc2d43d4a1383d02d877a`。
+- 分支：`task/M1-02-work-item-lifecycle`。开工基线是远端 HEAD `40a43f5c`（记录 OPEN-012 已确认）、main `f9c852aa`、schema 6。实现提交 `e6cdfd9ee0fca9225c5cc2d43d4a1383d02d877a`。PR：[#19](https://github.com/shuaikun853-dev/work-kanban/pull/19)，等待独立审计、用户验收和用户合并授权。
 - 已实现：migration `0007_work_item_status_history`；完成/放弃/恢复与历史同一事务；恢复按 OPEN-012 回到待安排并保留原放弃记录；编辑、跳过和未执行保持原状态；按状态查询使离开待安排的记录仍能在应用里找到并查看历史；批量创建副本流转后重试仍返回原批次和原 ID。
 - 验证：`cargo test --workspace` 202 passed / 0 failed / 2 ignored；`npm run check`、`npm run build`、Debug 构建退出码 0；Debug 真实界面三轮 E2E 共 60 项 PASS。详见 [M1-02-REPORT.md](testing/reports/M1-02-REPORT.md)。
 - 状态：**开发自测通过，待独立审计；用户验收未做。** 未重跑 Release 便携验证和 T1-02/T1-04 Release UI 端到端；现用脚本 schema 期望已同步到 7。PR 等待用户合并授权，未合并。
@@ -99,7 +99,7 @@
 | M0-06 | 核验 T1-01 已有数据库初始化和异常保护 | 已形成只读核验结论，见 [PR #15](https://github.com/shuaikun853-dev/work-kanban/pull/15) |
 | M0-06-SUP-01 | T1-01 Sidecar fail-closed 与 Migration 写锁内版本重读 | 代码已随用户合并的 PR #13 进入 main `ab57bcf`。**独立审计无记录在案的 PASS 证据，保留待审计 / 待核实**；合并不等于审计通过。不替代 M0-06 只读核验 |
 | M1-01 | 工作事项查看与编辑 | **已验收、已合并。** 复审与验收基线 `e4f8d758`。[PR #18](https://github.com/shuaikun853-dev/work-kanban/pull/18) 合入 `f9c852aa` |
-| M1-02 | 生命周期状态与状态变化历史 | **开发自测通过，待独立审计。** 实现提交 `e6cdfd9`；schema 6 → 7；恢复规则按已确认的 OPEN-012；[M1-02-REPORT.md](testing/reports/M1-02-REPORT.md) |
+| M1-02 | 生命周期状态与状态变化历史 | **开发自测通过，待独立审计。** 实现提交 `e6cdfd9`；schema 6 → 7；恢复规则按已确认的 OPEN-012；[PR #19](https://github.com/shuaikun853-dev/work-kanban/pull/19)；[M1-02-REPORT.md](testing/reports/M1-02-REPORT.md) |
 | M1-03 | 轻量子任务 | 未开始 |
 | M2 | 每日工作管理 | 未开始 |
 | M3 | 每日复盘与提醒 | 未开始 |

@@ -458,7 +458,7 @@ M0-06-SUP-01 是独立补充修复，不是 M0-06 本身。M0-06 仍保持只读
 
 ### 2026-12-02：M1-02 状态流转与历史开发自测完成，待独立审计
 
-- 开工基线：远端分支 HEAD `40a43f5c`（记录 OPEN-012 已确认），main `f9c852aa`，schema 6。实现提交 `e6cdfd9ee0fca9225c5cc2d43d4a1383d02d877a`，分支 `task/M1-02-work-item-lifecycle`。
+- 开工基线：远端分支 HEAD `40a43f5c`（记录 OPEN-012 已确认），main `f9c852aa`，schema 6。实现提交 `e6cdfd9ee0fca9225c5cc2d43d4a1383d02d877a`，分支 `task/M1-02-work-item-lifecycle`，PR [#19](https://github.com/shuaikun853-dev/work-kanban/pull/19)。
 - migration `0007_work_item_status_history` 追加只增不改的状态历史（旧状态、新状态、时间、事件类型）。完成和放弃只由用户明确动作触发；恢复只接受已放弃并回到待安排，保留原放弃记录；编辑字段、跳过和未执行保持原状态。
 - 状态更新与历史新增在同一事务内提交；历史写入失败时状态回滚，重启后读回成功提交的状态和历史。schema 6 旧库升级保留原数据，不补写历史。
 - 「今日工作 → 待安排」增加按状态筛选，离开待安排的记录仍能在应用里找到并查看历史；详情增加只读历史列表和完成/放弃/恢复按钮。批量创建副本流转后重试原请求仍返回原批次、原副本 ID 和已保存状态；Bridge 的待安排列表仍只接受 `pending`。
