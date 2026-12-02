@@ -1,10 +1,11 @@
 # M1-01 工作事项查看与编辑 — 开发自测报告
 
 **任务：** M1-01 工作事项查看与编辑
-**报告时间：** 2026-12-01（Asia/Shanghai）
-**当前状态：** 待审计。开发自测已完成。独立审计未进行，用户验收未进行，PR 未合并。
+**报告时间：** 2026-12-02（Asia/Shanghai）
+**当前状态：** 待审计。2026-12-02 补正的开发自测已完成。独立审计未进行，用户验收未进行，PR 未合并。
 **分支：** `task/M1-01-work-item-view-edit`
 **实现提交：** `6db99643f89c303319b508b64fa5a27faac5b4f0`
+**补正提交：** `7c74200038de235b2a5dc297b959441ec11bbe8c`
 **基线：** `5b2e19bfdaab1ad6540ff1ddc381698cd9b0678b`（PR #16 合并提交，含 Migration 0001～0004）
 **环境：** Windows 10.0.19045，rustc 1.100.0，Windows PowerShell 5.1，Node 随仓库 `npm run check` / `npm run build`
 **运行入口：** 在本分支执行 `npm run tauri dev`。Debug 构建必须设置 `WORKMANAGER_TEST_PORTABLE_ROOT` 为 D 盘隔离目录；未设置时拒绝启动。正式数据目录 `D:\WorkManager` 未使用。
@@ -75,3 +76,43 @@ schema 4 旧行升级由 `work_items_migration` 覆盖：升级后 `work_link` �
 - 符号链接 sidecar 用例仍是 NOT_VERIFIED。
 - A3 的非法评分、非法日期和改到已归档项目由 Rust 测试与直接 IPC 证明。日期控件和项目下拉没有一条能自然提交这些非法值的界面路径。
 - 独立审计未做。用户验收未做。本 PR 未合并。
+
+## 2026-12-02 补正
+
+审计基线是 `47751344f8cb7eb115245f29ffeaa2a41f4af531`。下面的 A1、A2、A3 是这次补正项，不是上面「验收结果」里的查看、保存和校验失败。状态仍是待审计。
+
+### A1 批量创建的幂等重试
+
+通过。重试身份是创建时的 `requestId`、标题和 `source_project_id` 集合，不看副本当前标题或项目。同一副本依次改标题、改派项目、清空归属后，重试原请求仍返回原批次和原副本 ID，保留已保存的编辑，副本数量不变。同一 `requestId` 携带不同原始标题或不同原始项目集合时返回 `work-item-create-request-conflict`。
+
+schema 6 只追加可空 `source_project_id`。没有改过项目的 schema 5 批次升级后仍能按原请求重试。升级前已经改派的副本只能回填改派后的项目，升级前已经清空归属的成员保持 NULL；这两种旧行再用创建时的项目集合重试会冲突，不会另造原项目，也不会新增副本。
+
+Bridge 的批量响应接受已保存的标题、改派项目和空归属。创建和待安排列表仍只接受 `pending`。
+
+### A2 UI 脚本隔离
+
+通过。`scripts/verify/inspect-m1-01-ui.mjs` 在创建目录、写截图和写 JSON 之前调用 `guard-t1-04-path.ps1`。创建测试项目或事项之前，要求 `get_database_health` 的 `runtimeMode` 为 `debug-test`，并且数据根目录和 `database\work.db` 与本次隔离目录是同一个文件身份。路径越界、实例不符或无法确认时退出码 2，不写截图，不写 JSON。
+
+测试根之外的路径和正式目录下的新子目录各试了一次，退出码都是 2，两个目标都没有被创建。
+
+虚构数据的首轮 42 项 PASS，冷启动后的重启轮 13 项 PASS。两份结果分别是 [m1-01-ui.json](M1-01-assets/evidence/m1-01-ui.json) 和 [m1-01-ui-restart.json](M1-01-assets/evidence/m1-01-ui-restart.json)。
+
+### A3 查看与保存的状态契约
+
+通过。`getWorkItem` 和 `updateWorkItem` 用 `parseStoredWorkItem` 接受 `pending`、`not_started`、`in_progress`、`completed`、`abandoned`。创建和待安排列表仍只接受 `pending`。本轮没有做状态流转、状态历史、子任务或每日看板。
+
+### 补正测试
+
+| 命令 | 结果 |
+|---|---|
+| `cargo test --offline --manifest-path crates\workmanager-core\Cargo.toml -- --skip subst_drive_to_c_volume_is_detected_by_handle_volume_identity` | 退出码 0。库测试 56 passed / 0 failed / 1 ignored / 1 filtered。`work_item_copies` 27 passed，含改标题、改派、清空后重试，以及 schema 5 未编辑批次升级后重试、升级前已改派或已清空的批次不臆造原项目 |
+| `cargo test --offline --manifest-path src-tauri\Cargo.toml --lib commands::work_items` | 10 passed / 0 failed / 6 filtered，退出码 0 |
+| `npm run check` | 退出码 0。svelte-check 0 error / 0 warning；Bridge 49 passed；标题交叉契约 PASS；Design Token 检查 23 files / 0 violations；Design Token 测试 49 passed |
+| `npm run build` | 退出码 0。vite 170 modules，构建成功 |
+| `node scripts/verify/inspect-m1-01-ui.mjs 9341 <隔离目录>`，结束进程后用同一目录冷启动再执行 `--restart` | 首轮 42 项 PASS，重启轮 13 项 PASS，退出码都是 0 |
+
+`subst_drive_to_c_volume_is_detected_by_handle_volume_identity` 仍按既有环境问题跳过，不是 PASS。符号链接 sidecar 测试仍是 ignored / NOT_VERIFIED（os error 1314）。
+
+`scripts/verify/inspect-t1-02-ui.mjs`、`inspect-t1-04-ui.mjs`、`inspect-t1-04-persistence.mjs`、`inspect-t1-04-fault.mjs` 和 `inspect-release-ui.mjs` 仍把 schema 期望写成 5。这次没有改这些脚本，也没有重跑它们。
+
+独立审计未做。用户验收未做。PR #18 未合并。

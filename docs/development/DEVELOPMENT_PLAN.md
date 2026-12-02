@@ -182,7 +182,7 @@ M0-06-SUP-01 是独立补充修复，不是 M0-06 本身。M0-06 仍保持只读
 | M1-02 | 生命周期状态与状态变化历史 | 支持待安排、未开始、进行中、已完成、已放弃；只有用户明确确认才能完成或放弃；状态变化历史可追溯；允许恢复已放弃工作，但恢复后的具体状态规则不得自行编造，必须在 M1-02 开发前识别并提交用户确认问题（OPEN-012） |
 | M1-03 | 轻量子任务 | 可添加、勾选/取消、删除和查看完成情况；子任务全部完成不得自动完成父工作事项 |
 
-**M1-01 实现范围（2026-12-01）：** 分支 `task/M1-01-work-item-view-edit`，基线 main `5b2e19bf`。查看和编辑走现有待安排列表与保存命令。migration `0005_work_item_work_link` 只增加可空 `work_link`。状态流转、状态历史、子任务和每日看板未做。开发自测见 [M1-01-REPORT.md](../testing/reports/M1-01-REPORT.md)。独立审计和用户验收未做，未合并。
+**M1-01 实现范围（2026-12-01）：** 分支 `task/M1-01-work-item-view-edit`，基线 main `5b2e19bf`。查看和编辑走现有待安排列表与保存命令。migration `0005_work_item_work_link` 只增加可空 `work_link`。2026-12-02 补正追加 schema 6 的可空 `source_project_id`，用于记住批量创建时的项目集合。状态流转、状态历史、子任务和每日看板未做。开发自测见 [M1-01-REPORT.md](../testing/reports/M1-01-REPORT.md)。独立审计和用户验收未做，未合并。
 
 阶段验收：
 
@@ -434,3 +434,13 @@ M0-06-SUP-01 是独立补充修复，不是 M0-06 本身。M0-06 仍保持只读
 - 基线 schema 到 0004，仍没有 `work_link`。本任务只追加 migration `0005_work_item_work_link`。旧行升级后该列为 NULL，其余列保持原值。
 - 状态流转、状态历史、子任务和每日看板未实现。快速创建仍只收集标题和项目。
 - 开发自测后状态为待审计。证据、命令和 A1～A3 结果见 `docs/testing/reports/M1-01-REPORT.md`。
+
+### 2026-12-02：M1-01 补正批量重试身份、UI 隔离和查看保存状态
+
+- 审计基线 `47751344f8cb7eb115245f29ffeaa2a41f4af531`。补正提交 `7c74200038de235b2a5dc297b959441ec11bbe8c`。状态仍是待审计，不是验收完成。
+- 批量重试按创建时的 `requestId`、标题和 `source_project_id` 判断。改标题、改派项目、清空归属后，原请求返回原批次和原副本，副本数量不变。不同原始参数仍返回 `work-item-create-request-conflict`。
+- schema 6 追加可空 `source_project_id`。未改项目的 schema 5 批次升级后仍可重试。升级前已改派或已清空的旧行不能还原创建时的项目，原请求冲突，不新增副本。
+- 查看和保存接受 `pending`、`not_started`、`in_progress`、`completed`、`abandoned`。创建和待安排列表仍只接受 `pending`。没有做状态流转。
+- M1-01 UI 脚本在写文件前使用 `guard-t1-04-path.ps1`，创建测试数据前确认 Debug 实例和隔离数据库。越界或无法确认时退出码 2。首轮 42 项 PASS，重启轮 13 项 PASS，两份 JSON 分开保存。
+- 历史 T1-02、T1-04 和 Release UI 脚本仍把 schema 期望写成 5。这次没有改它们，也没有重跑。
+- 未合并 PR #18。合并仍须用户另行授权。
