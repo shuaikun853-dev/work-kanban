@@ -2,7 +2,7 @@
 
 **任务：** M1-01 工作事项查看与编辑
 **报告时间：** 2026-12-02（Asia/Shanghai）
-**当前状态：** 待审计。2026-12-02 截图拒绝探针补正已写入下文。独立审计未进行，用户验收未进行，PR 未合并。
+**当前状态** M1-01 独立复审通过，用户于 2026-12-02 确认验收通过。验收基线为 `e4f8d75875819ee73d9b65d3dac50cd8ffbdd5b3`。PR #18 等待合并授权。
 **分支：** `task/M1-01-work-item-view-edit`
 **实现提交：** `6db99643f89c303319b508b64fa5a27faac5b4f0`
 **补正提交：** `7c74200038de235b2a5dc297b959441ec11bbe8c`
@@ -11,7 +11,7 @@
 **环境：** Windows 10.0.19045，rustc 1.100.0，Windows PowerShell 5.1，Node 随仓库 `npm run check` / `npm run build`
 **运行入口：** 在本分支执行 `npm run tauri dev`。Debug 构建必须设置 `WORKMANAGER_TEST_PORTABLE_ROOT` 为 D 盘隔离目录；未设置时拒绝启动。正式数据目录 `D:\WorkManager` 未使用。
 
-本报告只记录本轮开发自测。它不构成独立审计，也不构成用户验收。
+各测试章节保留对应轮次的开发自测和补正记录。本次独立复审与用户验收见末节。
 
 ## 范围
 
@@ -177,3 +177,9 @@ T1-04 待安排行数改为只统计 `article[data-work-item-id]`。查看/编�
 `node --check scripts/verify/inspect-m1-01-ui.mjs` 退出码 0。
 
 独立审计未做。用户验收未做。PR #18 未合并。合并等用户另行授权。
+
+## 2026-12-02 独立复审与用户验收
+
+- 独立复审对象为 `e4f8d75875819ee73d9b65d3dac50cd8ffbdd5b3`。远端差异仅涉及截图拒绝探针及报告。复核了守卫正确拒绝与意外放行的两个退出分支，独立执行 JavaScript 语法检查，退出码 0。探针实测结果见 [PR #18 补正证据](https://github.com/shuaikun853-dev/work-kanban/pull/18#issuecomment-7337038127)。
+- 用户于 2026-12-02 明确确认 M1-01 用户验收通过。验收记录关联上述版本。
+- [PR #18](https://github.com/shuaikun853-dev/work-kanban/pull/18) 等待另行合并授权。下一项是 M1-02 生命周期状态与状态变化历史，恢复规则由 OPEN-012 追踪。
