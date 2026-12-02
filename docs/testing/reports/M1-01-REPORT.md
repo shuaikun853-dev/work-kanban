@@ -116,3 +116,40 @@ Bridge 的批量响应接受已保存的标题、改派项目和空归属。创�
 `scripts/verify/inspect-t1-02-ui.mjs`、`inspect-t1-04-ui.mjs`、`inspect-t1-04-persistence.mjs`、`inspect-t1-04-fault.mjs` 和 `inspect-release-ui.mjs` 仍把 schema 期望写成 5。这次没有改这些脚本，也没有重跑它们。
 
 独立审计未做。用户验收未做。PR #18 未合并。
+
+## 2026-12-02 第二轮补正
+
+复审基线是 `6fd10a716d610bf7a44bd656fd481e45bcc7b3a8`。代码提交是 `fd66472e8d9b0326c8e46a6cccb14c2a3d6166b4`。状态仍是待审计。上一节关于 schema 5 脚本的句子是当时的记录，本节取代它作为当前事实。
+
+正式升级基线是 schema 4 → 6，已有 `upgrades_schema_four_database_and_preserves_work_items_with_null_work_link` 锁定，本轮没有重跑。schema 3 的升级和回滚夹具保持原版本，没有修改，也没有把历史 schema 3 结果写成这一轮的通过。
+
+### 旧测试库：只改派、未清空、再升级
+
+通过。`schema_five_reassigned_only_upgrade_conflicts_and_keeps_rows` 从 schema 5 只改派其中一个副本、不把归属清空，再升级到 schema 6。迁移分不清创建时项目和后来改派的项目，把新项目回填成 `source_project_id`。创建时的项目集合因此无法确认，原请求连续两次返回 `work-item-create-request-conflict`，副本、创建组和成员数量保持 2 / 1 / 2。
+
+这批仍被支持的 schema 5 测试库有一个边界：如果后来的重试正好使用回填后的项目集合，它仍可能被当成创建时集合而命中。那不是升级失败，也不另造原项目。已经清空归属的旧行仍保持 NULL，沿用上一轮的混合用例，本轮没有改这条迁移。
+
+生产 Rust、SQL 和前端产品代码本轮没有改。上一轮 Core 与 Bridge 回归继续有效，不把当时的整库结果说成包含本轮新用例。上一轮 `work_item_copies` 是 27 项；本轮只新增并实跑了上面这一项。
+
+### A1 现用脚本的 schema 6
+
+通过。`VerifyCommon.ps1` 的当前版本是 6，迁移名称是 `0001_initial_foundation` 到 `0006_creation_group_source_project`。便携验证、Release 诊断页、T1-02 和 T1-04 的现用启动与冷重启检查同步到这一版本和完整名称列表。`evidence-file` 仍只接受 JSON。
+
+T1-04 待安排行数改为只统计 `article[data-work-item-id]`。查看/编辑对话框也带 `data-work-item-id`，第一轮编排把它算进了列表，两项目保存后界面行数是 3、数据库实际是 2，脚本退出码 1，故障重启和持久化冷重启没有跑到。收紧选择器后用新的隔离目录重跑，退出码 0。
+
+| 命令 | 结果 |
+|---|---|
+| `cargo test --offline --manifest-path crates\workmanager-core\Cargo.toml --test work_item_copies schema_five_reassigned_only_upgrade_conflicts_and_keeps_rows` | 退出码 0。1 passed，27 filtered |
+| `node scripts/verify/inspect-m1-01-ui.mjs --probe-screenshot <隔离目录> write`，随后对同一 PNG 再写一次，并 reject 已有文件、测试根之外、正式目录、嵌套路径和错误扩展名 | 合规写入退出码 0，文件 8 字节。再次写入和各拒绝目标退出码都是 2，已有 PNG 未被改写，不合规目标没有被创建 |
+| `guard-t1-04-path.ps1 -Kind evidence-file` 对 PNG，以及对 `m1-01-ui.json`、`m1-01-ui-restart.json` | PNG 退出码 3，文件未创建。两份 JSON 计划检查退出码都是 0，守卫本身不写文件 |
+| `npm run tauri -- build --no-bundle` | 退出码 0。Release 可执行文件 10,618,880 字节，SHA-256 `905edb769168c81f39086e8b30b7dd725bef6443771d4af9e2a7132213a01d17`。构建包含的 vite 生产构建成功 |
+| `verify-release-portable.ps1 -KeepCaseDirectories` | 退出码 0。TOTAL=106，PASS=90，FAIL=0，WARN=0，INFO=16，OVERALL=PASS。首次启动、重启前、冷重启后和环境隔离用例的 `user_version` 都是 6，迁移版本 1～6，名称与上面六条一致 |
+| `inspect-release-ui.mjs` 对本次 Release 进程 | 退出码 0。`T1_01_RELEASE_UI_IPC_CHECK=PASS`。诊断页显示当前 schema 6，IPC `schemaVersion` 为 6，已应用迁移含 `0006_creation_group_source_project` |
+| `verify-t1-02-ui.ps1` | 退出码 0。`ipc.schemaVersion6`、`ipc.migrations1To6`、`diagnostics.migrationRows` 均为 PASS。主检查 73 项、最小窗口 12 项，关闭进程退出码 0 |
+| `verify-t1-04-ui.ps1` 收紧选择器后的重跑 | 退出码 0。`T1_04_RELEASE_UI_E2E=PASS`。主检查后、故障重启后、持久化冷重启后的 `schemaVersion6` 和 `migrations1To6` 均为 PASS。冷重启后工作事项 16、创建组 6、成员 13 |
+
+五个改过的 PowerShell 脚本经 Windows PowerShell 5.1 解析，0 个解析错误。PSScriptAnalyzer 未安装。相关 `.mjs` 的 `node --check` 退出码 0。
+
+`subst_drive_to_c_volume_is_detected_by_handle_volume_identity` 仍按既有环境问题跳过，不是 PASS。符号链接 sidecar 测试仍是 ignored / NOT_VERIFIED（os error 1314）。
+
+独立审计未做。用户验收未做。PR #18 未合并。合并等用户另行授权。
