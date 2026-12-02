@@ -2,10 +2,11 @@
 
 **任务：** M1-01 工作事项查看与编辑
 **报告时间：** 2026-12-02（Asia/Shanghai）
-**当前状态：** 待审计。2026-12-02 补正的开发自测已完成。独立审计未进行，用户验收未进行，PR 未合并。
+**当前状态：** 待审计。2026-12-02 截图拒绝探针补正已写入下文。独立审计未进行，用户验收未进行，PR 未合并。
 **分支：** `task/M1-01-work-item-view-edit`
 **实现提交：** `6db99643f89c303319b508b64fa5a27faac5b4f0`
 **补正提交：** `7c74200038de235b2a5dc297b959441ec11bbe8c`
+**探针补正提交：** `3ff875622060ab81f4b85bf4a46be484cc4e90e3`
 **基线：** `5b2e19bfdaab1ad6540ff1ddc381698cd9b0678b`（PR #16 合并提交，含 Migration 0001～0004）
 **环境：** Windows 10.0.19045，rustc 1.100.0，Windows PowerShell 5.1，Node 随仓库 `npm run check` / `npm run build`
 **运行入口：** 在本分支执行 `npm run tauri dev`。Debug 构建必须设置 `WORKMANAGER_TEST_PORTABLE_ROOT` 为 D 盘隔离目录；未设置时拒绝启动。正式数据目录 `D:\WorkManager` 未使用。
@@ -151,5 +152,28 @@ T1-04 待安排行数改为只统计 `article[data-work-item-id]`。查看/编�
 五个改过的 PowerShell 脚本经 Windows PowerShell 5.1 解析，0 个解析错误。PSScriptAnalyzer 未安装。相关 `.mjs` 的 `node --check` 退出码 0。
 
 `subst_drive_to_c_volume_is_detected_by_handle_volume_identity` 仍按既有环境问题跳过，不是 PASS。符号链接 sidecar 测试仍是 ignored / NOT_VERIFIED（os error 1314）。
+
+独立审计未做。用户验收未做。PR #18 未合并。合并等用户另行授权。
+
+## 2026-12-02 截图拒绝探针补正
+
+复审基线是 `7dd9a323f89433b2f936ba809b930035519b083d`。探针修正提交是 `3ff875622060ab81f4b85bf4a46be484cc4e90e3`。状态仍是待审计。本轮只改 `scripts/verify/inspect-m1-01-ui.mjs` 的 `--probe-screenshot reject` 判定。上一节 Release 构建、便携验证、Release UI，以及 T1-02、T1-04 业务回归继续沿用，本轮没有重跑。上一节探针表格是当时的记录；本节是这次复跑的当前事实。
+
+`reject` 在写 PNG 之前结束。原生守卫拒绝时退出码 2，标准错误是守卫返回的实际原因，外层为 `路径守卫拒绝 screenshot-file：<原因> 已在写入前停止。` 守卫放行时退出码 1，标准错误是 `PROBE_UNEXPECTED_ACCEPT`，标准输出为空。
+
+隔离目录是测试根下新建的 `m1-01-probe-reject-20261202`。正式目录中的探针目标在运行前不存在。
+
+| 用例 | 退出码 | 实际输出 | 目标文件 |
+|---|---|---|---|
+| `write` 创建 `<隔离目录>\pending-list.png` | 0 | 标准输出 `PROBE_WRITE_OK` | 已创建，8 字节。SHA-256 `4c4b6a3be1314ab86138bef4314dde022e600960d8689a2c8f8631802d20dab6` |
+| 对同一 PNG 再执行 `write` | 2 | `输出目录路径检查失败：路径组件已存在但不是目录：<隔离目录>\pending-list.png。已按 fail-closed 拒绝。` | 仍在。大小与 SHA-256 都未变 |
+| `reject` 这个已有 PNG | 2 | 与上一行相同 | 未改写。大小与 SHA-256 都未变 |
+| `reject` 测试根之外的 `<测试根之外>\shot.png` | 2 | `截图必须是隔离目录的直接子文件。已按 fail-closed 拒绝。` | 文件未创建，父目录也未创建 |
+| `reject` `<正式目录>\m1-01-probe-should-not-exist.png` | 2 | `截图必须是隔离目录的直接子文件。已按 fail-closed 拒绝。` | 运行前不存在，运行后仍不存在 |
+| `reject` `<隔离目录>\nested\shot.png` | 2 | `截图必须是隔离目录的直接子文件。已按 fail-closed 拒绝。` | 文件未创建，`nested` 目录也未创建 |
+| `reject` `<隔离目录>\notes.txt` | 2 | `截图扩展名必须为 .png。已按 fail-closed 拒绝。` | 未创建 |
+| `reject` 合法且尚不存在的 `<隔离目录>\probe-accept.png` | 1 | 标准错误 `PROBE_UNEXPECTED_ACCEPT` | 未创建 |
+
+`node --check scripts/verify/inspect-m1-01-ui.mjs` 退出码 0。
 
 独立审计未做。用户验收未做。PR #18 未合并。合并等用户另行授权。
