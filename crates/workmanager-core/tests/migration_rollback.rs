@@ -232,9 +232,10 @@ fn latest_schema_creates_only_authorized_business_tables() {
             "settings".to_string(),
             "work_item_creation_group_members".to_string(),
             "work_item_creation_groups".to_string(),
+            "work_item_history".to_string(),
             "work_items".to_string()
         ],
-        "T1-02 新增 projects、T1-03 新增 work_items、T1-04 新增创建组与成员关系，不得提前创建其余业务表"
+        "当前 schema 包含 projects、work_items、创建组和状态历史，不得提前创建其余业务表"
     );
 
     for business_table in [
@@ -244,7 +245,6 @@ fn latest_schema_creates_only_authorized_business_tables() {
         "daily_review_entries",
         "attachments",
         "work_logs",
-        "work_item_history",
         "subtasks",
         "focus_state",
     ] {

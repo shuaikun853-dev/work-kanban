@@ -315,18 +315,21 @@ fn new_database_runs_all_migrations_and_integrity_checks() {
         database.schema_version().expect("schema 版本"),
         LATEST_SCHEMA_VERSION
     );
-    assert_eq!(LATEST_SCHEMA_VERSION, 6, "M1-01 补正后 schema version 6");
+    assert_eq!(
+        LATEST_SCHEMA_VERSION, 7,
+        "M1-02 追加状态历史后 schema version 7"
+    );
     let health = database.health_report().expect("健康检查");
     assert_eq!(health.integrity_check, "ok");
     assert_eq!(health.foreign_key_violations, 0);
-    assert_eq!(health.applied_migrations.len(), 6);
+    assert_eq!(health.applied_migrations.len(), 7);
     assert_eq!(
         health
             .applied_migrations
             .iter()
             .map(|migration| migration.version)
             .collect::<Vec<_>>(),
-        vec![1, 2, 3, 4, 5, 6]
+        vec![1, 2, 3, 4, 5, 6, 7]
     );
     assert_eq!(health.applied_migrations[1].name, "0002_projects");
     assert_eq!(health.applied_migrations[2].name, "0003_work_items");
@@ -341,6 +344,10 @@ fn new_database_runs_all_migrations_and_integrity_checks() {
     assert_eq!(
         health.applied_migrations[5].name,
         "0006_creation_group_source_project"
+    );
+    assert_eq!(
+        health.applied_migrations[6].name,
+        "0007_work_item_status_history"
     );
 
     let tables: Vec<String> = database
@@ -359,9 +366,10 @@ fn new_database_runs_all_migrations_and_integrity_checks() {
             "settings".to_string(),
             "work_item_creation_group_members".to_string(),
             "work_item_creation_groups".to_string(),
+            "work_item_history".to_string(),
             "work_items".to_string()
         ],
-        "T1-03 新增 work_items，T1-04 新增创建组与成员关系表，不得提前创建其他业务表"
+        "当前 schema 包含 work_items、创建组和状态历史，不得提前创建其余业务表"
     );
     assert!(
         paths.database_file.is_file(),
@@ -427,7 +435,7 @@ fn upgrades_schema_version_1_database_and_preserves_existing_data() {
     assert_eq!(health.integrity_check, "ok");
     assert_eq!(health.foreign_key_violations, 0);
     assert_eq!(health.schema_version, LATEST_SCHEMA_VERSION);
-    assert_eq!(health.applied_migrations.len(), 6);
+    assert_eq!(health.applied_migrations.len(), 7);
 
     // 升级后的数据库必须可正常创建项目。
     let project = ProjectService::create(&mut database, "升级后新建项目").expect("创建项目");

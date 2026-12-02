@@ -126,6 +126,9 @@ pub fn run() {
             commands::work_items::get_work_item,
             commands::work_items::list_pending_work_items,
             commands::work_items::update_work_item,
+            commands::work_items::transition_work_item,
+            commands::work_items::list_work_item_history,
+            commands::work_items::list_work_items_by_status,
         ])
         .setup(|app| {
             setup_app(app)?;

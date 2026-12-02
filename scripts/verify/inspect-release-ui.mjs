@@ -266,7 +266,7 @@ const assertions = {
   ipcAppName: ipcResult !== null && ipcResult.appName === 'WorkManager',
   ipcAppVersion: ipcResult !== null && ipcResult.appVersion === '0.1.0',
   ipcRuntimeModeRelease: ipcResult !== null && ipcResult.runtimeMode === 'release',
-  ipcSchemaVersion: database !== null && database.schemaVersion === 6,
+  ipcSchemaVersion: database !== null && database.schemaVersion === 7,
   ipcIntegrityOk: database !== null && database.integrityCheck === 'ok',
   ipcJournalModeWal: database !== null && String(database.journalMode).toLowerCase() === 'wal',
   ipcForeignKeysEnabled: database !== null && database.foreignKeys === true,
@@ -275,7 +275,7 @@ const assertions = {
   ipcMigrationRecorded:
     database !== null &&
     Array.isArray(database.appliedMigrations) &&
-    database.appliedMigrations.length === 6 &&
+    database.appliedMigrations.length === 7 &&
     database.appliedMigrations[0].version === 1 &&
     database.appliedMigrations[0].name === '0001_initial_foundation' &&
     database.appliedMigrations[1].version === 2 &&
@@ -287,7 +287,9 @@ const assertions = {
     database.appliedMigrations[4].version === 5 &&
     database.appliedMigrations[4].name === '0005_work_item_work_link' &&
     database.appliedMigrations[5].version === 6 &&
-    database.appliedMigrations[5].name === '0006_creation_group_source_project',
+    database.appliedMigrations[5].name === '0006_creation_group_source_project' &&
+    database.appliedMigrations[6].version === 7 &&
+    database.appliedMigrations[6].name === '0007_work_item_status_history',
   ipcDatabasePathPortable:
     database !== null &&
     String(database.databasePath).toLowerCase().endsWith('\\app\\data\\database\\work.db'),

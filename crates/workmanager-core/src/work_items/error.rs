@@ -69,6 +69,14 @@ pub enum WorkItemError {
     #[error("截止日期格式不正确，请使用有效日期或留空。")]
     InvalidDueDate,
 
+    /// 当前状态不允许这个动作，或动作本身不是完成、放弃、恢复。
+    #[error("这项工作当前不能这样改变状态。请刷新后再试。")]
+    InvalidStatusTransition,
+
+    /// 按状态筛选列表时传入了 schema 之外的状态。
+    #[error("工作事项状态筛选值无效。")]
+    InvalidLifecycleStatus,
+
     /// 底层数据库错误（SQLite 打开、写入、完整性等）。
     #[error("{0}")]
     Database(#[from] DatabaseError),
@@ -90,6 +98,8 @@ impl WorkItemError {
             Self::InvalidImportance => "work-item-importance-invalid",
             Self::InvalidUrgency => "work-item-urgency-invalid",
             Self::InvalidDueDate => "work-item-due-date-invalid",
+            Self::InvalidStatusTransition => "work-item-status-transition-invalid",
+            Self::InvalidLifecycleStatus => "work-item-status-invalid",
             Self::Database(error) => error.code(),
         }
     }
@@ -114,6 +124,8 @@ mod tests {
             WorkItemError::InvalidImportance,
             WorkItemError::InvalidUrgency,
             WorkItemError::InvalidDueDate,
+            WorkItemError::InvalidStatusTransition,
+            WorkItemError::InvalidLifecycleStatus,
         ] {
             let message = error.to_string();
             assert!(!message.contains("整理中核商品数据"));
@@ -159,6 +171,14 @@ mod tests {
         assert_eq!(
             WorkItemError::InvalidDueDate.code(),
             "work-item-due-date-invalid"
+        );
+        assert_eq!(
+            WorkItemError::InvalidStatusTransition.code(),
+            "work-item-status-transition-invalid"
+        );
+        assert_eq!(
+            WorkItemError::InvalidLifecycleStatus.code(),
+            "work-item-status-invalid"
         );
     }
 }

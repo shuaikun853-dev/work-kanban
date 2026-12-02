@@ -8,11 +8,27 @@
     createWorkItemCopies,
     getWorkItem,
     listPendingWorkItems,
+    listWorkItemHistory,
+    listWorkItemsByStatus,
+    transitionWorkItem,
     updateWorkItem
   } from '../../bridge/workItems';
   import type { ProjectDto } from '../../contracts/projects';
   import { normalizeWorkItemTitle } from '../../contracts/workItemTitle';
-  import type { PendingWorkItemDto, UpdateWorkItemInput, WorkItemDto } from '../../contracts/workItems';
+  import {
+    WORK_ITEM_LIFECYCLE_STATUSES
+  } from '../../contracts/workItems';
+  import type {
+    PendingWorkItemDto,
+    UpdateWorkItemInput,
+    WorkItemActionName,
+    WorkItemDto,
+    WorkItemHistoryDto,
+    WorkItemLifecycleStatus
+  } from '../../contracts/workItems';
+  import {
+    workItemStatusLabel
+  } from '../../presentation/workItemLifecycle';
   import Button from '../../ui/components/Button.svelte';
   import EmptyState from '../../ui/components/EmptyState.svelte';
   import EditWorkItemDialog from './EditWorkItemDialog.svelte';
@@ -44,8 +60,10 @@
     readonly text: string;
   };
 
-  /** 待安排列表数据（`null` = 尚未成功加载）。 */
-  let pendingWorkItems = $state<PendingWorkItemDto[] | null>(null);
+  /** 当前筛选的生命周期状态。默认待安排；离开待安排的工作仍可在这里找到并查看历史。 */
+  let statusFilter = $state<WorkItemLifecycleStatus>('pending');
+  /** 当前筛选状态的工作事项（`null` = 尚未成功加载）。 */
+  let listedWorkItems = $state<PendingWorkItemDto[] | null>(null);
   let loading = $state(true);
   let refreshing = $state(false);
   let failure = $state<ViewFailure | null>(null);
@@ -69,6 +87,9 @@
   let editSubmitting = $state(false);
   let editError = $state<ViewFailure | null>(null);
   let editingItem = $state<WorkItemDto | null>(null);
+  let editHistory = $state<WorkItemHistoryDto[]>([]);
+  let editHistoryLoading = $state(false);
+  let statusBusy = $state(false);
   let editRequest = $state(0);
   let editOutcome = $state<CreateOutcome | null>(null);
   let editProjects = $state<ProjectDto[]>([]);
@@ -81,9 +102,12 @@
     )
   );
 
+  const statusLabel = $derived(workItemStatusLabel(statusFilter));
+  const listName = $derived(`${statusLabel}列表`);
   const countLabel = $derived(
-    pendingWorkItems === null ? '正在读取' : `共 ${pendingWorkItems.length} 项`
+    listedWorkItems === null ? '正在读取' : `共 ${listedWorkItems.length} 项`
   );
+  const isPendingFilter = $derived(statusFilter === 'pending');
 
   function sameProjectIds(left: readonly string[], right: readonly string[]): boolean {
     return left.length === right.length && left.every((id, index) => id === right[index]);
@@ -145,13 +169,13 @@
   }
 
   /**
-   * 权威读取：待安排列表只来自 SQLite，前端不自行插入临时对象。
+   * 权威读取：当前筛选状态的列表只来自 SQLite，前端不自行插入临时对象。
    *
    * 返回 true 表示读取成功；false 表示失败（具体错误写入 `failure`）。
    * 该返回值用于区分“创建成功 + 列表刷新成功”与“创建成功 + 列表刷新失败”，
    * 调用方不得在失败时显示“列表已更新”。
    */
-  async function loadPending(showLoading: boolean): Promise<boolean> {
+  async function loadListed(showLoading: boolean): Promise<boolean> {
     if (showLoading) {
       loading = true;
     } else {
@@ -160,7 +184,10 @@
     failure = null;
 
     try {
-      pendingWorkItems = await listPendingWorkItems();
+      listedWorkItems =
+        statusFilter === 'pending'
+          ? await listPendingWorkItems()
+          : await listWorkItemsByStatus(statusFilter);
       return true;
     } catch (cause: unknown) {
       failure = toFailure(cause);
@@ -169,6 +196,27 @@
       loading = false;
       refreshing = false;
     }
+  }
+
+  /** 切换状态筛选：先清空旧列表再读取，避免把上一个状态的行短暂显示成当前状态。 */
+  async function selectStatus(status: WorkItemLifecycleStatus): Promise<void> {
+    if (
+      status === statusFilter ||
+      loading ||
+      refreshing ||
+      creating ||
+      createOpen ||
+      editOpen ||
+      editSubmitting ||
+      statusBusy
+    ) {
+      return;
+    }
+    statusFilter = status;
+    listedWorkItems = null;
+    createOutcome = null;
+    editOutcome = null;
+    await loadListed(true);
   }
 
   async function loadProjectOptions(): Promise<void> {
@@ -213,23 +261,29 @@
   }
 
   async function openEdit(workItemId: string): Promise<void> {
-    if (creating || createOpen || editSubmitting || editLoading) {
+    if (creating || createOpen || editSubmitting || editLoading || statusBusy) {
       return;
     }
     const request = editRequest + 1;
     editRequest = request;
     editError = null;
     editingItem = null;
+    editHistory = [];
     editOpen = true;
     editLoading = true;
+    editHistoryLoading = true;
     const projectsPromise = loadEditProjects();
     try {
-      const item = await getWorkItem(workItemId);
+      const [item, history] = await Promise.all([
+        getWorkItem(workItemId),
+        listWorkItemHistory(workItemId)
+      ]);
       await projectsPromise;
       if (request !== editRequest || !editOpen) {
         return;
       }
       editingItem = item;
+      editHistory = history;
     } catch (cause: unknown) {
       await projectsPromise;
       if (request !== editRequest || !editOpen) {
@@ -239,19 +293,22 @@
     } finally {
       if (request === editRequest) {
         editLoading = false;
+        editHistoryLoading = false;
       }
     }
   }
 
   function closeEditDialog(): void {
-    if (editSubmitting) {
+    if (editSubmitting || statusBusy) {
       return;
     }
     editRequest += 1;
     editOpen = false;
     editError = null;
     editingItem = null;
+    editHistory = [];
     editLoading = false;
+    editHistoryLoading = false;
   }
 
   function closeCreateDialog(): void {
@@ -301,7 +358,7 @@
         text: `已创建 ${createdCount} 项工作，正在从数据库刷新待安排列表…`
       };
 
-      const refreshed = await loadPending(false);
+      const refreshed = await loadListed(false);
       if (refreshed) {
         createOutcome = {
           kind: 'success',
@@ -320,7 +377,7 @@
       // 让失效项目在对话框中继续保留并标记为不可用，由用户主动移除或调整。
       if (createError.code === 'project-archived' || createError.code === 'project-not-found') {
         await loadProjectOptions();
-        await loadPending(false);
+        await loadListed(false);
       }
     } finally {
       creating = false;
@@ -344,7 +401,7 @@
         kind: 'success',
         text: '已保存这项工作，正在从数据库刷新待安排列表…'
       };
-      const refreshed = await loadPending(false);
+      const refreshed = await loadListed(false);
       if (refreshed) {
         editOutcome = {
           kind: 'success',
@@ -366,20 +423,68 @@
     }
   }
 
-  /** 重新读取待安排列表；若此前是“创建成功但刷新失败”，成功后更新状态提示。 */
+  /**
+   * 完成、放弃或恢复。对话框保持打开，以便看到新状态和追加的历史。
+   * 待安排列表在动作提交后从数据库重读。
+   */
+  async function submitStatus(action: WorkItemActionName): Promise<void> {
+    if (statusBusy || editSubmitting || !editOpen || editingItem === null) {
+      return;
+    }
+    const request = editRequest;
+    const id = editingItem.id;
+    statusBusy = true;
+    editError = null;
+    const actionText =
+      action === 'complete' ? '已完成这项工作' : action === 'abandon' ? '已放弃这项工作' : '已恢复为待安排';
+    try {
+      const updated = await transitionWorkItem({ id, action });
+      const history = await listWorkItemHistory(id);
+      if (request !== editRequest || !editOpen) {
+        return;
+      }
+      editingItem = updated;
+      editHistory = history;
+      editOutcome = {
+        kind: 'success',
+        text: `${actionText}，正在从数据库刷新${listName}…`
+      };
+      const refreshed = await loadListed(false);
+      if (request !== editRequest || !editOpen) {
+        return;
+      }
+      editOutcome = refreshed
+        ? { kind: 'success', text: `${actionText}。${listName}已从数据库更新。` }
+        : {
+            kind: 'warning',
+            text: `${actionText}，但${listName}刷新失败；请使用“重新加载”确认最新状态。`
+          };
+    } catch (cause: unknown) {
+      if (request !== editRequest || !editOpen) {
+        return;
+      }
+      editError = toFailure(cause);
+    } finally {
+      if (request === editRequest) {
+        statusBusy = false;
+      }
+    }
+  }
+
+  /** 重新读取当前筛选列表；若此前是“创建成功但刷新失败”，成功后更新状态提示。 */
   async function retryLoad(): Promise<void> {
-    const refreshed = await loadPending(pendingWorkItems === null);
+    const refreshed = await loadListed(listedWorkItems === null);
     if (!refreshed) {
       if (createOutcome?.kind === 'warning') {
         createOutcome = {
           kind: 'warning',
-          text: '工作已创建，但待安排列表刷新仍然失败；请稍后再次重新加载。'
+          text: `工作已创建，但${listName}刷新仍然失败；请稍后再次重新加载。`
         };
       }
       if (editOutcome?.kind === 'warning') {
         editOutcome = {
           kind: 'warning',
-          text: '工作已保存，但待安排列表刷新仍然失败；请稍后再次重新加载。'
+          text: `工作已保存，但${listName}刷新仍然失败；请稍后再次重新加载。`
         };
       }
       return;
@@ -387,29 +492,46 @@
     if (createOutcome !== null) {
       createOutcome = {
         kind: 'success',
-        text: '待安排列表已从数据库重新读取。'
+        text: `${listName}已从数据库重新读取。`
       };
     }
     if (editOutcome !== null) {
       editOutcome = {
         kind: 'success',
-        text: '待安排列表已从数据库重新读取。'
+        text: `${listName}已从数据库重新读取。`
       };
     }
   }
 
   onMount(() => {
-    void loadPending(true);
+    void loadListed(true);
   });
 </script>
 
 <section class="pending-view" aria-labelledby="pending-work-title">
   <div class="pending-toolbar">
     <div class="pending-heading">
-      <h2 id="pending-work-title">待安排</h2>
+      <h2 id="pending-work-title">{statusLabel}</h2>
       <p class="pending-count">{countLabel}</p>
     </div>
-    <Button onclick={openCreateDialog} disabled={creating || editOpen}>新增工作</Button>
+    {#if isPendingFilter}
+      <Button onclick={openCreateDialog} disabled={creating || editOpen}>新增工作</Button>
+    {/if}
+  </div>
+
+  <div class="status-filter" role="group" aria-label="按状态筛选工作" data-status-filter-group>
+    {#each WORK_ITEM_LIFECYCLE_STATUSES as status (status)}
+      <button
+        type="button"
+        class="status-filter__option"
+        data-status-filter={status}
+        aria-pressed={statusFilter === status}
+        disabled={loading || refreshing}
+        onclick={() => void selectStatus(status)}
+      >
+        {workItemStatusLabel(status)}
+      </button>
+    {/each}
   </div>
 
   {#if editOutcome}
@@ -437,7 +559,7 @@
   {#if failure !== null}
     <div class="error-panel" role="alert">
       <div class="error-body">
-        <p class="error-title">待安排工作加载失败</p>
+        <p class="error-title">{statusLabel}工作加载失败</p>
         <p class="error-message">{failure.message}</p>
         <p class="error-code">错误码：{failure.code}</p>
       </div>
@@ -450,28 +572,36 @@
         重新加载
       </Button>
     </div>
-  {:else if loading && pendingWorkItems === null}
+  {:else if loading && listedWorkItems === null}
     <div class="loading-panel" role="status" aria-live="polite">
       <span class="spinner" aria-hidden="true"></span>
-      <span>正在读取待安排工作…</span>
+      <span>正在读取{statusLabel}工作…</span>
     </div>
-  {:else if pendingWorkItems !== null && pendingWorkItems.length === 0}
-    <EmptyState
-      title="暂无待安排工作"
-      description="创建一项工作，它会立即进入待安排，直到你安排具体日期。"
-    >
-      {#snippet action()}
-        <Button onclick={openCreateDialog}>创建第一项工作</Button>
-      {/snippet}
-    </EmptyState>
-  {:else if pendingWorkItems !== null}
+  {:else if listedWorkItems !== null && listedWorkItems.length === 0}
+    {#if isPendingFilter}
+      <EmptyState
+        title="暂无待安排工作"
+        description="创建一项工作，它会立即进入待安排，直到你安排具体日期。"
+      >
+        {#snippet action()}
+          <Button onclick={openCreateDialog}>创建第一项工作</Button>
+        {/snippet}
+      </EmptyState>
+    {:else}
+      <EmptyState
+        title={`暂无${statusLabel}工作`}
+        description={`当前没有${statusLabel}状态的工作。`}
+      />
+    {/if}
+  {:else if listedWorkItems !== null}
     <PendingWorkItemList
-      workItems={pendingWorkItems}
-      busy={refreshing || creating || editLoading || editSubmitting}
+      workItems={listedWorkItems}
+      label={`${statusLabel}工作列表`}
+      busy={refreshing || creating || editLoading || editSubmitting || statusBusy}
       onEdit={(workItemId) => void openEdit(workItemId)}
     />
     {#if refreshing}
-      <p class="refresh-hint" role="status">正在同步待安排列表…</p>
+      <p class="refresh-hint" role="status">正在同步{listName}…</p>
     {/if}
   {/if}
 </section>
@@ -495,8 +625,12 @@
   projectsLoading={editProjectsLoading}
   projectsError={editProjectsError}
   submitting={editSubmitting}
+  statusBusy={statusBusy}
+  history={editHistory}
+  historyLoading={editHistoryLoading}
   error={editError}
   onSubmit={(input) => void submitEdit(input)}
+  onStatusAction={(action) => void submitStatus(action)}
   onCancel={closeEditDialog}
 />
 
@@ -512,6 +646,46 @@
     justify-content: space-between;
     gap: var(--space-3);
     margin-bottom: var(--space-3);
+  }
+
+  .status-filter {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+    margin-bottom: var(--space-3);
+    padding: 3px;
+    border: 1px solid var(--color-divider);
+    border-radius: var(--radius-md);
+    background-color: var(--color-surface-muted);
+  }
+
+  .status-filter__option {
+    min-height: 30px;
+    padding: 5px 14px;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background-color: transparent;
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-auxiliary);
+    font-weight: 600;
+    cursor: pointer;
+    transition:
+      background-color var(--duration-fast) ease,
+      color var(--duration-fast) ease;
+  }
+
+  .status-filter__option:hover {
+    color: var(--color-text-primary);
+  }
+
+  .status-filter__option[aria-pressed='true'] {
+    background-color: var(--color-surface);
+    color: var(--color-accent-strong);
+  }
+
+  .status-filter__option:focus-visible {
+    outline: var(--focus-ring);
+    outline-offset: var(--focus-ring-offset);
   }
 
   .pending-heading {

@@ -8,8 +8,7 @@
 //! - [`error`]：稳定的工作事项错误码。
 //!
 //! 本模块属于 `workmanager-core`，不依赖 Tauri；数据库连接与 SQL 不会暴露给前端。
-//! T1-03 只写入生命周期状态 `pending`（待安排），状态流转属于 T1-05；
-//! T1-04 只增加多项目批量创建，不实现状态流转、共享可变记录或批量编辑。
+//! 创建仍只写入 `pending`。状态动作和历史由 M1-02 追加，不改创建与编辑字段。
 
 mod error;
 mod model;
@@ -18,6 +17,9 @@ mod service;
 
 pub use error::WorkItemError;
 pub use model::{
-    CreatedWorkItemCopies, PendingWorkItem, WORK_ITEM_STATUS_PENDING, WorkItem, WorkItemUpdate,
+    CreatedWorkItemCopies, PendingWorkItem, StatusNeutralEvent, WORK_ITEM_STATUS_ABANDONED,
+    WORK_ITEM_STATUS_COMPLETED, WORK_ITEM_STATUS_IN_PROGRESS, WORK_ITEM_STATUS_NOT_STARTED,
+    WORK_ITEM_STATUS_PENDING, WorkItem, WorkItemAction, WorkItemHistory, WorkItemUpdate,
+    participates_in_automatic_order,
 };
 pub use service::WorkItemService;

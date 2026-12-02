@@ -8,6 +8,8 @@
     disabled?: boolean;
     loading?: boolean;
     ariaLabel?: string;
+    /** 状态动作按钮的稳定标记。其他按钮不传。 */
+    statusAction?: 'complete' | 'abandon' | 'restore';
     onclick?: (event: MouseEvent) => void;
     children: Snippet;
   }
@@ -19,6 +21,7 @@
     disabled = false,
     loading = false,
     ariaLabel,
+    statusAction,
     onclick,
     children
   }: Props = $props();
@@ -30,6 +33,7 @@
   disabled={disabled || loading}
   aria-busy={loading}
   aria-label={ariaLabel}
+  data-status-action={statusAction}
   {onclick}
 >
   {#if loading}

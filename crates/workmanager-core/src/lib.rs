@@ -25,6 +25,8 @@ pub use portable_paths::{
 };
 pub use projects::{Project, ProjectError, ProjectService};
 pub use work_items::{
-    CreatedWorkItemCopies, PendingWorkItem, WORK_ITEM_STATUS_PENDING, WorkItem, WorkItemError,
-    WorkItemService, WorkItemUpdate,
+    CreatedWorkItemCopies, PendingWorkItem, StatusNeutralEvent, WORK_ITEM_STATUS_ABANDONED,
+    WORK_ITEM_STATUS_COMPLETED, WORK_ITEM_STATUS_IN_PROGRESS, WORK_ITEM_STATUS_NOT_STARTED,
+    WORK_ITEM_STATUS_PENDING, WorkItem, WorkItemAction, WorkItemError, WorkItemHistory,
+    WorkItemService, WorkItemUpdate, participates_in_automatic_order,
 };

@@ -39,6 +39,7 @@ REQUIRED_TABLES = {
     "work_items",
     "work_item_creation_groups",
     "work_item_creation_group_members",
+    "work_item_history",
 }
 
 

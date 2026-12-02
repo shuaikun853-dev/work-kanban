@@ -10,7 +10,7 @@ use rusqlite::{Connection, OptionalExtension, Transaction, params};
 use crate::database::connection::map_sqlite_error;
 
 use super::error::WorkItemError;
-use super::model::{PendingWorkItem, WorkItem};
+use super::model::{PendingWorkItem, WorkItem, WorkItemHistory};
 
 /// 工作事项表查询列顺序，必须与 [`map_work_item_row`] 一致。
 const WORK_ITEM_COLUMNS: &str = "id, project_id, title, lifecycle_status, importance, urgency, \
@@ -119,6 +119,73 @@ pub(crate) fn update(
         return Err(WorkItemError::PersistenceVerificationFailed);
     }
     Ok(())
+}
+
+/// 只更新生命周期和更新时间。调用方必须已经确认旧状态，避免误改字段。
+pub(crate) fn update_lifecycle(
+    transaction: &Transaction<'_>,
+    database_path: &Path,
+    work_item_id: &str,
+    old_status: &str,
+    new_status: &str,
+    updated_at: &str,
+) -> Result<(), WorkItemError> {
+    let changed = transaction
+        .execute(
+            "UPDATE work_items SET lifecycle_status = ?2, updated_at = ?3 \
+             WHERE id = ?1 AND lifecycle_status = ?4",
+            params![work_item_id, new_status, updated_at, old_status],
+        )
+        .map_err(|error| map_error("更新工作事项状态", database_path, error))?;
+    if changed != 1 {
+        return Err(WorkItemError::InvalidStatusTransition);
+    }
+    Ok(())
+}
+
+/// 追加一条状态历史。失败时由外层事务回滚状态更新。
+pub(crate) fn insert_history(
+    transaction: &Transaction<'_>,
+    database_path: &Path,
+    history: &WorkItemHistory,
+) -> Result<(), WorkItemError> {
+    transaction
+        .execute(
+            "INSERT INTO work_item_history (\
+                 id, work_item_id, event_type, old_status, new_status, occurred_at\
+             ) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            params![
+                history.id,
+                history.work_item_id,
+                history.event_type,
+                history.old_status,
+                history.new_status,
+                history.occurred_at
+            ],
+        )
+        .map_err(|error| map_error("写入工作事项状态历史", database_path, error))?;
+    Ok(())
+}
+
+/// 按发生时间、再按历史 ID 升序返回一项工作的全部状态历史。
+pub(crate) fn list_history(
+    connection: &Connection,
+    database_path: &Path,
+    work_item_id: &str,
+) -> Result<Vec<WorkItemHistory>, WorkItemError> {
+    let mut statement = connection
+        .prepare(
+            "SELECT id, work_item_id, event_type, old_status, new_status, occurred_at \
+             FROM work_item_history \
+             WHERE work_item_id = ?1 \
+             ORDER BY occurred_at ASC, id ASC",
+        )
+        .map_err(|error| map_error("查询工作事项状态历史", database_path, error))?;
+    let rows = statement
+        .query_map(params![work_item_id], map_history_row)
+        .map_err(|error| map_error("读取工作事项状态历史", database_path, error))?;
+    rows.collect::<Result<Vec<_>, _>>()
+        .map_err(|error| map_error("解析工作事项状态历史", database_path, error))
 }
 
 /// 创建组事务内读回行。
@@ -245,10 +312,10 @@ pub(crate) fn count_creation_group_members(
         .map_err(|error| map_error("统计工作事项创建组成员关系", database_path, error))
 }
 
-/// 查询待安排工作事项：有/无项目均返回，项目归档后历史关联继续展示。
+/// 按生命周期状态查询工作事项：有/无项目均返回，项目归档后历史关联继续展示。
 ///
 /// 排序固定为创建时间倒序、稳定 ID 次级键；T1-03 不实现手动排序或优先级排序。
-pub(crate) fn list_pending(
+pub(crate) fn list_by_lifecycle_status(
     connection: &Connection,
     database_path: &Path,
     lifecycle_status: &str,
@@ -262,18 +329,28 @@ pub(crate) fn list_pending(
              WHERE w.lifecycle_status = ?1 \
              ORDER BY w.created_at DESC, w.id DESC",
         )
-        .map_err(|error| map_error("查询待安排工作列表", database_path, error))?;
+        .map_err(|error| map_error("查询工作事项列表", database_path, error))?;
 
     let mut rows = statement
         .query_map(params![lifecycle_status], map_pending_work_item_row)
-        .map_err(|error| map_error("读取待安排工作列表", database_path, error))?;
+        .map_err(|error| map_error("读取工作事项列表", database_path, error))?;
 
     let mut work_items = Vec::new();
     for row in rows.by_ref() {
-        work_items
-            .push(row.map_err(|error| map_error("解析待安排工作记录", database_path, error))?);
+        work_items.push(row.map_err(|error| map_error("解析工作事项记录", database_path, error))?);
     }
     Ok(work_items)
+}
+
+fn map_history_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<WorkItemHistory> {
+    Ok(WorkItemHistory {
+        id: row.get(0)?,
+        work_item_id: row.get(1)?,
+        event_type: row.get(2)?,
+        old_status: row.get(3)?,
+        new_status: row.get(4)?,
+        occurred_at: row.get(5)?,
+    })
 }
 
 fn map_work_item_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<WorkItem> {
