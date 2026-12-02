@@ -1,0 +1,143 @@
+{
+  "generatedAt": "2026-12-02T10:39:43.804Z",
+  "mode": "restart",
+  "port": 9345,
+  "pass": true,
+  "checks": [
+    {
+      "name": "ipc.schemaVersion7",
+      "pass": true,
+      "detail": "7"
+    },
+    {
+      "name": "restart.status",
+      "pass": true,
+      "detail": "pending / 虚构进行中事项"
+    },
+    {
+      "name": "restart.history",
+      "pass": true,
+      "detail": "abandoned,restored"
+    },
+    {
+      "name": "nav.today",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "view.pending",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "edit.opened.63f7a336",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "restart.dialog",
+      "pass": true,
+      "detail": "待安排 / abandoned,restored"
+    },
+    {
+      "name": "edit.titleTyped",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "edit.saved",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "edit.opened.63f7a336",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "edit.keepsStatusAndHistory",
+      "pass": true,
+      "detail": "虚构已恢复并改标题事项 / 待安排 / abandoned,restored"
+    },
+    {
+      "name": "status.click.complete",
+      "pass": true,
+      "detail": "确认完成"
+    },
+    {
+      "name": "complete.explicit",
+      "pass": true,
+      "detail": "已完成 / abandoned,restored,completed / "
+    },
+    {
+      "name": "dialog.close",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "complete.leftPending",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "filter.click.completed",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "edit.opened.63f7a336",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "completed.findableWithHistory",
+      "pass": true,
+      "detail": "已完成 / abandoned,restored,completed"
+    },
+    {
+      "name": "dialog.close",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "reject.invalidAction",
+      "pass": true,
+      "detail": "{\"code\":\"work-item-status-transition-invalid\",\"message\":\"这项工作当前不能这样改变状态。请刷新后再试。\"}"
+    },
+    {
+      "name": "reject.repeatComplete",
+      "pass": true,
+      "detail": "{\"code\":\"work-item-status-transition-invalid\",\"message\":\"这项工作当前不能这样改变状态。请刷新后再试。\"}"
+    },
+    {
+      "name": "reject.invalidFilter",
+      "pass": true,
+      "detail": "{\"code\":\"work-item-status-invalid\",\"message\":\"工作事项状态筛选值无效。\"}"
+    },
+    {
+      "name": "reject.historyUnchanged",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "batch.firstPending",
+      "pass": true,
+      "detail": "pending,pending"
+    },
+    {
+      "name": "batch.copyAbandoned",
+      "pass": true,
+      "detail": "abandoned"
+    },
+    {
+      "name": "batch.retryKeepsIdsAndStatus",
+      "pass": true,
+      "detail": "f73659b3-6e8f-461f-9f09-2fc83aa9307b:abandoned,501cd1f3-7c66-40a0-a9c9-a1a6f5d580f4:pending"
+    },
+    {
+      "name": "batch.abandonHistoryKept",
+      "pass": true,
+      "detail": ""
+    }
+  ]
+}

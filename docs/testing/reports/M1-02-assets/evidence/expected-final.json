@@ -1,0 +1,21 @@
+{
+  "itemId": "63f7a336-1039-4e7d-bf5c-aa0ee7f45951",
+  "title": "虚构已恢复并改标题事项",
+  "eventTypes": [
+    "abandoned",
+    "restored",
+    "completed"
+  ],
+  "batch": {
+    "requestId": "fe81ef63-0a62-4fa0-a2f0-827f18b4e980",
+    "title": "虚构批量状态副本",
+    "projectIds": [
+      "4e5ec342-7534-4162-9ad2-e83bf85f1db5",
+      "e60d0bce-706b-4955-abd9-a6bb2ee5ee06"
+    ],
+    "ids": [
+      "f73659b3-6e8f-461f-9f09-2fc83aa9307b",
+      "501cd1f3-7c66-40a0-a9c9-a1a6f5d580f4"
+    ]
+  }
+}

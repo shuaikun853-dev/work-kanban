@@ -1,0 +1,113 @@
+{
+  "generatedAt": "2026-12-02T10:39:19.697Z",
+  "mode": "first",
+  "port": 9345,
+  "pass": true,
+  "checks": [
+    {
+      "name": "ipc.schemaVersion7",
+      "pass": true,
+      "detail": "7"
+    },
+    {
+      "name": "nav.today",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "view.pending",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "filter.options",
+      "pass": true,
+      "detail": "待安排,未开始,进行中,已完成,已放弃"
+    },
+    {
+      "name": "filter.defaultPending",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "seed.inProgress",
+      "pass": true,
+      "detail": "in_progress"
+    },
+    {
+      "name": "filter.click.in_progress",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "edit.opened.63f7a336",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "firstPath.beforeAbandon",
+      "pass": true,
+      "detail": "进行中 /  / complete,abandon"
+    },
+    {
+      "name": "status.click.abandon",
+      "pass": true,
+      "detail": "放弃这项工作"
+    },
+    {
+      "name": "firstPath.abandoned",
+      "pass": true,
+      "detail": "已放弃 / abandoned / restore"
+    },
+    {
+      "name": "dialog.close",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "firstPath.leftInProgress",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "filter.click.abandoned",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "edit.opened.63f7a336",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "firstPath.foundAbandoned",
+      "pass": true,
+      "detail": "虚构进行中事项 / 已放弃 / abandoned"
+    },
+    {
+      "name": "status.click.restore",
+      "pass": true,
+      "detail": "恢复为待安排"
+    },
+    {
+      "name": "firstPath.restored",
+      "pass": true,
+      "detail": "待安排 / abandoned,restored / 已恢复为待安排。重新安排后才参与自动排序。"
+    },
+    {
+      "name": "dialog.close",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "filter.click.pending",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "firstPath.backInPending",
+      "pass": true,
+      "detail": ""
+    }
+  ]
+}

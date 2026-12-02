@@ -557,7 +557,7 @@ priority_score = importance + urgency
   `schema_migrations`                  数据库版本迁移             `version`、`applied_at`
   ---------------------------------------------------------------------------------------------------------------------------------------------------------------
 
-M1-01 已在 migration `0005_work_item_work_link` 为 `work_items` 增加可空 `work_link`。表中的 `pinned_rank`、子任务和状态历史仍属于后续任务，当前 schema 没有这些表或列。
+M1-01 已在 migration `0005_work_item_work_link` 为 `work_items` 增加可空 `work_link`。M1-02 已在 migration `0007_work_item_status_history` 追加只增不改的 `work_item_history`（事件类型 `completed` / `abandoned` / `restored`，记录旧状态、新状态、发生时间和事件类型；历史随工作事项外键级联删除，不覆盖旧记录）。`work_items.pinned_rank`、子任务和其余计划表仍属于后续任务，当前 schema 没有这些列或表。
 
 ### 5.2 必须采用的快照策略
 
