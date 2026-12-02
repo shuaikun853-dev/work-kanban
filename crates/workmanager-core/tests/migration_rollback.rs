@@ -35,45 +35,40 @@ fn failed_migration_rolls_back_and_keeps_previous_version() {
     );
 
     // 在最新内置 schema 之后追加自定义 migration：下一版本成功，再下一版本在建表后失败。
-    let migrations = [
-        MIGRATIONS[0],
-        MIGRATIONS[1],
-        MIGRATIONS[2],
-        MIGRATIONS[3],
-        MIGRATIONS[4],
-        Migration {
-            version: 6,
-            name: "0006-create-test-parent",
-            sql: "CREATE TABLE test_parent (id INTEGER PRIMARY KEY);",
-        },
-        Migration {
-            version: 7,
-            name: "0007-broken",
-            sql: "CREATE TABLE test_child (id INTEGER PRIMARY KEY);\n\
-                  INSERT INTO test_child (id, missing_column) VALUES (1, 2);",
-        },
-    ];
+    let committed = LATEST_SCHEMA_VERSION + 1;
+    let failing = LATEST_SCHEMA_VERSION + 2;
+    let mut migrations = MIGRATIONS.to_vec();
+    migrations.push(Migration {
+        version: committed,
+        name: "synthetic-create-test-parent",
+        sql: "CREATE TABLE test_parent (id INTEGER PRIMARY KEY);",
+    });
+    migrations.push(Migration {
+        version: failing,
+        name: "synthetic-broken",
+        sql: "CREATE TABLE test_child (id INTEGER PRIMARY KEY);\n\
+              INSERT INTO test_child (id, missing_column) VALUES (1, 2);",
+    });
 
     let error = apply_migrations(
         database.connection_mut(),
         paths.database_file(),
         &migrations,
-        7,
+        failing,
     )
-    .expect_err("版本 7 必须失败");
+    .expect_err("追加的失败 migration 必须失败");
     match error {
-        DatabaseError::MigrationFailed { version, .. } => assert_eq!(version, 7),
+        DatabaseError::MigrationFailed { version, .. } => assert_eq!(version, failing),
         other => panic!("期望 migration-failed，实际：{other:?}"),
     }
 
-    // 版本 6 已提交，版本 7 完全回滚：user_version 停在 6。
     assert_eq!(
         read_schema_version(database.connection(), paths.database_file()).expect("version"),
-        6
+        committed
     );
     assert!(
         table_exists(database.connection(), "test_parent"),
-        "已提交的版本 6 必须保留"
+        "已提交的追加 migration 必须保留"
     );
     assert!(
         !table_exists(database.connection(), "test_child"),
@@ -86,7 +81,7 @@ fn failed_migration_rolls_back_and_keeps_previous_version() {
             row.get(0)
         })
         .expect("migration 行数");
-    assert_eq!(migration_rows, 6, "只应记录已提交的版本 1～6");
+    assert_eq!(migration_rows, committed, "只应记录已提交的 migration");
 
     // 数据库仍然完整可用。
     database.check_foreign_keys().expect("回滚后外键检查");
@@ -98,16 +93,16 @@ fn failed_migration_rolls_back_and_keeps_previous_version() {
         database.connection_mut(),
         paths.database_file(),
         &migrations,
-        7,
+        failing,
     )
     .expect_err("再次执行仍必须失败");
-    assert!(matches!(
-        second_error,
-        DatabaseError::MigrationFailed { version: 7, .. }
-    ));
+    match second_error {
+        DatabaseError::MigrationFailed { version, .. } => assert_eq!(version, failing),
+        other => panic!("期望 migration-failed，实际：{other:?}"),
+    }
     assert_eq!(
         read_schema_version(database.connection(), paths.database_file()).expect("version"),
-        6
+        committed
     );
 }
 

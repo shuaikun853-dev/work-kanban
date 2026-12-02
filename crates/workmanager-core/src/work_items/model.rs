@@ -63,7 +63,8 @@ pub struct WorkItemUpdate {
 ///
 /// - `group_id`：客户端为一次逻辑创建操作生成的规范 UUID `requestId`；Rust Core 校验
 ///   后**直接复用**为 `work_item_creation_groups.id`，不是 Rust Core 新生成的 UUID；
-/// - `work_items`：按请求项目顺序返回的事务内读回记录，每个项目恰好一条独立工作副本；
+/// - `work_items`：按创建时的项目顺序返回已保存的副本。首次创建是事务内读回；
+///   同一原始请求重试仍返回这批副本和原来的 ID，并保留之后的编辑结果。
 ///   每个工作副本的 `WorkItem::id` 仍由 Rust Core 生成（UUID v4），与 `group_id` 无关。
 ///
 /// **序列化契约（与 `src/lib/contracts/workItems.ts` 的 `CreatedWorkItemCopiesDto` 一致）：**

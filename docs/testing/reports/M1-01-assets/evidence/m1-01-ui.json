@@ -1,0 +1,218 @@
+{
+  "generatedAt": "2026-12-02T02:55:35.806Z",
+  "restartMode": false,
+  "port": 9341,
+  "pass": true,
+  "checks": [
+    {
+      "name": "nav.today",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "view.pending",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "setup.projects",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "setup.single",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "setup.copies",
+      "pass": true,
+      "detail": "2"
+    },
+    {
+      "name": "nav.today",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "view.pending",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "edit.opened.b7bf1692",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a1.single.title",
+      "pass": true,
+      "detail": "单条待编辑工作"
+    },
+    {
+      "name": "a1.single.project",
+      "pass": true,
+      "detail": "e6b5f418-32e5-4946-8335-8d67194bdeb0"
+    },
+    {
+      "name": "a1.single.importance",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a1.single.urgency",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a1.single.dueDate",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a1.single.description",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a1.single.workLink",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a1.single.lifecycle",
+      "pass": true,
+      "detail": "待安排"
+    },
+    {
+      "name": "a1.single.close",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "edit.opened.0c6717bb",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a1.copy.title",
+      "pass": true,
+      "detail": "多项目副本工作"
+    },
+    {
+      "name": "a1.copy.project",
+      "pass": true,
+      "detail": "8ec08db6-c073-43ee-bd21-8813f11fe2a4"
+    },
+    {
+      "name": "a1.copy.lifecycle",
+      "pass": true,
+      "detail": "待安排"
+    },
+    {
+      "name": "a1.copy.close",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "edit.opened.b7bf1692",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a2.saveClick",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a2.getTitle",
+      "pass": true,
+      "detail": "单条已修改"
+    },
+    {
+      "name": "a2.getProject",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a2.getScores",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a2.getDue",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a2.getDescription",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a2.getLink",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a2.status",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a2.siblingUntouched",
+      "pass": true,
+      "detail": "多项目副本工作"
+    },
+    {
+      "name": "edit.opened.b7bf1692",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a3.emptyHint",
+      "pass": true,
+      "detail": "工作标题不能为空。"
+    },
+    {
+      "name": "a3.keptDescription",
+      "pass": true,
+      "detail": "失败时保留的描述"
+    },
+    {
+      "name": "a3.keptLink",
+      "pass": true,
+      "detail": "https://example.com/should-not-save"
+    },
+    {
+      "name": "a3.saveBlocked",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a3.dbUnchangedAfterEmptyTitle",
+      "pass": true,
+      "detail": "单条已修改"
+    },
+    {
+      "name": "a3.archiveOtherProject",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a3.invalidRejected",
+      "pass": true,
+      "detail": "{\"code\":\"work-item-importance-invalid\",\"message\":\"重要程度只能是 1 到 5，或留空。\"}"
+    },
+    {
+      "name": "a3.dbUnchangedAfterReject",
+      "pass": true,
+      "detail": "单条已修改"
+    },
+    {
+      "name": "a3.dialogStillOpen",
+      "pass": true,
+      "detail": "失败时保留的描述"
+    }
+  ]
+}

@@ -96,7 +96,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\verify\verify-t1-04-
 |---|---|
 | `node scripts/quality/check-design-tokens.mjs` | 扫描 `src/**/*.svelte` 的 `<style>` 块与静态内联 `style="..."`、`src/**/*.css`（中央 Token 文件除外），识别 HEX/RGB/RGBA/HSL/HSLA 原始颜色；发现违规则退出码 1，检查无法执行退出码 2。不允许忽略整个 Feature/UI 目录。 |
 | `node --test scripts/quality/design-tokens.test.mjs` | 静态检查自身的正反向测试：违规 HEX/RGB/RGBA/HSL 必须失败、使用 Token 必须通过、Token 定义文件不得误报、目录不得整体豁免、真实仓库必须通过。 |
-| `node --test scripts/quality/work-item-bridge.test.mjs` | 工作事项 Bridge 运行时严格契约测试（**48 项**，原 35 项全部保留；R6-01 新增 13 项 Unicode `White_Space` 场景）：完整 11 字段 DTO、五个可空字段 NULL/合法值（含 `workLink`）、缺字段、数字/可空字段类型错误、非法 lifecycleStatus、未知字段、列表语义一致性、批量响应请求上下文/数量/项目一一对应/ID 唯一/全部 pending、非法请求项目列表与非法 requestId；R6-01 覆盖 U+0085、U+FEFF、U+3000、TAB、CR/LF、ASCII 空格、内部空白与混合集合；拒绝时抛 `ipc-contract-violation`。直接加载 `src/lib/bridge/workItemValidation.ts` 与 `contracts/workItemTitle.ts`，不新增前端测试框架依赖。 |
+| `node --test scripts/quality/work-item-bridge.test.mjs` | 工作事项 Bridge 运行时严格契约测试（**49 项**，原 35 项全部保留；R6-01 新增 Unicode `White_Space` 场景；M1-01 补正改为查看/保存接受全部合法生命周期状态，批量重试接受已保存的标题和项目）：完整 11 字段 DTO、五个可空字段 NULL/合法值（含 `workLink`）、缺字段、数字/可空字段类型错误、创建与待安排列表仍只接受 pending、未知字段、列表语义一致性、批量响应请求上下文/数量/ID 唯一/全部 pending、非法请求项目列表与非法 requestId；拒绝时抛 `ipc-contract-violation`。直接加载 `src/lib/bridge/workItemValidation.ts` 与 `contracts/workItemTitle.ts`，不新增前端测试框架依赖。 |
 | `node --test scripts/quality/work-item-title-cross-contract.test.mjs` | **R6-01 真实 Rust / Bridge 交叉契约**：Node 把原始标题传给 Rust 集成执行器，由真实 `WorkItemService::create_copies` + SQLite 保存/读回；Node 再将 Rust 实际返回交给 Bridge 解析。10 个标题场景，同一 requestId 重试返回原批次。 |
 | `npm run check` | 依次执行 `svelte-check`、工作事项 Bridge 契约测试、R6-01 交叉契约测试、Design Token 静态检查与上述正反向测试；任一失败则质量门禁失败。 |
 

@@ -315,18 +315,18 @@ fn new_database_runs_all_migrations_and_integrity_checks() {
         database.schema_version().expect("schema 版本"),
         LATEST_SCHEMA_VERSION
     );
-    assert_eq!(LATEST_SCHEMA_VERSION, 5, "M1-01 引入 schema version 5");
+    assert_eq!(LATEST_SCHEMA_VERSION, 6, "M1-01 补正后 schema version 6");
     let health = database.health_report().expect("健康检查");
     assert_eq!(health.integrity_check, "ok");
     assert_eq!(health.foreign_key_violations, 0);
-    assert_eq!(health.applied_migrations.len(), 5);
+    assert_eq!(health.applied_migrations.len(), 6);
     assert_eq!(
         health
             .applied_migrations
             .iter()
             .map(|migration| migration.version)
             .collect::<Vec<_>>(),
-        vec![1, 2, 3, 4, 5]
+        vec![1, 2, 3, 4, 5, 6]
     );
     assert_eq!(health.applied_migrations[1].name, "0002_projects");
     assert_eq!(health.applied_migrations[2].name, "0003_work_items");
@@ -337,6 +337,10 @@ fn new_database_runs_all_migrations_and_integrity_checks() {
     assert_eq!(
         health.applied_migrations[4].name,
         "0005_work_item_work_link"
+    );
+    assert_eq!(
+        health.applied_migrations[5].name,
+        "0006_creation_group_source_project"
     );
 
     let tables: Vec<String> = database
@@ -423,7 +427,7 @@ fn upgrades_schema_version_1_database_and_preserves_existing_data() {
     assert_eq!(health.integrity_check, "ok");
     assert_eq!(health.foreign_key_violations, 0);
     assert_eq!(health.schema_version, LATEST_SCHEMA_VERSION);
-    assert_eq!(health.applied_migrations.len(), 5);
+    assert_eq!(health.applied_migrations.len(), 6);
 
     // 升级后的数据库必须可正常创建项目。
     let project = ProjectService::create(&mut database, "升级后新建项目").expect("创建项目");
@@ -437,30 +441,25 @@ fn failed_migration_after_projects_rolls_back_without_touching_project_data() {
     let created = ProjectService::create(&mut database, "迁移失败前的项目").expect("创建项目");
 
     // 在最新内置 schema 之后追加一个“先建表、后失败”的 migration。
-    let migrations = [
-        MIGRATIONS[0],
-        MIGRATIONS[1],
-        MIGRATIONS[2],
-        MIGRATIONS[3],
-        MIGRATIONS[4],
-        Migration {
-            version: 6,
-            name: "0006-broken-probe",
-            sql: "CREATE TABLE migration_probe (id INTEGER PRIMARY KEY);\n\
-                  INSERT INTO migration_probe (id, missing_column) VALUES (1, 2);",
-        },
-    ];
+    let failing = LATEST_SCHEMA_VERSION + 1;
+    let mut migrations = MIGRATIONS.to_vec();
+    migrations.push(Migration {
+        version: failing,
+        name: "synthetic-broken-probe",
+        sql: "CREATE TABLE migration_probe (id INTEGER PRIMARY KEY);\n\
+              INSERT INTO migration_probe (id, missing_column) VALUES (1, 2);",
+    });
     let error = apply_migrations(
         database.connection_mut(),
         paths.database_file(),
         &migrations,
-        6,
+        failing,
     )
     .expect_err("损坏 migration 必须失败");
-    assert!(matches!(
-        error,
-        DatabaseError::MigrationFailed { version: 6, .. }
-    ));
+    match error {
+        DatabaseError::MigrationFailed { version, .. } => assert_eq!(version, failing),
+        other => panic!("期望 migration-failed，实际：{other:?}"),
+    }
 
     assert_eq!(
         read_schema_version(database.connection(), paths.database_file()).expect("版本"),

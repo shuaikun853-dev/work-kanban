@@ -7,8 +7,9 @@
  * - Rust `PendingWorkItem` 实际序列化 8 字段；
  * - 批量创建必须传入完整请求上下文：请求 requestId 必须是规范小写连字符 UUID，
  *   响应 groupId 必须与之逐字相等（Rust 直接复用请求标识作为创建组主键）；
- * - 请求 title 去除首尾 Unicode White_Space 后必须非空，响应每个副本 title 必须等于
- *   同一规范化结果（不改变大小写、不折叠内部空白、不删除 U+FEFF）；
+ * - 请求 title 去除首尾 Unicode White_Space 后必须非空。响应副本是已保存记录，
+ *   重试可以保留后来的标题、项目或清空后的归属；
+ * - 创建和待安排列表仍只接受 pending。查看和保存接受 schema 中的合法生命周期状态；
  * - 缺少必需字段、字段类型错误、非法 lifecycleStatus、未知字段一律拒绝；
  * - 拒绝时抛出稳定错误码 `ipc-contract-violation` 的 WorkItemIpcError。
  *
@@ -24,6 +25,7 @@ import {
   WorkItemIpcError,
   parseCreatedWorkItemCopies,
   parsePendingWorkItemList,
+  parseStoredWorkItem,
   parseWorkItem
 } from '../../src/lib/bridge/workItemValidation.ts';
 import {
@@ -151,6 +153,21 @@ test('创建 DTO 非法 lifecycleStatus 被拒绝', () => {
   for (const status of ['in_progress', 'completed', 'abandoned', 'not_started', 'unknown']) {
     expectContractViolation(() =>
       parseWorkItem(rustSerializedWorkItem({ lifecycleStatus: status }))
+    );
+  }
+});
+
+test('查看和保存接受后端返回的合法生命周期状态', () => {
+  for (const status of ['pending', 'not_started', 'in_progress', 'completed', 'abandoned']) {
+    const parsed = parseStoredWorkItem(rustSerializedWorkItem({ lifecycleStatus: status }));
+    assert.equal(parsed.lifecycleStatus, status);
+  }
+});
+
+test('查看和保存拒绝 schema 之外的生命周期状态', () => {
+  for (const status of ['', 'unknown', 'PENDING', 'done']) {
+    expectContractViolation(() =>
+      parseStoredWorkItem(rustSerializedWorkItem({ lifecycleStatus: status }))
     );
   }
 });
@@ -451,31 +468,28 @@ test('批量创建响应 workItems 非数组或数量与请求项目数不一致
   );
 });
 
-test('批量创建响应的每个项目必须恰好一个副本', () => {
-  // 同一项目出现两次（另一个项目缺失）。
-  const duplicated = rustSerializedCreatedCopies([PROJECT_A, PROJECT_A]);
-  expectContractViolation(() =>
-    parseCreatedWorkItemCopies(duplicated, createdCopiesRequest())
-  );
-  // 每个工作副本内部 ID 重复。
+test('批量创建响应的工作事项 ID 必须唯一，副本数量必须与请求一致', () => {
   const duplicatedId = rustSerializedCreatedCopies([PROJECT_A, PROJECT_B]);
   duplicatedId.workItems[1].id = duplicatedId.workItems[0].id;
   expectContractViolation(() =>
     parseCreatedWorkItemCopies(duplicatedId, createdCopiesRequest())
   );
-  // 返回了请求之外的项目。
-  expectContractViolation(() =>
-    parseCreatedWorkItemCopies(
-      rustSerializedCreatedCopies([PROJECT_A, PROJECT_C]),
-      createdCopiesRequest()
-    )
-  );
-  // 副本项目为 null。
-  const unassigned = rustSerializedCreatedCopies([PROJECT_A, PROJECT_B]);
-  unassigned.workItems[1].projectId = null;
-  expectContractViolation(() =>
-    parseCreatedWorkItemCopies(unassigned, createdCopiesRequest())
-  );
+});
+
+test('批量创建重试可以返回已保存的标题、改派项目和清空后的归属', () => {
+  const raw = rustSerializedCreatedCopies([PROJECT_A, PROJECT_B]);
+  raw.workItems[0].title = '副本已改标题';
+  raw.workItems[0].projectId = PROJECT_C;
+  raw.workItems[1].projectId = null;
+  const parsed = parseCreatedWorkItemCopies(raw, createdCopiesRequest());
+  assert.equal(parsed.groupId, REQUEST_ID);
+  assert.equal(parsed.workItems.length, 2);
+  assert.equal(parsed.workItems[0].id, raw.workItems[0].id);
+  assert.equal(parsed.workItems[1].id, raw.workItems[1].id);
+  assert.equal(parsed.workItems[0].title, '副本已改标题');
+  assert.equal(parsed.workItems[0].projectId, PROJECT_C);
+  assert.equal(parsed.workItems[1].projectId, null);
+  assert.ok(parsed.workItems.every((item) => item.lifecycleStatus === 'pending'));
 });
 
 test('批量创建响应中任一副本非 pending 被拒绝', () => {
@@ -555,54 +569,16 @@ test('请求 title 带首尾空白时，响应 title 等于 Unicode White_Space 
   }
 });
 
-test('批量创建响应工作副本 title 必须等于请求 title 的规范化结果（大小写/内部空白不得变化）', () => {
-  for (const title of [
-    'review 中核商品价格异常排查', // 大小写不同
-    'Review  中核商品价格异常排查', // 内部双空格
-    `${REQUEST_TITLE}（错误附加）`
-  ]) {
-    const raw = rustSerializedCreatedCopies([PROJECT_A, PROJECT_B]);
-    raw.workItems[1].title = title;
-    expectContractViolationWithPath(
-      () => parseCreatedWorkItemCopies(raw, createdCopiesRequest()),
-      /批量创建工作结果\.workItems\[1\]\.title/,
-      /请求 title/
-    );
-  }
-
-  const firstWrong = rustSerializedCreatedCopies([PROJECT_A, PROJECT_B]);
-  firstWrong.workItems[0].title = 'review 中核商品价格异常排查';
-  expectContractViolationWithPath(
-    () => parseCreatedWorkItemCopies(firstWrong, createdCopiesRequest()),
-    /批量创建工作结果\.workItems\[0\]\.title/
-  );
-});
-
-test('请求 title 与响应 title 仅大小写或内部空白不同时被拒绝', () => {
-  for (const title of [
-    'review 中核商品价格异常排查', // 大小写不同
-    'Review  中核商品价格异常排查', // 内部双空格
-    `${REQUEST_TITLE}（旧）`
-  ]) {
-    const raw = rustSerializedCreatedCopies([PROJECT_A, PROJECT_B]);
-    expectContractViolationWithPath(
-      () => parseCreatedWorkItemCopies(raw, createdCopiesRequest({ title })),
-      /批量创建工作结果\.workItems\[0\]\.title/,
-      /请求 title/
-    );
-  }
-});
-
 test('批量创建响应契约错误包含字段路径且错误码稳定', () => {
   try {
     const raw = rustSerializedCreatedCopies([PROJECT_A, PROJECT_B]);
-    raw.workItems[1].projectId = PROJECT_C;
+    raw.workItems[1].lifecycleStatus = 'in_progress';
     parseCreatedWorkItemCopies(raw, createdCopiesRequest());
     assert.fail('必须抛出契约错误');
   } catch (error) {
     assert.ok(error instanceof WorkItemIpcError);
     assert.equal(error.code, 'ipc-contract-violation');
-    assert.match(error.message, /批量创建工作结果\.workItems\[1\]\.projectId/);
+    assert.match(error.message, /批量创建工作结果\.workItems\[1\]\.lifecycleStatus/);
   }
 });
 

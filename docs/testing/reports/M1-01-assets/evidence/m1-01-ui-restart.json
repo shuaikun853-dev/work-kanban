@@ -1,0 +1,73 @@
+{
+  "generatedAt": "2026-12-02T02:58:09.066Z",
+  "restartMode": true,
+  "port": 9341,
+  "pass": true,
+  "checks": [
+    {
+      "name": "nav.today",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "view.pending",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "edit.opened.b7bf1692",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "restart.title",
+      "pass": true,
+      "detail": "单条已修改"
+    },
+    {
+      "name": "restart.project",
+      "pass": true,
+      "detail": "8ec08db6-c073-43ee-bd21-8813f11fe2a4"
+    },
+    {
+      "name": "restart.importance",
+      "pass": true,
+      "detail": "5"
+    },
+    {
+      "name": "restart.urgency",
+      "pass": true,
+      "detail": "1"
+    },
+    {
+      "name": "restart.dueDate",
+      "pass": true,
+      "detail": "2026-12-31"
+    },
+    {
+      "name": "restart.description",
+      "pass": true,
+      "detail": "虚构描述"
+    },
+    {
+      "name": "restart.workLink",
+      "pass": true,
+      "detail": "https://example.com/m1-01"
+    },
+    {
+      "name": "restart.lifecycle",
+      "pass": true,
+      "detail": "待安排"
+    },
+    {
+      "name": "restart.get",
+      "pass": true,
+      "detail": "单条已修改"
+    },
+    {
+      "name": "restart.siblingUntouched",
+      "pass": true,
+      "detail": "多项目副本工作"
+    }
+  ]
+}

@@ -133,7 +133,10 @@ pub(crate) struct CreationGroupRow {
 pub(crate) struct CreationGroupMemberRow {
     pub group_id: String,
     pub work_item_id: String,
+    /// 工作副本当前的项目。编辑后可以和创建时不同，也可以为空。
     pub project_id: Option<String>,
+    /// 创建批次时的项目。幂等身份用这列，不用当前项目。
+    pub source_project_id: Option<String>,
 }
 
 /// 插入创建组（T1-04 多项目批量创建来源记录）。
@@ -160,12 +163,14 @@ pub(crate) fn insert_creation_group_member(
     database_path: &Path,
     group_id: &str,
     work_item_id: &str,
+    source_project_id: &str,
 ) -> Result<(), WorkItemError> {
     transaction
         .execute(
-            "INSERT INTO work_item_creation_group_members (group_id, work_item_id) \
-             VALUES (?1, ?2)",
-            params![group_id, work_item_id],
+            "INSERT INTO work_item_creation_group_members \
+                 (group_id, work_item_id, source_project_id) \
+             VALUES (?1, ?2, ?3)",
+            params![group_id, work_item_id, source_project_id],
         )
         .map_err(|error| map_error("写入工作事项创建组成员关系", database_path, error))?;
     Ok(())
@@ -200,7 +205,7 @@ pub(crate) fn list_creation_group_members(
 ) -> Result<Vec<CreationGroupMemberRow>, WorkItemError> {
     let mut statement = transaction
         .prepare(
-            "SELECT m.group_id, m.work_item_id, w.project_id \
+            "SELECT m.group_id, m.work_item_id, w.project_id, m.source_project_id \
              FROM work_item_creation_group_members m \
              JOIN work_items w ON w.id = m.work_item_id \
              WHERE m.group_id = ?1 \
@@ -213,6 +218,7 @@ pub(crate) fn list_creation_group_members(
                 group_id: row.get(0)?,
                 work_item_id: row.get(1)?,
                 project_id: row.get(2)?,
+                source_project_id: row.get(3)?,
             })
         })
         .map_err(|error| map_error("读回创建组成员关系", database_path, error))?;

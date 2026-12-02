@@ -13,13 +13,14 @@
  * - `importance` / `urgency` 支持 `null` 或 1–5 的整数；
  * - `dueDate` / `description` / `workLink` 支持 `null` 或字符串；
  * - 待安排列表与创建响应只接受 `lifecycleStatus = 'pending'`；
+ * - 查看和保存返回的是已保存记录，接受 schema 中的合法生命周期状态；
  * - 批量创建必须传入完整请求上下文：`requestId` 必须是规范小写连字符 UUID，
  *   响应 `groupId` 必须与 `requestId` 逐字相等（Rust 直接复用请求标识作为创建组主键，
  *   合法但不同的 UUID 也拒绝）；
- * - 请求 `title` 去除首尾 Unicode `White_Space` 后必须非空，响应每个副本 `title`
- *   必须等于同一规范化结果（不改变大小写、不折叠内部空白、不删除 U+FEFF）；
+ * - 请求 `title` 去除首尾 Unicode `White_Space` 后必须非空。响应副本是已保存的记录：
+ *   首次创建时标题和项目与请求一致；同一请求重试时保留后来的标题、项目或清空后的归属；
  * - 批量创建响应必须恰好包含 `{groupId, workItems}`，数量与请求项目数一致、
- *   每个请求项目恰好一个副本、工作事项 ID 不重复、全部 pending；
+ *   工作事项 ID 不重复、全部 pending；
  * - 校验失败抛出稳定错误码 `ipc-contract-violation` 的 `WorkItemIpcError`。
  */
 
@@ -34,6 +35,15 @@ export const CONTRACT_VIOLATION_CODE = 'ipc-contract-violation';
 
 /** 与 `contracts/workItems.ts` 中的常量保持一致（本模块不引入运行时依赖，便于 Node 测试）。 */
 const PENDING_STATUS = 'pending';
+
+/** 与 `work_items.lifecycle_status` 的 CHECK 约束一致。查看和保存可以读到其中任一状态。 */
+const STORED_LIFECYCLE_STATUSES = new Set([
+  'pending',
+  'not_started',
+  'in_progress',
+  'completed',
+  'abandoned'
+]);
 
 /** Rust `WorkItem` serialize 后的完整字段集合（11 字段，serde camelCase）。 */
 const WORK_ITEM_KEYS = [
@@ -85,7 +95,7 @@ const CANONICAL_REQUEST_ID_PATTERN =
 export interface CreatedCopiesRequestContext {
   /** 调用方生成的规范小写连字符 UUID（Rust 解析后直接作为创建组主键）。 */
   readonly requestId: string;
-  /** 请求标题原文；Rust 只删除首尾 Unicode `White_Space`，响应 title 必须等于该结果。 */
+  /** 请求标题原文。Rust 只删除首尾 Unicode `White_Space` 后作为创建时标题。响应可以是后来保存的标题。 */
   readonly title: string;
   /** 请求的项目 ID 列表（至少两个、互不相同）。 */
   readonly projectIds: readonly string[];
@@ -102,17 +112,26 @@ export class WorkItemIpcError extends Error {
   }
 }
 
-/** 校验并解析工作事项 DTO（Rust `WorkItem`，11 字段）。 */
+/** 校验创建响应里的工作事项。生命周期只接受 `pending`。 */
 export function parseWorkItem(raw: unknown): WorkItemDto {
-  return parseWorkItemAt(raw, '工作事项');
+  return parseWorkItemAt(raw, '工作事项', 'pending');
 }
 
-function parseWorkItemAt(raw: unknown, path: string): WorkItemDto {
+/** 校验查看或保存返回的已保存工作事项。生命周期接受 schema 里的合法状态。 */
+export function parseStoredWorkItem(raw: unknown): WorkItemDto {
+  return parseWorkItemAt(raw, '工作事项', 'stored');
+}
+
+function parseWorkItemAt(
+  raw: unknown,
+  path: string,
+  lifecycle: 'pending' | 'stored'
+): WorkItemDto {
   const record = expectStrictRecord(raw, WORK_ITEM_KEYS, path);
-  const lifecycleStatus = expectPendingStatus(
-    record.lifecycleStatus,
-    `${path}.lifecycleStatus`
-  );
+  const lifecycleStatus =
+    lifecycle === 'stored'
+      ? expectStoredLifecycleStatus(record.lifecycleStatus, `${path}.lifecycleStatus`)
+      : expectPendingStatus(record.lifecycleStatus, `${path}.lifecycleStatus`);
 
   return {
     id: expectNonEmptyString(record.id, `${path}.id`),
@@ -185,19 +204,17 @@ function parsePendingWorkItemAt(raw: unknown, path: string): PendingWorkItemDto 
  * 必须传入完整请求上下文（`requestId` / `title` / `projectIds`），因为 Rust 的语义是：
  * - `requestId` 由客户端生成且必须为规范小写连字符 UUID，服务端直接复用为创建组主键，
  *   因此 `groupId` 必须与它逐字相等（合法但不同的 UUID 也拒绝）；
- * - 标题只删除首尾 Unicode `White_Space`，因此每个副本 `title` 必须等于
- *   `normalizeWorkItemTitle(request.title)`（大小写、内部空白、U+FEFF 都不允许变化）；
- * - 响应项目集合必须与请求项目集合一一对应。
+ * - 请求标题必须能按 Unicode `White_Space` 规范化成非空标题。响应里的标题和项目
+ *   是已保存的副本：重试可以带回后来修改的标题、改派后的项目，或清空后的空归属；
+ * - 响应副本数量必须与请求项目数一致，这样重试不会少返回或多返回副本。
  *
  * 除严格字段校验外，还必须验证整批语义：
  * 1. `request.requestId` 必须是规范小写连字符 UUID（Rust 拒绝大小写等非规范形式）；
  * 2. `response.groupId` 必须与 `request.requestId` 完全相等（合法但不同的 UUID 也拒绝）；
- * 3. 每个副本 `title` 必须等于 `normalizeWorkItemTitle(request.title)`（空标题/
- *    非字符串请求直接拒绝）；
+ * 3. 请求 `title` 去除首尾 Unicode `White_Space` 后必须非空（空标题/非字符串请求直接拒绝）；
  * 4. 响应数量必须等于请求项目数（不允许部分成功后返回较短数组）；
- * 5. 每个请求项目恰好出现一次（不重复、不缺失、不能被替换成其他项目）；
- * 6. 每个副本工作事项 ID 唯一；
- * 7. 全部副本 `lifecycleStatus = 'pending'` 且 DTO 无缺失/额外字段（由 `parseWorkItemAt` 保证）。
+ * 5. 每个副本工作事项 ID 唯一；
+ * 6. 全部副本 `lifecycleStatus = 'pending'` 且 DTO 无缺失/额外字段（由 `parseWorkItemAt` 保证）。
  *
  * 任一不满足都抛 `ipc-contract-violation`，不静默忽略契约错误。
  */
@@ -213,7 +230,7 @@ export function parseCreatedWorkItemCopies(
     );
   }
   const requestId = expectCanonicalRequestId(request.requestId);
-  const expectedTitle = expectRequestTitle(request.title);
+  expectRequestTitle(request.title);
   const expectedProjectIds = expectRequestedProjectIds(request.projectIds);
   const record = expectStrictRecord(raw, CREATED_COPIES_KEYS, '批量创建工作结果');
   const groupId = expectCanonicalUuid(record.groupId, '批量创建工作结果.groupId');
@@ -237,48 +254,17 @@ export function parseCreatedWorkItemCopies(
   }
 
   const workItems = record.workItems.map((item, index) =>
-    parseWorkItemAt(item, `批量创建工作结果.workItems[${index}]`)
+    parseWorkItemAt(item, `批量创建工作结果.workItems[${index}]`, 'pending')
   );
 
-  const seenProjectIds = new Set<string>();
   const seenWorkItemIds = new Set<string>();
   workItems.forEach((item, index) => {
     const path = `批量创建工作结果.workItems[${index}]`;
-    // Rust `normalize_title` 只删除首尾 Unicode White_Space：其余字符必须原样保留。
-    if (item.title !== expectedTitle) {
-      throw contractViolation(
-        `${path}.title`,
-        '与请求 title 去除首尾 Unicode White_Space 后的字符串完全一致（不改变大小写、内部空白或 U+FEFF）',
-        item.title
-      );
-    }
-    if (item.projectId === null) {
-      throw contractViolation(`${path}.projectId`, '请求项目 ID 字符串', null);
-    }
-    if (!expectedProjectIds.has(item.projectId)) {
-      throw contractViolation(
-        `${path}.projectId`,
-        '请求项目之一（不得替换为其他项目）',
-        item.projectId
-      );
-    }
-    if (seenProjectIds.has(item.projectId)) {
-      throw contractViolation(`${path}.projectId`, '每个请求项目恰好一个副本', item.projectId);
-    }
-    seenProjectIds.add(item.projectId);
     if (seenWorkItemIds.has(item.id)) {
       throw contractViolation(`${path}.id`, '唯一的工作事项 ID', item.id);
     }
     seenWorkItemIds.add(item.id);
   });
-
-  if (seenProjectIds.size !== expectedProjectIds.size) {
-    throw contractViolation(
-      '批量创建工作结果.workItems',
-      '每个请求项目恰好一个副本',
-      Array.from(expectedProjectIds)
-    );
-  }
 
   return { groupId, workItems };
 }
@@ -446,6 +432,18 @@ function expectPendingStatus(value: unknown, path: string): string {
   const status = expectString(value, path);
   if (status !== PENDING_STATUS) {
     throw contractViolation(path, `状态 "${PENDING_STATUS}"`, value);
+  }
+  return status;
+}
+
+function expectStoredLifecycleStatus(value: unknown, path: string): string {
+  const status = expectString(value, path);
+  if (!STORED_LIFECYCLE_STATUSES.has(status)) {
+    throw contractViolation(
+      path,
+      'pending、not_started、in_progress、completed 或 abandoned',
+      value
+    );
   }
   return status;
 }

@@ -11,19 +11,158 @@
  *
  * 第一轮创建单条和多项目副本，打开编辑，保存，校验失败时保留输入。
  * `--restart` 在同一数据库上重新打开应用后，只读回已保存的值。
+ *
+ * 创建目录、写截图和写 JSON 之前，必须通过 `guard-t1-04-path.ps1`。
+ * 创建测试项目或工作事项之前，必须确认当前连接是 `debug-test`，
+ * 且数据根目录和数据库文件就是本次隔离目录。路径越界、实例不符或
+ * 无法确认时以退出码 2 停止，不写截图，不写 JSON。
  */
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
 
 const port = Number(process.argv[2] ?? '9341');
 const outputDir = process.argv[3] ?? `D:\\WorkManager-test-data\\m1-01-ui-${Date.now()}`;
 const restartMode = process.argv.includes('--restart');
-fs.mkdirSync(outputDir, { recursive: true });
+const TEST_ROOT = 'D:\\WorkManager-test-data';
+const scriptDir = path.dirname(fileURLToPath(import.meta.url));
+const guardScript = path.join(scriptDir, 'guard-t1-04-path.ps1');
+const evidenceDir = path.join(outputDir, 'evidence');
+const expectedPath = path.join(evidenceDir, 'expected.json');
+const SCREENSHOT_NAMES = new Set([
+  'pending-list.png',
+  'edit-single.png',
+  'pending-after-save.png',
+  'edit-validation.png',
+  'edit-after-restart.png',
+  'failure.png'
+]);
+const JSON_NAMES = new Set(['m1-01-ui.json', 'm1-01-ui-restart.json', 'expected.json']);
+
+function failClosed(message) {
+  console.error(message);
+  process.exit(2);
+}
+
+function decodeGuardText(value) {
+  if (typeof value !== 'string' || !value.includes('\u0000')) {
+    return value ?? '';
+  }
+  const bytes = Buffer.from(value, 'utf8');
+  if (bytes.length >= 2 && bytes[0] === 0xff && bytes[1] === 0xfe) {
+    return bytes.toString('utf16le');
+  }
+  return bytes.toString('utf16le');
+}
+
+function guard(kind, parameters) {
+  const args = [
+    '-NoProfile',
+    '-NonInteractive',
+    '-ExecutionPolicy',
+    'Bypass',
+    '-File',
+    guardScript,
+    '-Kind',
+    kind
+  ];
+  for (const [name, value] of Object.entries(parameters)) {
+    args.push(`-${name}`, String(value));
+  }
+  const completed = spawnSync('powershell.exe', args, {
+    encoding: 'utf8',
+    windowsHide: true,
+    timeout: 90000
+  });
+  if (completed.error) {
+    failClosed(`无法执行路径守卫（${kind}）：${completed.error.message}。已在写入前停止。`);
+  }
+  const stdout = decodeGuardText(completed.stdout);
+  const lines = stdout
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line.startsWith('{'))
+    .reverse();
+  let parsed = null;
+  for (const line of lines) {
+    try {
+      const value = JSON.parse(line);
+      if (value && typeof value === 'object') {
+        parsed = value;
+        break;
+      }
+    } catch {
+      // 继续查找最后一行可解析的 JSON。
+    }
+  }
+  if (!parsed || parsed.ok !== true || completed.status !== 0) {
+    const detail = parsed?.message || decodeGuardText(completed.stderr).trim().slice(0, 400) || '无结构化结果';
+    failClosed(`路径守卫拒绝 ${kind}：${detail} 已在写入前停止。`);
+  }
+  return parsed;
+}
+
+function identityOf(result) {
+  const identity = result?.identity;
+  if (
+    !identity ||
+    typeof identity.fileIdHex !== 'string' ||
+    identity.fileIdHex.length === 0 ||
+    typeof identity.volumeSerialNumber !== 'string' ||
+    identity.volumeSerialNumber.length === 0
+  ) {
+    return null;
+  }
+  return identity;
+}
+
+function sameIdentity(left, right) {
+  return left.fileIdHex === right.fileIdHex && left.volumeSerialNumber === right.volumeSerialNumber;
+}
+
+let outputIdentity = null;
+let isolatedInstanceConfirmed = false;
+
+function prepareOutputDirectory() {
+  guard('test-root', { Path: TEST_ROOT });
+  guard('uat-root-target', { Path: outputDir });
+  if (!fs.existsSync(outputDir)) {
+    fs.mkdirSync(outputDir);
+  }
+  const verified = guard('uat-root', { Path: outputDir });
+  outputIdentity = identityOf(verified);
+  if (!outputIdentity) {
+    failClosed('无法确认隔离目录身份。已在写入前停止。');
+  }
+}
+
+function prepareEvidenceDirectory() {
+  guard('evidence-dir-target', { UatRoot: outputDir, Path: evidenceDir });
+  if (!fs.existsSync(evidenceDir)) {
+    fs.mkdirSync(evidenceDir);
+  }
+}
+
+function writeGuardedJson(name, payload) {
+  if (!JSON_NAMES.has(name)) {
+    failClosed('JSON 文件名不在允许列表内。已在写入前停止。');
+  }
+  const filePath = path.join(evidenceDir, name);
+  guard('evidence-file', {
+    UatRoot: outputDir,
+    EvidenceDirectory: evidenceDir,
+    Path: filePath
+  });
+  fs.writeFileSync(filePath, `${JSON.stringify(payload, null, 2)}\n`, 'utf8');
+  return filePath;
+}
+
+prepareOutputDirectory();
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-const expectedPath = path.join(outputDir, 'expected.json');
 
 async function findPageTarget() {
   let lastError = null;
@@ -136,6 +275,10 @@ async function waitFor(expression, timeoutMs = 15000, label = expression) {
 }
 
 async function screenshot(name) {
+  if (!SCREENSHOT_NAMES.has(name)) {
+    failClosed('截图文件名不在允许列表内。已在写入前停止。');
+  }
+  guard('uat-root', { Path: outputDir });
   const shot = await send('Page.captureScreenshot', { format: 'png', fromSurface: true });
   const filePath = path.join(outputDir, name);
   fs.writeFileSync(filePath, Buffer.from(shot.data, 'base64'));
@@ -254,17 +397,48 @@ async function setField(name, value) {
   })()`);
 }
 
+async function assertIsolatedDebugInstance() {
+  await waitFor(
+    `typeof window.__TAURI_INTERNALS__?.invoke === 'function'`,
+    20000,
+    'tauri invoke'
+  );
+  const health = await directIpc('get_database_health');
+  if (!health || health.ok !== true || !health.value || typeof health.value !== 'object') {
+    failClosed('无法读取数据库健康信息，不能确认 Debug 实例。已在创建测试数据和写入前停止。');
+  }
+  if (health.value.runtimeMode !== 'debug-test') {
+    failClosed('连接的不是 Debug 测试实例。已在创建测试数据和写入前停止。');
+  }
+  if (typeof health.value.dataRoot !== 'string' || typeof health.value.databasePath !== 'string') {
+    failClosed('数据库健康信息缺少数据根目录或数据库路径。已在创建测试数据和写入前停止。');
+  }
+  const dataRootIdentity = identityOf(guard('uat-root', { Path: health.value.dataRoot }));
+  if (!dataRootIdentity || !outputIdentity || !sameIdentity(dataRootIdentity, outputIdentity)) {
+    failClosed('数据根目录与本次隔离目录不一致。已在创建测试数据和写入前停止。');
+  }
+  const expectedDatabase = path.win32.join(outputDir, 'database', 'work.db');
+  const expectedDb = identityOf(guard('database', { Path: expectedDatabase }));
+  const actualDb = identityOf(guard('database', { Path: health.value.databasePath }));
+  if (!expectedDb || !actualDb || !sameIdentity(expectedDb, actualDb)) {
+    failClosed('数据库文件与本次隔离目录中的 work.db 不一致。已在创建测试数据和写入前停止。');
+  }
+  isolatedInstanceConfirmed = true;
+}
+
 function writeReport() {
+  if (!isolatedInstanceConfirmed) {
+    failClosed('尚未确认 Debug 实例与隔离数据库，拒绝写入检查结果。');
+  }
   const report = {
     generatedAt: new Date().toISOString(),
     restartMode,
     port,
-    outputDir,
     pass: checks.every((item) => item.pass),
     checks
   };
   const reportName = restartMode ? 'm1-01-ui-restart.json' : 'm1-01-ui.json';
-  fs.writeFileSync(path.join(outputDir, reportName), JSON.stringify(report, null, 2), 'utf8');
+  writeGuardedJson(reportName, report);
   console.log(`M1-01 UI ${report.pass ? 'PASS' : 'FAIL'} checks=${checks.length}`);
   if (!report.pass) {
     process.exitCode = 1;
@@ -274,10 +448,17 @@ function writeReport() {
 try {
   await send('Runtime.enable');
   await send('Page.enable');
+  await assertIsolatedDebugInstance();
+  prepareEvidenceDirectory();
   await openPending();
 
   if (restartMode) {
     const expected = JSON.parse(fs.readFileSync(expectedPath, 'utf8'));
+    await waitFor(
+      `document.querySelector(${JSON.stringify(`[data-edit-work-item="${expected.id}"]`)}) !== null`,
+      15000,
+      'saved row visible'
+    );
     await openEdit(expected.id);
     const dialog = await readDialog();
     check('restart.title', dialog.title === expected.title, dialog.title);
@@ -459,35 +640,32 @@ try {
   check('a3.dialogStillOpen', dialog.open === true && dialog.description === '失败时保留的描述', dialog.description);
   await screenshot('edit-validation.png');
 
-  fs.writeFileSync(
-    expectedPath,
-    JSON.stringify(
-      {
-        id: single.value.id,
-        title: '单条已修改',
-        projectId: projectB.value.id,
-        importance: 5,
-        urgency: 1,
-        dueDate: '2026-12-31',
-        description: '虚构描述',
-        workLink: 'https://example.com/m1-01',
-        siblingId: copyB.id,
-        siblingTitle: '多项目副本工作'
-      },
-      null,
-      2
-    ),
-    'utf8'
-  );
+  writeGuardedJson('expected.json', {
+    id: single.value.id,
+    title: '单条已修改',
+    projectId: projectB.value.id,
+    importance: 5,
+    urgency: 1,
+    dueDate: '2026-12-31',
+    description: '虚构描述',
+    workLink: 'https://example.com/m1-01',
+    siblingId: copyB.id,
+    siblingTitle: '多项目副本工作'
+  });
   writeReport();
 } catch (error) {
   check('script.error', false, String(error && error.stack ? error.stack : error));
-  try {
-    await screenshot('failure.png');
-  } catch {
-    // 截图失败时保留已有检查结果。
+  if (!isolatedInstanceConfirmed) {
+    console.error('实例或路径尚未确认，不写截图或 JSON。');
+    process.exitCode = 2;
+  } else {
+    try {
+      await screenshot('failure.png');
+    } catch {
+      // 截图失败时保留已有检查结果。
+    }
+    writeReport();
   }
-  writeReport();
 } finally {
   socket.close();
 }
