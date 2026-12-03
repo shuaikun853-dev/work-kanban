@@ -3,11 +3,13 @@
 **任务：** M1-02 生命周期状态与状态变化历史\
 **分支：** `task/M1-02-work-item-lifecycle`\
 **独立复核审计基线：** `16cfcd2535b8a7083631cd710c09c5a412d4e47e`（远端分支 HEAD，也是本轮开工时本地 worktree HEAD）\
+**本轮重叠定向补正开工基线：** `151c34c2ed3ad21b8e1e02199f440ca67444f634`（远端分支 HEAD 与本地 worktree 一致，工作区干净；继承上一轮 A1～A3 修复）\
 **原实现提交：** `e6cdfd9ee0fca9225c5cc2d43d4a1383d02d877a`；**2026-12-02 证据/文档提交：** `8c5ca07e49398ec02f740742a33991d0fe741073`\
-**开工核对：** 远端 `origin/task/M1-02-work-item-lifecycle` 与本地 worktree 均为审计基线，工作区干净；main 为 `f9c852aa`（schema 6）。确认审计基线之后没有新提交后，从三项复核问题继续。\
-**本轮修复提交：** A1 `9849d0fd1a024a880bbc4e3b56bb02088d4093cc`、A2 `2f0941d362ff2c0bb314ec80488e37dbe0068197`、A3 `eb4b27b6f8fb06507d48735896bbd8b4b2157159`\
-**数据库：** schema 6 → schema 7（`0007_work_item_status_history`；本轮在该未发布 migration 内增加持久写入顺序）\
-**当前状态：** 独立复核三项已修复并完成开发自测；**待再次独立复核**；用户验收未做；[PR #19](https://github.com/shuaikun853-dev/work-kanban/pull/19) 等待用户合并授权\
+**开工核对：** 远端 `origin/task/M1-02-work-item-lifecycle` 与本地 worktree 均为审计基线，工作区干净；main 为 `f9c852aa`（schema 6）。确认审计基线之后没有新提交后，从三项复核问题继续。2026-12-03 重叠定向补正开工时再次核对远端 HEAD 为 `151c34c2ed3ad21b8e1e02199f440ca67444f634`、本地工作区干净，从上一轮未解决的「重读历史」与状态操作重叠问题继续。\
+**上一轮修复提交：** A1 `9849d0fd1a024a880bbc4e3b56bb02088d4093cc`、A2 `2f0941d362ff2c0bb314ec80488e37dbe0068197`、A3 `eb4b27b6f8fb06507d48735896bbd8b4b2157159`\
+**本轮重叠定向修复提交：** `dad7cd13739a5cbd821537a06a25b859b503d24e`（修复与 Debug 验证脚本）；**本轮证据/文档提交：** 本文件所在提交\
+**数据库：** schema 6 → schema 7（`0007_work_item_status_history`；上一轮在该未发布 migration 内增加持久写入顺序；本轮不改数据库）\
+**当前状态：** 独立复核三项已修复；2026-12-03 又完成「重读历史」与状态操作重叠的定向补正和开发自测；**待再次独立复核**；用户验收未做；[PR #19](https://github.com/shuaikun853-dev/work-kanban/pull/19) 等待用户合并授权\
 **更新日期：** 2026-12-03
 
 ---
@@ -147,7 +149,7 @@ cargo test -p workmanager-core --test work_item_lifecycle history_reads_back_in_
 `seed-m1-02-in-progress.py` 在应用初始化后写入一条进行中的虚构事项
 “虚构进行中事项”（ID 前缀 `3877bec3`）。
 
-1. 第一轮（29 项 PASS）：进入「今日工作 → 待安排」→ 筛选「进行中」→ 打开事项
+1. 第一轮（上一轮 29 项 PASS；2026-12-03 重叠定向补正后同一脚本为 **39 项 PASS**，见第 8 节）：进入「今日工作 → 待安排」→ 筛选「进行中」→ 打开事项
    → 安装仅针对 `list_work_item_history` 的 IPC 故障 → 点击「放弃这项工作」
    → 详情立即显示「已放弃」，旧按钮消失，事项从「进行中」筛选移除，历史区域提示
    “状态已保存，历史可重读” → 关闭故障并点击「重读历史」，出现且只有一条放弃历史
@@ -236,3 +238,83 @@ cargo test -p workmanager-core --test work_item_lifecycle history_reads_back_in_
 - M1-03 轻量子任务未开始；需用户另行授权，不在本次修复范围。
 - 本任务不涉及 PR #8，不改变 P2-01 口径：服务端历史风险仍在，P2-01 未关闭，
   DEC-035 仍在未合并的 PR #12。
+
+---
+
+## 8. 2026-12-03 定向补正：「重读历史」与状态操作重叠
+
+### 8.1 问题与根因
+
+历史读取失败后详情显示「重读历史」。点击后 `reloadHistory()` 设置 `editHistoryLoading = true` 并等待 `list_work_item_history`；此时「恢复为待安排」按钮只按 `submitting || statusBusy` 判断禁用，仍可点击。`submitStatus` 入口也只检查 `statusBusy` / `editSubmitting`，于是同一时间可以发起真实状态变更。旧的历史读取响应晚到时，`reloadHistory` 仍把旧数组写回 `editHistory`，覆盖刚显示的「放弃 → 恢复」两条记录，详情只剩「放弃」。
+
+### 8.2 最小修复
+
+| 文件 | 改动 |
+|---|---|
+| `src/lib/features/work-items/EditWorkItemDialog.svelte` | 复用已有 `historyLoading`：历史读取期间禁用当前可见的完成、放弃、恢复按钮（三个按钮的 `disabled` 都加上 `historyLoading`） |
+| `src/lib/features/work-items/PendingWorkItemsView.svelte` | `submitStatus(action)` 入口增加 `editHistoryLoading` 判断，拦截同一事件循环内 disabled 尚未刷新时发起的状态操作 |
+| `scripts/verify/inspect-m1-02-ui.mjs` | 复用 A2 的 CDP Fetch 故障注入：动作前捕获真实历史响应；在 IPC 层暂停「重读历史」请求，检查期间按钮、调用数和数据库状态并截图；随后放行旧响应，验证历史顺序和恢复操作 |
+
+未改 Rust、Bridge、DTO、数据库、migration 或依赖；schema 仍为 7。修复提交 `dad7cd13739a5cbd821537a06a25b859b503d24e`。
+
+### 8.3 修复前复现（基线 Debug）
+
+修复前用 `151c34c` 基线的 Debug 构建（`npm run tauri -- build --debug --no-bundle`，退出码 0）和同一验证脚本复现。隔离目录 `D:\WorkManager-test-data\m1-02-overlap-before-fix-20261203-151317`，CDP 端口 9347。脚本在动作前捕获 `abandoned` 一条真实历史；暂停「重读历史」请求后：
+
+- `overlap.restoreDisabledDuringHistoryRead`：**失败**，`已放弃 / restoreDisabled=false / historyLoading=true`（等待期间恢复按钮仍可点）；
+- 向恢复按钮直接派发 click 后 `overlap.guardedStatusEntryBlocksDuringHistoryRead`：**失败**，`transition_work_item 调用数=1 / 待安排 / db=pending`（入口未拦截）；
+- 放行旧历史后 `overlap.historyAfterReturn`：**失败**，`待安排 / abandoned`（旧历史覆盖了新一轮历史，详情只剩「放弃」）；
+- `overlap.restoreEnabledAfterHistoryRead` 等后续检查同样失败；本次运行 33 项检查，退出码 1。
+
+证据：[m1-02-overlap-before-fix.json](M1-02-assets/evidence/m1-02-overlap-before-fix.json)。这是修复前基线构建上的预期失败，不是当前代码的失败。
+
+### 8.4 修复后定向验收
+
+修复后 Debug 构建（`dad7cd1`）在同一隔离流程下重跑第一轮：**39/39 PASS，退出码 0**。隔离目录 `D:\WorkManager-test-data\m1-02-overlap-before-fix-20261203-151438`，端口 9347。证据：[m1-02-ui.json](M1-02-assets/evidence/m1-02-ui.json)；截图：[history-reread-waiting.png](M1-02-assets/screenshots/history-reread-waiting.png)（等待期间「恢复为待安排」变灰禁用，历史区显示「正在读取状态历史…」）。
+
+| 用户定向验收项 | 结果 | 检查证据 |
+|---|---|---|
+| 1. 重读等待期间「恢复为待安排」禁用，状态变更调用数为 0，事项仍为「已放弃」 | **通过** | `overlap.restoreDisabledDuringHistoryRead`：`已放弃 / restoreDisabled=true / historyLoading=true`；`overlap.statusChangeCallsZeroDuringHistoryRead`：`transition_work_item 调用数=0`；`overlap.itemStillAbandonedDuringHistoryRead`：`已放弃 / db=abandoned`。另用 DOM 派发 click 绕过 disabled 模拟同一事件循环竞态，`overlap.guardedStatusEntryBlocksDuringHistoryRead`：`调用数=0 / 已放弃 / db=abandoned` |
+| 2. 历史返回后恢复按钮可用；点击一次后事项回到「待安排」，详情按顺序显示「放弃 → 恢复」，每条各一条 | **通过** | `overlap.historyAfterReturn`：`已放弃 / abandoned`；`overlap.restoreEnabledAfterHistoryRead`：`restoreDisabled=false`；随后点击「恢复为待安排」：`firstPath.restored`：`待安排 / abandoned,restored`（历史事件顺序与各一条由该检查同时固定） |
+| 截图守卫 | **通过** | 截图名称在脚本允许列表内，写 PNG 前经 `guard-t1-04-path.ps1` 的 `screenshot-file` 守卫独占创建 |
+
+修复后的完整检查还包括原有的 A2 保存后立即反映、事项从当前筛选移除、重读只返回一条放弃历史、在「已放弃」筛选找到事项、恢复后回到「待安排」等 29 项，全部 PASS。
+
+### 8.5 命令与退出码
+
+| 命令 | 结果 |
+|---|---|
+| `node --check scripts/verify/inspect-m1-02-ui.mjs` | 退出码 0 |
+| `npm run tauri -- build --debug --no-bundle`（修复前基线，用于复现） | 退出码 0 |
+| 修复前基线 Debug 首轮用例（`D:\_scratch\run-m1-02-overlap-red.ps1`） | 退出码 1；33 项检查记录预期失败（见 8.3） |
+| `npm run check` | 退出码 0。svelte-check 0 error / 0 warning；Bridge 契约测试 51 passed；标题交叉契约 1 passed；Design Token 检查 23 files / 0 violations；Design Token 测试 49 passed |
+| `npm run build` | 退出码 0。vite 171 modules |
+| `npm run tauri -- build --debug --no-bundle`（修复后） | 退出码 0 |
+| 修复后 Debug 首轮用例（同一脚本） | 退出码 0；**39/39 PASS** |
+| `git diff --check` | 退出码 0 |
+
+### 8.6 Skill 加载记录（本轮）
+
+| Skill | 加载方式 | 上游版本 |
+|---|---|---|
+| Ponytail（full） | 读取 `https://raw.githubusercontent.com/DietrichGebert/ponytail/main/skills/ponytail/SKILL.md`，按 full 级别执行 | 仓库 main `ebd8654c2c627f721eb8f9c0d1bd4090a29f9e10`（2026-12-03 核对） |
+| Matt Pocock Implement | 读取 `https://raw.githubusercontent.com/mattpocock/skills/main/skills/engineering/implement/SKILL.md`，按实现流程执行 | 仓库 main `fe3b143d813e0d9f0b22531e4e4c5f239745d643`（2026-12-03 核对） |
+
+宿主没有可直接调用的 Ponytail / Matt Pocock Implement Skill，因此读取上游 Markdown 原文并遵循；未虚报 Skill 使用。本轮按「先复现、再修复、再复测」执行，未加载 TDD / Bug 诊断 / Code Review 子 Skill，也不把 E2E 写成独立审计。
+
+### 8.7 未运行、未覆盖与风险
+
+- **只重跑 Debug 第一轮**：重叠修复只涉及详情按钮与 `submitStatus` 入口，不改变 Core/数据库/重启持久化；本轮未重跑 `--restart` 与 `--final-restart` 两段。这两段最近一次证据在 `151c34c` 提交的 `m1-02-ui-restart.json`、`m1-02-ui-final.json`，本提交没有覆盖它们。
+- **修复前证据来自基线构建**：复现使用 `151c34c` 代码构建的 Debug EXE，与修复后证据分开保存；不得把修复前失败当成当前 HEAD 的失败。
+- **未重跑 Release 端到端**：未重新构建 Release 便携包，也未重跑 `verify-release-portable.ps1`、`verify-release-faults.ps1`、`verify-t1-02-ui.ps1`、`verify-t1-04-ui.ps1`；Release 回归留给独立复核按需复跑。
+- **无前端组件测试框架**：仓库没有独立前端组件测试/视觉回归框架，本轮继续用仓库已有的 Debug 真实界面 + CDP 故障注入验证；没有新增测试依赖。`overlap.guardedEntryAttemptDispatched` 是向恢复按钮直接派发 click 的 DOM 层探针，不是用户路径，用于覆盖 disabled 尚未刷新的同一事件循环竞态。
+- **故障注入仅存在于 Debug 验证脚本**：在 WebView2 IPC 传输层暂停/放行 `list_work_item_history`，并只计数 `transition_work_item`；不修改产品代码、Rust 命令、数据库或正式运行目录。
+- 普通 SQLite 未加密（DEC-028）；TOCTOU 残余风险按 DEC-029 / Issue #2 保留；A3 目录符号链接仍为未验证 SKIP，不是 PASS。
+- 再次独立复核未做，用户验收未做，PR 未合并；合并等待用户另行授权。
+
+### 8.8 状态与下一步
+
+- 当前开发状态：**独立复核三项已修复；「重读历史」与状态操作重叠已定向补正并完成开发自测；待再次独立复核。**
+- 下一步：独立复核按当前 HEAD 复核本轮改动、修复前后证据与回归范围；通过后交用户验收；用户另行明确授权前，任何 AI Agent 不得合并 PR #19。
+- M1-03 轻量子任务未开始，需用户另行授权。
+- 本任务不涉及 PR #8；P2-01 服务端历史风险仍在，P2-01 未关闭；DEC-035 仍在未合并的 PR #12。

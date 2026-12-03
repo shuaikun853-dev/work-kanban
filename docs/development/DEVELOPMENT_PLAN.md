@@ -118,7 +118,7 @@ T1-01～T1-04 保留为历史实现和审计编号。后续新业务开发统一
 | 批次 | 名称 | 核心交付 | 当前状态 |
 |---|---|---|---|
 | M0 | 现有代码收口 | T1-03、T1-04 整合与既有数据库只读核验 | 已完成，见 [STATUS.md](../STATUS.md) |
-| M1 | 完整工作事项管理 | 工作字段与编辑、状态流转与历史、恢复已放弃事项、轻量子任务 | M1-01 已合并；M1-02 独立复核三项已修复，开发自测通过，待再次独立复核 |
+| M1 | 完整工作事项管理 | 工作字段与编辑、状态流转与历史、恢复已放弃事项、轻量子任务 | M1-01 已合并；M1-02 独立复核三项与「重读历史/状态操作重叠」定向补正已完成开发自测，待再次独立复核 |
 | M2 | 每日工作管理 | 全局优先级与置顶、每日计划、当前工作、进度记录、四个真实页面 | 未开始 |
 | M3 | 每日复盘与提醒 | 工作日历、到岗记录、逐项复盘、提醒、托盘后台与开机启动 | 未开始 |
 | M4 | 历史查询与报表 | 四种维度查询、日报、周报、月报和统计口径 | 未开始 |
@@ -187,6 +187,8 @@ M0-06-SUP-01 是独立补充修复，不是 M0-06 本身。M0-06 仍保持只读
 **M1-02 实现范围（2026-12-02）：** 分支 `task/M1-02-work-item-lifecycle`，开工时远端 HEAD `40a43f5c`、main 基线 `f9c852aa`、schema 6。migration `0007_work_item_status_history` 追加只增不改的状态历史；完成、放弃和恢复在同一事务内更新状态并追加历史，恢复按 OPEN-012 回到待安排；编辑字段、跳过和未执行保持原状态；`participates_in_automatic_order` 只固定恢复后的排序参与条件，真正自动排序仍属 M2。新增按状态查询，使离开待安排的记录仍能在「今日工作 → 待安排」的状态筛选里找到并查看历史。轻量子任务、每日计划、当前工作和排序未做。开发自测见 [M1-02-REPORT.md](../testing/reports/M1-02-REPORT.md)。状态为开发自测通过，待独立审计；用户验收未做；PR 等待用户合并授权。
 
 **M1-02 独立复核修复（2026-12-03）：** 审计基线 `16cfcd2535b8a7083631cd710c09c5a412d4e47e`；确认远端与工作区均无新提交后修复三项。A1 在未发布的 migration `0007` 内增加内部 `write_order`，历史按持久写入顺序读回，`occurred_at` 只用于展示；A2 在状态动作成功后立即用返回记录更新详情和按钮并并行刷新当前筛选列表，历史读取失败单独提示且可只重读历史；A3 让 `seed-m1-02-in-progress.py` 在连接 SQLite 前复用现有 `database` 原生路径守卫，并用 `mode=rw` 打开既有库。修复提交 `9849d0f`、`2f0941d`、`eb4b27b`。定向与回归结果见 [M1-02-REPORT.md](../testing/reports/M1-02-REPORT.md)：`cargo test --workspace` 203 passed / 0 failed / 2 ignored，专项 68 passed，Debug 三轮 E2E 68 项 PASS，A3 夹具测试 11 PASS / 1 SKIP（符号链接无权限，未验证）。状态为独立复核三项已修复、开发自测通过，待再次独立复核；用户验收未做；PR 等待用户合并授权。
+
+**M1-02 重叠定向补正（2026-12-03）：** 开工基线 `151c34c2ed3ad21b8e1e02199f440ca67444f634`（远端分支 HEAD 与本地 worktree 一致，工作区干净）。只修复「重读历史」尚未返回时点击「恢复为待安排」的竞态：`EditWorkItemDialog.svelte` 在 `historyLoading` 期间禁用当前可见的完成、放弃、恢复按钮；`PendingWorkItemsView.svelte` 的 `submitStatus` 入口检查 `editHistoryLoading`，拦截同一事件循环内的状态操作。修复提交 `dad7cd13739a5cbd821537a06a25b859b503d24e`。Debug 验证脚本新增动作前历史响应捕获、IPC 传输层延迟旧历史响应、`transition_work_item` 调用计数和重读期间按钮检查。修复前基线 33 项检查记录 4 项预期失败（含 `restoreDisabled=false`、状态调用数 1、旧历史返回后显示「待安排 / abandoned」）；修复后首轮 39/39 PASS。详见 [M1-02-REPORT.md](../testing/reports/M1-02-REPORT.md)。状态仍为待再次独立复核；用户验收未做；PR [#19](https://github.com/shuaikun853-dev/work-kanban/pull/19) 等待用户合并授权。
 
 阶段验收：
 
@@ -475,3 +477,11 @@ M0-06-SUP-01 是独立补充修复，不是 M0-06 本身。M0-06 仍保持只读
 - A3：`seed-m1-02-in-progress.py` 在连接 SQLite 前把原始绝对路径交给现有 `database` 原生守卫（含 sidecar），通过后用 `mode=rw` 打开既有测试库；新增 `test-m1-02-seed-guard.py`。修复提交 `eb4b27b6f8fb06507d48735896bbd8b4b2157159`。
 - 验证：`cargo test --workspace` 203 passed / 0 failed / 2 ignored；生命周期/迁移/批量专项 68 passed；`npm run check`、`npm run build`、Debug 构建退出码 0；Debug 真实界面三轮 E2E 29/27/12，共 68 项 PASS；A3 定向测试 11 PASS / 0 FAIL / 1 SKIP（目录符号链接 `WinError 1314`，未验证）。证据见 [M1-02-REPORT.md](../testing/reports/M1-02-REPORT.md)。
 - 未重跑 Release 便携验证和 T1-02/T1-04 Release UI 端到端。独立复核三项已修复、开发自测通过，待再次独立复核；用户验收未做；PR [#19](https://github.com/shuaikun853-dev/work-kanban/pull/19) 等待用户合并授权，未合并。
+
+### 2026-12-03：M1-02 重读历史与状态操作重叠定向补正
+
+- 开工核对：远端 `origin/task/M1-02-work-item-lifecycle` 与本地 worktree 均为 `151c34c2ed3ad21b8e1e02199f440ca67444f634`，工作区干净；main `f9c852aa`，schema 7（分支上未发布 migration 0007）。从上一轮尚未解决的「重读历史」与状态操作重叠问题继续。
+- 问题：历史读取失败后点击「重读历史」，在读取返回前点击「恢复为待安排」可发起真实状态变更；晚到的旧历史响应会覆盖刚显示的两条历史，详情只剩「放弃」。
+- 修复：对话框在 `historyLoading` 期间禁用完成/放弃/恢复按钮；`submitStatus` 入口增加 `editHistoryLoading` 判断。修复提交 `dad7cd13739a5cbd821537a06a25b859b503d24e`。只改前端两个组件和 Debug 验证脚本，不涉及 Rust、Bridge、DTO、数据库或 migration。
+- 定向验证：同一 Debug 故障注入脚本先在修复前基线上复现（33 项检查，`overlap.restoreDisabledDuringHistoryRead`、`overlap.guardedStatusEntryBlocksDuringHistoryRead`、`overlap.historyAfterReturn` 等失败），修复后首轮 39/39 PASS；`npm run check`、`npm run build`、Debug 构建退出码 0。证据见 [M1-02-REPORT.md](../testing/reports/M1-02-REPORT.md)。
+- 未重跑重启轮/再次重启轮、Release 便携验证和 T1-02/T1-04 Release UI 端到端。开发自测通过，待再次独立复核；用户验收未做；PR #19 等待用户合并授权，未合并。

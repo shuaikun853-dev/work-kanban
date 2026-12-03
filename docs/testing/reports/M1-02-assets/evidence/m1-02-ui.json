@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-03T04:16:58.248Z",
+  "generatedAt": "2026-12-03T07:15:20.160Z",
   "mode": "first",
-  "port": 9345,
+  "port": 9347,
   "pass": true,
   "checks": [
     {
@@ -40,7 +40,7 @@
       "detail": ""
     },
     {
-      "name": "edit.opened.3877bec3",
+      "name": "edit.opened.e05c3f94",
       "pass": true,
       "detail": ""
     },
@@ -80,9 +80,59 @@
       "detail": ""
     },
     {
+      "name": "overlap.staleHistoryCaptured",
+      "pass": true,
+      "detail": "abandoned"
+    },
+    {
+      "name": "overlap.historyDelayArmed",
+      "pass": true,
+      "detail": ""
+    },
+    {
       "name": "a2.historyRetryClicked",
       "pass": true,
       "detail": ""
+    },
+    {
+      "name": "overlap.restoreDisabledDuringHistoryRead",
+      "pass": true,
+      "detail": "已放弃 / restoreDisabled=true / historyLoading=true"
+    },
+    {
+      "name": "overlap.statusChangeCallsZeroDuringHistoryRead",
+      "pass": true,
+      "detail": "transition_work_item 调用数=0"
+    },
+    {
+      "name": "overlap.itemStillAbandonedDuringHistoryRead",
+      "pass": true,
+      "detail": "已放弃 / db=abandoned"
+    },
+    {
+      "name": "overlap.guardedEntryAttemptDispatched",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "overlap.guardedStatusEntryBlocksDuringHistoryRead",
+      "pass": true,
+      "detail": "transition_work_item 调用数=0 / 已放弃 / db=abandoned"
+    },
+    {
+      "name": "overlap.delayedHistoryReleased",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "overlap.historyAfterReturn",
+      "pass": true,
+      "detail": "已放弃 / abandoned"
+    },
+    {
+      "name": "overlap.restoreEnabledAfterHistoryRead",
+      "pass": true,
+      "detail": "restoreDisabled=false"
     },
     {
       "name": "a2.historyRetryShowsSingleAbandon",
@@ -115,7 +165,7 @@
       "detail": ""
     },
     {
-      "name": "edit.opened.3877bec3",
+      "name": "edit.opened.e05c3f94",
       "pass": true,
       "detail": ""
     },
