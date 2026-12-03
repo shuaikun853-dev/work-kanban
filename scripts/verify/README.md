@@ -54,6 +54,12 @@
 | `inspect-t1-04-persistence.mjs` | T1-04 重启持久化：同一 UAT 目录重启后 14 条记录与创建组持久化、归档历史关联保留、选择器只含未归档项目；重启后再批量创建 A+B（16 工作 / 6 组 / 13 成员）；最后真实关闭。 |
 | `probe-t1-04-db.py` | T1-04 数据库只读探针：schema/完整性/schema_migrations、创建组与成员关系行数、组成员数量分布、孤儿成员、多组工作事项、外键违规；不输出标题/项目名称/绝对路径；不修改任何数据；先经原生路径守卫。 |
 | `control-t1-04-fault.py` | T1-04 UAT 故障注入控制器：仅在 `D:\WorkManager-test-data\` 下独立 UAT 安装/移除测试 trigger；先经原生路径守卫，拒绝正式目录；不进入产品代码、不是生产故障开关。 |
+| `seed-m2-schema8.py` | **M2 阶段联测夹具**：在 `D:\WorkManager-test-data\` 下新建隔离数据根目录，按仓库真实 migration 0001～0008 创建 schema 8 SQLite，写入虚构 2 项目 / 7 工作事项（含完成→放弃→恢复历史、多项目批量副本）/ 2 子任务 / 1 创建组 2 成员；创建目录与连接 SQLite 前后走原生路径守卫，目标已存在拒绝覆盖。Debug 应用启动时执行 0009/0010 升级到 schema 10（A10 基线）。 |
+| `probe-m2-db.py` | **M2 只读数据库探针**：支持 schema 8/10；输出 user_version、integrity_check、journal_mode、schema_migrations、work_items 生命周期分布、pinned_rank（仅 ID+rank）、daily_plans/daily_plan_items 每日顺序、focus_state 单行与当前工作、focus_switch_events 事件/待补充/已解决计数、work_logs write_order 顺序、subtasks/创建组计数、foreign_key_check；不输出标题/项目名/描述/正文/绝对路径；连接前经原生守卫。 |
+| `inspect-m2-ui.mjs` | **M2 Debug 真实 UI/IPC 检查**（由编排脚本调用）：首轮 `--upgrade` 校验 schema 8→10 升级与既有事项/历史/子任务/批量副本；A1 多日期计划（含今日订单、未来 7 天/全局优先级行真实「安排日期」入口与合成拖动）、A2 置顶排序、A3 取消置顶/完成清置顶、A4 自动排序与截止日期不影响顺序、A5 开始/切换/跳过、A6 待跟进补录与两条进度追加、A7 四页面真实数据与当前工作不重复、A9 标题栏普通窗口（真实点击最大化/还原/最小化）；`--restart` 验证 A8 持久化并在最后真实点击关闭。写 JSON/PNG 前经 evidence-file/screenshot-file 原生守卫。 |
+| `inspect-m2-min-window.mjs` | **M2 最小窗口 860×640 检查**：标题栏三按钮完整可见/尺寸≥40×28/elementFromPoint 可点、标题字号≥18px、四页面无横向溢出且按钮不裁切、记录进度对话框在视口内（860×640 下内容高于 90vh 时提交按钮需滚动，记录为观察项）；截图 min-window-titlebar/page.png；最后真实点击关闭。 |
+| `close-m2-window.mjs` | 编排脚本兜底：普通窗口关闭消息无效时，通过 CDP 真实点击 `.window-control--close` 优雅退出，不强制结束进程。 |
+| `verify-m2-ui.ps1` | **M2 Debug UI/数据库端到端编排**：默认用 `seed-m2-schema8.py` 建 schema 8 基线并启动前探针 → 启动 Debug（`WORKMANAGER_TEST_PORTABLE_ROOT` + CDP 端口）→ 首轮 `inspect-m2-ui.mjs --upgrade` → Win32 IsIconic 断言最小化并还原 → `-MinWindow` 下 SetWindowPos 860×640 + 最小窗口脚本（真实关闭）→ schema 10 探针 → 重启 `--restart`（真实关闭）→ 再探针 → 汇总 `<UatRoot>\evidence\m2-ui-orchestration.json`；期望状态经 `m2-expected.json` 交叉核对，退出码 0/1/2。 |
 
 ## 用法
 
@@ -91,6 +97,14 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\verify\verify-t1-04-
 # 已存在的非空目录、含数据库目录、正式目录、根目录外路径都会被拒绝（退出码 2）。
 ```
 
+M2 每日工作管理完整 Debug UI/IPC/数据库/重启验证（默认生成新 UAT 目录与 schema 8 基线，包含最小窗口与标题栏检查）：
+
+```powershell
+# 前置：npm run tauri -- build --debug --no-bundle 生成 target\debug\workmanager.exe
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\verify\verify-m2-ui.ps1 -MinWindow
+# 可选：-ExePath <debug exe> -OutputDir D:\WorkManager-test-data\m2-ui-manual -Port 9360
+```
+
 说明：Windows PowerShell 5.1 读取无 BOM 的 UTF-8 脚本时可能误解析中文；本目录新增/修改的 `.ps1` 均以 UTF-8 with BOM 保存（修改后必须保留 BOM，否则 PowerShell 5.1 会按本地代码页解码并破坏脚本结构）。
 
 ## Design Token 静态检查（P2-01 门禁）
@@ -114,6 +128,20 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\verify\verify-t1-04-
 ## 当前验证结果
 
 本分支为 M0-04 整合分支（T1-03 `dde939e` + T1-04 `ed414cb`）。以下先记录整合分支自身的验证结果，再保留 T1-04 第五轮和 T1-03 第六轮的历史记录。历史记录描述的是各自分支当时的 Release 产物，不是整合分支的产物；该历史批次的 schema 版本期望为 **4**，当前脚本期望为 **8**（0001 foundation ～ 0008 subtasks）。
+
+### M2 每日工作管理 Debug 联测（2026-12-04）
+
+分支 `task/M2-daily-work-management`，HEAD `929d3ea`，Debug EXE 16,734,720 字节、SHA-256 `487F654A6032764C0B12B74BF2239037542E44ED6C95A69E62E4D9ADBDFB3FA2`。命令 `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\verify\verify-m2-ui.ps1 -MinWindow`，退出码 **0**。
+
+| 阶段 | 退出码 | 结果 |
+|---|---|---|
+| 首轮 UI（`inspect-m2-ui.mjs --upgrade`，含 A10 升级、A1～A7/A9） | 0 | **190 PASS / 0 FAIL / 1 SKIP**（最小化状态由 Win32 IsIconic 断言） |
+| 最小窗口 860×640（`inspect-m2-min-window.mjs`） | 0 | **37 PASS / 0 FAIL / 1 SKIP**（视口 844×632；WorkLogDialog 内容高于 90vh 时提交按钮需滚动，记录为 UX 观察项） |
+| 重启轮（`inspect-m2-ui.mjs --restart`，A8） | 0 | **41 PASS / 0 FAIL** |
+| 数据库只读探针（升级前 schema 8、首轮后/重启后 schema 10） | 0 | **71 PASS / 0 FAIL**：migrations 1～10 名称、既有 7 事项/9 历史行/2 子任务/1 组 2 成员保留、pinned 顺序、focus 单行、今日/未来每日顺序、work_logs 追加顺序、待跟进已解决 |
+| 关闭退出码（首轮最小窗口脚本真实关闭 / 重启轮真实关闭） | 0 / 0 | 进程真实退出码均为 0；`IsIconic=True`、最大化 1100→1920、还原 1100 |
+
+证据：[run-summary.json](../../docs/testing/reports/M2-assets/e2e-20261204-001253/run-summary.json)、[m2-ui.json](../../docs/testing/reports/M2-assets/e2e-20261204-001253/evidence/m2-ui.json)、[m2-ui-restart.json](../../docs/testing/reports/M2-assets/e2e-20261204-001253/evidence/m2-ui-restart.json)、[m2-min-window.json](../../docs/testing/reports/M2-assets/e2e-20261204-001253/evidence/m2-min-window.json)、[m2-ui-orchestration.json](../../docs/testing/reports/M2-assets/e2e-20261204-001253/evidence/m2-ui-orchestration.json)、[截图目录](../../docs/testing/reports/M2-assets/e2e-20261204-001253/screenshots/)。说明：本轮为 Debug 端到端，未运行 Release。
 
 ### M1-03 轻量子任务（2026-12-03）
 

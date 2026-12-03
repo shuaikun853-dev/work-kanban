@@ -174,6 +174,7 @@ function Initialize-Win32Window {
         Add-Type -TypeDefinition @"
 using System;
 using System.Runtime.InteropServices;
+using System.Text;
 public static class Win32Window {
     [DllImport("user32.dll", SetLastError=true)]
     public static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int X, int Y, int cx, int cy, uint uFlags);
@@ -185,22 +186,77 @@ public static class Win32Window {
     public static extern bool SetForegroundWindow(IntPtr hWnd);
     [DllImport("user32.dll", SetLastError=true)]
     public static extern bool IsIconic(IntPtr hWnd);
+    [DllImport("user32.dll", SetLastError=true)]
+    public static extern bool PostMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
+    [DllImport("user32.dll", SetLastError=true)]
+    public static extern bool EnumWindows(EnumWindowsProc lpEnumFunc, IntPtr lParam);
+    [DllImport("user32.dll", SetLastError=true)]
+    public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
+    [DllImport("user32.dll", CharSet=CharSet.Unicode, SetLastError=true)]
+    public static extern int GetWindowText(IntPtr hWnd, StringBuilder lpString, int nMaxCount);
+    [DllImport("user32.dll", SetLastError=true)]
+    public static extern bool IsWindowVisible(IntPtr hWnd);
+    public delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
     [StructLayout(LayoutKind.Sequential)]
     public struct RECT { public int Left; public int Top; public int Right; public int Bottom; }
+
+    /// <summary>按进程 + 可见 + 标题 + 尺寸查找真实应用主窗口，排除 Debug 控制台/16x16 辅助窗口。</summary>
+    public static IntPtr FindVisibleMainWindow(uint targetPid, string expectedTitle, int minWidth, int minHeight) {
+        IntPtr found = IntPtr.Zero;
+        EnumWindows(delegate(IntPtr hWnd, IntPtr lParam) {
+            uint pid;
+            GetWindowThreadProcessId(hWnd, out pid);
+            if (pid != targetPid || !IsWindowVisible(hWnd)) {
+                return true;
+            }
+            StringBuilder title = new StringBuilder(256);
+            GetWindowText(hWnd, title, 256);
+            if (title.ToString() != expectedTitle) {
+                return true;
+            }
+            RECT rect;
+            if (!GetWindowRect(hWnd, out rect)) {
+                return true;
+            }
+            if (rect.Right - rect.Left < minWidth || rect.Bottom - rect.Top < minHeight) {
+                return true;
+            }
+            found = hWnd;
+            return false;
+        }, IntPtr.Zero);
+        return found;
+    }
 }
 "@
     }
 }
 
-function Wait-MainWindow([System.Diagnostics.Process]$Process, [int]$TimeoutSeconds) {
+function Get-AppMainWindowHandle([System.Diagnostics.Process]$Process, [int]$TimeoutSeconds = 40) {
+    Initialize-Win32Window
     $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
     while ((Get-Date) -lt $deadline) {
         try { $Process.Refresh() } catch { return [IntPtr]::Zero }
         if ($Process.HasExited) { return [IntPtr]::Zero }
-        if ($Process.MainWindowHandle -ne [IntPtr]::Zero) { return $Process.MainWindowHandle }
+        $candidate = [Win32Window]::FindVisibleMainWindow([uint32]$Process.Id, 'WorkManager', 400, 300)
+        if ($candidate -ne [IntPtr]::Zero) {
+            return $candidate
+        }
         Start-Sleep -Milliseconds 250
     }
     return [IntPtr]::Zero
+}
+
+function Wait-MainWindow([System.Diagnostics.Process]$Process, [int]$TimeoutSeconds) {
+    # Debug 构建的进程还带有控制台窗口（标题为 EXE 路径）和 16x16 辅助窗口，
+    # Process.MainWindowHandle 可能指向它们；这里按标题 “WorkManager” + 可见 + 尺寸查找真实应用窗口。
+    $hwnd = Get-AppMainWindowHandle -Process $Process -TimeoutSeconds $TimeoutSeconds
+    if ($hwnd -ne [IntPtr]::Zero) {
+        Initialize-Win32Window
+        $rect = New-Object Win32Window+RECT
+        [void][Win32Window]::GetWindowRect($hwnd, [ref]$rect)
+        Write-Host ("main window found: hwnd=$hwnd rect={0}x{1}" -f ($rect.Right - $rect.Left), ($rect.Bottom - $rect.Top))
+    }
+    return $hwnd
 }
 
 function Wait-CdpEndpoint([int]$DebugPort, [int]$TimeoutSeconds) {
@@ -243,7 +299,8 @@ function Set-WindowSize([IntPtr]$Hwnd, [int]$Width, [int]$Height) {
     # WebView2 在窗口被遮挡/后台时可能延迟布局传播；先恢复并激活真实窗口再调整尺寸。
     [void][Win32Window]::ShowWindow($Hwnd, $SW_RESTORE)
     [void][Win32Window]::SetForegroundWindow($Hwnd)
-    for ($attempt = 0; $attempt -lt 5; $attempt++) {
+    Start-Sleep -Milliseconds 400
+    for ($attempt = 0; $attempt -lt 8; $attempt++) {
         $ok = [Win32Window]::SetWindowPos($Hwnd, [IntPtr]::Zero, 40, 40, $Width, $Height, ($SWP_NOZORDER -bor $SWP_SHOWWINDOW))
         Start-Sleep -Milliseconds 300
         if ($ok) {
@@ -252,21 +309,70 @@ function Set-WindowSize([IntPtr]$Hwnd, [int]$Width, [int]$Height) {
             $actualWidth = $rect.Right - $rect.Left
             $actualHeight = $rect.Bottom - $rect.Top
             if ([Math]::Abs($actualWidth - $Width) -le 4 -and [Math]::Abs($actualHeight - $Height) -le 4) {
-                Write-Host ("min window resize verified: {0}x{1}" -f $actualWidth, $actualHeight)
-                return $true
+                # 最小化/还原动画或 Tauri 恢复逻辑可能在稍后覆盖第一次尺寸；等待后复验稳定才返回成功。
+                Start-Sleep -Milliseconds 1200
+                $stable = New-Object Win32Window+RECT
+                [void][Win32Window]::GetWindowRect($Hwnd, [ref]$stable)
+                $stableWidth = $stable.Right - $stable.Left
+                $stableHeight = $stable.Bottom - $stable.Top
+                if ([Math]::Abs($stableWidth - $Width) -le 4 -and [Math]::Abs($stableHeight - $Height) -le 4) {
+                    Write-Host ("min window resize verified (stable): {0}x{1} (attempt={2})" -f $stableWidth, $stableHeight, $attempt)
+                    return $true
+                }
+                Write-Host ("min window resize not stable: {0}x{1} after initial {2}x{3}" -f $stableWidth, $stableHeight, $actualWidth, $actualHeight)
             }
-            Write-Host ("min window resize attempt {0}: got {1}x{2}" -f $attempt, $actualWidth, $actualHeight)
+            else {
+                Write-Host ("min window resize attempt {0}: got {1}x{2}" -f $attempt, $actualWidth, $actualHeight)
+            }
         }
         else {
             Write-Host ("min window resize attempt {0}: SetWindowPos returned false" -f $attempt)
         }
+        Start-Sleep -Milliseconds 300
     }
     return $false
 }
 
-function Test-MainWindowMinimized([IntPtr]$Hwnd) {
+function Test-MainWindowMinimized([IntPtr]$Hwnd, [int]$TimeoutMs = 6000) {
     Initialize-Win32Window
-    return [Win32Window]::IsIconic($Hwnd)
+    # 最小化是异步 UI 操作：真实点击后短暂轮询 IsIconic，避免把动画时序当成失败。
+    $deadline = (Get-Date).AddMilliseconds($TimeoutMs)
+    $last = $false
+    while ((Get-Date) -lt $deadline) {
+        $last = [Win32Window]::IsIconic($Hwnd)
+        if ($last) {
+            return $true
+        }
+        Start-Sleep -Milliseconds 200
+    }
+    return $last
+}
+
+function Wait-WindowRestored([IntPtr]$Hwnd, [int]$TimeoutMs = 10000) {
+    Initialize-Win32Window
+    $deadline = (Get-Date).AddMilliseconds($TimeoutMs)
+    $SW_RESTORE = 9
+    while ((Get-Date) -lt $deadline) {
+        if ([Win32Window]::IsIconic($Hwnd)) {
+            [void][Win32Window]::ShowWindow($Hwnd, $SW_RESTORE)
+            Start-Sleep -Milliseconds 300
+            continue
+        }
+        $first = New-Object Win32Window+RECT
+        [void][Win32Window]::GetWindowRect($Hwnd, [ref]$first)
+        Start-Sleep -Milliseconds 300
+        $second = New-Object Win32Window+RECT
+        [void][Win32Window]::GetWindowRect($Hwnd, [ref]$second)
+        $stableWidth = $second.Right - $second.Left
+        $stableHeight = $second.Bottom - $second.Top
+        $rectSane = $stableWidth -ge 400 -and $stableHeight -ge 300
+        $rectStable = ($first.Left -eq $second.Left) -and ($first.Top -eq $second.Top) -and ($first.Right -eq $second.Right) -and ($first.Bottom -eq $second.Bottom)
+        if ($rectStable -and $rectSane) {
+            Write-Host ("window restored and rect stable: {0}x{1}" -f $stableWidth, $stableHeight)
+            return $true
+        }
+    }
+    return $false
 }
 
 function Restore-MainWindow([IntPtr]$Hwnd) {
@@ -274,18 +380,41 @@ function Restore-MainWindow([IntPtr]$Hwnd) {
     $SW_RESTORE = 9
     [void][Win32Window]::ShowWindow($Hwnd, $SW_RESTORE)
     [void][Win32Window]::SetForegroundWindow($Hwnd)
-    Start-Sleep -Milliseconds 600
+    [void](Wait-WindowRestored -Hwnd $Hwnd -TimeoutMs 10000)
 }
 
-function Close-M2App([System.Diagnostics.Process]$Process) {
+function Close-M2App([System.Diagnostics.Process]$Process, [int]$DebugPort = 0, [string]$CloseHelperScript = '', [IntPtr]$Hwnd = [IntPtr]::Zero) {
     if (-not $Process.HasExited) {
-        # 首轮检查脚本若未自行点击真实关闭按钮，这里先发送标准窗口关闭消息；
-        # 20 秒内未退出视为失败，绝不用强制结束进程制造“正常退出”。
-        try { [void]$Process.CloseMainWindow() } catch { }
-        if (-not $Process.WaitForExit(20000)) {
-            try { $Process.Kill() } catch { }
-            try { $Process.WaitForExit(5000) | Out-Null } catch { }
-            return $null
+        # 首轮检查脚本若未自行点击真实关闭按钮，这里先向真实应用窗口发送 WM_CLOSE；
+        # 两次尝试后仍未退出时，再通过 CDP 真实点击标题栏关闭按钮兜底，
+        # 仍不退出才判失败；绝不用强制结束进程制造“正常退出”。
+        Initialize-Win32Window
+        if ($Hwnd -ne [IntPtr]::Zero) {
+            [void][Win32Window]::PostMessage($Hwnd, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero)
+        }
+        else {
+            try { [void]$Process.CloseMainWindow() } catch { }
+        }
+        if (-not $Process.WaitForExit(10000)) {
+            Start-Sleep -Milliseconds 500
+            if ($Hwnd -ne [IntPtr]::Zero) {
+                [void][Win32Window]::PostMessage($Hwnd, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero)
+            }
+            else {
+                try { [void]$Process.CloseMainWindow() } catch { }
+            }
+            if (-not $Process.WaitForExit(10000)) {
+                if ($DebugPort -gt 0 -and -not [string]::IsNullOrWhiteSpace($CloseHelperScript) -and (Test-Path -LiteralPath $CloseHelperScript -PathType Leaf)) {
+                    Write-Host ("INFO close fallback via CDP real click (port=" + $DebugPort + ")")
+                    & node $CloseHelperScript $DebugPort | Out-Null
+                    if ($Process.WaitForExit(15000)) {
+                        return $Process.ExitCode
+                    }
+                }
+                try { $Process.Kill() } catch { }
+                try { $Process.WaitForExit(5000) | Out-Null } catch { }
+                return $null
+            }
         }
     }
     return $Process.ExitCode
@@ -417,6 +546,9 @@ function Add-ProbeM2Checks([string]$Prefix, $Probe, $Expected) {
     Add-DbCheck -Name ($Prefix + '.workLogOrder') -Pass ($expectedAvailable -and $logIds.Count -eq 2 -and ($logIds -join ',') -eq ($expectedLogIds -join ',')) -Detail ('actual=' + ($logIds -join ',') + ' expected=' + ($expectedLogIds -join ','))
 
     Add-DbCheck -Name ($Prefix + '.focusEventsPresent') -Pass ([int]$m2.focus_switch_events.total -ge 4) -Detail ('events=' + [string]$m2.focus_switch_events.total + ' types=' + ($m2.focus_switch_events.event_type_counts | ConvertTo-Json -Compress))
+    $eventTypeCounts = $m2.focus_switch_events.event_type_counts
+    $eventTypesOk = [int]$eventTypeCounts.started -ge 2 -and [int]$eventTypeCounts.switched -ge 1 -and [int]$eventTypeCounts.skipped -ge 1 -and [int]$eventTypeCounts.ended -eq 0
+    Add-DbCheck -Name ($Prefix + '.focusEventTypes') -Pass $eventTypesOk -Detail ('started=' + [string]$eventTypeCounts.started + ' switched=' + [string]$eventTypeCounts.switched + ' skipped=' + [string]$eventTypeCounts.skipped + ' ended=' + [string]$eventTypeCounts.ended)
     Add-DbCheck -Name ($Prefix + '.noUnresolvedFollowUps') -Pass ([int]$m2.focus_switch_events.pending_unresolved -eq 0) -Detail ('pending_unresolved=' + [string]$m2.focus_switch_events.pending_unresolved + ' resolved=' + [string]$m2.focus_switch_events.resolved)
 }
 
@@ -474,13 +606,14 @@ $seedScript = Join-Path $repoRoot 'scripts\verify\seed-m2-schema8.py'
 $guardScript = Join-Path $repoRoot 'scripts\verify\guard-t1-04-path.ps1'
 $guardModule = Join-Path $repoRoot 'scripts\verify\t1_04_path_guard.py'
 $pathModule = Join-Path $repoRoot 'scripts\verify\T1-04UatPath.ps1'
+$closeHelperScript = Join-Path $repoRoot 'scripts\verify\close-m2-window.mjs'
 if ([string]::IsNullOrWhiteSpace($MinWindowScript)) {
     $MinWindowScript = Join-Path $repoRoot 'scripts\verify\inspect-m2-min-window.mjs'
 }
 else {
     $MinWindowScript = [System.IO.Path]::GetFullPath($MinWindowScript)
 }
-$requiredScripts = @($inspectScript, $probeScript, $seedScript, $guardScript, $guardModule, $pathModule)
+$requiredScripts = @($inspectScript, $probeScript, $seedScript, $guardScript, $guardModule, $pathModule, $closeHelperScript)
 if ($MinWindow) { $requiredScripts += $MinWindowScript }
 foreach ($required in $requiredScripts) {
     if (-not (Test-Path -LiteralPath $required -PathType Leaf)) {
@@ -562,7 +695,7 @@ if ($first.Hwnd -eq [IntPtr]::Zero) {
 
 $cdpOk = Wait-CdpEndpoint -DebugPort $Port -TimeoutSeconds 60
 $mainExit = 1
-$minExit = 1
+$minExit = $null
 $firstExitCode = $null
 $mainWindowMinimized = $null
 $probeAfterMain = $null
@@ -606,7 +739,7 @@ if ($cdpOk -and $mainExit -eq 0) {
         else {
             Write-Host 'INFO minWindow.skipped - -MinWindow not requested'
         }
-        $firstExitCode = Close-M2App -Process $first.Process
+        $firstExitCode = Close-M2App -Process $first.Process -DebugPort $Port -CloseHelperScript $closeHelperScript -Hwnd $first.Hwnd
         if ($null -eq $firstExitCode) {
             $script:Failed = $true
             Write-Host 'FAIL firstClose.processDidNotExit'
@@ -620,7 +753,7 @@ if ($cdpOk -and $mainExit -eq 0) {
 else {
     if (-not $first.Process.HasExited) {
         if ($first.Hwnd -ne [IntPtr]::Zero) { Restore-MainWindow -Hwnd $first.Hwnd }
-        $firstExitCode = Close-M2App -Process $first.Process
+        $firstExitCode = Close-M2App -Process $first.Process -DebugPort $Port -CloseHelperScript $closeHelperScript -Hwnd $first.Hwnd
         if ($null -eq $firstExitCode) {
             $script:Failed = $true
             Write-Host 'FAIL firstClose.processDidNotExit'
@@ -652,7 +785,7 @@ if ($probeAfterMain.ExitCode -ne 0) {
 # 阶段 2：关闭 → 重启同一 UAT 目录，A8 持久化（脚本最后真实点击关闭）
 # ---------------------------------------------------------------------------
 $secondExitCode = $null
-$restartExit = 1
+$restartExit = $null
 $probeAfterRestart = $null
 $canRestart = ($null -ne $expected) -and ($mainExit -eq 0) -and ($firstExitCode -eq 0)
 if (-not $canRestart) {
@@ -682,7 +815,7 @@ else {
             $restartExit = $LASTEXITCODE
             if ($restartExit -ne 0) { $script:Failed = $true }
         }
-        $secondExitCode = Close-M2App -Process $second.Process
+        $secondExitCode = Close-M2App -Process $second.Process -DebugPort $secondPort -CloseHelperScript $closeHelperScript -Hwnd $second.Hwnd
         if ($null -eq $secondExitCode) {
             $script:Failed = $true
             Write-Host 'FAIL secondClose.processDidNotExit'
@@ -712,13 +845,22 @@ $mainEvidence = Read-JsonFile (Join-Path $script:EvidenceDir 'm2-ui.json')
 $minWindowEvidence = Read-JsonFile (Join-Path $script:EvidenceDir 'm2-min-window.json')
 $restartEvidence = Read-JsonFile (Join-Path $script:EvidenceDir 'm2-ui-restart.json')
 
+function Get-EvidenceProperty($Evidence, [string]$Name) {
+    if ($null -eq $Evidence) { return $null }
+    $property = $Evidence.PSObject.Properties[$Name]
+    if ($null -eq $property) { return $null }
+    return $property.Value
+}
 function Get-CheckCount($Evidence) {
-    if ($null -ne $Evidence -and $null -ne $Evidence.checks) { return @($Evidence.checks).Count }
+    $checks = Get-EvidenceProperty $Evidence 'checks'
+    if ($null -ne $checks) { return @($checks).Count }
     return $null
 }
 function Get-FailedCount($Evidence) {
-    if ($null -ne $Evidence -and $null -ne $Evidence.failed) { return @($Evidence.failed).Count }
-    if ($null -ne $Evidence -and $null -ne $Evidence.checks) { return @($Evidence.checks | Where-Object { -not $_.pass }).Count }
+    $failed = Get-EvidenceProperty $Evidence 'failed'
+    if ($null -ne $failed) { return @($failed).Count }
+    $checks = Get-EvidenceProperty $Evidence 'checks'
+    if ($null -ne $checks) { return @($checks | Where-Object { -not $_.pass }).Count }
     return $null
 }
 

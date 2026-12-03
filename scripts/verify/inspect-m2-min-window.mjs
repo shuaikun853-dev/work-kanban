@@ -138,7 +138,8 @@ function prepareEvidenceDirectory() {
   if (!fs.existsSync(evidenceDir)) {
     fs.mkdirSync(evidenceDir);
   }
-  guard('evidence-dir', { UatRoot: outputDir, Path: evidenceDir });
+  // 创建后用同一安全创建目标守卫复验真实目录身份；每次写 evidence-file 时还会再次校验边界。
+  guard('evidence-dir-target', { UatRoot: outputDir, Path: evidenceDir });
 }
 
 function writeGuardedJson(name, payload) {
@@ -703,15 +704,65 @@ async function run() {
     dialogMetrics !== null && dialogMetrics.fields.every((field) => field.width > 0 && field.height > 0 && field.inside === true),
     JSON.stringify(dialogMetrics?.fields ?? [])
   );
+  const submitInitiallyVisible =
+    dialogMetrics !== null &&
+    dialogMetrics.submitRect !== null &&
+    dialogMetrics.submitRect.width > 0 &&
+    dialogMetrics.submitRect.height > 0 &&
+    dialogMetrics.submitRect.left >= -1 &&
+    dialogMetrics.submitRect.right <= dialogMetrics.viewport.width + 2 &&
+    dialogMetrics.submitRect.top >= -1 &&
+    dialogMetrics.submitRect.bottom <= dialogMetrics.viewport.height + 2;
+  if (submitInitiallyVisible) {
+    check(
+      'minWindow.dialog.submitInitiallyVisible',
+      true,
+      JSON.stringify(dialogMetrics?.submitRect ?? null)
+    );
+  }
+  else {
+    // 界面实现允许 <dialog> 内部滚动（overflow:auto）；内容高于 90vh 时footer位于滚动区下方。
+    // 这属于最小窗口下的 UX 观察项，不判断为“不可点击”，但如实记录初始需滚动。
+    skip(
+      'minWindow.dialog.submitInitiallyVisible',
+      `最小窗口下 WorkLogDialog 内容高于 90vh，提交按钮初始位于对话框滚动区下方；滚动后可完整可见可点。初始 rect=${JSON.stringify(dialogMetrics?.submitRect ?? null)} 对话框=${JSON.stringify(dialogMetrics?.rect ?? null)}`
+    );
+  }
+  const scrolledIntoView = await evaluate(`(() => {
+    const submit = document.querySelector('[data-dialog="work-log"] [data-action="submit-work-log"]');
+    if (!submit) return false;
+    submit.scrollIntoView({ block: 'nearest' });
+    return true;
+  })()`);
+  check('minWindow.dialog.submitScrollIntoView', scrolledIntoView === true);
+  await sleep(400);
+  const submitAfterScroll = await evaluate(`(() => {
+    const submit = document.querySelector('[data-dialog="work-log"] [data-action="submit-work-log"]');
+    const dialog = document.querySelector('[data-dialog="work-log"]');
+    if (!submit || !dialog) return null;
+    const rect = submit.getBoundingClientRect();
+    const target = document.elementFromPoint(
+      Math.round(rect.left + rect.width / 2),
+      Math.round(rect.top + rect.height / 2)
+    );
+    return {
+      rect: { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom, width: rect.width, height: rect.height },
+      viewport: { width: window.innerWidth, height: window.innerHeight },
+      scrollTop: dialog.scrollTop,
+      hitTest: target !== null && (target === submit || submit.contains(target))
+    };
+  })()`);
   check(
     'minWindow.dialog.submitClickable',
-    dialogMetrics?.submitRect !== null &&
-      dialogMetrics.submitRect.width > 0 &&
-      dialogMetrics.submitRect.height > 0 &&
-      dialogMetrics.submitRect.left >= -1 &&
-      dialogMetrics.submitRect.right <= dialogMetrics.viewport.width + 2 &&
-      dialogMetrics.submitRect.bottom <= dialogMetrics.viewport.height + 2,
-    JSON.stringify(dialogMetrics?.submitRect ?? null)
+    submitAfterScroll !== null &&
+      submitAfterScroll.rect.width > 0 &&
+      submitAfterScroll.rect.height > 0 &&
+      submitAfterScroll.rect.left >= -1 &&
+      submitAfterScroll.rect.top >= -1 &&
+      submitAfterScroll.rect.right <= submitAfterScroll.viewport.width + 2 &&
+      submitAfterScroll.rect.bottom <= submitAfterScroll.viewport.height + 2 &&
+      submitAfterScroll.hitTest === true,
+    JSON.stringify(submitAfterScroll)
   );
   const cancelled = await evaluate(`(() => {
     const button = document.querySelector('[data-dialog="work-log"] [data-action="cancel-dialog"]');

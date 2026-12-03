@@ -1,0 +1,298 @@
+{
+  "generatedAt": "2026-12-03T16:13:54.346Z",
+  "mode": "min-window",
+  "port": 9360,
+  "uatRoot": "D:\\WorkManager-test-data\\m2-ui-20261204-001253",
+  "pass": true,
+  "totals": {
+    "pass": 37,
+    "fail": 0,
+    "skip": 1,
+    "total": 37
+  },
+  "checks": [
+    {
+      "name": "minWindow.viewport.minimumSize",
+      "pass": true,
+      "detail": "{\"width\":844,\"height\":632}"
+    },
+    {
+      "name": "minWindow.viewport.noHorizontalOverflow",
+      "pass": true,
+      "detail": "doc=844/844 body=844/844"
+    },
+    {
+      "name": "minWindow.layout.titlebarAboveContent",
+      "pass": true,
+      "detail": "titlebar=60 contentTop=60"
+    },
+    {
+      "name": "minWindow.titlebar.present",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "minWindow.titlebar.appNameVisible",
+      "pass": true,
+      "detail": "width=126.03125 height=29.4375 fontSize=19"
+    },
+    {
+      "name": "minWindow.titlebar.controlsRight",
+      "pass": true,
+      "detail": "{\"left\":708,\"top\":14.5,\"width\":128,\"height\":30,\"right\":836,\"bottom\":44.5}"
+    },
+    {
+      "name": "minWindow.titlebar.button.minimize",
+      "pass": true,
+      "detail": "{\"disabled\":false,\"svg\":true,\"rect\":{\"left\":708,\"top\":14.5,\"width\":40,\"height\":30,\"right\":748,\"bottom\":44.5},\"hitTest\":true}"
+    },
+    {
+      "name": "minWindow.titlebar.button.maximize",
+      "pass": true,
+      "detail": "{\"disabled\":false,\"svg\":true,\"rect\":{\"left\":752,\"top\":14.5,\"width\":40,\"height\":30,\"right\":792,\"bottom\":44.5},\"hitTest\":true}"
+    },
+    {
+      "name": "minWindow.titlebar.button.close",
+      "pass": true,
+      "detail": "{\"disabled\":false,\"svg\":true,\"rect\":{\"left\":796,\"top\":14.5,\"width\":40,\"height\":30,\"right\":836,\"bottom\":44.5},\"hitTest\":true}"
+    },
+    {
+      "name": "minWindow.page.overview.mounted",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "minWindow.page.overview.noHorizontalOverflow",
+      "pass": true,
+      "detail": "doc=844/844 body=844/844 content=668/668"
+    },
+    {
+      "name": "minWindow.page.overview.contentInsideViewport",
+      "pass": true,
+      "detail": "{\"left\":192,\"top\":76,\"right\":828,\"bottom\":569.703125,\"width\":636,\"height\":493.703125}"
+    },
+    {
+      "name": "minWindow.page.overview.noClippedButtons",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "minWindow.page.overview.wideContainersInsideViewport",
+      "pass": true,
+      "detail": "0"
+    },
+    {
+      "name": "minWindow.overview.currentWorkActionsClickable",
+      "pass": true,
+      "detail": "[{\"label\":\"切换工作\",\"width\":82,\"height\":36,\"right\":627,\"hitTest\":true},{\"label\":\"暂时跳过\",\"width\":82,\"height\":36,\"right\":717,\"hitTest\":true},{\"label\":\"记录进度\",\"width\":82,\"height\":36,\"right\":807,\"hitTest\":true}]"
+    },
+    {
+      "name": "minWindow.page.today.mounted",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "minWindow.page.today.noHorizontalOverflow",
+      "pass": true,
+      "detail": "doc=844/844 body=844/844 content=668/668"
+    },
+    {
+      "name": "minWindow.page.today.contentInsideViewport",
+      "pass": true,
+      "detail": "{\"left\":192,\"top\":76,\"right\":828,\"bottom\":555.84375,\"width\":636,\"height\":479.84375}"
+    },
+    {
+      "name": "minWindow.page.today.noClippedButtons",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "minWindow.page.today.wideContainersInsideViewport",
+      "pass": true,
+      "detail": "0"
+    },
+    {
+      "name": "minWindow.page.upcoming.mounted",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "minWindow.page.upcoming.noHorizontalOverflow",
+      "pass": true,
+      "detail": "doc=844/844 body=844/844 content=653/653"
+    },
+    {
+      "name": "minWindow.page.upcoming.contentInsideViewport",
+      "pass": true,
+      "detail": "{\"left\":192,\"top\":76,\"right\":813,\"bottom\":826.3125,\"width\":621,\"height\":750.3125}"
+    },
+    {
+      "name": "minWindow.page.upcoming.noClippedButtons",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "minWindow.page.upcoming.wideContainersInsideViewport",
+      "pass": true,
+      "detail": "0"
+    },
+    {
+      "name": "minWindow.page.pending.mounted",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "minWindow.page.pending.noHorizontalOverflow",
+      "pass": true,
+      "detail": "doc=844/844 body=844/844 content=668/668"
+    },
+    {
+      "name": "minWindow.page.pending.contentInsideViewport",
+      "pass": true,
+      "detail": "{\"left\":192,\"top\":206.671875,\"right\":828,\"bottom\":444.09375,\"width\":636,\"height\":237.421875}"
+    },
+    {
+      "name": "minWindow.page.pending.noClippedButtons",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "minWindow.page.pending.wideContainersInsideViewport",
+      "pass": true,
+      "detail": "0"
+    },
+    {
+      "name": "minWindow.dialog.opened",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "minWindow.dialog.insideViewport",
+      "pass": true,
+      "detail": "{\"left\":142,\"top\":31.59375,\"right\":702,\"bottom\":600.390625}"
+    },
+    {
+      "name": "minWindow.dialog.fieldsVisible",
+      "pass": true,
+      "detail": "[{\"name\":\"what-done\",\"width\":497,\"height\":83.0625,\"inside\":true},{\"name\":\"current-progress\",\"width\":497,\"height\":62,\"inside\":true},{\"name\":\"problem\",\"width\":497,\"height\":62,\"inside\":true},{\"name\":\"solution\",\"width\":497,\"height\":62,\"inside\":true},{\"name\":\"next-step\",\"width\":497,\"height\":62,\"inside\":true}]"
+    },
+    {
+      "name": "minWindow.dialog.submitScrollIntoView",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "minWindow.dialog.submitClickable",
+      "pass": true,
+      "detail": "{\"rect\":{\"left\":573,\"top\":562.390625,\"right\":663,\"bottom\":600.390625,\"width\":90,\"height\":38},\"viewport\":{\"width\":844,\"height\":632},\"scrollTop\":134,\"hitTest\":true}"
+    },
+    {
+      "name": "minWindow.dialog.cancelled",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "minWindow.closeButton.clicked",
+      "pass": true,
+      "detail": ""
+    }
+  ],
+  "skipped": [
+    {
+      "name": "minWindow.dialog.submitInitiallyVisible",
+      "reason": "最小窗口下 WorkLogDialog 内容高于 90vh，提交按钮初始位于对话框滚动区下方；滚动后可完整可见可点。初始 rect={\"left\":573,\"top\":696.390625,\"right\":663,\"bottom\":734.390625,\"width\":90,\"height\":38} 对话框={\"left\":142,\"top\":31.59375,\"right\":702,\"bottom\":600.390625}"
+    }
+  ],
+  "ipcErrors": [],
+  "screenshots": [
+    "min-window-titlebar.png",
+    "min-window-page.png"
+  ],
+  "viewport": {
+    "width": 844,
+    "height": 632
+  },
+  "titlebar": {
+    "viewport": {
+      "width": 844,
+      "height": 632
+    },
+    "titlebar": {
+      "left": 0,
+      "top": 0,
+      "width": 844,
+      "height": 60,
+      "right": 844,
+      "bottom": 60
+    },
+    "appName": {
+      "left": 12,
+      "top": 14.78125,
+      "width": 126.03125,
+      "height": 29.4375,
+      "right": 138.03125,
+      "bottom": 44.21875
+    },
+    "appNameFontSize": 19,
+    "controls": {
+      "left": 708,
+      "top": 14.5,
+      "width": 128,
+      "height": 30,
+      "right": 836,
+      "bottom": 44.5
+    },
+    "buttons": [
+      {
+        "name": "minimize",
+        "present": true,
+        "disabled": false,
+        "svg": true,
+        "rect": {
+          "left": 708,
+          "top": 14.5,
+          "width": 40,
+          "height": 30,
+          "right": 748,
+          "bottom": 44.5
+        },
+        "hitTest": true
+      },
+      {
+        "name": "maximize",
+        "present": true,
+        "disabled": false,
+        "svg": true,
+        "rect": {
+          "left": 752,
+          "top": 14.5,
+          "width": 40,
+          "height": 30,
+          "right": 792,
+          "bottom": 44.5
+        },
+        "hitTest": true
+      },
+      {
+        "name": "close",
+        "present": true,
+        "disabled": false,
+        "svg": true,
+        "rect": {
+          "left": 796,
+          "top": 14.5,
+          "width": 40,
+          "height": 30,
+          "right": 836,
+          "bottom": 44.5
+        },
+        "hitTest": true
+      }
+    ]
+  },
+  "evidenceFiles": [
+    "m2-db-pre-upgrade.json",
+    "m2-expected.json",
+    "m2-ui.json"
+  ]
+}

@@ -224,7 +224,8 @@ function prepareEvidenceDirectory() {
   if (!fs.existsSync(evidenceDir)) {
     fs.mkdirSync(evidenceDir);
   }
-  guard('evidence-dir', { UatRoot: outputDir, Path: evidenceDir });
+  // 创建后用同一安全创建目标守卫复验真实目录身份；每次写 evidence-file 时还会再次校验边界。
+  guard('evidence-dir-target', { UatRoot: outputDir, Path: evidenceDir });
 }
 
 function writeGuardedJson(name, payload) {
@@ -733,9 +734,29 @@ async function goOverview() {
   await waitForPage('overview');
 }
 
-async function goToday() {
+/**
+ * 确保 TodayPage 已挂载（今日工作页或其中的待安排次级视图都算），
+ * 避免在待安排视图再次点击侧边栏时错误等待不存在的今天页面根节点。
+ */
+async function ensureTodayPageMounted() {
   const clicked = await clickByText('nav.sidebar', '今日工作');
   check('nav.today.clicked', clicked === true);
+  await waitFor(
+    `document.querySelector('[data-workspace-page="today"]') !== null || document.querySelector('[data-workspace-page="pending"]') !== null`,
+    20000,
+    'today page mounted (today or pending view)'
+  );
+}
+
+async function goToday() {
+  await ensureTodayPageMounted();
+  const switched = await evaluate(`(() => {
+    const button = document.querySelector('[data-today-view="today"]');
+    if (!button || button.disabled) return false;
+    button.click();
+    return true;
+  })()`);
+  check('today.view.switched', switched === true);
   await waitForPage('today');
 }
 
@@ -746,19 +767,43 @@ async function goUpcoming() {
 }
 
 async function openPendingView() {
-  await goToday();
-  const switched = await evaluate(`(() => {
+  await ensureTodayPageMounted();
+  const switchedView = await evaluate(`(() => {
     const button = document.querySelector('[data-today-view="pending"]');
     if (!button || button.disabled) return false;
+    if (button.getAttribute('aria-pressed') === 'true') return true;
     button.click();
     return true;
   })()`);
-  check('today.pendingView.opened', switched === true);
+  check('today.pendingView.opened', switchedView === true);
   await waitForPage('pending');
   await waitFor(
     `document.querySelector('[data-pending-view-group]') !== null`,
     10000,
     'pending view group'
+  );
+  // 待安排页内部的视图可能停留在「全局优先级」或状态筛选；这里切回「待安排」列表。
+  const switchedFilter = await evaluate(`(() => {
+    const button = document.querySelector('[data-pending-view="pending"]');
+    if (!button) return false;
+    if (button.getAttribute('aria-pressed') === 'true') return true;
+    if (button.disabled) return false;
+    button.click();
+    return true;
+  })()`);
+  check('pending.filter.pending', switchedFilter === true);
+  await waitFor(
+    `(() => {
+      const root = document.querySelector('[data-workspace-page="pending"]');
+      if (!root) return false;
+      if (root.querySelector('.loading-panel') !== null) return false;
+      return root.querySelector('[data-pending-list]') !== null ||
+        root.querySelector('.empty-state') !== null ||
+        root.querySelector('[data-global-priority-list]') !== null ||
+        root.querySelector('.error-panel') !== null;
+    })()`,
+    15000,
+    'pending view list settled'
   );
 }
 
@@ -806,14 +851,6 @@ async function openGlobalPriority() {
 
 async function openTodayView() {
   await goToday();
-  const clicked = await evaluate(`(() => {
-    const button = document.querySelector('[data-today-view="today"]');
-    if (!button || button.disabled) return false;
-    button.click();
-    return true;
-  })()`);
-  check('today.view.opened', clicked === true);
-  await waitForPage('today');
   await waitFor(
     `document.querySelector('[data-plan-date]') !== null || document.querySelector('.empty-state') !== null`,
     15000,
@@ -1783,10 +1820,12 @@ async function firstRound() {
   const itemAAfterSwitch = await getItem(SEED.pendingItem.id);
   check('a5.switchB.remainsInProgress', itemAAfterSwitch?.lifecycleStatus === 'in_progress', String(itemAAfterSwitch?.lifecycleStatus));
   const historyB = await getHistory(SEED.copyA.id);
+  // switched 属于 focus_switch_events（DB 探针校验）；事项状态历史里记录的是从
+  // not_started → in_progress 的 started 事件，两者分开断言更符合数据模型。
   check(
-    'a5.switchB.historySwitched',
-    (historyB ?? []).some((row) => row.eventType === 'switched'),
-    (historyB ?? []).map((row) => row.eventType).join(',')
+    'a5.switchB.historyStarted',
+    (historyB ?? []).some((row) => row.eventType === 'started'),
+    `B work_item_history=${(historyB ?? []).map((row) => row.eventType).join(',')}；switched 事件由 DB 探针 focus_switch_events 校验`
   );
 
   const skipClicked = await evaluate(`(() => {
