@@ -135,7 +135,7 @@ fn upgrades_real_schema_three_database_and_preserves_existing_rows() {
         database.schema_version().expect("schema version"),
         LATEST_SCHEMA_VERSION
     );
-    assert_eq!(LATEST_SCHEMA_VERSION, 8);
+    assert_eq!(LATEST_SCHEMA_VERSION, 10);
 
     // 项目与 work_items 数据完整保留（含归档项目与已存在状态）。
     let projects: Vec<(String, String, i64)> = {
@@ -228,7 +228,7 @@ fn upgrades_real_schema_three_database_and_preserves_existing_rows() {
             .collect::<Result<_, _>>()
             .expect("收集 migration 版本")
     };
-    assert_eq!(migrations, vec![1, 2, 3, 4, 5, 6, 7, 8]);
+    assert_eq!(migrations, vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
 
     database.check_foreign_keys().expect("升级后外键检查");
     let health = database.health_report().expect("升级后健康检查");
@@ -434,7 +434,7 @@ fn real_0004_migration_failure_rolls_back_all_changes() {
     .expect("移除冲突索引后真实 0004 migration 必须成功");
     assert_eq!(outcome.previous_version, 3);
     assert_eq!(outcome.current_version, LATEST_SCHEMA_VERSION);
-    assert_eq!(outcome.applied_versions, vec![4, 5, 6, 7, 8]);
+    assert_eq!(outcome.applied_versions, vec![4, 5, 6, 7, 8, 9, 10]);
     assert_eq!(
         read_schema_version(&connection, paths.database_file()).expect("升级后 schema version"),
         LATEST_SCHEMA_VERSION
@@ -703,6 +703,10 @@ fn creation_group_tables_only_add_expected_business_tables() {
     assert_eq!(
         tables,
         vec![
+            "daily_plan_items".to_string(),
+            "daily_plans".to_string(),
+            "focus_state".to_string(),
+            "focus_switch_events".to_string(),
             "projects".to_string(),
             "schema_migrations".to_string(),
             "settings".to_string(),
@@ -711,6 +715,7 @@ fn creation_group_tables_only_add_expected_business_tables() {
             "work_item_creation_groups".to_string(),
             "work_item_history".to_string(),
             "work_items".to_string(),
+            "work_logs".to_string(),
         ],
         "当前 schema 包含创建组、成员关系、状态历史和子任务，不得提前创建其余业务表"
     );

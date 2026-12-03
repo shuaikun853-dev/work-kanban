@@ -128,7 +128,7 @@ fn upgrades_schema_seven_and_preserves_work_items_history_and_copies() {
     prepare_schema_seven(&paths);
 
     let mut database = Database::initialize(&paths).expect("升级到 schema 8");
-    assert_eq!(LATEST_SCHEMA_VERSION, 8);
+    assert_eq!(LATEST_SCHEMA_VERSION, 10);
     assert_eq!(
         database.schema_version().expect("升级后版本"),
         LATEST_SCHEMA_VERSION
@@ -262,20 +262,20 @@ fn upgrades_schema_seven_and_preserves_work_items_history_and_copies() {
             .collect::<Result<_, _>>()
             .expect("收集迁移")
     };
-    assert_eq!(names.len(), 8);
+    assert_eq!(names.len(), 10);
     assert_eq!(names[7], "0008_subtasks");
 
     database.check_foreign_keys().expect("升级后外键");
     let health = database.health_report().expect("健康检查");
     assert_eq!(health.integrity_check, "ok");
-    assert_eq!(health.schema_version, 8);
+    assert_eq!(health.schema_version, 10);
 }
 
 #[test]
 fn subtasks_enforce_foreign_key_strict_types_and_cascade_delete() {
     let dir = TestDir::new("subtasks-constraints");
     let paths = dir.release_paths();
-    let mut database = Database::initialize(&paths).expect("初始化 schema 8");
+    let mut database = Database::initialize(&paths).expect("初始化最新 schema");
     let item = WorkItemService::create(&mut database, "虚构约束主事项", None).expect("创建事项");
 
     // 不存在的工作事项不得写入子任务。
