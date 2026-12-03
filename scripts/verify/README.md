@@ -16,12 +16,12 @@
 
 | 文件 | 用途 |
 |---|---|
-| `VerifyCommon.ps1` | 公共库：进程启动/停止、主窗口等待、UI Automation 读取并关闭原生错误对话框、截图、目录快照、SHA-256、python SQLite 只读探针、summary/report 汇总。当前 schema 期望版本为 **7**，迁移名称为 `0001_initial_foundation` 至 `0007_work_item_status_history`。 |
-| `verify-release-portable.ps1` | 成功路径（106 项检查）：便携目录创建、WebView2 `EBWebView` profile、SQLite PRAGMA/版本/完整性、正常关闭、重启持久化（虚构 canary）、Release 忽略 `WORKMANAGER_TEST_PORTABLE_ROOT`、C 盘边界抽查。schema 版本期望为 **7**，并核对上述完整迁移名称。 |
+| `VerifyCommon.ps1` | 公共库：进程启动/停止、主窗口等待、UI Automation 读取并关闭原生错误对话框、截图、目录快照、SHA-256、python SQLite 只读探针、summary/report 汇总。当前 schema 期望版本为 **8**，迁移名称为 `0001_initial_foundation` 至 `0008_subtasks`。 |
+| `verify-release-portable.ps1` | 成功路径（106 项检查）：便携目录创建、WebView2 `EBWebView` profile、SQLite PRAGMA/版本/完整性、正常关闭、重启持久化（虚构 canary）、Release 忽略 `WORKMANAGER_TEST_PORTABLE_ROOT`、C 盘边界抽查。schema 版本期望为 **8**，并核对上述完整迁移名称。 |
 | `verify-release-faults.ps1` | 异常路径（73 项检查）：垃圾数据库文件、`data` 被文件阻塞、`work.db` 为同名目录、数据库目录 ACL 拒绝写入。要求启动失败、显示“WorkManager 启动失败”对话框、退出码非 0、原文件字节不变、无初始化临时文件残留。 |
-| `inspect-release-ui.mjs` | T1-01 诊断页回归：通过 CDP 从应用壳进入“设置 → 数据库诊断”，读取渲染后 DOM、调用 `get_database_health` IPC、截图并输出 JSON 断言（24 项；schema 期望 7，migrations 1–7 且名称与内置列表一致）。 |
+| `inspect-release-ui.mjs` | T1-01 诊断页回归：通过 CDP 从应用壳进入“设置 → 数据库诊断”，读取渲染后 DOM、调用 `get_database_health` IPC、截图并输出 JSON 断言（24 项；schema 期望 8，migrations 1–8 且名称与内置列表一致）。 |
 | `verify-t1-02-ui.ps1` | **T1-02 真实 Release UI/IPC 端到端编排**：启动 Release → 主检查（73 项）→ 调整到最小窗口 860×640 → 最小窗口检查（12 项，含关闭按钮断言）→ 验证进程真实退出；从证据 JSON 汇总断言数量并输出截图与 JSON 证据。任一检查失败退出码为 1。 |
-| `inspect-t1-02-ui.mjs` | T1-02 主 UI/IPC 检查（由编排脚本调用）：先等待 reload 新文档 boot marker、应用壳和 IPC 就绪，再验证 loading/空/错误态、真实 UI 创建/编辑/归档、长名称、归档后操作消失、诊断页、CSP、最大化/还原窗口 API；项目管理空状态断言改为“Loading 确定性结束后再判断终态”，失败时写页面状态/IPC/异常/截图诊断 JSON。schema 断言为 7，诊断页 migrationRows 期望 1–7 且名称与内置列表一致。 |
+| `inspect-t1-02-ui.mjs` | T1-02 主 UI/IPC 检查（由编排脚本调用）：先等待 reload 新文档 boot marker、应用壳和 IPC 就绪，再验证 loading/空/错误态、真实 UI 创建/编辑/归档、长名称、归档后操作消失、诊断页、CSP、最大化/还原窗口 API；项目管理空状态断言改为“Loading 确定性结束后再判断终态”，失败时写页面状态/IPC/异常/截图诊断 JSON。schema 断言为 8，诊断页 migrationRows 期望 1–8 且名称与内置列表一致。 |
 | `inspect-t1-02-min-window.mjs` | T1-02 最小窗口检查（由编排脚本调用）：视口/布局无横向溢出、弹窗完整可见；点击红色关闭圆点后由 Node 进程把包含 `minWindow.closeButtonClicked` 的 **12 项断言**写入证据 JSON，进程真实退出由编排脚本 ExitCode 独立验证。 |
 | `verify-t1-03-ui.ps1` | **T1-03 真实 Release UI/IPC/持久化端到端编排**：启动 Release → 主检查（工作事项快速创建/待安排）→ 最小窗口 860×640 检查并真实关闭 → python 只读数据库探针 → **重新启动同一 UAT 目录**验证持久化 → 再次关闭并探针数据库；输出 `t1-03-ui-orchestration.json`。任一检查失败退出码为 1。P3-02 起会先校验输出目录：只允许专用测试根目录下的新目录，拒绝正式目录/根目录外/`..` 越界/已含数据库/非空目录。**注意：** 该脚本以 T1-03 单项目 `<select>` 控件为交互基线；T1-04 把项目选择器改为多选控件后，本脚本不适用于整合分支的 UI，保留为 T1-03 历史证据工具（T1-03 历史证据不修改），T1-03 业务规则回归由 Rust 测试与 `verify-t1-04-ui.ps1` 内的 T1-03 回归场景覆盖。 |
 | `inspect-t1-03-ui.mjs` | T1-03 主 UI/IPC 检查（由编排脚本调用）：六项一级导航不变、今日工作 → 待安排次级视图、loading/empty/list、真实 UI 创建未归属/关联未归档项目工作、**P3-01 创建/刷新成功/刷新失败三态与无重复创建**、重复提交保护、**项目归档竞态被 Core 拒绝（project-archived）**、绕过 UI 直接 IPC 的后端校验、**P2-02 严格 10 字段 DTO 校验**、CDP 故障注入（列表加载失败/重试、Bridge 运行时契约违规）、长标题布局、CSP 与截图。 |
@@ -45,7 +45,9 @@
 | `inspect-t1-04-ui.mjs` | T1-04 主 UI/IPC 检查（由编排脚本调用）：应用壳/导航不变、多项目选择对话框、两项目/三项目真实 UI 批量创建、T1-03 回归、真实 IPC 响应异常后的 requestId 幂等重试、重复提交保护与提交中锁定、归档竞态整批失败、绕过 UI 直接 IPC、Bridge 严格契约违规、创建成功但刷新失败三态、CSP 实际采集/异常/截图。待安排行数只统计 `article[data-work-item-id]`，不把查看/编辑对话框算进列表。最小窗口、故障重启和持久化冷重启脚本使用同一选择器。 |
 | `inspect-m1-01-ui.mjs` | M1-01 待安排查看/编辑：Debug 进程需设置 `WORKMANAGER_TEST_PORTABLE_ROOT` 与 WebView2 远程调试端口。第一轮检查单条与多项目副本的字段、保存后列表刷新、空标题提示保留输入，以及直接 IPC 拒绝无效更新。`--restart` 在同一数据库上读回已保存值。两轮分别写入 `m1-01-ui.json` 与 `m1-01-ui-restart.json`。写 PNG 前用 `screenshot-file` 守卫确认隔离目录和目标文件，并独占创建，拒绝已有目标。 |
 | `inspect-m1-02-ui.mjs` | M1-02 状态动作与历史（真实界面 + IPC）：第一轮在「进行中」筛选找到隔离数据进行中的虚构事项，用 WebView 内故障注入只让动作后的 `list_work_item_history` 失败，验证详情立即显示「已放弃」、原筛选移除事项、旧按钮消失、历史区域明确提示状态已保存并可「重读历史」；重读成功后只有一条放弃历史，再在「已放弃」筛选找到它并恢复为待安排，确认回到「待安排」。`--restart` 验证重启后事项仍在、放弃+恢复两条历史可读，编辑字段不改状态，明确完成，在「已完成」筛选仍能找到并查看三条历史，非法动作/非法筛选被 Core 拒绝，多项目批量副本流转后重试原请求仍返回原批次和原 ID。`--final-restart` 再次重启验证完成状态、三条历史和批量重试持久化。写 PNG 前用 `screenshot-file` 守卫确认隔离目录和目标文件，并独占创建，拒绝已有目标。 |
-| `seed-m1-02-in-progress.py` | M1-02 隔离测试夹具：只向 `D:\WorkManager-test-data` 下 schema 7 的既有 UAT 数据库插入一条进行中的虚构工作事项（界面没有把事项放进进行中的入口，属 M2 前的测试夹具）。连接 SQLite 前把原始绝对路径交给现有 `database` 原生守卫，校验测试根、数据库父目录、数据库文件和已存在的 sidecar；随后用 SQLite `mode=rw` 打开，不自动创建缺失数据库。 |
+| `seed-m1-02-in-progress.py` | M1-02 隔离测试夹具：只向 `D:\WorkManager-test-data` 下 schema 8 的既有 UAT 数据库插入一条进行中的虚构工作事项（界面没有把事项放进进行中的入口，属 M2 前的测试夹具）。连接 SQLite 前把原始绝对路径交给现有 `database` 原生守卫，校验测试根、数据库父目录、数据库文件和已存在的 sidecar；随后用 SQLite `mode=rw` 打开，不自动创建缺失数据库。 |
+| `inspect-m1-03-ui.mjs` | M1-03 轻量子任务（真实 Debug 界面 + IPC + SQLite）：第一轮先验证 schema 7 旧事项升级到 8 后仍可打开、字段与两条历史可读；A1 在详情内新增两条子任务、勾选/取消、删除并核对完成情况；A2 全部勾选后父事项仍为待安排且历史不新增，多项目副本子任务互相隔离；A4 同一事项编辑字段、放弃、恢复并核对历史顺序。`--restart` 验证子任务、勾选状态、完成情况、字段、历史与副本独立性持久化。写 PNG 前用 `screenshot-file` 守卫确认隔离目录和目标文件，并独占创建。 |
+| `seed-m1-03-schema7.py` | M1-03 升级夹具：在隔离 UAT 根目录创建真实 schema 7 数据库（执行现有 0001～0007 SQL），写入虚构项目、一条带放弃+恢复历史的旧工作事项和两条多项目批量副本；创建前后调用原生路径守卫，目标已存在时拒绝覆盖。 |
 | `test-m1-02-seed-guard.py` | M1-02 seed 夹具路径守卫定向测试：合规隔离库可插入虚构事项；测试根外目标、数据库父目录 Junction、`-wal` sidecar Junction、缺失数据库、相对路径均在写入前拒绝；拒绝前后无新增文件或记录；目录符号链接因本机无权限显式 SKIP，不伪造 PASS。 |
 | `inspect-t1-04-min-window.mjs` | T1-04 最小窗口检查：等待窗口尺寸变化真实传播到 WebView2 布局；待安排列表无横向溢出、多项目选择对话框完整可见；最后点击真实关闭按钮（进程退出由编排脚本验证）。 |
 | `inspect-t1-04-fault.mjs` | T1-04 原子回滚证据：UAT 数据库已安装真实 SQLite trigger（项目 C 的第二条工作副本插入真实 ABORT），通过真实 UI 批量创建 A+C 必须整批失败、UI 显示数据库错误、标题/选择保留、无部分记录。 |
@@ -111,7 +113,20 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\verify\verify-t1-04-
 
 ## 当前验证结果
 
-本分支为 M0-04 整合分支（T1-03 `dde939e` + T1-04 `ed414cb`）。以下先记录整合分支自身的验证结果，再保留 T1-04 第五轮和 T1-03 第六轮的历史记录。历史记录描述的是各自分支当时的 Release 产物，不是整合分支的产物；当前 schema 版本期望为 **4**（0001 foundation + 0002 projects + 0003 work_items + 0004 work_item_creation_groups）。
+本分支为 M0-04 整合分支（T1-03 `dde939e` + T1-04 `ed414cb`）。以下先记录整合分支自身的验证结果，再保留 T1-04 第五轮和 T1-03 第六轮的历史记录。历史记录描述的是各自分支当时的 Release 产物，不是整合分支的产物；该历史批次的 schema 版本期望为 **4**，当前脚本期望为 **8**（0001 foundation ～ 0008 subtasks）。
+
+### M1-03 轻量子任务（2026-12-03）
+
+分支 `task/M1-03-subtasks`，基线 `4f5aa8a`（PR #19 尚未合并，本分支不发布 main PR 结论）。Debug 构建 `npm run tauri -- build --debug --no-bundle` 退出码 0。
+
+| 脚本 | 退出结果 | 结果 |
+|---|---|---|
+| `inspect-m1-03-ui.mjs`（首轮） | 0 | **52/52 PASS**：schema 7 旧事项升级后可打开、字段与两条历史可读；A1 新增/勾选/取消/删除与完成情况；A2 全部勾选不改父状态、不写历史；A4 编辑字段、放弃、恢复，历史顺序 abandoned→restored；多项目副本子任务隔离 |
+| `inspect-m1-03-ui.mjs --restart` | 0 | **23/23 PASS**：重启后读回子任务、勾选状态、完成情况、字段、两条历史；旧事项仍可打开；副本 A 的子任务存在、副本 B 仍为空 |
+| `cargo test --workspace` | 0 | 211 passed / 0 failed / 2 ignored（ignored 不是 PASS） |
+| `npm run check` / `npm run build` | 0 / 0 | svelte-check 0 errors 0 warnings；Bridge 55 项；Design Token 49 项 |
+
+证据：[M1-03-REPORT.md](../../docs/testing/reports/M1-03-REPORT.md)、[m1-03-ui.json](../../docs/testing/reports/M1-03-assets/evidence/m1-03-ui.json)、[m1-03-ui-restart.json](../../docs/testing/reports/M1-03-assets/evidence/m1-03-ui-restart.json)。
 
 ### M0-04 整合分支（2026-12-01）
 

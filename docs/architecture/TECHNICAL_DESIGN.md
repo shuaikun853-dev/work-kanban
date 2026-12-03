@@ -557,7 +557,7 @@ priority_score = importance + urgency
   `schema_migrations`                  数据库版本迁移             `version`、`applied_at`
   ---------------------------------------------------------------------------------------------------------------------------------------------------------------
 
-M1-01 已在 migration `0005_work_item_work_link` 为 `work_items` 增加可空 `work_link`。M1-02 已在 migration `0007_work_item_status_history` 追加只增不改的 `work_item_history`（事件类型 `completed` / `abandoned` / `restored`，记录旧状态、新状态、发生时间和事件类型；历史随工作事项外键级联删除，不覆盖旧记录）。历史读回按 SQLite 持久化的 `write_order` 写入顺序，`occurred_at` 只用于展示；同一毫秒内先放弃再恢复不会因随机 UUID 排序而颠倒显示。`work_items.pinned_rank`、子任务和其余计划表仍属于后续任务，当前 schema 没有这些列或表。
+M1-01 已在 migration `0005_work_item_work_link` 为 `work_items` 增加可空 `work_link`。M1-02 已在 migration `0007_work_item_status_history` 追加只增不改的 `work_item_history`（事件类型 `completed` / `abandoned` / `restored`，记录旧状态、新状态、发生时间和事件类型；历史随工作事项外键级联删除，不覆盖旧记录）。历史读回按 SQLite 持久化的 `write_order` 写入顺序，`occurred_at` 只用于展示；同一毫秒内先放弃再恢复不会因随机 UUID 排序而颠倒显示。M1-03 已在 migration `0008_subtasks` 追加 `subtasks`（`id`、`work_item_id`、`title`、`is_completed`、`sort_order`；随工作事项级联删除；勾选子任务不改变父事项状态，也不写状态历史）。`work_items.pinned_rank` 和其余计划表仍属于后续任务，当前 schema 没有这些列或表。
 
 ### 5.2 必须采用的快照策略
 
