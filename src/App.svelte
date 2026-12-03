@@ -7,6 +7,7 @@
   import ProjectsPage from './lib/features/projects/ProjectsPage.svelte';
   import SettingsPage from './lib/features/settings/SettingsPage.svelte';
   import TodayPage from './lib/features/today/TodayPage.svelte';
+  import UpcomingPage from './lib/features/upcoming/UpcomingPage.svelte';
 
   /**
    * 应用级组合入口：只负责当前页面切换。
@@ -26,11 +27,15 @@
 
 <AppShell {activePage} onNavigate={navigate}>
   {#if activePage === 'overview'}
-    <OverviewPage />
+    <OverviewPage
+      onOpenToday={() => {
+        activePage = 'today';
+      }}
+    />
   {:else if activePage === 'today'}
     <TodayPage />
   {:else if activePage === 'upcoming'}
-    <PlaceholderPage title="未来 7 天" description="未来七个自然日的计划" />
+    <UpcomingPage />
   {:else if activePage === 'history'}
     <PlaceholderPage title="历史记录" description="历史工作、每日执行情况和进度" />
   {:else if activePage === 'reports'}

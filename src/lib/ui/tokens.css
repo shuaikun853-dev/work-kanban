@@ -70,10 +70,19 @@
   --color-surface-hover: #fbfcfe; /* 表格行悬停背景 */
   --color-focus-ring-strong: #1e3a8a; /* 强调色实底按钮上的深色焦点环 */
 
-  /* DEC-032 三个彩色窗口控制圆点：固定语义色，不得改为装饰或其它颜色。 */
-  --color-window-close: #ff5f57;
-  --color-window-minimize: #febc2e;
-  --color-window-maximize: #28c840;
+  /*
+   * M2 标题栏（用户 2026-12-03 最新确认的 DEC-036 排布）：
+   * 标题在左、右上角图标按钮（最小化 / 最大化还原 / 关闭），常显可辨认图标。
+   * 颜色只表达交互状态：普通/悬停/按下，关闭按钮悬停使用危险语义色。
+   */
+  --font-size-titlebar-title: 19px;
+  --color-titlebar-control: var(--color-text-secondary);
+  --color-titlebar-control-hover-bg: rgba(15, 23, 42, 0.06);
+  --color-titlebar-control-hover-text: var(--color-text-primary);
+  --color-titlebar-control-active-bg: rgba(15, 23, 42, 0.1);
+  --color-titlebar-control-close-hover-bg: var(--color-danger);
+  --color-titlebar-control-close-hover-text: var(--color-text-inverse);
+  --color-titlebar-control-close-active-bg: var(--color-danger-text);
 
   /* 兼容别名：仅用于保持 T1-01 诊断页既有视觉，不用于新业务组件。 */
   --color-text: var(--color-text-primary);
