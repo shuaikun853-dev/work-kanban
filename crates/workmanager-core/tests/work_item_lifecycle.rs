@@ -202,6 +202,54 @@ fn restore_returns_to_pending_and_keeps_the_abandon_record() {
 }
 
 #[test]
+fn history_reads_back_in_persisted_write_order_when_time_and_uuid_order_conflict() {
+    let (dir, mut database) = setup("lifecycle-history-order");
+    let item = WorkItemService::create(&mut database, "同一毫秒虚构工作", None).expect("创建");
+    let same_time = "2026-12-02T00:00:00.000Z";
+    // 放弃先写入，但它的 UUID 排序在恢复之后；只按 occurred_at + id 排序会读成相反顺序。
+    let abandoned_id = "ffffffff-ffff-4fff-8fff-ffffffffffff";
+    let restored_id = "00000000-0000-4000-8000-000000000000";
+    for (id, event_type, old_status, new_status) in [
+        (abandoned_id, "abandoned", "pending", "abandoned"),
+        (restored_id, "restored", "abandoned", "pending"),
+    ] {
+        database
+            .connection()
+            .execute(
+                "INSERT INTO work_item_history \
+                     (id, work_item_id, event_type, old_status, new_status, occurred_at) \
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                params![id, item.id, event_type, old_status, new_status, same_time],
+            )
+            .expect("写入同毫秒历史");
+    }
+
+    let first_read = WorkItemService::list_history(&database, &item.id).expect("首次读回");
+    assert_eq!(
+        first_read
+            .iter()
+            .map(|row| row.event_type.as_str())
+            .collect::<Vec<_>>(),
+        vec!["abandoned", "restored"],
+        "首次读回必须按实际写入顺序，而不是 UUID 顺序"
+    );
+    assert!(first_read.iter().all(|row| row.occurred_at == same_time));
+    drop(database);
+
+    let reopened = reopen(&dir);
+    let after_restart = WorkItemService::list_history(&reopened, &item.id).expect("重启后读回");
+    assert_eq!(
+        after_restart
+            .iter()
+            .map(|row| row.event_type.as_str())
+            .collect::<Vec<_>>(),
+        vec!["abandoned", "restored"],
+        "重启后仍必须按持久化的写入顺序读回"
+    );
+    assert!(after_restart.iter().all(|row| row.occurred_at == same_time));
+}
+
+#[test]
 fn failed_history_insert_keeps_the_old_status_after_restart() {
     let (dir, mut database) = setup("lifecycle-rollback");
     let item = WorkItemService::create(&mut database, "失败时保留的虚构工作", None).expect("创建");

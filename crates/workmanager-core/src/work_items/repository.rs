@@ -167,7 +167,10 @@ pub(crate) fn insert_history(
     Ok(())
 }
 
-/// 按发生时间、再按历史 ID 升序返回一项工作的全部状态历史。
+/// 按数据库持久化的写入顺序返回一项工作的全部状态历史。
+///
+/// `occurred_at` 只用于展示，不参与排序：同一毫秒内先放弃再恢复时，按时间再加
+/// 随机 UUID 排序可能把恢复显示在放弃之前。
 pub(crate) fn list_history(
     connection: &Connection,
     database_path: &Path,
@@ -178,7 +181,7 @@ pub(crate) fn list_history(
             "SELECT id, work_item_id, event_type, old_status, new_status, occurred_at \
              FROM work_item_history \
              WHERE work_item_id = ?1 \
-             ORDER BY occurred_at ASC, id ASC",
+             ORDER BY write_order ASC",
         )
         .map_err(|error| map_error("查询工作事项状态历史", database_path, error))?;
     let rows = statement

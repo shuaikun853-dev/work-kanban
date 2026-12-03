@@ -6,9 +6,12 @@
 -- 3. 只追加历史表。不改 work_items 已有行，也不为旧事项补写历史。
 -- 4. 一条历史记录旧状态、新状态、发生时间和事件类型。后续流转只追加，不覆盖。
 -- 5. 工作事项删除时历史随外键级联删除。应用本身在本任务不提供删除事项的命令。
+-- 6. write_order 由 SQLite 在追加时赋值并持久化；读回按它排序，occurred_at 只用于展示。
+--    同一毫秒内先放弃再恢复时，不能再用随机 UUID 决定显示顺序。
 
 CREATE TABLE work_item_history (
-    id            TEXT PRIMARY KEY NOT NULL,
+    write_order   INTEGER PRIMARY KEY,
+    id            TEXT NOT NULL UNIQUE,
     work_item_id  TEXT NOT NULL REFERENCES work_items(id) ON DELETE CASCADE ON UPDATE RESTRICT,
     event_type    TEXT NOT NULL CHECK (event_type IN ('completed', 'abandoned', 'restored')),
     old_status    TEXT NOT NULL CHECK (old_status IN
@@ -18,5 +21,5 @@ CREATE TABLE work_item_history (
     occurred_at   TEXT NOT NULL
 ) STRICT;
 
-CREATE INDEX idx_work_item_history_item_time
-    ON work_item_history (work_item_id, occurred_at, id);
+CREATE INDEX idx_work_item_history_item_order
+    ON work_item_history (work_item_id, write_order);
