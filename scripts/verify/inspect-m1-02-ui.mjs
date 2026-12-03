@@ -13,7 +13,8 @@
  *   node scripts/verify/inspect-m1-02-ui.mjs <port> <outputDir> --final-restart
  *
  * 第一轮（用户第一条真实操作路径）：在「进行中」筛选找到进行中事项 → 界面明确放弃
- * → 在「已放弃」筛选找到它 → 恢复为待安排 → 回到「待安排」。
+ * → 注入历史读取失败 → 延迟「重读历史」返回，证明等待期间恢复按钮禁用、状态变更
+ * 调用为 0 → 历史返回后恢复为待安排 → 回到「待安排」。
  * 重启轮：验证重启后事项仍在、放弃+恢复两条历史可读；编辑字段不改状态；明确完成；
  * 在「已完成」筛选仍能找到并查看历史；非法状态动作被拒绝；批量创建副本流转后重试
  * 原请求仍返回原批次和原副本 ID。再次重启：验证完成状态、三条历史和批量重试仍在。
@@ -46,6 +47,7 @@ const SCREENSHOT_NAMES = new Set([
   'in-progress-filter.png',
   'in-progress-dialog.png',
   'abandon-history-error.png',
+  'history-reread-waiting.png',
   'abandoned-dialog.png',
   'abandoned-filter.png',
   'restored-dialog.png',
@@ -508,6 +510,8 @@ async function readDialog() {
     const dialog = document.querySelector('[data-edit-work-item-dialog]');
     if (!dialog) return null;
     const title = dialog.querySelector('[data-edit-field="title"]');
+    const restore = dialog.querySelector('[data-status-action="restore"]');
+    const dialogText = (dialog.innerText || '').replace(/\\s+/g, ' ').trim();
     const events = Array.from(dialog.querySelectorAll('[data-history-event]')).map((item) =>
       item.getAttribute('data-history-event')
     );
@@ -518,11 +522,13 @@ async function readDialog() {
       lifecycle: ((dialog.querySelector('[data-edit-lifecycle]') || {}).textContent || '').trim(),
       historyEmpty: dialog.querySelector('[data-history-empty]') !== null,
       events,
+      historyLoading: dialogText.includes('正在读取状态历史'),
       historyError: dialog.querySelector('[data-history-error]') !== null,
       historyErrorText: ((dialog.querySelector('[data-history-error]') || {}).textContent || '')
         .replace(/\\s+/g, ' ')
         .trim(),
       restoreHint: ((dialog.querySelector('[data-restore-hint]') || {}).textContent || '').trim(),
+      restoreDisabled: restore ? restore.disabled === true : null,
       actions: Array.from(dialog.querySelectorAll('[data-status-action]')).map((item) =>
         item.getAttribute('data-status-action')
       )
@@ -538,6 +544,17 @@ async function closeDialog() {
     12000,
     'dialog closed'
   );
+}
+
+/** 对话框内容较长时会因焦点滚动；截图前把当前状态和状态按钮滚到可见区域。 */
+async function scrollDialogToStatus() {
+  await evaluate(`(() => {
+    const lifecycle = document.querySelector('[data-edit-lifecycle]');
+    if (!lifecycle) return false;
+    lifecycle.scrollIntoView({ block: 'start' });
+    return true;
+  })()`);
+  await sleep(100);
 }
 
 async function setTitle(value) {
@@ -582,15 +599,43 @@ const HISTORY_FAULT_CORS_HEADERS = [
   { name: 'Access-Control-Expose-Headers', value: 'Tauri-Response, Content-Type' }
 ];
 
+/** 本轮重叠修复定向检查：重读等待期间实际发起的状态变更 IPC 次数。 */
+let transitionRequestCount = 0;
+/** 在 IPC 传输层暂停下一次历史读取请求，稍后用动作前捕获的真实历史响应放行。 */
+let staleHistoryFulfillArmed = false;
+let heldHistoryRequestId = null;
+let staleHistoryPayload = null;
+
 /**
- * A2 故障注入：在 WebView2 的真实 IPC 传输层只让 `list_work_item_history` 返回错误。
- * 通过 CDP Fetch 域拦截该命令的 custom protocol 请求，返回 `Tauri-Response: error`
- * 和错误 JSON；其他命令、真实数据库和产品代码都不受影响。
+ * A2 故障注入 + 本轮重叠修复定向检查：
+ * - 故障注入：只让 `list_work_item_history` 返回错误；
+ * - 延迟注入：在请求到达 Rust 前暂停下一次历史读取，稍后放行动作前捕获的真实旧响应，
+ *   模拟“读取已发生、响应晚到”，让旧历史有覆盖新状态的机会；
+ * - `transition_work_item` 只计数并立即放行，用于证明重读期间状态变更调用数为 0。
+ * 全部只在 Debug 验证脚本的 CDP Fetch 层生效，不修改产品代码、Rust 命令或数据库。
  */
 async function handleFetchPaused(params) {
-  const isHistoryRequest = params.request.url.includes('list_work_item_history');
+  const url = params.request.url;
+  const isHistoryRequest = url.includes('list_work_item_history');
+  const isTransitionRequest = url.includes('transition_work_item');
   try {
-    if (!historyFaultEnabled || !isHistoryRequest) {
+    if (isTransitionRequest) {
+      if (params.request.method !== 'OPTIONS') {
+        transitionRequestCount += 1;
+      }
+      await send('Fetch.continueRequest', { requestId: params.requestId });
+      return;
+    }
+    if (!isHistoryRequest) {
+      await send('Fetch.continueRequest', { requestId: params.requestId });
+      return;
+    }
+    if (staleHistoryFulfillArmed && params.request.method !== 'OPTIONS') {
+      staleHistoryFulfillArmed = false;
+      heldHistoryRequestId = params.requestId;
+      return;
+    }
+    if (!historyFaultEnabled) {
       await send('Fetch.continueRequest', { requestId: params.requestId });
       return;
     }
@@ -626,10 +671,72 @@ async function handleFetchPaused(params) {
 
 async function installHistoryReadFault() {
   historyFaultEnabled = true;
+  transitionRequestCount = 0;
   await send('Fetch.enable', {
-    patterns: [{ urlPattern: '*list_work_item_history*', requestStage: 'Request' }]
+    patterns: [
+      { urlPattern: '*list_work_item_history*', requestStage: 'Request' },
+      { urlPattern: '*transition_work_item*', requestStage: 'Request' }
+    ]
   });
   check('a2.historyFaultInstalled', true);
+}
+
+function resetTransitionRequestCount() {
+  transitionRequestCount = 0;
+}
+
+/**
+ * 捕获动作前的真实历史响应。重读时在请求到达 Rust 前暂停，再放行这份旧响应，
+ * 模拟“旧历史读取已经发生、响应晚到”，而不是让 Rust 重新读取当前状态。
+ */
+async function captureStaleHistoryPayload(id) {
+  const history = await directIpc('list_work_item_history', { id });
+  if (history.ok !== true || !Array.isArray(history.value)) {
+    throw new Error(`无法捕获重读前的真实历史响应：${JSON.stringify(history)}`);
+  }
+  staleHistoryPayload = history.value;
+  check(
+    'overlap.staleHistoryCaptured',
+    history.value.map((row) => row.eventType).join(',') === 'abandoned',
+    history.value.map((row) => row.eventType).join(',')
+  );
+}
+
+async function armDelayedHistoryRead() {
+  staleHistoryFulfillArmed = true;
+  check('overlap.historyDelayArmed', true);
+}
+
+async function waitForHeldHistoryRequest(timeoutMs = 10000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (heldHistoryRequestId !== null) {
+      return true;
+    }
+    await sleep(50);
+  }
+  throw new Error('历史重读请求没有被延迟处理器截获');
+}
+
+/** 放行动作前捕获的旧历史响应；返回后界面应保持动作前的状态。 */
+async function releaseDelayedHistoryRead() {
+  const requestId = heldHistoryRequestId;
+  if (requestId === null || staleHistoryPayload === null) {
+    throw new Error('没有可放行的延迟历史读取请求');
+  }
+  heldHistoryRequestId = null;
+  const body = Buffer.from(JSON.stringify(staleHistoryPayload), 'utf8').toString('base64');
+  await send('Fetch.fulfillRequest', {
+    requestId,
+    responseCode: 200,
+    responseHeaders: [
+      { name: 'Tauri-Response', value: 'ok' },
+      { name: 'Content-Type', value: 'application/json' },
+      ...HISTORY_FAULT_CORS_HEADERS
+    ],
+    body
+  });
+  check('overlap.delayedHistoryReleased', true);
 }
 
 async function setHistoryReadFault(enabled) {
@@ -724,15 +831,95 @@ async function firstPath() {
   );
   await screenshot('abandon-history-error.png');
 
+  // 本轮定向：重读历史尚未返回时点击「恢复为待安排」，晚到的旧历史会盖掉刚显示的恢复
+  // 记录。关闭错误注入后，先在动作前捕获真实历史响应；再在 IPC 传输层暂停这次重读，
+  // 检查等待期间恢复按钮禁用、状态变更调用数为 0，最后才放行这份旧历史响应。
   await setHistoryReadFault(false);
+  await captureStaleHistoryPayload(itemId);
+  resetTransitionRequestCount();
+  await armDelayedHistoryRead();
   const retried = await clickByText('[data-history-error]', '重读历史');
   check('a2.historyRetryClicked', retried === true);
+  await waitForHeldHistoryRequest();
+  await sleep(250);
+  let duringRead = await readDialog();
+  const statusCallsDuringRead = transitionRequestCount;
+  check(
+    'overlap.restoreDisabledDuringHistoryRead',
+    duringRead?.open === true &&
+      duringRead.historyLoading === true &&
+      duringRead.restoreDisabled === true,
+    `${duringRead?.lifecycle} / restoreDisabled=${duringRead?.restoreDisabled} / historyLoading=${duringRead?.historyLoading}`
+  );
+  check(
+    'overlap.statusChangeCallsZeroDuringHistoryRead',
+    statusCallsDuringRead === 0,
+    `transition_work_item 调用数=${statusCallsDuringRead}`
+  );
+  const storedDuringRead = await directIpc('get_work_item', { id: itemId });
+  check(
+    'overlap.itemStillAbandonedDuringHistoryRead',
+    duringRead?.lifecycle === '已放弃' &&
+      storedDuringRead.ok === true &&
+      storedDuringRead.value.lifecycleStatus === 'abandoned',
+    `${duringRead?.lifecycle} / db=${storedDuringRead.ok ? storedDuringRead.value.lifecycleStatus : storedDuringRead.error}`
+  );
+  await scrollDialogToStatus();
+  await screenshot('history-reread-waiting.png');
+
+  // 同一事件循环内点击恢复时，disabled 属性可能还没刷新；直接向恢复按钮派发 click
+  // 事件，验证 submitStatus 入口的 editHistoryLoading 守卫也会拦截这次状态操作。
+  const guardedAttempt = await evaluate(`(() => {
+    const dialog = document.querySelector('[data-edit-work-item-dialog]');
+    const restore = dialog?.querySelector('[data-status-action="restore"]');
+    if (!restore) return { dispatched: false };
+    restore.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    return { dispatched: true };
+  })()`);
+  check('overlap.guardedEntryAttemptDispatched', guardedAttempt.dispatched === true);
+  await sleep(250);
+  const afterGuardedAttempt = await readDialog();
+  const storedAfterGuardedAttempt = await directIpc('get_work_item', { id: itemId });
+  check(
+    'overlap.guardedStatusEntryBlocksDuringHistoryRead',
+    transitionRequestCount === 0 &&
+      afterGuardedAttempt?.lifecycle === '已放弃' &&
+      storedAfterGuardedAttempt.ok === true &&
+      storedAfterGuardedAttempt.value.lifecycleStatus === 'abandoned',
+    `transition_work_item 调用数=${transitionRequestCount} / ${afterGuardedAttempt?.lifecycle} / db=${
+      storedAfterGuardedAttempt.ok ? storedAfterGuardedAttempt.value.lifecycleStatus : storedAfterGuardedAttempt.error
+    }`
+  );
+
+  await releaseDelayedHistoryRead();
   await waitFor(
-    `document.querySelector('[data-history-event="abandoned"]') !== null && document.querySelectorAll('[data-history-event]').length === 1 && document.querySelector('[data-history-error]') === null`,
-    12000,
-    'history re-read after failure'
+    `(() => {
+      const dialog = document.querySelector('[data-edit-work-item-dialog]');
+      if (!dialog) return false;
+      const text = (dialog.innerText || '').replace(/\\s+/g, ' ');
+      return (
+        dialog.querySelectorAll('[data-history-event]').length === 1 &&
+        dialog.querySelector('[data-history-error]') === null &&
+        !text.includes('正在读取状态历史')
+      );
+    })()`,
+    20000,
+    'delayed history re-read returned'
   );
   dialog = await readDialog();
+  check(
+    'overlap.historyAfterReturn',
+    dialog?.open === true &&
+      dialog.lifecycle === '已放弃' &&
+      dialog.historyError === false &&
+      dialog.events.join(',') === 'abandoned',
+    `${dialog?.lifecycle} / ${dialog?.events?.join(',')}`
+  );
+  check(
+    'overlap.restoreEnabledAfterHistoryRead',
+    dialog?.restoreDisabled === false,
+    `restoreDisabled=${dialog?.restoreDisabled}`
+  );
   check(
     'a2.historyRetryShowsSingleAbandon',
     dialog?.open === true &&

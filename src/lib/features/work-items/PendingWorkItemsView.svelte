@@ -433,7 +433,9 @@
    * 对话框保持打开，以便看到新状态和追加的历史。
    */
   async function submitStatus(action: WorkItemActionName): Promise<void> {
-    if (statusBusy || editSubmitting || !editOpen || editingItem === null) {
+    // 历史读取期间入口同样拒绝：按钮 disabled 之前同一事件循环内的点击不能穿透，
+    // 否则晚到的旧历史会盖掉刚显示的恢复记录。
+    if (statusBusy || editSubmitting || editHistoryLoading || !editOpen || editingItem === null) {
       return;
     }
     const request = editRequest;

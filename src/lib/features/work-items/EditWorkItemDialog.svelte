@@ -215,7 +215,7 @@
             <Button
               type="button"
               variant="secondary"
-              disabled={submitting || statusBusy}
+              disabled={submitting || statusBusy || historyLoading}
               onclick={() => requestStatus('complete')}
               statusAction="complete"
             >
@@ -224,7 +224,7 @@
             <Button
               type="button"
               variant="danger"
-              disabled={submitting || statusBusy}
+              disabled={submitting || statusBusy || historyLoading}
               onclick={() => requestStatus('abandon')}
               statusAction="abandon"
             >
@@ -234,7 +234,7 @@
             <Button
               type="button"
               variant="secondary"
-              disabled={submitting || statusBusy}
+              disabled={submitting || statusBusy || historyLoading}
               onclick={() => requestStatus('restore')}
               statusAction="restore"
             >
