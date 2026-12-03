@@ -11,15 +11,16 @@
 //! 创建仍只写入 `pending`。状态动作和历史由 M1-02 追加，不改创建与编辑字段。
 
 mod error;
-mod model;
-mod repository;
+pub(crate) mod model;
+pub(crate) mod repository;
 mod service;
 
 pub use error::WorkItemError;
 pub use model::{
-    CreatedWorkItemCopies, PendingWorkItem, StatusNeutralEvent, Subtask,
-    WORK_ITEM_STATUS_ABANDONED, WORK_ITEM_STATUS_COMPLETED, WORK_ITEM_STATUS_IN_PROGRESS,
-    WORK_ITEM_STATUS_NOT_STARTED, WORK_ITEM_STATUS_PENDING, WorkItem, WorkItemAction,
-    WorkItemHistory, WorkItemUpdate, participates_in_automatic_order,
+    CreatedWorkItemCopies, PendingWorkItem, StatusNeutralEvent, Subtask, WORK_ITEM_EVENT_ABANDONED,
+    WORK_ITEM_EVENT_COMPLETED, WORK_ITEM_EVENT_PLANNED, WORK_ITEM_EVENT_RESTORED,
+    WORK_ITEM_EVENT_STARTED, WORK_ITEM_STATUS_ABANDONED, WORK_ITEM_STATUS_COMPLETED,
+    WORK_ITEM_STATUS_IN_PROGRESS, WORK_ITEM_STATUS_NOT_STARTED, WORK_ITEM_STATUS_PENDING, WorkItem,
+    WorkItemAction, WorkItemHistory, WorkItemUpdate, participates_in_automatic_order,
 };
 pub use service::WorkItemService;

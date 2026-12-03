@@ -370,6 +370,17 @@ impl WorkItemService {
                 occurred_at: timestamp.clone(),
             };
             repository::insert_history(transaction, &database_path, &history)?;
+            // M2 联动：完成/放弃时清除手动置顶、必要时清空当前工作指针并追加结束事件、
+            // 解决该事项的待补充进度事件；全部与状态更新处于同一事务。
+            if new_status == WORK_ITEM_STATUS_COMPLETED || new_status == WORK_ITEM_STATUS_ABANDONED
+            {
+                crate::daily_work::on_work_item_closed(
+                    transaction,
+                    &database_path,
+                    &existing.id,
+                    &timestamp,
+                )?;
+            }
 
             let stored = repository::find(transaction, &database_path, &existing.id)?
                 .ok_or(WorkItemError::PersistenceVerificationFailed)?;

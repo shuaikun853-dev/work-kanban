@@ -133,6 +133,16 @@ pub fn run() {
             commands::work_items::create_subtask,
             commands::work_items::set_subtask_completed,
             commands::work_items::delete_subtask,
+            commands::daily_work::get_workspace_snapshot,
+            commands::daily_work::plan_work_item,
+            commands::daily_work::reorder_daily_plan,
+            commands::daily_work::pin_work_item,
+            commands::daily_work::unpin_work_item,
+            commands::daily_work::reorder_pinned_work_items,
+            commands::daily_work::set_focus_work_item,
+            commands::daily_work::skip_focus_work_item,
+            commands::daily_work::append_work_log,
+            commands::daily_work::list_work_logs,
         ])
         .setup(|app| {
             setup_app(app)?;

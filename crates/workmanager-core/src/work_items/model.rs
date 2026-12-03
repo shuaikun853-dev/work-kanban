@@ -34,9 +34,13 @@ pub fn parse_lifecycle_status(raw: &str) -> Result<&'static str, WorkItemError> 
 }
 
 /// 状态历史事件。完成和放弃只来自用户明确操作；恢复是用户主动恢复已放弃事项。
+/// `planned` 是把待安排工作安排到日期（待安排 → 未开始）；`started` 是开始处理
+/// （待安排/未开始 → 进行中）。两者都是真实状态变化，必须可追溯。
 pub const WORK_ITEM_EVENT_COMPLETED: &str = "completed";
 pub const WORK_ITEM_EVENT_ABANDONED: &str = "abandoned";
 pub const WORK_ITEM_EVENT_RESTORED: &str = "restored";
+pub const WORK_ITEM_EVENT_PLANNED: &str = "planned";
+pub const WORK_ITEM_EVENT_STARTED: &str = "started";
 
 /// 用户明确发起的状态动作。暂时跳过和“没做”不是状态动作。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

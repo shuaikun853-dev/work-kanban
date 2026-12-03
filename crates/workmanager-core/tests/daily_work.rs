@@ -1,0 +1,934 @@
+//! M2 每日工作管理集成测试（M2-01 ～ M2-04）。
+//!
+//! 覆盖：全局优先级与置顶（多个、顺序、取消、完成/放弃清理、恢复后重新安排）、
+//! 每日计划（多日期、独立顺序、快照、重复/过去日期拒绝）、当前工作唯一性/切换/暂时跳过、
+//! 工作进度追加与顺序读回、完成/放弃联动、以及关闭重开后的持久化。
+
+mod support;
+
+use support::TestDir;
+use workmanager_core::daily_work::WorkLogDraft;
+use workmanager_core::{
+    DailyWorkError, DailyWorkService, Database, PortablePaths, ProjectService,
+    WORK_ITEM_EVENT_PLANNED, WORK_ITEM_EVENT_STARTED, WORK_ITEM_STATUS_COMPLETED,
+    WORK_ITEM_STATUS_IN_PROGRESS, WORK_ITEM_STATUS_NOT_STARTED, WORK_ITEM_STATUS_PENDING, WorkItem,
+    WorkItemAction, WorkItemService, WorkItemUpdate, WorkspaceSnapshot,
+};
+
+fn open(label: &str) -> (TestDir, PortablePaths, Database) {
+    let dir = TestDir::new(label);
+    let paths = dir.release_paths();
+    let database = Database::initialize(&paths).expect("初始化测试数据库");
+    (dir, paths, database)
+}
+
+fn create_item(database: &mut Database, title: &str) -> WorkItem {
+    WorkItemService::create(database, title, None).expect("创建工作事项")
+}
+
+fn create_scored_item(
+    database: &mut Database,
+    title: &str,
+    importance: Option<i64>,
+    urgency: Option<i64>,
+) -> WorkItem {
+    let item = create_item(database, title);
+    let input = WorkItemUpdate {
+        title: item.title.clone(),
+        project_id: None,
+        importance,
+        urgency,
+        due_date: None,
+        description: None,
+        work_link: None,
+    };
+    WorkItemService::update(database, &item.id, &input).expect("设置评分")
+}
+
+fn today() -> String {
+    DailyWorkService::business_today()
+}
+
+fn plan(database: &mut Database, work_item_id: &str, work_date: &str) -> WorkspaceSnapshot {
+    DailyWorkService::plan_work_item(database, work_item_id, work_date).expect("安排日期")
+}
+
+fn snapshot(database: &Database) -> WorkspaceSnapshot {
+    DailyWorkService::snapshot(database).expect("读取快照")
+}
+
+fn plan_titles(items: &[workmanager_core::DailyPlanItem]) -> Vec<String> {
+    items.iter().map(|item| item.title.clone()).collect()
+}
+
+fn history_events(database: &Database, work_item_id: &str) -> Vec<String> {
+    WorkItemService::list_history(database, work_item_id)
+        .expect("读取状态历史")
+        .into_iter()
+        .map(|history| history.event_type)
+        .collect()
+}
+
+fn focus_events(database: &Database) -> Vec<(String, Option<String>, Option<String>, i64)> {
+    let mut statement = database
+        .connection()
+        .prepare(
+            "SELECT event_type, from_work_item_id, to_work_item_id, pending_follow_up \
+             FROM focus_switch_events ORDER BY write_order ASC",
+        )
+        .expect("准备切换事件查询");
+    statement
+        .query_map([], |row| {
+            Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?))
+        })
+        .expect("查询切换事件")
+        .collect::<Result<Vec<_>, _>>()
+        .expect("收集切换事件")
+}
+
+fn status_of(database: &Database, work_item_id: &str) -> String {
+    WorkItemService::get(database, work_item_id)
+        .expect("读取工作事项")
+        .lifecycle_status
+}
+
+fn error_code<T: std::fmt::Debug>(result: Result<T, DailyWorkError>) -> &'static str {
+    result.expect_err("预期返回错误").code()
+}
+
+// ---------------------------------------------------------------------------
+// M2-01 全局优先级与手动置顶
+// ---------------------------------------------------------------------------
+
+#[test]
+fn pins_multiple_items_reorders_and_persists_across_reopen() {
+    let (_dir, paths, mut database) = open("m2-pin-order");
+    let date = today();
+    let first = create_scored_item(&mut database, "置顶虚构甲", Some(5), Some(5));
+    let second = create_scored_item(&mut database, "置顶虚构乙", Some(3), Some(2));
+    let third = create_scored_item(&mut database, "普通虚构丙", Some(1), Some(1));
+    plan(&mut database, &first.id, &date);
+    plan(&mut database, &second.id, &date);
+    plan(&mut database, &third.id, &date);
+
+    let after_first_pin =
+        DailyWorkService::pin_work_item(&mut database, &first.id).expect("置顶甲");
+    let pinned: Vec<&str> = after_first_pin
+        .global_priority
+        .iter()
+        .filter(|item| item.is_pinned)
+        .map(|item| item.id.as_str())
+        .collect();
+    assert_eq!(pinned, vec![first.id.as_str()]);
+    assert_eq!(after_first_pin.global_priority[0].id, first.id);
+
+    let after_second_pin =
+        DailyWorkService::pin_work_item(&mut database, &second.id).expect("置顶乙");
+    assert_eq!(
+        after_second_pin
+            .global_priority
+            .iter()
+            .filter(|item| item.is_pinned)
+            .map(|item| item.id.as_str())
+            .collect::<Vec<_>>(),
+        vec![first.id.as_str(), second.id.as_str()]
+    );
+    // 重复置顶保持原顺序（幂等）。
+    let idempotent = DailyWorkService::pin_work_item(&mut database, &second.id).expect("重复置顶");
+    assert_eq!(idempotent, after_second_pin);
+
+    // 拖动交换顺序：乙在前、甲在后。
+    let reordered = DailyWorkService::reorder_pinned_work_items(
+        &mut database,
+        &[second.id.clone(), first.id.clone()],
+    )
+    .expect("调整置顶顺序");
+    let pinned_order: Vec<&str> = reordered
+        .global_priority
+        .iter()
+        .filter(|item| item.is_pinned)
+        .map(|item| item.id.as_str())
+        .collect();
+    assert_eq!(pinned_order, vec![second.id.as_str(), first.id.as_str()]);
+    assert_eq!(reordered.global_priority[0].pinned_rank, Some(1));
+    assert_eq!(reordered.global_priority[1].pinned_rank, Some(2));
+
+    // 关闭重开后置顶顺序仍在。
+    drop(database);
+    let database = Database::initialize(&paths).expect("重开数据库");
+    let reopened = snapshot(&database);
+    let pinned_order: Vec<&str> = reopened
+        .global_priority
+        .iter()
+        .filter(|item| item.is_pinned)
+        .map(|item| item.id.as_str())
+        .collect();
+    assert_eq!(pinned_order, vec![second.id.as_str(), first.id.as_str()]);
+    drop(database);
+
+    // 手动取消置顶后回到自动排序；重复取消幂等。
+    let mut database = Database::initialize(&paths).expect("再次重开数据库");
+    let after_unpin =
+        DailyWorkService::unpin_work_item(&mut database, &second.id).expect("取消置顶");
+    assert_eq!(
+        after_unpin
+            .global_priority
+            .iter()
+            .filter(|item| item.is_pinned)
+            .map(|item| item.id.as_str())
+            .collect::<Vec<_>>(),
+        vec![first.id.as_str()]
+    );
+    DailyWorkService::unpin_work_item(&mut database, &second.id).expect("重复取消置顶幂等");
+}
+
+#[test]
+fn pin_rejects_pending_and_finished_items_and_invalid_reorder() {
+    let (_dir, _paths, mut database) = open("m2-pin-validation");
+    let date = today();
+    let pending = create_item(&mut database, "待安排虚构置顶");
+    assert_eq!(
+        error_code(DailyWorkService::pin_work_item(&mut database, &pending.id)),
+        "work-item-pin-status-invalid"
+    );
+
+    let first = create_item(&mut database, "可置顶虚构甲");
+    let second = create_item(&mut database, "可置顶虚构乙");
+    plan(&mut database, &first.id, &date);
+    plan(&mut database, &second.id, &date);
+    DailyWorkService::pin_work_item(&mut database, &first.id).expect("置顶甲");
+    DailyWorkService::pin_work_item(&mut database, &second.id).expect("置顶乙");
+
+    // 顺序集合不完整、重复或包含未置顶项都必须拒绝。
+    for ids in [
+        vec![first.id.clone()],
+        vec![first.id.clone(), first.id.clone()],
+        vec![
+            first.id.clone(),
+            second.id.clone(),
+            create_item(&mut database, "无关虚构").id,
+        ],
+    ] {
+        assert_eq!(
+            error_code(DailyWorkService::reorder_pinned_work_items(
+                &mut database,
+                &ids
+            )),
+            "work-item-pin-order-invalid"
+        );
+    }
+
+    // 完成后不能置顶，且自动取消置顶。
+    WorkItemService::transition(&mut database, &first.id, WorkItemAction::Complete)
+        .expect("完成已置顶工作");
+    assert_eq!(
+        error_code(DailyWorkService::pin_work_item(&mut database, &first.id)),
+        "work-item-pin-status-invalid"
+    );
+    let after_complete = snapshot(&database);
+    assert!(
+        after_complete
+            .global_priority
+            .iter()
+            .all(|item| item.id != first.id)
+    );
+    assert_eq!(
+        after_complete
+            .global_priority
+            .iter()
+            .filter(|item| item.is_pinned)
+            .map(|item| item.id.as_str())
+            .collect::<Vec<_>>(),
+        vec![second.id.as_str()]
+    );
+}
+
+#[test]
+fn automatic_priority_uses_scores_stable_ties_and_ignores_due_date() {
+    let (_dir, _paths, mut database) = open("m2-priority-score");
+    let date = today();
+    let high = create_scored_item(&mut database, "高优先级虚构", Some(5), Some(5));
+    let tie_first = create_scored_item(&mut database, "同分先创建虚构", Some(3), Some(4));
+    let tie_second = create_scored_item(&mut database, "同分后创建虚构", Some(4), Some(3));
+    let low = create_scored_item(&mut database, "低优先级虚构", Some(1), Some(1));
+    for item in [&high, &tie_first, &tie_second, &low] {
+        plan(&mut database, &item.id, &date);
+    }
+
+    // 同分稳定规则为 created_at DESC、id DESC；创建时间可能相同，按实际值推导期望顺序。
+    let expected_tie = {
+        let first_key = (tie_first.created_at.clone(), tie_first.id.clone());
+        let second_key = (tie_second.created_at.clone(), tie_second.id.clone());
+        if second_key > first_key {
+            [tie_second.id.clone(), tie_first.id.clone()]
+        } else {
+            [tie_first.id.clone(), tie_second.id.clone()]
+        }
+    };
+    let before = snapshot(&database);
+    let order: Vec<String> = before
+        .global_priority
+        .iter()
+        .map(|item| item.id.clone())
+        .collect();
+    assert_eq!(
+        order,
+        vec![
+            high.id.clone(),
+            expected_tie[0].clone(),
+            expected_tie[1].clone(),
+            low.id.clone()
+        ]
+    );
+    let scores: Vec<i64> = before
+        .global_priority
+        .iter()
+        .map(|item| item.priority_score)
+        .collect();
+    assert_eq!(scores, vec![10, 7, 7, 2]);
+
+    // 截止日期只展示，不参与评分；修改后顺序不变。
+    let low_update = WorkItemUpdate {
+        title: low.title.clone(),
+        project_id: None,
+        importance: low.importance,
+        urgency: low.urgency,
+        due_date: Some("2026-12-31".to_string()),
+        description: None,
+        work_link: None,
+    };
+    WorkItemService::update(&mut database, &low.id, &low_update).expect("设置截止日期");
+    let after = snapshot(&database);
+    assert_eq!(
+        after
+            .global_priority
+            .iter()
+            .map(|item| item.id.clone())
+            .collect::<Vec<_>>(),
+        order
+    );
+}
+
+#[test]
+fn completing_or_abandoning_clears_pin_and_restore_needs_new_plan() {
+    let (_dir, _paths, mut database) = open("m2-pin-clear");
+    let date = today();
+    let completed = create_scored_item(&mut database, "已完成虚构", Some(5), Some(5));
+    let abandoned = create_scored_item(&mut database, "已放弃虚构", Some(2), Some(2));
+    plan(&mut database, &completed.id, &date);
+    plan(&mut database, &abandoned.id, &date);
+    DailyWorkService::pin_work_item(&mut database, &completed.id).expect("置顶已完成项");
+    DailyWorkService::pin_work_item(&mut database, &abandoned.id).expect("置顶已放弃项");
+
+    WorkItemService::transition(&mut database, &completed.id, WorkItemAction::Complete)
+        .expect("完成");
+    let after_complete = snapshot(&database);
+    assert_eq!(
+        after_complete
+            .global_priority
+            .iter()
+            .filter(|item| item.is_pinned)
+            .map(|item| item.pinned_rank)
+            .collect::<Vec<_>>(),
+        vec![Some(2)],
+        "完成项置顶清除，另一项保留原置顶顺序"
+    );
+
+    WorkItemService::transition(&mut database, &abandoned.id, WorkItemAction::Abandon)
+        .expect("放弃");
+    let after_abandon = snapshot(&database);
+    assert!(after_abandon.global_priority.is_empty());
+
+    // 恢复为待安排：不恢复置顶，也不参与自动排序；重新安排后才进入全局列表（未置顶）。
+    WorkItemService::transition(&mut database, &abandoned.id, WorkItemAction::Restore)
+        .expect("恢复");
+    assert_eq!(
+        status_of(&database, &abandoned.id),
+        WORK_ITEM_STATUS_PENDING
+    );
+    let after_restore = snapshot(&database);
+    assert!(after_restore.global_priority.is_empty());
+    assert_eq!(
+        error_code(DailyWorkService::pin_work_item(
+            &mut database,
+            &abandoned.id
+        )),
+        "work-item-pin-status-invalid"
+    );
+
+    plan(&mut database, &abandoned.id, &date);
+    let after_replan = snapshot(&database);
+    assert_eq!(after_replan.global_priority.len(), 1);
+    assert_eq!(after_replan.global_priority[0].id, abandoned.id);
+    assert!(!after_replan.global_priority[0].is_pinned);
+    assert_eq!(
+        history_events(&database, &abandoned.id),
+        vec![
+            WORK_ITEM_EVENT_PLANNED,
+            "abandoned",
+            "restored",
+            WORK_ITEM_EVENT_PLANNED
+        ]
+    );
+}
+
+// ---------------------------------------------------------------------------
+// M2-02 每日计划与未来 7 天
+// ---------------------------------------------------------------------------
+
+#[test]
+fn same_item_can_be_planned_to_multiple_dates_with_independent_order() {
+    let (_dir, _paths, mut database) = open("m2-daily-plan");
+    let date = today();
+    let date_after_tomorrow = snapshot(&database).upcoming_days[1].date.clone();
+    let first = create_item(&mut database, "多日期虚构甲");
+    let second = create_item(&mut database, "多日期虚构乙");
+    let third = create_item(&mut database, "多日期虚构丙");
+
+    plan(&mut database, &first.id, &date);
+    plan(&mut database, &second.id, &date);
+    plan(&mut database, &first.id, &date_after_tomorrow);
+    plan(&mut database, &third.id, &date_after_tomorrow);
+
+    let initial = snapshot(&database);
+    assert_eq!(
+        plan_titles(&initial.today_plan),
+        vec!["多日期虚构甲", "多日期虚构乙"]
+    );
+    assert_eq!(
+        plan_titles(&initial.plan_items_for_date(&date_after_tomorrow)),
+        vec!["多日期虚构甲", "多日期虚构丙"]
+    );
+    let global_before: Vec<String> = initial
+        .global_priority
+        .iter()
+        .map(|item| item.id.clone())
+        .collect();
+    assert_eq!(initial.upcoming_days.len(), 7);
+
+    // 调整今天的执行顺序：只改变今天。
+    let today_ids: Vec<String> = initial
+        .today_plan
+        .iter()
+        .map(|item| item.id.clone())
+        .collect();
+    let reordered = DailyWorkService::reorder_daily_plan(
+        &mut database,
+        &date,
+        &[today_ids[1].clone(), today_ids[0].clone()],
+    )
+    .expect("调整今天顺序");
+    assert_eq!(
+        plan_titles(&reordered.today_plan),
+        vec!["多日期虚构乙", "多日期虚构甲"]
+    );
+    assert_eq!(
+        plan_titles(&reordered.plan_items_for_date(&date_after_tomorrow)),
+        vec!["多日期虚构甲", "多日期虚构丙"],
+        "其他日期的顺序不变"
+    );
+    assert_eq!(
+        reordered
+            .global_priority
+            .iter()
+            .map(|item| item.id.clone())
+            .collect::<Vec<_>>(),
+        global_before,
+        "全局顺序不变"
+    );
+
+    // 同一天重复安排同一事项被拒绝。
+    assert_eq!(
+        error_code(DailyWorkService::plan_work_item(
+            &mut database,
+            &first.id,
+            &date
+        )),
+        "daily-plan-item-duplicate"
+    );
+    // 无效日期与过去日期被拒绝。
+    assert_eq!(
+        error_code(DailyWorkService::plan_work_item(
+            &mut database,
+            &first.id,
+            "2026-13-40"
+        )),
+        "daily-work-date-invalid"
+    );
+    assert_eq!(
+        error_code(DailyWorkService::plan_work_item(
+            &mut database,
+            &first.id,
+            "2000-01-01"
+        )),
+        "daily-work-date-invalid"
+    );
+    // 不存在的计划日期调整顺序返回每日计划不存在。
+    assert_eq!(
+        error_code(DailyWorkService::reorder_daily_plan(
+            &mut database,
+            "2000-01-02",
+            &[]
+        )),
+        "daily-plan-not-found"
+    );
+}
+
+#[test]
+fn planning_pending_item_sets_not_started_and_saves_snapshots() {
+    let (_dir, _paths, mut database) = open("m2-plan-snapshot");
+    let project = ProjectService::create(&mut database, "虚构计划项目").expect("创建项目");
+    let item = WorkItemService::create(&mut database, "计划快照虚构工作", Some(&project.id))
+        .expect("创建带项目事项");
+    assert_eq!(item.lifecycle_status, WORK_ITEM_STATUS_PENDING);
+
+    let date = today();
+    let planned = plan(&mut database, &item.id, &date);
+    assert_eq!(status_of(&database, &item.id), WORK_ITEM_STATUS_NOT_STARTED);
+    assert_eq!(
+        history_events(&database, &item.id),
+        vec![WORK_ITEM_EVENT_PLANNED]
+    );
+    assert_eq!(planned.today_plan.len(), 1);
+    assert_eq!(planned.today_plan[0].title, "计划快照虚构工作");
+    assert_eq!(
+        planned.today_plan[0].project_name.as_deref(),
+        Some("虚构计划项目")
+    );
+    assert_eq!(
+        planned.today_plan[0].lifecycle_status.as_deref(),
+        Some(WORK_ITEM_STATUS_NOT_STARTED)
+    );
+    assert!(planned.pending_work_items.is_empty());
+
+    // 修改标题后计划行展示当前标题；再安排到另一日期不重复追加 planned 历史。
+    let input = WorkItemUpdate {
+        title: "计划快照标题已改".to_string(),
+        project_id: Some(project.id.clone()),
+        importance: Some(2),
+        urgency: Some(3),
+        due_date: None,
+        description: None,
+        work_link: None,
+    };
+    WorkItemService::update(&mut database, &item.id, &input).expect("编辑标题");
+    let second_date = snapshot(&database).upcoming_days[0].date.clone();
+    let updated = plan(&mut database, &item.id, &second_date);
+    assert_eq!(updated.today_plan[0].title, "计划快照标题已改");
+    assert_eq!(
+        history_events(&database, &item.id),
+        vec![WORK_ITEM_EVENT_PLANNED],
+        "已未开始事项再次安排不同日期不重复写历史"
+    );
+    assert_eq!(updated.plan_items_for_date(&second_date).len(), 1);
+}
+
+#[test]
+fn reorder_rejects_partial_or_foreign_plan_items() {
+    let (_dir, _paths, mut database) = open("m2-plan-reorder-validation");
+    let date = today();
+    let first = create_item(&mut database, "顺序虚构甲");
+    let second = create_item(&mut database, "顺序虚构乙");
+    plan(&mut database, &first.id, &date);
+    plan(&mut database, &second.id, &date);
+
+    let items = snapshot(&database).today_plan;
+    assert_eq!(
+        error_code(DailyWorkService::reorder_daily_plan(
+            &mut database,
+            &date,
+            &[items[0].id.clone()]
+        )),
+        "daily-plan-order-invalid",
+        "缺少计划项必须拒绝"
+    );
+    assert_eq!(
+        error_code(DailyWorkService::reorder_daily_plan(
+            &mut database,
+            &date,
+            &[
+                items[0].id.clone(),
+                items[0].id.clone(),
+                items[1].id.clone()
+            ]
+        )),
+        "daily-plan-order-invalid",
+        "重复计划项必须拒绝"
+    );
+}
+
+#[test]
+fn reorder_daily_plan_only_touches_visible_active_rows() {
+    let (_dir, _paths, mut database) = open("m2-plan-reorder-finished");
+    let date = today();
+    let finished = create_item(&mut database, "已完成虚构计划行");
+    let first = create_item(&mut database, "活跃虚构甲");
+    let second = create_item(&mut database, "活跃虚构乙");
+    plan(&mut database, &finished.id, &date);
+    plan(&mut database, &first.id, &date);
+    plan(&mut database, &second.id, &date);
+    WorkItemService::transition(&mut database, &finished.id, WorkItemAction::Complete)
+        .expect("完成计划行");
+
+    // 已完成计划行不进入可见列表，也不参与当天排序集合。
+    let visible = snapshot(&database).today_plan;
+    assert_eq!(plan_titles(&visible), vec!["活跃虚构甲", "活跃虚构乙"]);
+    let reordered = DailyWorkService::reorder_daily_plan(
+        &mut database,
+        &date,
+        &[visible[1].id.clone(), visible[0].id.clone()],
+    )
+    .expect("只调整可见计划项顺序");
+    assert_eq!(
+        plan_titles(&reordered.today_plan),
+        vec!["活跃虚构乙", "活跃虚构甲"]
+    );
+}
+
+// ---------------------------------------------------------------------------
+// M2-03 当前工作、切换和暂时跳过
+// ---------------------------------------------------------------------------
+
+#[test]
+fn focus_is_singleton_switch_records_events_and_completion_clears_pointer() {
+    let (_dir, _paths, mut database) = open("m2-focus");
+    let date = today();
+    let first = create_item(&mut database, "当前工作虚构甲");
+    let second = create_item(&mut database, "当前工作虚构乙");
+    plan(&mut database, &first.id, &date);
+    plan(&mut database, &second.id, &date);
+
+    let started = DailyWorkService::set_focus_work_item(&mut database, &first.id).expect("开始甲");
+    assert_eq!(started.current_work_id(), Some(first.id.as_str()));
+    assert!(
+        started
+            .current_work
+            .as_ref()
+            .expect("当前工作")
+            .is_in_progress()
+    );
+    assert_eq!(
+        status_of(&database, &first.id),
+        WORK_ITEM_STATUS_IN_PROGRESS
+    );
+    assert_eq!(
+        history_events(&database, &first.id),
+        vec![WORK_ITEM_EVENT_PLANNED, WORK_ITEM_EVENT_STARTED]
+    );
+    assert_eq!(
+        focus_events(&database),
+        vec![("started".to_string(), None, Some(first.id.clone()), 0)]
+    );
+
+    // 重复设为当前工作幂等，不追加事件。
+    let idempotent =
+        DailyWorkService::set_focus_work_item(&mut database, &first.id).expect("重复开始");
+    assert_eq!(idempotent.current_work_id(), Some(first.id.as_str()));
+    assert_eq!(focus_events(&database).len(), 1);
+
+    // 切换到乙：甲保持进行中，指针指向乙。
+    let switched =
+        DailyWorkService::set_focus_work_item(&mut database, &second.id).expect("切换乙");
+    assert_eq!(switched.current_work_id(), Some(second.id.as_str()));
+    assert_eq!(
+        status_of(&database, &first.id),
+        WORK_ITEM_STATUS_IN_PROGRESS
+    );
+    assert_eq!(
+        status_of(&database, &second.id),
+        WORK_ITEM_STATUS_IN_PROGRESS
+    );
+    assert_eq!(
+        focus_events(&database),
+        vec![
+            ("started".to_string(), None, Some(first.id.clone()), 0),
+            (
+                "switched".to_string(),
+                Some(first.id.clone()),
+                Some(second.id.clone()),
+                0
+            )
+        ]
+    );
+    assert!(switched.follow_ups.is_empty(), "切换不生成待跟进");
+
+    // 完成当前工作：清空当前工作指针并追加结束事件。
+    WorkItemService::transition(&mut database, &second.id, WorkItemAction::Complete)
+        .expect("完成当前工作");
+    let after_complete = snapshot(&database);
+    assert!(after_complete.current_work.is_none());
+    assert_eq!(status_of(&database, &second.id), WORK_ITEM_STATUS_COMPLETED);
+    let events = focus_events(&database);
+    assert_eq!(
+        events.last(),
+        Some(&("ended".to_string(), Some(second.id.clone()), None, 0))
+    );
+
+    // 没有当前工作时暂时跳过返回稳定错误。
+    assert_eq!(
+        error_code(DailyWorkService::skip_focus_work_item(&mut database)),
+        "focus-no-current"
+    );
+    // 已完成/已放弃工作不能设为当前工作。
+    assert_eq!(
+        error_code(DailyWorkService::set_focus_work_item(
+            &mut database,
+            &second.id
+        )),
+        "focus-item-invalid"
+    );
+}
+
+#[test]
+fn skip_keeps_in_progress_and_follow_up_accumulates() {
+    let (_dir, _paths, mut database) = open("m2-skip");
+    let date = today();
+    let item = create_item(&mut database, "跳过虚构工作");
+    plan(&mut database, &item.id, &date);
+    DailyWorkService::set_focus_work_item(&mut database, &item.id).expect("开始");
+    let skipped = DailyWorkService::skip_focus_work_item(&mut database).expect("暂时跳过");
+    assert!(skipped.current_work.is_none(), "跳过清空当前工作指针");
+    assert_eq!(status_of(&database, &item.id), WORK_ITEM_STATUS_IN_PROGRESS);
+    assert_eq!(
+        history_events(&database, &item.id),
+        vec![WORK_ITEM_EVENT_PLANNED, WORK_ITEM_EVENT_STARTED],
+        "跳过不改变状态历史"
+    );
+    assert_eq!(skipped.follow_ups.len(), 1);
+    assert_eq!(skipped.follow_ups[0].work_item_id, item.id);
+    assert_eq!(skipped.follow_ups[0].pending_event_count, 1);
+
+    // 再次开始并跳过：出现两条待补充事件，但待跟进按事项去重。
+    DailyWorkService::set_focus_work_item(&mut database, &item.id).expect("再次开始");
+    let skipped_again = DailyWorkService::skip_focus_work_item(&mut database).expect("再次跳过");
+    assert_eq!(skipped_again.follow_ups.len(), 1);
+    assert_eq!(skipped_again.follow_ups[0].pending_event_count, 2);
+    let events = focus_events(&database);
+    assert_eq!(
+        events.iter().filter(|event| event.0 == "skipped").count(),
+        2
+    );
+}
+
+// ---------------------------------------------------------------------------
+// M2-04 工作进度记录
+// ---------------------------------------------------------------------------
+
+#[test]
+fn work_logs_append_in_order_resolve_follow_ups_and_persist() {
+    let (_dir, paths, mut database) = open("m2-work-log");
+    let date = today();
+    let item = create_item(&mut database, "进度虚构工作");
+    plan(&mut database, &item.id, &date);
+    DailyWorkService::set_focus_work_item(&mut database, &item.id).expect("开始");
+    DailyWorkService::skip_focus_work_item(&mut database).expect("跳过");
+    assert_eq!(snapshot(&database).follow_ups.len(), 1);
+
+    let first = DailyWorkService::append_work_log(
+        &mut database,
+        &WorkLogDraft {
+            work_item_id: item.id.clone(),
+            what_done: "  核对虚构清单第一项  ".to_string(),
+            current_progress: Some("完成一半".to_string()),
+            problem: Some("   ".to_string()),
+            solution: None,
+            next_step: Some("明天继续".to_string()),
+        },
+    )
+    .expect("追加第一条进度");
+    assert_eq!(first.what_done, "核对虚构清单第一项");
+    assert_eq!(first.current_progress.as_deref(), Some("完成一半"));
+    assert_eq!(first.problem, None, "空白可选字段保存为 NULL");
+    assert_eq!(first.work_date, date);
+    let after_log = snapshot(&database);
+    assert!(after_log.follow_ups.is_empty(), "补录后待补充事件解决");
+    assert_eq!(status_of(&database, &item.id), WORK_ITEM_STATUS_IN_PROGRESS);
+
+    let second = DailyWorkService::append_work_log(
+        &mut database,
+        &WorkLogDraft {
+            work_item_id: item.id.clone(),
+            what_done: "核对虚构清单第二项".to_string(),
+            current_progress: None,
+            problem: None,
+            solution: None,
+            next_step: None,
+        },
+    )
+    .expect("追加第二条进度");
+
+    // 关闭重开后按追加顺序读回两条。
+    drop(database);
+    let database = Database::initialize(&paths).expect("重开数据库");
+    let logs = DailyWorkService::list_work_logs(&database, &item.id).expect("读取进度");
+    assert_eq!(logs.len(), 2);
+    assert_eq!(logs[0].id, first.id);
+    assert_eq!(logs[1].id, second.id);
+    assert_eq!(logs[0].what_done, "核对虚构清单第一项");
+    assert_eq!(logs[1].what_done, "核对虚构清单第二项");
+}
+
+#[test]
+fn work_log_validation_and_terminal_items() {
+    let (_dir, _paths, mut database) = open("m2-work-log-validation");
+    let date = today();
+    let item = create_item(&mut database, "进度校验虚构工作");
+    plan(&mut database, &item.id, &date);
+
+    assert_eq!(
+        error_code(DailyWorkService::append_work_log(
+            &mut database,
+            &WorkLogDraft {
+                work_item_id: item.id.clone(),
+                what_done: "   ".to_string(),
+                current_progress: None,
+                problem: None,
+                solution: None,
+                next_step: None,
+            }
+        )),
+        "work-log-empty"
+    );
+    assert_eq!(
+        error_code(DailyWorkService::append_work_log(
+            &mut database,
+            &WorkLogDraft {
+                work_item_id: "missing-work-item".to_string(),
+                what_done: "虚构内容".to_string(),
+                current_progress: None,
+                problem: None,
+                solution: None,
+                next_step: None,
+            }
+        )),
+        "work-item-not-found"
+    );
+
+    WorkItemService::transition(&mut database, &item.id, WorkItemAction::Complete)
+        .expect("完成工作");
+    assert_eq!(
+        error_code(DailyWorkService::append_work_log(
+            &mut database,
+            &WorkLogDraft {
+                work_item_id: item.id.clone(),
+                what_done: "完成后不应记录".to_string(),
+                current_progress: None,
+                problem: None,
+                solution: None,
+                next_step: None,
+            }
+        )),
+        "work-log-status-invalid"
+    );
+    assert!(
+        DailyWorkService::list_work_logs(&database, &item.id)
+            .expect("读取空进度")
+            .is_empty()
+    );
+}
+
+// ---------------------------------------------------------------------------
+// 快照与持久化
+// ---------------------------------------------------------------------------
+
+#[test]
+fn completed_today_uses_completion_history_and_excludes_plan_duplicates() {
+    let (_dir, _paths, mut database) = open("m2-completed-today");
+    let date = today();
+    let planned = create_item(&mut database, "今日计划虚构工作");
+    let completed_elsewhere = create_item(&mut database, "计划外完成虚构工作");
+    plan(&mut database, &planned.id, &date);
+    WorkItemService::transition(
+        &mut database,
+        &completed_elsewhere.id,
+        WorkItemAction::Complete,
+    )
+    .expect("完成计划外工作");
+
+    let current = snapshot(&database);
+    assert_eq!(current.today_plan.len(), 1);
+    assert_eq!(
+        current
+            .completed_today
+            .iter()
+            .map(|item| item.id.as_str())
+            .collect::<Vec<_>>(),
+        vec![completed_elsewhere.id.as_str()]
+    );
+    assert!(!current.completed_today[0].completed_at.is_empty());
+
+    WorkItemService::transition(&mut database, &planned.id, WorkItemAction::Complete)
+        .expect("完成计划内工作");
+    let after = snapshot(&database);
+    assert_eq!(after.completed_today.len(), 2);
+    assert!(after.pending_work_items.is_empty());
+}
+
+#[test]
+fn plans_pins_focus_and_logs_all_persist_across_reopen() {
+    let (_dir, paths, mut database) = open("m2-persistence");
+    let date = today();
+    let first = create_scored_item(&mut database, "持久化虚构甲", Some(5), Some(4));
+    let second = create_scored_item(&mut database, "持久化虚构乙", Some(3), Some(3));
+    let upcoming_date = snapshot(&database).upcoming_days[2].date.clone();
+    plan(&mut database, &first.id, &date);
+    plan(&mut database, &second.id, &date);
+    plan(&mut database, &first.id, &upcoming_date);
+    DailyWorkService::pin_work_item(&mut database, &first.id).expect("置顶甲");
+    DailyWorkService::pin_work_item(&mut database, &second.id).expect("置顶乙");
+    DailyWorkService::reorder_pinned_work_items(
+        &mut database,
+        &[second.id.clone(), first.id.clone()],
+    )
+    .expect("交换置顶顺序");
+    DailyWorkService::set_focus_work_item(&mut database, &second.id).expect("开始乙");
+    let log = DailyWorkService::append_work_log(
+        &mut database,
+        &WorkLogDraft {
+            work_item_id: second.id.clone(),
+            what_done: "持久化虚构进度".to_string(),
+            current_progress: Some("完成一半".to_string()),
+            problem: None,
+            solution: None,
+            next_step: None,
+        },
+    )
+    .expect("记录进度");
+
+    drop(database);
+    let database = Database::initialize(&paths).expect("重开数据库");
+    let reopened = snapshot(&database);
+    assert_eq!(reopened.business_date, date);
+    assert_eq!(
+        plan_titles(&reopened.today_plan),
+        vec!["持久化虚构甲", "持久化虚构乙"]
+    );
+    assert_eq!(
+        plan_titles(&reopened.plan_items_for_date(&upcoming_date)),
+        vec!["持久化虚构甲"]
+    );
+    assert_eq!(
+        reopened
+            .global_priority
+            .iter()
+            .filter(|item| item.is_pinned)
+            .map(|item| item.id.as_str())
+            .collect::<Vec<_>>(),
+        vec![second.id.as_str(), first.id.as_str()]
+    );
+    assert_eq!(reopened.current_work_id(), Some(second.id.as_str()));
+    assert_eq!(
+        reopened
+            .current_work
+            .as_ref()
+            .expect("当前工作")
+            .lifecycle_status,
+        WORK_ITEM_STATUS_IN_PROGRESS
+    );
+    let logs = DailyWorkService::list_work_logs(&database, &second.id).expect("读取进度");
+    assert_eq!(logs, vec![log.clone()]);
+    assert_eq!(
+        history_events(&database, &second.id),
+        vec![WORK_ITEM_EVENT_PLANNED, WORK_ITEM_EVENT_STARTED]
+    );
+}

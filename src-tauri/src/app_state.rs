@@ -14,9 +14,10 @@ use std::sync::{Arc, Mutex};
 
 use serde::Serialize;
 use workmanager_core::{
-    CreatedWorkItemCopies, Database, DatabaseError, DatabaseHealth, PendingWorkItem, PortablePaths,
-    Project, ProjectError, ProjectService, Subtask, WorkItem, WorkItemAction, WorkItemError,
-    WorkItemHistory, WorkItemService, WorkItemUpdate,
+    CreatedWorkItemCopies, DailyWorkError, DailyWorkService, Database, DatabaseError,
+    DatabaseHealth, PendingWorkItem, PortablePaths, Project, ProjectError, ProjectService, Subtask,
+    WorkItem, WorkItemAction, WorkItemError, WorkItemHistory, WorkItemService, WorkItemUpdate,
+    WorkLog, WorkLogDraft, WorkspaceSnapshot,
 };
 
 use crate::APP_NAME;
@@ -68,6 +69,13 @@ impl AppState {
     /// 创建可移动到 `spawn_blocking` 任务中的工作事项命令上下文。
     pub fn work_item_context(&self) -> WorkItemContext {
         WorkItemContext {
+            database: Arc::clone(&self.database),
+        }
+    }
+
+    /// 创建可移动到 `spawn_blocking` 任务中的每日工作管理命令上下文。
+    pub fn daily_work_context(&self) -> DailyWorkContext {
+        DailyWorkContext {
             database: Arc::clone(&self.database),
         }
     }
@@ -369,6 +377,143 @@ fn work_item_database_closed_error(context: &'static str) -> WorkItemError {
 
 fn work_item_database_error(context: &'static str, detail: &str) -> WorkItemError {
     WorkItemError::Database(DatabaseError::Sqlite {
+        context,
+        detail: detail.to_string(),
+    })
+}
+
+/// 每日工作管理命令的线程安全上下文（`Send + 'static`，供 `spawn_blocking` 使用）。
+///
+/// 命令层只能调用本上下文暴露的 M2 业务方法；不返回 SQLite 连接、不执行任意 SQL。
+#[derive(Clone)]
+pub struct DailyWorkContext {
+    database: Arc<Mutex<Option<Database>>>,
+}
+
+impl DailyWorkContext {
+    /// 四个页面共用的权威快照。
+    pub fn snapshot(&self) -> Result<WorkspaceSnapshot, DailyWorkError> {
+        let guard = self.lock_database()?;
+        let database = guard
+            .as_ref()
+            .ok_or_else(|| daily_work_database_closed_error("读取工作台快照"))?;
+        DailyWorkService::snapshot(database)
+    }
+
+    /// 安排一项工作到某个工作日期。
+    pub fn plan_work_item(
+        &self,
+        work_item_id: &str,
+        work_date: &str,
+    ) -> Result<WorkspaceSnapshot, DailyWorkError> {
+        let mut guard = self.lock_database()?;
+        let database = guard
+            .as_mut()
+            .ok_or_else(|| daily_work_database_closed_error("安排工作日期"))?;
+        DailyWorkService::plan_work_item(database, work_item_id, work_date)
+    }
+
+    /// 保存某个日期的计划顺序。
+    pub fn reorder_daily_plan(
+        &self,
+        work_date: &str,
+        item_ids: &[String],
+    ) -> Result<WorkspaceSnapshot, DailyWorkError> {
+        let mut guard = self.lock_database()?;
+        let database = guard
+            .as_mut()
+            .ok_or_else(|| daily_work_database_closed_error("调整每日计划顺序"))?;
+        DailyWorkService::reorder_daily_plan(database, work_date, item_ids)
+    }
+
+    /// 手动置顶。
+    pub fn pin_work_item(&self, work_item_id: &str) -> Result<WorkspaceSnapshot, DailyWorkError> {
+        let mut guard = self.lock_database()?;
+        let database = guard
+            .as_mut()
+            .ok_or_else(|| daily_work_database_closed_error("置顶工作"))?;
+        DailyWorkService::pin_work_item(database, work_item_id)
+    }
+
+    /// 取消置顶。
+    pub fn unpin_work_item(&self, work_item_id: &str) -> Result<WorkspaceSnapshot, DailyWorkError> {
+        let mut guard = self.lock_database()?;
+        let database = guard
+            .as_mut()
+            .ok_or_else(|| daily_work_database_closed_error("取消置顶"))?;
+        DailyWorkService::unpin_work_item(database, work_item_id)
+    }
+
+    /// 保存置顶顺序。
+    pub fn reorder_pinned_work_items(
+        &self,
+        ids: &[String],
+    ) -> Result<WorkspaceSnapshot, DailyWorkError> {
+        let mut guard = self.lock_database()?;
+        let database = guard
+            .as_mut()
+            .ok_or_else(|| daily_work_database_closed_error("调整置顶顺序"))?;
+        DailyWorkService::reorder_pinned_work_items(database, ids)
+    }
+
+    /// 开始或切换当前工作。
+    pub fn set_focus_work_item(
+        &self,
+        work_item_id: &str,
+    ) -> Result<WorkspaceSnapshot, DailyWorkError> {
+        let mut guard = self.lock_database()?;
+        let database = guard
+            .as_mut()
+            .ok_or_else(|| daily_work_database_closed_error("设置当前工作"))?;
+        DailyWorkService::set_focus_work_item(database, work_item_id)
+    }
+
+    /// 暂时跳过当前工作。
+    pub fn skip_focus_work_item(&self) -> Result<WorkspaceSnapshot, DailyWorkError> {
+        let mut guard = self.lock_database()?;
+        let database = guard
+            .as_mut()
+            .ok_or_else(|| daily_work_database_closed_error("暂时跳过当前工作"))?;
+        DailyWorkService::skip_focus_work_item(database)
+    }
+
+    /// 追加工作进度记录。
+    pub fn append_work_log(&self, draft: &WorkLogDraft) -> Result<WorkLog, DailyWorkError> {
+        let mut guard = self.lock_database()?;
+        let database = guard
+            .as_mut()
+            .ok_or_else(|| daily_work_database_closed_error("追加工作进度"))?;
+        DailyWorkService::append_work_log(database, draft)
+    }
+
+    /// 读取一项工作的全部进度记录。
+    pub fn list_work_logs(&self, work_item_id: &str) -> Result<Vec<WorkLog>, DailyWorkError> {
+        let guard = self.lock_database()?;
+        let database = guard
+            .as_ref()
+            .ok_or_else(|| daily_work_database_closed_error("读取工作进度记录"))?;
+        DailyWorkService::list_work_logs(database, work_item_id)
+    }
+
+    fn lock_database(&self) -> Result<std::sync::MutexGuard<'_, Option<Database>>, DailyWorkError> {
+        self.database.lock().map_err(|_| {
+            daily_work_database_error(
+                "数据库连接互斥锁",
+                "数据库连接锁已中毒（前一次操作发生 panic），请重启 WorkManager",
+            )
+        })
+    }
+}
+
+fn daily_work_database_closed_error(context: &'static str) -> DailyWorkError {
+    daily_work_database_error(
+        context,
+        "数据库连接已关闭（应用正在退出），无法处理每日工作请求",
+    )
+}
+
+fn daily_work_database_error(context: &'static str, detail: &str) -> DailyWorkError {
+    DailyWorkError::Database(DatabaseError::Sqlite {
         context,
         detail: detail.to_string(),
     })
@@ -699,6 +844,92 @@ mod tests {
                 "数据库关闭后的批量请求",
                 &batch_ids,
             )
+            .expect_err("database closed must fail with structured error");
+        assert_eq!(error.code(), "database-sqlite-error");
+
+        let _ = std::fs::remove_dir_all(&data_root);
+    }
+
+    /// M2：每日工作上下文必须通过 Rust Core 完成真实 M2 业务
+    /// （快照、安排日期、置顶、当前工作、暂时跳过、进度记录），并返回稳定错误。
+    #[test]
+    fn daily_work_context_runs_real_m2_flow_against_database() {
+        let data_root = unique_test_data_root();
+        std::fs::create_dir_all(&data_root).expect("create D-drive test data root");
+        let exe_path = data_root.join("WorkManager.exe");
+        let paths = PortablePaths::resolve(RuntimeMode::DebugTest, &exe_path, Some(&data_root))
+            .expect("resolve test portable paths");
+        paths.ensure_directories().expect("ensure portable layout");
+        let database = Database::initialize(&paths).expect("initialize database");
+
+        let state = AppState::new(paths.clone(), database);
+        let work_item_context = state.work_item_context();
+        let daily_work_context = state.daily_work_context();
+        assert_send(&daily_work_context);
+
+        let empty = daily_work_context.snapshot().expect("empty snapshot");
+        assert_eq!(empty.business_date, DailyWorkService::business_today());
+        assert_eq!(empty.upcoming_days.len(), 7);
+        assert!(empty.today_plan.is_empty());
+        assert!(empty.current_work.is_none());
+        assert!(empty.completed_today.is_empty());
+        assert!(empty.follow_ups.is_empty());
+        assert!(empty.global_priority.is_empty());
+        assert!(empty.pending_work_items.is_empty());
+
+        let item = work_item_context
+            .create_work_item("虚构 M2 上下文工作", None)
+            .expect("create work item");
+        let planned = daily_work_context
+            .plan_work_item(&item.id, &empty.business_date)
+            .expect("plan work item via context");
+        assert_eq!(planned.today_plan.len(), 1);
+        assert_eq!(
+            planned.today_plan[0].work_item_id.as_deref(),
+            Some(item.id.as_str())
+        );
+        assert!(planned.pending_work_items.is_empty());
+
+        let pinned = daily_work_context
+            .pin_work_item(&item.id)
+            .expect("pin work item via context");
+        assert!(pinned.global_priority[0].is_pinned);
+
+        let focused = daily_work_context
+            .set_focus_work_item(&item.id)
+            .expect("set focus via context");
+        assert_eq!(focused.current_work_id(), Some(item.id.as_str()));
+        let skipped = daily_work_context
+            .skip_focus_work_item()
+            .expect("skip focus via context");
+        assert!(skipped.current_work.is_none());
+        assert_eq!(skipped.follow_ups.len(), 1);
+
+        let log = daily_work_context
+            .append_work_log(&WorkLogDraft {
+                work_item_id: item.id.clone(),
+                what_done: "上下文虚构进度".to_string(),
+                current_progress: Some("完成一半".to_string()),
+                problem: None,
+                solution: None,
+                next_step: None,
+            })
+            .expect("append work log via context");
+        assert_eq!(log.what_done, "上下文虚构进度");
+        let after_log = daily_work_context.snapshot().expect("snapshot after log");
+        assert!(after_log.follow_ups.is_empty(), "补录后待跟进解决");
+        assert_eq!(
+            daily_work_context
+                .list_work_logs(&item.id)
+                .expect("list logs via context")
+                .len(),
+            1
+        );
+
+        // 应用退出关闭连接后，M2 命令必须返回结构化错误而不是 panic。
+        state.shutdown();
+        let error = daily_work_context
+            .snapshot()
             .expect_err("database closed must fail with structured error");
         assert_eq!(error.code(), "database-sqlite-error");
 
