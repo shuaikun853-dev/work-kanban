@@ -48,6 +48,7 @@ const SUBTASK_ONE = '核对虚构子任务甲';
 const SUBTASK_TWO = '核对虚构子任务乙';
 const IME_SUBTASK = '确认后的中文子任务';
 const COPY_SUBTASK = '只属于甲副本的虚构子任务';
+const OWNERSHIP_SUBTASK = '只属于乙副本的虚构子任务';
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const guardScript = path.join(scriptDir, 'guard-t1-04-path.ps1');
 const evidenceDir = path.join(outputDir, 'evidence');
@@ -575,15 +576,17 @@ function ipcErrorCode(result) {
 }
 
 /**
- * 在子任务输入框上派发回车。composing=true 时模拟中文输入法组字中的回车：
- * 组字中不按回车，只触发 compositionend 完成选词。
+ * 在子任务输入框上派发回车。isComposing=true 时模拟中文输入法组字中的回车：
+ * 派发 isComposing=true 的合成 keydown，期望 handler 不添加，随后触发 compositionend
+ * 完成选词。合成事件没有真实输入法的候选词默认动作，因此这里只证明 handler 未调用
+ * preventDefault，不能替代真实物理输入法验收。
  */
-async function dispatchSubtaskEnter(title, composing) {
+async function dispatchSubtaskEnter(title, isComposing) {
   return evaluate(`(() => {
     const input = document.querySelector('[data-subtask-input]');
     if (!input) return null;
     input.focus();
-    if (${composing}) {
+    if (${isComposing}) {
       input.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true, data: '' }));
     }
     input.value = ${JSON.stringify(title)};
@@ -596,10 +599,10 @@ async function dispatchSubtaskEnter(title, composing) {
       bubbles: true,
       cancelable: true,
       composed: true,
-      isComposing: ${composing}
+      isComposing: ${isComposing}
     });
     input.dispatchEvent(event);
-    if (${composing}) {
+    if (${isComposing}) {
       input.dispatchEvent(new CompositionEvent('compositionend', {
         bubbles: true,
         data: ${JSON.stringify(title)}
@@ -913,23 +916,23 @@ async function firstRound() {
   await screenshot('stage-path-history.png');
   await closeDialog();
 
-  // A2：多项目副本的子任务互相独立。
-  await openEdit(COPY_A_ID);
+  // A1：同一批次两份虚构副本。子任务在乙副本，传甲副本的父事项 ID 必须被拒绝。
+  await openEdit(COPY_B_ID);
   subtasks = await readSubtasks();
-  check('a2.copyA.emptyBefore', subtasks.rows.length === 0, String(subtasks.rows.length));
-  check('a2.copyA.add', (await addSubtask(COPY_SUBTASK)) === true);
+  check('a2.copyB.emptyBefore', subtasks.rows.length === 0, String(subtasks.rows.length));
+  check('a1.copyB.add', (await addSubtask(OWNERSHIP_SUBTASK)) === true);
   await waitFor(
     `document.querySelectorAll('[data-subtask-id]').length === 1`,
     10000,
-    'copy A subtask row'
+    'copy B ownership subtask row'
   );
   await waitForSubtaskIdle();
   subtasks = await readSubtasks();
-  const copySubtaskId = subtasks.rows[0]?.id;
+  const ownershipSubtaskId = subtasks.rows[0]?.id;
   const copyAListBefore = await directIpc('list_subtasks', { id: COPY_A_ID });
   const copyBListBefore = await directIpc('list_subtasks', { id: COPY_B_ID });
   const wrongParentToggle = await directIpc('set_subtask_completed', {
-    input: { workItemId: COPY_B_ID, id: copySubtaskId, completed: true }
+    input: { workItemId: COPY_A_ID, id: ownershipSubtaskId, completed: true }
   });
   check(
     'a1.wrongParentToggleRejected',
@@ -937,7 +940,7 @@ async function firstRound() {
     wrongParentToggle.ok ? 'unexpected success' : wrongParentToggle.error
   );
   const wrongParentDelete = await directIpc('delete_subtask', {
-    input: { workItemId: COPY_B_ID, id: copySubtaskId }
+    input: { workItemId: COPY_A_ID, id: ownershipSubtaskId }
   });
   check(
     'a1.wrongParentDeleteRejected',
@@ -957,37 +960,75 @@ async function firstRound() {
     `${JSON.stringify(copyAListAfter)} ${JSON.stringify(copyBListAfter)}`
   );
 
-  check('a1.correctParentCheck', (await toggleSubtask(copySubtaskId, true)) === true);
+  check('a1.correctParentCheck', (await toggleSubtask(ownershipSubtaskId, true)) === true);
   await waitFor(
     `(document.querySelector('[data-subtask-summary]') || {}).textContent.replace(/\\s+/g, ' ').trim() === '已完成 1 / 1'`,
     10000,
-    'copy A checked with correct parent'
+    'copy B checked with correct parent'
   );
   await waitForSubtaskIdle();
-  check('a1.correctParentUncheck', (await toggleSubtask(copySubtaskId, false)) === true);
+  const copyBChecked = await directIpc('list_subtasks', { id: COPY_B_ID });
+  check(
+    'a1.correctParentCheckBackend',
+    copyBChecked.ok === true &&
+      Array.isArray(copyBChecked.value) &&
+      copyBChecked.value.length === 1 &&
+      copyBChecked.value[0].isCompleted === true,
+    JSON.stringify(copyBChecked)
+  );
+
+  check('a1.correctParentUncheck', (await toggleSubtask(ownershipSubtaskId, false)) === true);
   await waitFor(
     `(document.querySelector('[data-subtask-summary]') || {}).textContent.replace(/\\s+/g, ' ').trim() === '已完成 0 / 1'`,
     10000,
-    'copy A unchecked with correct parent'
+    'copy B unchecked with correct parent'
   );
   await waitForSubtaskIdle();
-  check('a1.correctParentDelete', (await deleteSubtask(copySubtaskId)) === true);
+  const copyBUnchecked = await directIpc('list_subtasks', { id: COPY_B_ID });
+  check(
+    'a1.correctParentUncheckBackend',
+    copyBUnchecked.ok === true &&
+      Array.isArray(copyBUnchecked.value) &&
+      copyBUnchecked.value.length === 1 &&
+      copyBUnchecked.value[0].isCompleted === false,
+    JSON.stringify(copyBUnchecked)
+  );
+
+  check('a1.correctParentDelete', (await deleteSubtask(ownershipSubtaskId)) === true);
   await waitFor(
     `document.querySelectorAll('[data-subtask-id]').length === 0`,
     10000,
-    'copy A deleted with correct parent'
+    'copy B deleted with correct parent'
   );
   await waitForSubtaskIdle();
-  check('a2.copyA.reAdd', (await addSubtask(COPY_SUBTASK)) === true);
+  const copyBDeleted = await directIpc('list_subtasks', { id: COPY_B_ID });
+  const copyAStillEmpty = await directIpc('list_subtasks', { id: COPY_A_ID });
+  check(
+    'a1.correctParentDeleteBackend',
+    copyBDeleted.ok === true &&
+      Array.isArray(copyBDeleted.value) &&
+      copyBDeleted.value.length === 0 &&
+      copyAStillEmpty.ok === true &&
+      Array.isArray(copyAStillEmpty.value) &&
+      copyAStillEmpty.value.length === 0,
+    `${JSON.stringify(copyBDeleted)} ${JSON.stringify(copyAStillEmpty)}`
+  );
+  await closeDialog();
+
+  // A2：多项目副本的子任务互相独立。
+  await openEdit(COPY_A_ID);
+  subtasks = await readSubtasks();
+  check('a2.copyA.emptyBefore', subtasks.rows.length === 0, String(subtasks.rows.length));
+  check('a2.copyA.add', (await addSubtask(COPY_SUBTASK)) === true);
   await waitFor(
     `document.querySelectorAll('[data-subtask-id]').length === 1`,
     10000,
-    'copy A subtask re-added for A2'
+    'copy A subtask row'
   );
   await waitForSubtaskIdle();
   subtasks = await readSubtasks();
-  const reAddedCopySubtaskId = subtasks.rows[0]?.id;
-  check('a2.copyA.check', (await toggleSubtask(reAddedCopySubtaskId, true)) === true);
+  const copySubtaskId = subtasks.rows[0]?.id;
+  check('a2.copyA.check', (await toggleSubtask(copySubtaskId, true)) === true);
   await waitFor(
     `(document.querySelector('[data-subtask-summary]') || {}).textContent.replace(/\\s+/g, ' ').trim() === '已完成 1 / 1'`,
     10000,

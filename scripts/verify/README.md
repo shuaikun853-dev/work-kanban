@@ -46,7 +46,7 @@
 | `inspect-m1-01-ui.mjs` | M1-01 待安排查看/编辑：Debug 进程需设置 `WORKMANAGER_TEST_PORTABLE_ROOT` 与 WebView2 远程调试端口。第一轮检查单条与多项目副本的字段、保存后列表刷新、空标题提示保留输入，以及直接 IPC 拒绝无效更新。`--restart` 在同一数据库上读回已保存值。两轮分别写入 `m1-01-ui.json` 与 `m1-01-ui-restart.json`。写 PNG 前用 `screenshot-file` 守卫确认隔离目录和目标文件，并独占创建，拒绝已有目标。 |
 | `inspect-m1-02-ui.mjs` | M1-02 状态动作与历史（真实界面 + IPC）：第一轮在「进行中」筛选找到隔离数据进行中的虚构事项，用 WebView 内故障注入只让动作后的 `list_work_item_history` 失败，验证详情立即显示「已放弃」、原筛选移除事项、旧按钮消失、历史区域明确提示状态已保存并可「重读历史」；重读成功后只有一条放弃历史，再在「已放弃」筛选找到它并恢复为待安排，确认回到「待安排」。`--restart` 验证重启后事项仍在、放弃+恢复两条历史可读，编辑字段不改状态，明确完成，在「已完成」筛选仍能找到并查看三条历史，非法动作/非法筛选被 Core 拒绝，多项目批量副本流转后重试原请求仍返回原批次和原 ID。`--final-restart` 再次重启验证完成状态、三条历史和批量重试持久化。写 PNG 前用 `screenshot-file` 守卫确认隔离目录和目标文件，并独占创建，拒绝已有目标。 |
 | `seed-m1-02-in-progress.py` | M1-02 隔离测试夹具：只向 `D:\WorkManager-test-data` 下 schema 8 的既有 UAT 数据库插入一条进行中的虚构工作事项（界面没有把事项放进进行中的入口，属 M2 前的测试夹具）。连接 SQLite 前把原始绝对路径交给现有 `database` 原生守卫，校验测试根、数据库父目录、数据库文件和已存在的 sidecar；随后用 SQLite `mode=rw` 打开，不自动创建缺失数据库。 |
-| `inspect-m1-03-ui.mjs` | M1-03 轻量子任务（真实 Debug 界面 + IPC + SQLite）：第一轮先验证 schema 7 旧事项升级到 8 后仍可打开、字段与两条历史可读；A1 在详情内新增两条子任务、勾选/取消、删除并核对完成情况；A2 全部勾选后父事项仍为待安排且历史不新增，多项目副本子任务互相隔离；A4 同一事项编辑字段、放弃、恢复并核对历史顺序。`--restart` 验证子任务、勾选状态、完成情况、字段、历史与副本独立性持久化。写 PNG 前用 `screenshot-file` 守卫确认隔离目录和目标文件，并独占创建。 |
+| `inspect-m1-03-ui.mjs` | M1-03 轻量子任务（真实 Debug 界面 + IPC + SQLite）：**运行前要求输出目录已存在并通过原生路径守卫，脚本不创建输出目录**。第一轮先验证 schema 7 旧事项升级到 8 后仍可打开、字段与两条历史可读；A1 在详情内新增两条子任务、勾选/取消、删除并核对完成情况，另用同批两份副本传错父事项 ID 验证勾选/删除被拒绝且两份副本读回不变；A2 全部勾选后父事项仍为待安排且历史不新增，多项目副本子任务互相隔离；A3 组字期间回车不新增、选词完成后普通回车只新增一条中文子任务；A4 同一事项编辑字段、放弃、恢复并核对历史顺序。`--restart` 验证子任务、勾选状态、完成情况、字段、历史与副本独立性持久化。写 PNG 前用 `screenshot-file` 守卫确认隔离目录和目标文件，并独占创建。 |
 | `seed-m1-03-schema7.py` | M1-03 升级夹具：在隔离 UAT 根目录创建真实 schema 7 数据库（执行现有 0001～0007 SQL），写入虚构项目、一条带放弃+恢复历史的旧工作事项和两条多项目批量副本；创建前后调用原生路径守卫，目标已存在时拒绝覆盖。 |
 | `test-m1-02-seed-guard.py` | M1-02 seed 夹具路径守卫定向测试：合规隔离库可插入虚构事项；测试根外目标、数据库父目录 Junction、`-wal` sidecar Junction、缺失数据库、相对路径均在写入前拒绝；拒绝前后无新增文件或记录；目录符号链接因本机无权限显式 SKIP，不伪造 PASS。 |
 | `inspect-t1-04-min-window.mjs` | T1-04 最小窗口检查：等待窗口尺寸变化真实传播到 WebView2 布局；待安排列表无横向溢出、多项目选择对话框完整可见；最后点击真实关闭按钮（进程退出由编排脚本验证）。 |
@@ -117,16 +117,17 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\verify\verify-t1-04-
 
 ### M1-03 轻量子任务（2026-12-03）
 
-分支 `task/M1-03-subtasks`，基线 `4f5aa8a`（PR #19 尚未合并，本分支不发布 main PR 结论）。Debug 构建 `npm run tauri -- build --debug --no-bundle` 退出码 0。
+分支 `task/M1-03-subtasks`，开工基线 `4f5aa8a`，独立审计补正基线 `39ad529`，补正提交 `23077d8`（PR #19 尚未合并，本分支不发布 main PR 结论）。Debug 构建 `npm run tauri -- build --debug --no-bundle` 退出码 0。
 
 | 脚本 | 退出结果 | 结果 |
 |---|---|---|
-| `inspect-m1-03-ui.mjs`（首轮） | 0 | **52/52 PASS**：schema 7 旧事项升级后可打开、字段与两条历史可读；A1 新增/勾选/取消/删除与完成情况；A2 全部勾选不改父状态、不写历史；A4 编辑字段、放弃、恢复，历史顺序 abandoned→restored；多项目副本子任务隔离 |
-| `inspect-m1-03-ui.mjs --restart` | 0 | **23/23 PASS**：重启后读回子任务、勾选状态、完成情况、字段、两条历史；旧事项仍可打开；副本 A 的子任务存在、副本 B 仍为空 |
-| `cargo test --workspace` | 0 | 211 passed / 0 failed / 2 ignored（ignored 不是 PASS） |
+| `inspect-m1-03-ui.mjs`（首轮，补正后） | 0 | **72/72 PASS**：schema 7 旧事项升级后可打开、字段与两条历史可读；A1 新增/勾选/取消/删除与完成情况；甲父 ID + 乙子任务 ID 的勾选/删除返回 `subtask-not-found` 且两份副本读回不变，正确父 ID 的勾选/取消/删除后端读回正确；A3 组字回车零后端新增、普通回车只新增一条中文标题；A2 全部勾选不改父状态、不写历史；A4 编辑字段、放弃、恢复，历史顺序 abandoned→restored；多项目副本子任务隔离 |
+| `inspect-m1-03-ui.mjs --restart`（补正后） | 0 | **23/23 PASS**：重启后读回子任务、勾选状态、完成情况、字段、两条历史；旧事项仍可打开；副本 A 的子任务存在、副本 B 仍为空 |
+| 路径前置拒绝（缺失参数 / 缺失目录 / 测试根外路径 / 测试根外既有目录） | 2 / 2 / 2 / 2 | 均在连接 CDP 和写入前 fail-closed；缺失和根外虚构目标运行后仍不存在 |
+| `cargo test --workspace` | 0 | 212 passed / 0 failed / 2 ignored（ignored 不是 PASS） |
 | `npm run check` / `npm run build` | 0 / 0 | svelte-check 0 errors 0 warnings；Bridge 55 项；Design Token 49 项 |
 
-证据：[M1-03-REPORT.md](../../docs/testing/reports/M1-03-REPORT.md)、[m1-03-ui.json](../../docs/testing/reports/M1-03-assets/evidence/m1-03-ui.json)、[m1-03-ui-restart.json](../../docs/testing/reports/M1-03-assets/evidence/m1-03-ui-restart.json)。
+证据：[M1-03-REPORT.md](../../docs/testing/reports/M1-03-REPORT.md)、[m1-03-ui.json](../../docs/testing/reports/M1-03-assets/correction-20261203/evidence/m1-03-ui.json)、[m1-03-ui-restart.json](../../docs/testing/reports/M1-03-assets/correction-20261203/evidence/m1-03-ui-restart.json)。
 
 ### M0-04 整合分支（2026-12-01）
 

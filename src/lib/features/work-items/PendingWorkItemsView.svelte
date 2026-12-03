@@ -527,7 +527,7 @@
       row.id === id ? { ...row, isCompleted: completed } : row
     );
     try {
-      const updated = await setSubtaskCompleted(id, completed, workItemId);
+      const updated = await setSubtaskCompleted(workItemId, id, completed);
       if (request !== editRequest || !editOpen) {
         return;
       }
@@ -554,7 +554,7 @@
     subtaskBusy = true;
     editSubtasksError = null;
     try {
-      await deleteSubtask(id, workItemId);
+      await deleteSubtask(workItemId, id);
       if (request !== editRequest || !editOpen) {
         return;
       }

@@ -1,0 +1,56 @@
+{
+    "generatedAt":  "2026-12-03T14:10:36.7266429Z",
+    "cases":  [
+                  {
+                      "name":  "missing-output-argument",
+                      "arguments":  [
+                                        "1"
+                                    ],
+                      "targetPath":  "",
+                      "targetExistsBefore":  null,
+                      "targetExistsAfter":  null,
+                      "exitCode":  2,
+                      "output":  "node.exe : 缺少已准备好的隔离输出目录。用法：node inspect-m1-03-ui.mjs \u003cport\u003e \u003cexistingOutputDir\u003e。已在写入前停止。\r\n所在位置 行:9 字符: 14\r\n+ ...  $output = (\u0026 node scripts\\verify\\inspect-m1-03-ui.mjs @Arguments 2\u003e\u0026 ...\r\n+                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\r\n    + CategoryInfo          : NotSpecified: (缺少已准备好的隔离输出目录。用...utDir\u003e。已在写入前停止。:String) [], RemoteException\r\n    + FullyQualifiedErrorId : NativeCommandError"
+                  },
+                  {
+                      "name":  "missing-directory-under-test-root",
+                      "arguments":  [
+                                        "1",
+                                        "D:\\WorkManager-test-data\\m1-03-a2-missing-1796307023629"
+                                    ],
+                      "targetPath":  "D:\\WorkManager-test-data\\m1-03-a2-missing-1796307023629",
+                      "targetExistsBefore":  false,
+                      "targetExistsAfter":  false,
+                      "exitCode":  2,
+                      "output":  "node.exe : 路径守卫拒绝 uat-root：UAT 目录不存在，无法确认目录身份：D:\\WorkManager-test-data\\m1-03-a2-missing-1796307023629。已按 fail-closed 拒绝\r\n。 已在写入前停止。\r\n所在位置 行:9 字符: 14\r\n+ ...  $output = (\u0026 node scripts\\verify\\inspect-m1-03-ui.mjs @Arguments 2\u003e\u0026 ...\r\n+                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\r\n    + CategoryInfo          : NotSpecified: (路径守卫拒绝 uat-root...ed 拒绝。 已在写入前停止。:String) [], RemoteException\r\n    + FullyQualifiedErrorId : NativeCommandError"
+                  },
+                  {
+                      "name":  "outside-test-root-missing",
+                      "arguments":  [
+                                        "1",
+                                        "D:\\m1-03-a2-outside-1796307023629"
+                                    ],
+                      "targetPath":  "D:\\m1-03-a2-outside-1796307023629",
+                      "targetExistsBefore":  false,
+                      "targetExistsAfter":  false,
+                      "exitCode":  2,
+                      "output":  "node.exe : 路径守卫拒绝 uat-root：无法将参数绑定到参数“FinalPath”，因为该参数为空字符串。 已在写入前停止。\r\n所在位置 行:9 字符: 14\r\n+ ...  $output = (\u0026 node scripts\\verify\\inspect-m1-03-ui.mjs @Arguments 2\u003e\u0026 ...\r\n+                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\r\n    + CategoryInfo          : NotSpecified: (路径守卫拒绝 uat-root...为空字符串。 已在写入前停止。:String) [], RemoteException\r\n    + FullyQualifiedErrorId : NativeCommandError"
+                  },
+                  {
+                      "name":  "outside-test-root-existing-repo",
+                      "arguments":  [
+                                        "1",
+                                        "D:\\工作事项看板"
+                                    ],
+                      "targetPath":  "D:\\工作事项看板",
+                      "targetExistsBefore":  true,
+                      "targetExistsAfter":  true,
+                      "exitCode":  2,
+                      "output":  "node.exe : 路径守卫拒绝 uat-root：UAT 输出目录的实际最终路径（展开重解析点后）不在专用测试根目录内：最终路径=D:\\工作事项看板，专用测试根目录最终路径=D:\\WorkManager-test-data。已按 fa\r\nil-closed 拒绝。 已在写入前停止。\r\n所在位置 行:9 字符: 14\r\n+ ...  $output = (\u0026 node scripts\\verify\\inspect-m1-03-ui.mjs @Arguments 2\u003e\u0026 ...\r\n+                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\r\n    + CategoryInfo          : NotSpecified: (路径守卫拒绝 uat-root...ed 拒绝。 已在写入前停止。:String) [], RemoteException\r\n    + FullyQualifiedErrorId : NativeCommandError"
+                  }
+              ],
+    "repoStatusUnchanged":  true,
+    "allRejectedWithExitTwo":  true,
+    "fictionalTargetsStillAbsent":  true,
+    "pass":  true
+}

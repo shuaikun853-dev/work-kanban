@@ -184,9 +184,9 @@ export async function createSubtask(
 
 /** 勾选或取消勾选一条子任务。父事项 ID 与子任务 ID 一起交给 Rust 核对归属。 */
 export async function setSubtaskCompleted(
+  workItemId: string,
   id: string,
-  completed: boolean,
-  workItemId: string
+  completed: boolean
 ): Promise<SubtaskDto> {
   ensureDesktopRuntime();
   const input: SetSubtaskCompletedInput = { workItemId, id, completed };
@@ -195,7 +195,7 @@ export async function setSubtaskCompleted(
 }
 
 /** 删除一条子任务。父事项 ID 与子任务 ID 一起交给 Rust 核对归属。 */
-export async function deleteSubtask(id: string, workItemId: string): Promise<void> {
+export async function deleteSubtask(workItemId: string, id: string): Promise<void> {
   ensureDesktopRuntime();
   const input: DeleteSubtaskInput = { workItemId, id };
   await invokeWorkItemCommand(DELETE_SUBTASK_COMMAND, { input });

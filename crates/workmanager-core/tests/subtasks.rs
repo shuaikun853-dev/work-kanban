@@ -210,17 +210,17 @@ fn rejects_mutations_when_parent_id_does_not_match_and_keeps_both_copies() {
     .expect("批量创建两条副本");
     let left = &copies.work_items[0];
     let right = &copies.work_items[1];
-    let subtask = WorkItemService::create_subtask(&mut database, &left.id, "只属于甲副本的子任务")
-        .expect("甲副本子任务");
+    let subtask = WorkItemService::create_subtask(&mut database, &right.id, "只属于乙副本的子任务")
+        .expect("乙副本子任务");
     let left_before = WorkItemService::list_subtasks(&database, &left.id).expect("甲清单");
     let right_before = WorkItemService::list_subtasks(&database, &right.id).expect("乙清单");
 
-    // 父事项 ID 来自乙副本，子任务 ID 来自甲副本：勾选和删除都必须拒绝。
+    // 父事项 ID 来自甲副本，子任务 ID 来自乙副本：勾选和删除都必须拒绝。
     let wrong_toggle =
-        WorkItemService::set_subtask_completed(&mut database, &right.id, &subtask.id, true)
+        WorkItemService::set_subtask_completed(&mut database, &left.id, &subtask.id, true)
             .expect_err("父事项不匹配时勾选必须失败");
     assert_eq!(wrong_toggle.code(), "subtask-not-found");
-    let wrong_delete = WorkItemService::delete_subtask(&mut database, &right.id, &subtask.id)
+    let wrong_delete = WorkItemService::delete_subtask(&mut database, &left.id, &subtask.id)
         .expect_err("父事项不匹配时删除必须失败");
     assert_eq!(wrong_delete.code(), "subtask-not-found");
 
@@ -237,24 +237,24 @@ fn rejects_mutations_when_parent_id_does_not_match_and_keeps_both_copies() {
 
     // 正确的父事项 ID 下，勾选、取消勾选和删除都必须成功。
     let checked =
-        WorkItemService::set_subtask_completed(&mut database, &left.id, &subtask.id, true)
+        WorkItemService::set_subtask_completed(&mut database, &right.id, &subtask.id, true)
             .expect("正确父事项勾选");
     assert!(checked.is_completed);
     let unchecked =
-        WorkItemService::set_subtask_completed(&mut database, &left.id, &subtask.id, false)
+        WorkItemService::set_subtask_completed(&mut database, &right.id, &subtask.id, false)
             .expect("正确父事项取消勾选");
     assert!(!unchecked.is_completed);
-    WorkItemService::delete_subtask(&mut database, &left.id, &subtask.id).expect("正确父事项删除");
+    WorkItemService::delete_subtask(&mut database, &right.id, &subtask.id).expect("正确父事项删除");
     assert!(
-        WorkItemService::list_subtasks(&database, &left.id)
-            .expect("删除后甲清单")
+        WorkItemService::list_subtasks(&database, &right.id)
+            .expect("删除后乙清单")
             .is_empty(),
         "正确父事项删除后目标子任务必须消失"
     );
     assert_eq!(
-        WorkItemService::list_subtasks(&database, &right.id).expect("删除后乙清单"),
-        right_before,
-        "正确操作甲副本不得影响乙副本"
+        WorkItemService::list_subtasks(&database, &left.id).expect("删除后甲清单"),
+        left_before,
+        "正确操作乙副本不得影响甲副本"
     );
 }
 

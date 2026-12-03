@@ -356,9 +356,9 @@ pub(crate) fn find_subtask(
     work_item_id: &str,
     subtask_id: &str,
 ) -> Result<Option<Subtask>, WorkItemError> {
-    let sql = format!("SELECT {SUBTASK_COLUMNS} FROM subtasks WHERE id = ?1 AND work_item_id = ?2");
+    let sql = format!("SELECT {SUBTASK_COLUMNS} FROM subtasks WHERE work_item_id = ?1 AND id = ?2");
     connection
-        .query_row(&sql, params![subtask_id, work_item_id], map_subtask_row)
+        .query_row(&sql, params![work_item_id, subtask_id], map_subtask_row)
         .optional()
         .map_err(|error| map_error("查询子任务", database_path, error))
 }
@@ -437,8 +437,8 @@ pub(crate) fn update_subtask_completed(
 ) -> Result<usize, WorkItemError> {
     transaction
         .execute(
-            "UPDATE subtasks SET is_completed = ?3 WHERE id = ?1 AND work_item_id = ?2",
-            params![subtask_id, work_item_id, completed],
+            "UPDATE subtasks SET is_completed = ?3 WHERE work_item_id = ?1 AND id = ?2",
+            params![work_item_id, subtask_id, completed],
         )
         .map_err(|error| map_error("更新子任务完成状态", database_path, error))
 }
@@ -452,8 +452,8 @@ pub(crate) fn delete_subtask(
 ) -> Result<usize, WorkItemError> {
     transaction
         .execute(
-            "DELETE FROM subtasks WHERE id = ?1 AND work_item_id = ?2",
-            params![subtask_id, work_item_id],
+            "DELETE FROM subtasks WHERE work_item_id = ?1 AND id = ?2",
+            params![work_item_id, subtask_id],
         )
         .map_err(|error| map_error("删除子任务", database_path, error))
 }
