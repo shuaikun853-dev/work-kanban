@@ -1,0 +1,123 @@
+{
+  "generatedAt": "2026-12-03T14:12:14.925Z",
+  "restartMode": true,
+  "port": 9363,
+  "pass": true,
+  "checks": [
+    {
+      "name": "nav.today",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "view.pending",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "edit.opened.87c887f9",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "restart.title",
+      "pass": true,
+      "detail": "M1-03 虚构子任务验收事项"
+    },
+    {
+      "name": "restart.importance",
+      "pass": true,
+      "detail": "4"
+    },
+    {
+      "name": "restart.urgency",
+      "pass": true,
+      "detail": "2"
+    },
+    {
+      "name": "restart.dueDate",
+      "pass": true,
+      "detail": "2026-12-31"
+    },
+    {
+      "name": "restart.description",
+      "pass": true,
+      "detail": "M1-03 虚构编辑描述"
+    },
+    {
+      "name": "restart.workLink",
+      "pass": true,
+      "detail": "https://example.test/m1-03"
+    },
+    {
+      "name": "restart.lifecycle",
+      "pass": true,
+      "detail": "待安排"
+    },
+    {
+      "name": "restart.subtaskReadBack",
+      "pass": true,
+      "detail": "已完成 1 / 1 [[\"核对虚构子任务乙\",true]]"
+    },
+    {
+      "name": "restart.history",
+      "pass": true,
+      "detail": "abandoned,restored"
+    },
+    {
+      "name": "dialog.close",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "edit.opened.33333333",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "restart.old.title",
+      "pass": true,
+      "detail": "旧版虚构工作（升级前）"
+    },
+    {
+      "name": "restart.old.history",
+      "pass": true,
+      "detail": "abandoned,restored"
+    },
+    {
+      "name": "dialog.close",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "edit.opened.55555555",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "restart.copyA",
+      "pass": true,
+      "detail": "[[\"只属于甲副本的虚构子任务\",true]]"
+    },
+    {
+      "name": "dialog.close",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "edit.opened.66666666",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "restart.copyB.stillIndependent",
+      "pass": true,
+      "detail": "已完成 0 / 0 rows=0"
+    },
+    {
+      "name": "dialog.close",
+      "pass": true,
+      "detail": ""
+    }
+  ]
+}

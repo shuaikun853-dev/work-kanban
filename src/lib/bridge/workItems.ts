@@ -18,20 +18,28 @@ import { invoke, isTauri } from '@tauri-apps/api/core';
 
 import type { IpcErrorPayload } from '../contracts/ipc';
 import {
+  CREATE_SUBTASK_COMMAND,
   CREATE_WORK_ITEM_COMMAND,
   CREATE_WORK_ITEM_COPIES_COMMAND,
+  DELETE_SUBTASK_COMMAND,
   GET_WORK_ITEM_COMMAND,
   LIST_PENDING_WORK_ITEMS_COMMAND,
+  LIST_SUBTASKS_COMMAND,
   LIST_WORK_ITEM_HISTORY_COMMAND,
   LIST_WORK_ITEMS_BY_STATUS_COMMAND,
+  SET_SUBTASK_COMPLETED_COMMAND,
   TRANSITION_WORK_ITEM_COMMAND,
   UPDATE_WORK_ITEM_COMMAND
 } from '../contracts/workItems';
 import type {
+  CreateSubtaskInput,
   CreateWorkItemCopiesInput,
   CreateWorkItemInput,
   CreatedWorkItemCopiesDto,
+  DeleteSubtaskInput,
   PendingWorkItemDto,
+  SetSubtaskCompletedInput,
+  SubtaskDto,
   TransitionWorkItemInput,
   UpdateWorkItemInput,
   WorkItemDto,
@@ -43,6 +51,8 @@ import {
   parseCreatedWorkItemCopies,
   parsePendingWorkItemList,
   parseStoredWorkItem,
+  parseSubtask,
+  parseSubtaskList,
   parseWorkItem,
   parseWorkItemHistoryList,
   parseWorkItemListByStatus
@@ -53,6 +63,8 @@ export {
   parseCreatedWorkItemCopies,
   parsePendingWorkItemList,
   parseStoredWorkItem,
+  parseSubtask,
+  parseSubtaskList,
   parseWorkItem,
   parseWorkItemHistoryList,
   parseWorkItemListByStatus
@@ -150,6 +162,43 @@ export async function listWorkItemsByStatus(
   ensureDesktopRuntime();
   const raw = await invokeWorkItemCommand(LIST_WORK_ITEMS_BY_STATUS_COMMAND, { status });
   return parseWorkItemListByStatus(raw, status);
+}
+
+/** 读取一项工作的子任务清单。顺序保持后端返回的新增顺序。 */
+export async function listSubtasks(workItemId: string): Promise<SubtaskDto[]> {
+  ensureDesktopRuntime();
+  const raw = await invokeWorkItemCommand(LIST_SUBTASKS_COMMAND, { id: workItemId });
+  return parseSubtaskList(raw, workItemId);
+}
+
+/** 为一项工作追加子任务。返回数据库读回的记录。 */
+export async function createSubtask(
+  workItemId: string,
+  title: string
+): Promise<SubtaskDto> {
+  ensureDesktopRuntime();
+  const input: CreateSubtaskInput = { workItemId, title };
+  const raw = await invokeWorkItemCommand(CREATE_SUBTASK_COMMAND, { input });
+  return parseSubtask(raw, workItemId);
+}
+
+/** 勾选或取消勾选一条子任务。父事项 ID 与子任务 ID 一起交给 Rust 核对归属。 */
+export async function setSubtaskCompleted(
+  workItemId: string,
+  id: string,
+  completed: boolean
+): Promise<SubtaskDto> {
+  ensureDesktopRuntime();
+  const input: SetSubtaskCompletedInput = { workItemId, id, completed };
+  const raw = await invokeWorkItemCommand(SET_SUBTASK_COMPLETED_COMMAND, { input });
+  return parseSubtask(raw, workItemId);
+}
+
+/** 删除一条子任务。父事项 ID 与子任务 ID 一起交给 Rust 核对归属。 */
+export async function deleteSubtask(workItemId: string, id: string): Promise<void> {
+  ensureDesktopRuntime();
+  const input: DeleteSubtaskInput = { workItemId, id };
+  await invokeWorkItemCommand(DELETE_SUBTASK_COMMAND, { input });
 }
 
 async function invokeWorkItemCommand(

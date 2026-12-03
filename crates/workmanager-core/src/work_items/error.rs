@@ -77,6 +77,14 @@ pub enum WorkItemError {
     #[error("工作事项状态筛选值无效。")]
     InvalidLifecycleStatus,
 
+    /// 子任务标题为空或只包含空白字符。
+    #[error("子任务标题不能为空，请填写子任务标题。")]
+    SubtaskTitleEmpty,
+
+    /// 要勾选、取消勾选或删除的子任务不存在。
+    #[error("找不到这个子任务，请刷新清单后重试。")]
+    SubtaskNotFound,
+
     /// 底层数据库错误（SQLite 打开、写入、完整性等）。
     #[error("{0}")]
     Database(#[from] DatabaseError),
@@ -100,6 +108,8 @@ impl WorkItemError {
             Self::InvalidDueDate => "work-item-due-date-invalid",
             Self::InvalidStatusTransition => "work-item-status-transition-invalid",
             Self::InvalidLifecycleStatus => "work-item-status-invalid",
+            Self::SubtaskTitleEmpty => "subtask-title-empty",
+            Self::SubtaskNotFound => "subtask-not-found",
             Self::Database(error) => error.code(),
         }
     }
@@ -126,6 +136,8 @@ mod tests {
             WorkItemError::InvalidDueDate,
             WorkItemError::InvalidStatusTransition,
             WorkItemError::InvalidLifecycleStatus,
+            WorkItemError::SubtaskTitleEmpty,
+            WorkItemError::SubtaskNotFound,
         ] {
             let message = error.to_string();
             assert!(!message.contains("整理中核商品数据"));
@@ -180,5 +192,10 @@ mod tests {
             WorkItemError::InvalidLifecycleStatus.code(),
             "work-item-status-invalid"
         );
+        assert_eq!(
+            WorkItemError::SubtaskTitleEmpty.code(),
+            "subtask-title-empty"
+        );
+        assert_eq!(WorkItemError::SubtaskNotFound.code(), "subtask-not-found");
     }
 }

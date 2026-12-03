@@ -2,6 +2,7 @@
   import type { ProjectDto } from '../../contracts/projects';
   import { normalizeWorkItemTitle } from '../../contracts/workItemTitle';
   import type {
+    SubtaskDto,
     UpdateWorkItemInput,
     WorkItemActionName,
     WorkItemDto,
@@ -14,6 +15,7 @@
     workItemStatusLabel
   } from '../../presentation/workItemLifecycle';
   import Button from '../../ui/components/Button.svelte';
+  import SubtaskList from './SubtaskList.svelte';
 
   interface EditFailure {
     readonly code: string;
@@ -36,10 +38,20 @@
     historyLoading?: boolean;
     /** 状态已保存但历史读取失败；只影响历史区域，不回退状态显示。 */
     historyError?: EditFailure | null;
+    /** 子任务清单。读取失败只影响子任务区域，不阻塞字段和状态操作。 */
+    subtasks?: readonly SubtaskDto[];
+    subtasksLoading?: boolean;
+    subtasksLoaded?: boolean;
+    subtasksBusy?: boolean;
+    subtasksError?: EditFailure | null;
     error?: EditFailure | null;
     onSubmit: (input: UpdateWorkItemInput) => void;
     onStatusAction: (action: WorkItemActionName) => void;
     onReloadHistory: () => void;
+    onAddSubtask: (title: string) => Promise<boolean>;
+    onToggleSubtask: (id: string, completed: boolean) => void;
+    onDeleteSubtask: (id: string) => void;
+    onReloadSubtasks: () => void;
     onCancel: () => void;
   }
 
@@ -55,10 +67,19 @@
     history = [],
     historyLoading = false,
     historyError = null,
+    subtasks = [],
+    subtasksLoading = false,
+    subtasksLoaded = true,
+    subtasksBusy = false,
+    subtasksError = null,
     error = null,
     onSubmit,
     onStatusAction,
     onReloadHistory,
+    onAddSubtask,
+    onToggleSubtask,
+    onDeleteSubtask,
+    onReloadSubtasks,
     onCancel
   }: Props = $props();
 
@@ -91,6 +112,7 @@
       normalizedTitle.length > 0 &&
       !submitting &&
       !statusBusy &&
+      !subtasksBusy &&
       !projectsLoading &&
       !projectSelectionMissing
   );
@@ -161,13 +183,13 @@
   }
 
   function requestCancel(): void {
-    if (!submitting && !statusBusy) {
+    if (!submitting && !statusBusy && !subtasksBusy) {
       onCancel();
     }
   }
 
   function requestStatus(action: WorkItemActionName): void {
-    if (submitting || statusBusy || loading || item === null) {
+    if (submitting || statusBusy || subtasksBusy || loading || item === null) {
       return;
     }
     onStatusAction(action);
@@ -215,7 +237,7 @@
             <Button
               type="button"
               variant="secondary"
-              disabled={submitting || statusBusy || historyLoading}
+              disabled={submitting || statusBusy || subtasksBusy || historyLoading}
               onclick={() => requestStatus('complete')}
               statusAction="complete"
             >
@@ -224,7 +246,7 @@
             <Button
               type="button"
               variant="danger"
-              disabled={submitting || statusBusy || historyLoading}
+              disabled={submitting || statusBusy || subtasksBusy || historyLoading}
               onclick={() => requestStatus('abandon')}
               statusAction="abandon"
             >
@@ -234,7 +256,7 @@
             <Button
               type="button"
               variant="secondary"
-              disabled={submitting || statusBusy || historyLoading}
+              disabled={submitting || statusBusy || subtasksBusy || historyLoading}
               onclick={() => requestStatus('restore')}
               statusAction="restore"
             >
@@ -270,6 +292,18 @@
             </ol>
           {/if}
         </section>
+
+        <SubtaskList
+          {subtasks}
+          loading={subtasksLoading}
+          loaded={subtasksLoaded}
+          busy={subtasksBusy || submitting || statusBusy || historyLoading}
+          error={subtasksError?.message ?? null}
+          onAdd={onAddSubtask}
+          onToggle={onToggleSubtask}
+          onDelete={onDeleteSubtask}
+          onReload={onReloadSubtasks}
+        />
 
         <label class="field" for="edit-work-item-title-input">
           <span class="field-label">工作标题</span>

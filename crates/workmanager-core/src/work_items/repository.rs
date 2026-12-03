@@ -10,7 +10,7 @@ use rusqlite::{Connection, OptionalExtension, Transaction, params};
 use crate::database::connection::map_sqlite_error;
 
 use super::error::WorkItemError;
-use super::model::{PendingWorkItem, WorkItem, WorkItemHistory};
+use super::model::{PendingWorkItem, Subtask, WorkItem, WorkItemHistory};
 
 /// 工作事项表查询列顺序，必须与 [`map_work_item_row`] 一致。
 const WORK_ITEM_COLUMNS: &str = "id, project_id, title, lifecycle_status, importance, urgency, \
@@ -343,6 +343,129 @@ pub(crate) fn list_by_lifecycle_status(
         work_items.push(row.map_err(|error| map_error("解析工作事项记录", database_path, error))?);
     }
     Ok(work_items)
+}
+
+/// 子任务查询列顺序，必须与 [`map_subtask_row`] 一致。`sort_order` 只在数据库内部排序，
+/// 不进入 DTO。
+const SUBTASK_COLUMNS: &str = "id, work_item_id, title, is_completed";
+
+/// 按父事项和子任务两个稳定 ID 查询一条子任务。
+pub(crate) fn find_subtask(
+    connection: &Connection,
+    database_path: &Path,
+    work_item_id: &str,
+    subtask_id: &str,
+) -> Result<Option<Subtask>, WorkItemError> {
+    let sql = format!("SELECT {SUBTASK_COLUMNS} FROM subtasks WHERE work_item_id = ?1 AND id = ?2");
+    connection
+        .query_row(&sql, params![work_item_id, subtask_id], map_subtask_row)
+        .optional()
+        .map_err(|error| map_error("查询子任务", database_path, error))
+}
+
+/// 按新增顺序返回一项工作的全部子任务。
+pub(crate) fn list_subtasks(
+    connection: &Connection,
+    database_path: &Path,
+    work_item_id: &str,
+) -> Result<Vec<Subtask>, WorkItemError> {
+    let sql = format!(
+        "SELECT {SUBTASK_COLUMNS} FROM subtasks \
+         WHERE work_item_id = ?1 ORDER BY sort_order ASC, id ASC"
+    );
+    let mut statement = connection
+        .prepare(&sql)
+        .map_err(|error| map_error("查询子任务清单", database_path, error))?;
+    let rows = statement
+        .query_map(params![work_item_id], map_subtask_row)
+        .map_err(|error| map_error("读取子任务清单", database_path, error))?;
+
+    let mut subtasks = Vec::new();
+    for row in rows {
+        subtasks.push(row.map_err(|error| map_error("解析子任务", database_path, error))?);
+    }
+    Ok(subtasks)
+}
+
+/// 写事务内的追加排序号：当前最大值 + 1；清单为空时从 1 开始。
+pub(crate) fn next_subtask_sort_order(
+    transaction: &Transaction<'_>,
+    database_path: &Path,
+    work_item_id: &str,
+) -> Result<i64, WorkItemError> {
+    transaction
+        .query_row(
+            "SELECT COALESCE(MAX(sort_order), 0) + 1 FROM subtasks WHERE work_item_id = ?1",
+            params![work_item_id],
+            |row| row.get(0),
+        )
+        .map_err(|error| map_error("计算子任务顺序", database_path, error))
+}
+
+/// 插入子任务。调用方必须在同一写事务里完成父事项存在性检查并取得 `sort_order`。
+pub(crate) fn insert_subtask(
+    transaction: &Transaction<'_>,
+    database_path: &Path,
+    subtask: &Subtask,
+    sort_order: i64,
+) -> Result<(), WorkItemError> {
+    transaction
+        .execute(
+            "INSERT INTO subtasks (id, work_item_id, title, is_completed, sort_order) \
+             VALUES (?1, ?2, ?3, ?4, ?5)",
+            params![
+                subtask.id,
+                subtask.work_item_id,
+                subtask.title,
+                subtask.is_completed,
+                sort_order
+            ],
+        )
+        .map_err(|error| map_error("新增子任务", database_path, error))?;
+    Ok(())
+}
+
+/// 只更新勾选状态。返回受影响行数，由调用方区分“不存在”和成功。
+///
+/// 父事项 ID 和子任务 ID 同时参与匹配：写事务内没有同时匹配的记录就不写。
+pub(crate) fn update_subtask_completed(
+    transaction: &Transaction<'_>,
+    database_path: &Path,
+    work_item_id: &str,
+    subtask_id: &str,
+    completed: bool,
+) -> Result<usize, WorkItemError> {
+    transaction
+        .execute(
+            "UPDATE subtasks SET is_completed = ?3 WHERE work_item_id = ?1 AND id = ?2",
+            params![work_item_id, subtask_id, completed],
+        )
+        .map_err(|error| map_error("更新子任务完成状态", database_path, error))
+}
+
+/// 删除一条子任务。返回受影响行数，由调用方区分“不存在”和成功。
+pub(crate) fn delete_subtask(
+    transaction: &Transaction<'_>,
+    database_path: &Path,
+    work_item_id: &str,
+    subtask_id: &str,
+) -> Result<usize, WorkItemError> {
+    transaction
+        .execute(
+            "DELETE FROM subtasks WHERE work_item_id = ?1 AND id = ?2",
+            params![work_item_id, subtask_id],
+        )
+        .map_err(|error| map_error("删除子任务", database_path, error))
+}
+
+fn map_subtask_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<Subtask> {
+    let completed: i64 = row.get(3)?;
+    Ok(Subtask {
+        id: row.get(0)?,
+        work_item_id: row.get(1)?,
+        title: row.get(2)?,
+        is_completed: completed != 0,
+    })
 }
 
 fn map_history_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<WorkItemHistory> {

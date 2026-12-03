@@ -26,6 +26,8 @@ import {
   parseCreatedWorkItemCopies,
   parsePendingWorkItemList,
   parseStoredWorkItem,
+  parseSubtask,
+  parseSubtaskList,
   parseWorkItem,
   parseWorkItemHistoryList,
   parseWorkItemListByStatus
@@ -791,4 +793,82 @@ test('R6-01 混合空白规范化不改变大小写，也不做 Unicode NFC/NFKC
     createdCopiesRequest({ title: requestTitle })
   );
   assert.ok(parsed.workItems.every((item) => item.title === normalizedTitle));
+});
+
+// ---------------------------------------------------------------------------
+// M1-03 子任务 DTO（Rust Subtask，4 字段）
+// ---------------------------------------------------------------------------
+
+/** 与 Rust `Subtask` serde(camelCase) 输出一致的 4 字段夹具。 */
+function rustSerializedSubtask(overrides = {}) {
+  return {
+    id: '9d1c0f6a-5f5e-4a41-9f4b-0f2fc7d1a071',
+    workItemId: '9d1c0f6a-5f5e-4a41-9f4b-0f2fc7d1a001',
+    title: '核对虚构清单第一项',
+    isCompleted: false,
+    ...overrides
+  };
+}
+
+test('M1-03 子任务 DTO（4 字段）通过校验且字段集合精确', () => {
+  const raw = rustSerializedSubtask();
+  const parsed = parseSubtask(raw, raw.workItemId);
+  assert.deepEqual(parsed, raw);
+  assert.deepEqual(Object.keys(parsed).sort(), ['id', 'isCompleted', 'title', 'workItemId']);
+});
+
+test('M1-03 子任务 DTO 缺少字段、未知字段、snake_case 一律拒绝', () => {
+  const { isCompleted: _omit, ...missing } = rustSerializedSubtask();
+  expectContractViolation(() => parseSubtask(missing, missing.workItemId));
+  expectContractViolation(() =>
+    parseSubtask(rustSerializedSubtask({ extra: true }), '9d1c0f6a-5f5e-4a41-9f4b-0f2fc7d1a001')
+  );
+  expectContractViolation(() =>
+    parseSubtask(
+      {
+        id: '9d1c0f6a-5f5e-4a41-9f4b-0f2fc7d1a071',
+        work_item_id: '9d1c0f6a-5f5e-4a41-9f4b-0f2fc7d1a001',
+        title: '核对虚构清单第一项',
+        is_completed: false
+      },
+      '9d1c0f6a-5f5e-4a41-9f4b-0f2fc7d1a001'
+    )
+  );
+});
+
+test('M1-03 子任务 DTO 校验类型、非空标题与所属事项', () => {
+  const workItemId = '9d1c0f6a-5f5e-4a41-9f4b-0f2fc7d1a001';
+  expectContractViolation(() =>
+    parseSubtask(rustSerializedSubtask({ isCompleted: 'false' }), workItemId)
+  );
+  expectContractViolation(() =>
+    parseSubtask(rustSerializedSubtask({ title: '   ' }), workItemId)
+  );
+  expectContractViolation(() =>
+    parseSubtask(
+      rustSerializedSubtask({ workItemId: '9d1c0f6a-5f5e-4a41-9f4b-0f2fc7d1a002' }),
+      workItemId
+    )
+  );
+  expectContractViolation(() =>
+    parseSubtask(rustSerializedSubtask({ id: '' }), workItemId)
+  );
+});
+
+test('M1-03 子任务清单保持后端顺序、拒绝重复 ID 与非数组', () => {
+  const workItemId = '9d1c0f6a-5f5e-4a41-9f4b-0f2fc7d1a001';
+  const first = rustSerializedSubtask();
+  const second = rustSerializedSubtask({
+    id: '9d1c0f6a-5f5e-4a41-9f4b-0f2fc7d1a072',
+    title: '整理虚构清单第二项',
+    isCompleted: true
+  });
+  const parsed = parseSubtaskList([first, second], workItemId);
+  assert.deepEqual(
+    parsed.map((row) => row.id),
+    [first.id, second.id]
+  );
+  expectContractViolation(() => parseSubtaskList([first, first], workItemId));
+  expectContractViolation(() => parseSubtaskList({ items: [first] }, workItemId));
+  expectContractViolation(() => parseSubtaskList([first], '9d1c0f6a-5f5e-4a41-9f4b-0f2fc7d1a099'));
 });

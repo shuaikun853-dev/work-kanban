@@ -44,6 +44,10 @@ export const UPDATE_WORK_ITEM_COMMAND = 'update_work_item' as const;
 export const TRANSITION_WORK_ITEM_COMMAND = 'transition_work_item' as const;
 export const LIST_WORK_ITEM_HISTORY_COMMAND = 'list_work_item_history' as const;
 export const LIST_WORK_ITEMS_BY_STATUS_COMMAND = 'list_work_items_by_status' as const;
+export const LIST_SUBTASKS_COMMAND = 'list_subtasks' as const;
+export const CREATE_SUBTASK_COMMAND = 'create_subtask' as const;
+export const SET_SUBTASK_COMPLETED_COMMAND = 'set_subtask_completed' as const;
+export const DELETE_SUBTASK_COMMAND = 'delete_subtask' as const;
 
 /** 用户明确发起的状态动作。跳过和没做不是这里的动作。 */
 export const WORK_ITEM_ACTIONS = ['complete', 'abandon', 'restore'] as const;
@@ -182,4 +186,36 @@ export interface WorkItemHistoryDto {
   readonly newStatus: string;
   /** UTC RFC3339。展示时转换为 Asia/Shanghai。 */
   readonly occurredAt: string;
+}
+
+/**
+ * 一条轻量子任务（对应 Rust `Subtask`，serde camelCase，共 4 字段）。
+ *
+ * 只属于一个工作事项。顺序由 Rust Core 按新增顺序返回，前端不得自行重排。
+ * 勾选或取消只改 `isCompleted`；不改变父工作事项状态，也不产生状态历史。
+ */
+export interface SubtaskDto {
+  readonly id: string;
+  readonly workItemId: string;
+  readonly title: string;
+  readonly isCompleted: boolean;
+}
+
+/** `create_subtask` 请求体（对应 Rust `CreateSubtaskRequest`）。 */
+export interface CreateSubtaskInput {
+  readonly workItemId: string;
+  readonly title: string;
+}
+
+/** `set_subtask_completed` 请求体（对应 Rust `SetSubtaskCompletedRequest`）。 */
+export interface SetSubtaskCompletedInput {
+  readonly workItemId: string;
+  readonly id: string;
+  readonly completed: boolean;
+}
+
+/** `delete_subtask` 请求体（对应 Rust `DeleteSubtaskRequest`）。 */
+export interface DeleteSubtaskInput {
+  readonly workItemId: string;
+  readonly id: string;
 }

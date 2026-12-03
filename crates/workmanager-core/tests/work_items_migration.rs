@@ -1,7 +1,7 @@
-//! T1-03 schema 2 → 3 migration 专项测试（T1-04 起同时验证升级到最新 schema 4）。
+//! T1-03 schema 2 → 3 migration 专项测试（T1-04 起同时验证升级到最新 schema 8）。
 //!
 //! 重点验证：
-//! - 从已有 schema 2 数据库升级到最新 schema（当前 4），原有项目数据（含归档项目）完整保留；
+//! - 从已有 schema 2 数据库升级到最新 schema 8，原有项目数据（含归档项目）完整保留；
 //! - `user_version` 前进到最新版本、`schema_migrations` 按顺序追加；
 //! - 已是最新版本时重复打开安全（不重复执行 migration）；
 //! - 注入 0003 迁移失败时事务回滚：`user_version` 停在 2，不留 `work_items` 半成品表；
@@ -75,7 +75,7 @@ fn upgrades_real_schema_two_database_and_preserves_projects() {
         database.schema_version().expect("schema version"),
         LATEST_SCHEMA_VERSION
     );
-    assert_eq!(LATEST_SCHEMA_VERSION, 7);
+    assert_eq!(LATEST_SCHEMA_VERSION, 8);
 
     // 项目数据完整保留，归档标记不变。
     let projects: Vec<(String, String, i64)> = {
@@ -123,7 +123,7 @@ fn upgrades_real_schema_two_database_and_preserves_projects() {
             .collect::<Result<_, _>>()
             .expect("收集 migration 版本")
     };
-    assert_eq!(migrations, vec![1, 2, 3, 4, 5, 6, 7]);
+    assert_eq!(migrations, vec![1, 2, 3, 4, 5, 6, 7, 8]);
 
     database.check_foreign_keys().expect("升级后外键检查");
     let health = database.health_report().expect("升级后健康检查");
@@ -353,7 +353,7 @@ fn upgrades_schema_four_database_and_preserves_work_items_with_null_work_link() 
         database.schema_version().expect("schema version"),
         LATEST_SCHEMA_VERSION
     );
-    assert_eq!(LATEST_SCHEMA_VERSION, 7);
+    assert_eq!(LATEST_SCHEMA_VERSION, 8);
 
     let row: (
         Option<String>,
@@ -415,9 +415,9 @@ fn upgrades_schema_four_database_and_preserves_work_items_with_null_work_link() 
             .collect::<Result<_, _>>()
             .expect("收集 migration")
     };
-    assert_eq!(migrations, vec![1, 2, 3, 4, 5, 6, 7]);
+    assert_eq!(migrations, vec![1, 2, 3, 4, 5, 6, 7, 8]);
     database.check_foreign_keys().expect("升级后外键检查");
     let health = database.health_report().expect("升级后健康检查");
     assert_eq!(health.integrity_check, "ok");
-    assert_eq!(health.schema_version, 7);
+    assert_eq!(health.schema_version, 8);
 }

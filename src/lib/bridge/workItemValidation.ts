@@ -29,6 +29,7 @@ import { normalizeWorkItemTitle } from '../contracts/workItemTitle.ts';
 import type {
   CreatedWorkItemCopiesDto,
   PendingWorkItemDto,
+  SubtaskDto,
   WorkItemDto,
   WorkItemHistoryDto
 } from '../contracts/workItems';
@@ -93,6 +94,9 @@ const HISTORY_KEYS = [
   'newStatus',
   'occurredAt'
 ] as const;
+
+/** Rust `Subtask` serialize 后的完整字段集合（4 字段，serde camelCase）。 */
+const SUBTASK_KEYS = ['id', 'workItemId', 'title', 'isCompleted'] as const;
 
 const HISTORY_EVENT_TYPES = new Set(['completed', 'abandoned', 'restored']);
 
@@ -341,6 +345,56 @@ function parseHistoryAt(raw: unknown, path: string, workItemId: string): WorkIte
     oldStatus: expectStoredLifecycleStatus(record.oldStatus, `${path}.oldStatus`),
     newStatus: expectStoredLifecycleStatus(record.newStatus, `${path}.newStatus`),
     occurredAt: expectString(record.occurredAt, `${path}.occurredAt`)
+  };
+}
+
+/**
+ * 校验并解析一条子任务（Rust `Subtask`，4 字段）。
+ *
+ * 子任务必须属于本次操作的工作事项：`workItemId` 与期望值逐字相等。
+ * Rust 返回的顺序和字段集合是权威，`isCompleted` 必须是布尔值。
+ */
+export function parseSubtask(raw: unknown, expectedWorkItemId: string): SubtaskDto {
+  return parseSubtaskAt(raw, '子任务', expectedWorkItemId);
+}
+
+/** 校验并解析一项工作的子任务清单；ID 必须唯一，顺序保持后端返回。 */
+export function parseSubtaskList(raw: unknown, expectedWorkItemId: string): SubtaskDto[] {
+  if (!Array.isArray(raw)) {
+    throw contractViolation('子任务清单', '数组', raw);
+  }
+  const subtasks = raw.map((item, index) =>
+    parseSubtaskAt(item, `子任务清单[${index}]`, expectedWorkItemId)
+  );
+  const seen = new Set<string>();
+  subtasks.forEach((subtask, index) => {
+    if (seen.has(subtask.id)) {
+      throw contractViolation(`子任务清单[${index}].id`, '唯一的子任务 ID', subtask.id);
+    }
+    seen.add(subtask.id);
+  });
+  return subtasks;
+}
+
+function parseSubtaskAt(
+  raw: unknown,
+  path: string,
+  expectedWorkItemId: string
+): SubtaskDto {
+  const record = expectStrictRecord(raw, SUBTASK_KEYS, path);
+  const workItemId = expectNonEmptyString(record.workItemId, `${path}.workItemId`);
+  if (workItemId !== expectedWorkItemId) {
+    throw contractViolation(
+      `${path}.workItemId`,
+      `与所操作事项 ${expectedWorkItemId} 相同`,
+      workItemId
+    );
+  }
+  return {
+    id: expectNonEmptyString(record.id, `${path}.id`),
+    workItemId,
+    title: expectNonEmptyTitle(record.title, `${path}.title`),
+    isCompleted: expectBoolean(record.isCompleted, `${path}.isCompleted`)
   };
 }
 

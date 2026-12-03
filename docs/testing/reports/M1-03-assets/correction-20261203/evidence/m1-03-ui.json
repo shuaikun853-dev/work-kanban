@@ -1,0 +1,368 @@
+{
+  "generatedAt": "2026-12-03T14:12:00.055Z",
+  "restartMode": false,
+  "port": 9362,
+  "pass": true,
+  "checks": [
+    {
+      "name": "nav.today",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "view.pending",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "edit.opened.33333333",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a3.old.title",
+      "pass": true,
+      "detail": "旧版虚构工作（升级前）"
+    },
+    {
+      "name": "a3.old.lifecycle",
+      "pass": true,
+      "detail": "待安排"
+    },
+    {
+      "name": "a3.old.importance",
+      "pass": true,
+      "detail": "3"
+    },
+    {
+      "name": "a3.old.urgency",
+      "pass": true,
+      "detail": "2"
+    },
+    {
+      "name": "a3.old.dueDate",
+      "pass": true,
+      "detail": "2026-12-31"
+    },
+    {
+      "name": "a3.old.description",
+      "pass": true,
+      "detail": "升级前的虚构描述"
+    },
+    {
+      "name": "a3.old.workLink",
+      "pass": true,
+      "detail": "https://example.test/upgrade"
+    },
+    {
+      "name": "a3.old.subtasksEmpty",
+      "pass": true,
+      "detail": "已完成 0 / 0"
+    },
+    {
+      "name": "a3.old.historyOrder",
+      "pass": true,
+      "detail": "abandoned,restored"
+    },
+    {
+      "name": "dialog.close",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "setup.single",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "nav.today",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "view.pending",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "edit.opened.87c887f9",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a1.empty",
+      "pass": true,
+      "detail": "已完成 0 / 0"
+    },
+    {
+      "name": "a1.addFirst",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a1.addSecond",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a1.order",
+      "pass": true,
+      "detail": "核对虚构子任务甲|核对虚构子任务乙"
+    },
+    {
+      "name": "a1.summaryInitial",
+      "pass": true,
+      "detail": "已完成 0 / 2"
+    },
+    {
+      "name": "a1.checkFirst",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a1.checkSecond",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a2.parentStatus",
+      "pass": true,
+      "detail": "待安排"
+    },
+    {
+      "name": "a2.noHistory",
+      "pass": true,
+      "detail": "0"
+    },
+    {
+      "name": "a1.uncheckFirst",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a1.deleteFirst",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a1.afterDelete",
+      "pass": true,
+      "detail": "已完成 1 / 1 [[\"核对虚构子任务乙\",true]]"
+    },
+    {
+      "name": "a3.composingDefaultNotPrevented",
+      "pass": true,
+      "detail": "{\"defaultPrevented\":false}"
+    },
+    {
+      "name": "a3.composingNoBackendWrite",
+      "pass": true,
+      "detail": "{\"ok\":true,\"value\":[{\"id\":\"5fac5bea-b7b4-4ae4-9b3c-07269dbcc2b6\",\"workItemId\":\"87c887f9-ec9b-4974-a0b3-0547a783adc8\",\"title\":\"核对虚构子任务乙\",\"isCompleted\":true}]}"
+    },
+    {
+      "name": "a3.composingRowsUnchanged",
+      "pass": true,
+      "detail": "已完成 1 / 1 rows=1"
+    },
+    {
+      "name": "a3.normalDefaultPrevented",
+      "pass": true,
+      "detail": "{\"defaultPrevented\":true}"
+    },
+    {
+      "name": "a3.normalSingleBackendWrite",
+      "pass": true,
+      "detail": "{\"ok\":true,\"value\":[{\"id\":\"5fac5bea-b7b4-4ae4-9b3c-07269dbcc2b6\",\"workItemId\":\"87c887f9-ec9b-4974-a0b3-0547a783adc8\",\"title\":\"核对虚构子任务乙\",\"isCompleted\":true},{\"id\":\"d1942631-de62-476a-bd9a-e1a2626a6168\",\"workItemId\":\"87c887f9-ec9b-4974-a0b3-0547a783adc8\",\"title\":\"确认后的中文子任务\",\"isCompleted\":false}]}"
+    },
+    {
+      "name": "a3.normalChineseTitle",
+      "pass": true,
+      "detail": "[\"核对虚构子任务乙\",\"确认后的中文子任务\"]"
+    },
+    {
+      "name": "a3.cleanupDelete",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a4.save",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "edit.opened.87c887f9",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a4.importance",
+      "pass": true,
+      "detail": "4"
+    },
+    {
+      "name": "a4.urgency",
+      "pass": true,
+      "detail": "2"
+    },
+    {
+      "name": "a4.dueDate",
+      "pass": true,
+      "detail": "2026-12-31"
+    },
+    {
+      "name": "a4.description",
+      "pass": true,
+      "detail": "M1-03 虚构编辑描述"
+    },
+    {
+      "name": "a4.workLink",
+      "pass": true,
+      "detail": "https://example.test/m1-03"
+    },
+    {
+      "name": "a4.statusBefore",
+      "pass": true,
+      "detail": "待安排"
+    },
+    {
+      "name": "a4.abandon",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a4.restore",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a4.historyOrder",
+      "pass": true,
+      "detail": "abandoned,restored"
+    },
+    {
+      "name": "a4.subtasksKept",
+      "pass": true,
+      "detail": "[[\"核对虚构子任务乙\",true]]"
+    },
+    {
+      "name": "dialog.close",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "edit.opened.66666666",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a2.copyB.emptyBefore",
+      "pass": true,
+      "detail": "0"
+    },
+    {
+      "name": "a1.copyB.add",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a1.wrongParentToggleRejected",
+      "pass": true,
+      "detail": "{\"code\":\"subtask-not-found\",\"message\":\"找不到这个子任务，请刷新清单后重试。\"}"
+    },
+    {
+      "name": "a1.wrongParentDeleteRejected",
+      "pass": true,
+      "detail": "{\"code\":\"subtask-not-found\",\"message\":\"找不到这个子任务，请刷新清单后重试。\"}"
+    },
+    {
+      "name": "a1.wrongParentReadbackUnchanged",
+      "pass": true,
+      "detail": "{\"ok\":true,\"value\":[]} {\"ok\":true,\"value\":[{\"id\":\"48bbc035-a745-46ff-a27d-80963160eef4\",\"workItemId\":\"66666666-6666-4666-8666-666666666666\",\"title\":\"只属于乙副本的虚构子任务\",\"isCompleted\":false}]}"
+    },
+    {
+      "name": "a1.correctParentCheck",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a1.correctParentCheckBackend",
+      "pass": true,
+      "detail": "{\"ok\":true,\"value\":[{\"id\":\"48bbc035-a745-46ff-a27d-80963160eef4\",\"workItemId\":\"66666666-6666-4666-8666-666666666666\",\"title\":\"只属于乙副本的虚构子任务\",\"isCompleted\":true}]}"
+    },
+    {
+      "name": "a1.correctParentUncheck",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a1.correctParentUncheckBackend",
+      "pass": true,
+      "detail": "{\"ok\":true,\"value\":[{\"id\":\"48bbc035-a745-46ff-a27d-80963160eef4\",\"workItemId\":\"66666666-6666-4666-8666-666666666666\",\"title\":\"只属于乙副本的虚构子任务\",\"isCompleted\":false}]}"
+    },
+    {
+      "name": "a1.correctParentDelete",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a1.correctParentDeleteBackend",
+      "pass": true,
+      "detail": "{\"ok\":true,\"value\":[]} {\"ok\":true,\"value\":[]}"
+    },
+    {
+      "name": "dialog.close",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "edit.opened.55555555",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a2.copyA.emptyBefore",
+      "pass": true,
+      "detail": "0"
+    },
+    {
+      "name": "a2.copyA.add",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a2.copyA.check",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a2.copyA.parentStatus",
+      "pass": true,
+      "detail": "待安排"
+    },
+    {
+      "name": "dialog.close",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "edit.opened.66666666",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a2.copyB.independent",
+      "pass": true,
+      "detail": "已完成 0 / 0 rows=0"
+    },
+    {
+      "name": "a2.copyB.parentStatus",
+      "pass": true,
+      "detail": "待安排"
+    },
+    {
+      "name": "dialog.close",
+      "pass": true,
+      "detail": ""
+    }
+  ]
+}

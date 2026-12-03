@@ -4,12 +4,16 @@
   import { ProjectIpcError, listProjects } from '../../bridge/projects';
   import {
     WorkItemIpcError,
+    createSubtask,
     createWorkItem,
     createWorkItemCopies,
+    deleteSubtask,
     getWorkItem,
     listPendingWorkItems,
+    listSubtasks,
     listWorkItemHistory,
     listWorkItemsByStatus,
+    setSubtaskCompleted,
     transitionWorkItem,
     updateWorkItem
   } from '../../bridge/workItems';
@@ -20,6 +24,7 @@
   } from '../../contracts/workItems';
   import type {
     PendingWorkItemDto,
+    SubtaskDto,
     UpdateWorkItemInput,
     WorkItemActionName,
     WorkItemDto,
@@ -94,6 +99,13 @@
   let statusBusy = $state(false);
   let editRequest = $state(0);
   let editOutcome = $state<CreateOutcome | null>(null);
+  let editSubtasks = $state<SubtaskDto[]>([]);
+  let editSubtasksLoading = $state(false);
+  /** 子任务清单是否成功读回；失败时禁止新增，避免把空数组误当成“没有子任务”。 */
+  let editSubtasksLoaded = $state(false);
+  let editSubtasksError = $state<ViewFailure | null>(null);
+  /** 子任务操作进行中；保存、状态动作和关闭都等它完成，避免交叉提交。 */
+  let subtaskBusy = $state(false);
   let editProjects = $state<ProjectDto[]>([]);
   let editProjectsLoading = $state(false);
   let editProjectsError = $state<string | null>(null);
@@ -272,14 +284,27 @@
     editingItem = null;
     editHistory = [];
     editHistoryError = null;
+    editSubtasks = [];
+    editSubtasksError = null;
+    editSubtasksLoaded = false;
     editOpen = true;
     editLoading = true;
     editHistoryLoading = true;
+    editSubtasksLoading = true;
     const projectsPromise = loadEditProjects();
+
+    // 子任务读取失败只影响子任务区域：字段和状态历史仍应可查看。
+    let subtaskFailure: ViewFailure | null = null;
+    const subtasksPromise = listSubtasks(workItemId).catch((cause: unknown) => {
+      subtaskFailure = toFailure(cause);
+      return [] as SubtaskDto[];
+    });
+
     try {
-      const [item, history] = await Promise.all([
+      const [item, history, subtasks] = await Promise.all([
         getWorkItem(workItemId),
-        listWorkItemHistory(workItemId)
+        listWorkItemHistory(workItemId),
+        subtasksPromise
       ]);
       await projectsPromise;
       if (request !== editRequest || !editOpen) {
@@ -287,6 +312,9 @@
       }
       editingItem = item;
       editHistory = history;
+      editSubtasks = subtasks;
+      editSubtasksError = subtaskFailure;
+      editSubtasksLoaded = subtaskFailure === null;
     } catch (cause: unknown) {
       await projectsPromise;
       if (request !== editRequest || !editOpen) {
@@ -297,12 +325,13 @@
       if (request === editRequest) {
         editLoading = false;
         editHistoryLoading = false;
+        editSubtasksLoading = false;
       }
     }
   }
 
   function closeEditDialog(): void {
-    if (editSubmitting || statusBusy) {
+    if (editSubmitting || statusBusy || subtaskBusy) {
       return;
     }
     editRequest += 1;
@@ -311,8 +340,13 @@
     editingItem = null;
     editHistory = [];
     editHistoryError = null;
+    editSubtasks = [];
+    editSubtasksError = null;
+    editSubtasksLoaded = false;
     editLoading = false;
     editHistoryLoading = false;
+    editSubtasksLoading = false;
+    subtaskBusy = false;
   }
 
   function closeCreateDialog(): void {
@@ -392,7 +426,13 @@
    * 保存当前打开的这一项。失败时保留对话框里的输入，不改写已加载的原记录对象。
    */
   async function submitEdit(input: UpdateWorkItemInput): Promise<void> {
-    if (editSubmitting || !editOpen || editingItem === null || editingItem.id !== input.id) {
+    if (
+      editSubmitting ||
+      subtaskBusy ||
+      !editOpen ||
+      editingItem === null ||
+      editingItem.id !== input.id
+    ) {
       return;
     }
     editSubmitting = true;
@@ -428,6 +468,138 @@
   }
 
   /**
+   * 追加子任务。成功返回 true 供输入框清空；失败保留用户输入并单独提示。
+   * 只改子任务表，不碰父事项状态或状态历史。
+   */
+  function subtaskMutationTarget(): string | null {
+    if (
+      subtaskBusy ||
+      editSubmitting ||
+      statusBusy ||
+      editHistoryLoading ||
+      !editSubtasksLoaded ||
+      !editOpen ||
+      editingItem === null
+    ) {
+      return null;
+    }
+    return editingItem.id;
+  }
+
+  async function addSubtask(title: string): Promise<boolean> {
+    const workItemId = subtaskMutationTarget();
+    if (workItemId === null) {
+      return false;
+    }
+    const request = editRequest;
+    subtaskBusy = true;
+    editSubtasksError = null;
+    try {
+      const created = await createSubtask(workItemId, title);
+      if (request !== editRequest || !editOpen) {
+        return false;
+      }
+      editSubtasks = [...editSubtasks, created];
+      return true;
+    } catch (cause: unknown) {
+      if (request === editRequest && editOpen) {
+        editSubtasksError = toFailure(cause);
+      }
+      return false;
+    } finally {
+      if (request === editRequest) {
+        subtaskBusy = false;
+      }
+    }
+  }
+
+  /** 勾选或取消勾选。先乐观更新勾选外观，失败时回退到操作前的清单。 */
+  async function toggleSubtask(id: string, completed: boolean): Promise<void> {
+    const workItemId = subtaskMutationTarget();
+    if (workItemId === null) {
+      return;
+    }
+    const request = editRequest;
+    const previous = editSubtasks;
+    subtaskBusy = true;
+    editSubtasksError = null;
+    editSubtasks = editSubtasks.map((row) =>
+      row.id === id ? { ...row, isCompleted: completed } : row
+    );
+    try {
+      const updated = await setSubtaskCompleted(workItemId, id, completed);
+      if (request !== editRequest || !editOpen) {
+        return;
+      }
+      editSubtasks = editSubtasks.map((row) => (row.id === id ? updated : row));
+    } catch (cause: unknown) {
+      if (request === editRequest && editOpen) {
+        editSubtasks = previous;
+        editSubtasksError = toFailure(cause);
+      }
+    } finally {
+      if (request === editRequest) {
+        subtaskBusy = false;
+      }
+    }
+  }
+
+  /** 删除一条子任务。成功后才从清单移除，失败保留原清单。 */
+  async function removeSubtask(id: string): Promise<void> {
+    const workItemId = subtaskMutationTarget();
+    if (workItemId === null) {
+      return;
+    }
+    const request = editRequest;
+    subtaskBusy = true;
+    editSubtasksError = null;
+    try {
+      await deleteSubtask(workItemId, id);
+      if (request !== editRequest || !editOpen) {
+        return;
+      }
+      editSubtasks = editSubtasks.filter((row) => row.id !== id);
+    } catch (cause: unknown) {
+      if (request === editRequest && editOpen) {
+        editSubtasksError = toFailure(cause);
+      }
+    } finally {
+      if (request === editRequest) {
+        subtaskBusy = false;
+      }
+    }
+  }
+
+  /** 只重读子任务清单；失败时保留错误并允许再次重试，不伪造空清单。 */
+  async function reloadSubtasks(): Promise<void> {
+    if (!editOpen || editingItem === null || editSubtasksLoading || subtaskBusy) {
+      return;
+    }
+    const request = editRequest;
+    const workItemId = editingItem.id;
+    editSubtasksLoading = true;
+    editSubtasksError = null;
+    try {
+      const subtasks = await listSubtasks(workItemId);
+      if (request !== editRequest || !editOpen) {
+        return;
+      }
+      editSubtasks = subtasks;
+      editSubtasksLoaded = true;
+    } catch (cause: unknown) {
+      if (request === editRequest && editOpen) {
+        editSubtasks = [];
+        editSubtasksLoaded = false;
+        editSubtasksError = toFailure(cause);
+      }
+    } finally {
+      if (request === editRequest) {
+        editSubtasksLoading = false;
+      }
+    }
+  }
+
+  /**
    * 完成、放弃或恢复。动作成功后先用返回记录更新详情状态和可用按钮，再刷新当前
    * 筛选列表；历史单独读取，历史失败不影响状态结果，也不阻塞列表刷新。
    * 对话框保持打开，以便看到新状态和追加的历史。
@@ -435,7 +607,14 @@
   async function submitStatus(action: WorkItemActionName): Promise<void> {
     // 历史读取期间入口同样拒绝：按钮 disabled 之前同一事件循环内的点击不能穿透，
     // 否则晚到的旧历史会盖掉刚显示的恢复记录。
-    if (statusBusy || editSubmitting || editHistoryLoading || !editOpen || editingItem === null) {
+    if (
+      statusBusy ||
+      subtaskBusy ||
+      editSubmitting ||
+      editHistoryLoading ||
+      !editOpen ||
+      editingItem === null
+    ) {
       return;
     }
     const request = editRequest;
@@ -683,10 +862,19 @@
   history={editHistory}
   historyLoading={editHistoryLoading}
   historyError={editHistoryError}
+  subtasks={editSubtasks}
+  subtasksLoading={editSubtasksLoading}
+  subtasksLoaded={editSubtasksLoaded}
+  subtasksBusy={subtaskBusy}
+  subtasksError={editSubtasksError}
   error={editError}
   onSubmit={(input) => void submitEdit(input)}
   onStatusAction={(action) => void submitStatus(action)}
   onReloadHistory={() => void reloadHistory()}
+  onAddSubtask={(title) => addSubtask(title)}
+  onToggleSubtask={(id, completed) => void toggleSubtask(id, completed)}
+  onDeleteSubtask={(id) => void removeSubtask(id)}
+  onReloadSubtasks={() => void reloadSubtasks()}
   onCancel={closeEditDialog}
 />
 
