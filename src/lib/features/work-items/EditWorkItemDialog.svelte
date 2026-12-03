@@ -34,9 +34,12 @@
     statusBusy?: boolean;
     history?: readonly WorkItemHistoryDto[];
     historyLoading?: boolean;
+    /** 状态已保存但历史读取失败；只影响历史区域，不回退状态显示。 */
+    historyError?: EditFailure | null;
     error?: EditFailure | null;
     onSubmit: (input: UpdateWorkItemInput) => void;
     onStatusAction: (action: WorkItemActionName) => void;
+    onReloadHistory: () => void;
     onCancel: () => void;
   }
 
@@ -51,9 +54,11 @@
     statusBusy = false,
     history = [],
     historyLoading = false,
+    historyError = null,
     error = null,
     onSubmit,
     onStatusAction,
+    onReloadHistory,
     onCancel
   }: Props = $props();
 
@@ -242,6 +247,16 @@
           <h3 class="history-title">状态历史</h3>
           {#if historyLoading}
             <p class="field-hint" role="status">正在读取状态历史…</p>
+          {:else if historyError}
+            <div class="history-error" role="alert" data-history-error>
+              <p>状态已保存，但状态历史读取失败。可点击「重读历史」重新读取。</p>
+              <p class="history-error-code">
+                错误码：{historyError.code}；{historyError.message}
+              </p>
+              <Button type="button" variant="secondary" onclick={onReloadHistory}>
+                重读历史
+              </Button>
+            </div>
           {:else if history.length === 0}
             <p class="field-hint" data-history-empty>还没有状态变化。</p>
           {:else}
@@ -571,6 +586,24 @@
   .history-list time {
     color: var(--color-text-secondary);
     font-size: var(--font-size-caption);
+  }
+
+  .history-error {
+    margin-top: var(--space-2);
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--color-warning-border);
+    border-radius: var(--radius-sm);
+    background-color: var(--color-warning-bg);
+    color: var(--color-warning-text);
+    font-size: var(--font-size-auxiliary);
+  }
+
+  .history-error-code {
+    margin: var(--space-1) 0 var(--space-2);
+    color: var(--color-text-secondary);
+    font-family: var(--font-mono);
+    font-size: var(--font-size-caption);
+    overflow-wrap: anywhere;
   }
 
   .dialog-actions {

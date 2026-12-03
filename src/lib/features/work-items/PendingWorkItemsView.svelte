@@ -89,6 +89,8 @@
   let editingItem = $state<WorkItemDto | null>(null);
   let editHistory = $state<WorkItemHistoryDto[]>([]);
   let editHistoryLoading = $state(false);
+  /** 状态动作已保存、但历史读取失败时单独显示；不把状态保存结果当成失败。 */
+  let editHistoryError = $state<ViewFailure | null>(null);
   let statusBusy = $state(false);
   let editRequest = $state(0);
   let editOutcome = $state<CreateOutcome | null>(null);
@@ -269,6 +271,7 @@
     editError = null;
     editingItem = null;
     editHistory = [];
+    editHistoryError = null;
     editOpen = true;
     editLoading = true;
     editHistoryLoading = true;
@@ -307,6 +310,7 @@
     editError = null;
     editingItem = null;
     editHistory = [];
+    editHistoryError = null;
     editLoading = false;
     editHistoryLoading = false;
   }
@@ -424,8 +428,9 @@
   }
 
   /**
-   * 完成、放弃或恢复。对话框保持打开，以便看到新状态和追加的历史。
-   * 待安排列表在动作提交后从数据库重读。
+   * 完成、放弃或恢复。动作成功后先用返回记录更新详情状态和可用按钮，再刷新当前
+   * 筛选列表；历史单独读取，历史失败不影响状态结果，也不阻塞列表刷新。
+   * 对话框保持打开，以便看到新状态和追加的历史。
    */
   async function submitStatus(action: WorkItemActionName): Promise<void> {
     if (statusBusy || editSubmitting || !editOpen || editingItem === null) {
@@ -439,17 +444,37 @@
       action === 'complete' ? '已完成这项工作' : action === 'abandon' ? '已放弃这项工作' : '已恢复为待安排';
     try {
       const updated = await transitionWorkItem({ id, action });
-      const history = await listWorkItemHistory(id);
       if (request !== editRequest || !editOpen) {
         return;
       }
+      // 状态已保存：立即以数据库返回记录更新详情和按钮，不等待历史查询。
       editingItem = updated;
-      editHistory = history;
+      editHistory = [];
+      editHistoryError = null;
+      editHistoryLoading = true;
       editOutcome = {
         kind: 'success',
         text: `${actionText}，正在从数据库刷新${listName}…`
       };
-      const refreshed = await loadListed(false);
+
+      // 列表刷新与历史读取互相独立；历史读失败时保留已保存的状态并允许单独重读。
+      const listRefresh = loadListed(false);
+      try {
+        const history = await listWorkItemHistory(id);
+        if (request === editRequest && editOpen) {
+          editHistory = history;
+        }
+      } catch (cause: unknown) {
+        if (request === editRequest && editOpen) {
+          editHistoryError = toFailure(cause);
+        }
+      } finally {
+        if (request === editRequest) {
+          editHistoryLoading = false;
+        }
+      }
+
+      const refreshed = await listRefresh;
       if (request !== editRequest || !editOpen) {
         return;
       }
@@ -467,6 +492,33 @@
     } finally {
       if (request === editRequest) {
         statusBusy = false;
+      }
+    }
+  }
+
+  /** 只重读状态历史；不重新读取事项、不刷新列表，也不改变已保存的状态。 */
+  async function reloadHistory(): Promise<void> {
+    if (!editOpen || editingItem === null || editHistoryLoading || statusBusy) {
+      return;
+    }
+    const request = editRequest;
+    const id = editingItem.id;
+    editHistoryLoading = true;
+    editHistoryError = null;
+    try {
+      const history = await listWorkItemHistory(id);
+      if (request !== editRequest || !editOpen) {
+        return;
+      }
+      editHistory = history;
+    } catch (cause: unknown) {
+      if (request !== editRequest || !editOpen) {
+        return;
+      }
+      editHistoryError = toFailure(cause);
+    } finally {
+      if (request === editRequest) {
+        editHistoryLoading = false;
       }
     }
   }
@@ -628,9 +680,11 @@
   statusBusy={statusBusy}
   history={editHistory}
   historyLoading={editHistoryLoading}
+  historyError={editHistoryError}
   error={editError}
   onSubmit={(input) => void submitEdit(input)}
   onStatusAction={(action) => void submitStatus(action)}
+  onReloadHistory={() => void reloadHistory()}
   onCancel={closeEditDialog}
 />
 

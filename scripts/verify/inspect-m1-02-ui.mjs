@@ -45,6 +45,7 @@ const SCREENSHOT_NAMES = new Set([
   'pending-initial.png',
   'in-progress-filter.png',
   'in-progress-dialog.png',
+  'abandon-history-error.png',
   'abandoned-dialog.png',
   'abandoned-filter.png',
   'restored-dialog.png',
@@ -232,11 +233,16 @@ await new Promise((resolve, reject) => {
 
 let nextId = 1;
 const pending = new Map();
+let historyFaultEnabled = false;
 socket.addEventListener('message', (event) => {
   let message;
   try {
     message = JSON.parse(event.data);
   } catch {
+    return;
+  }
+  if (message.method === 'Fetch.requestPaused') {
+    void handleFetchPaused(message.params);
     return;
   }
   const waiter = pending.get(message.id);
@@ -454,7 +460,7 @@ async function selectFilter(status) {
 
 function rowPresent(workItemId) {
   return evaluate(
-    `document.querySelector(${JSON.stringify(`[data-work-item-id="${workItemId}"]`)}) !== null`
+    `document.querySelector(${JSON.stringify(`article[data-work-item-id="${workItemId}"]`)}) !== null`
   );
 }
 
@@ -512,6 +518,10 @@ async function readDialog() {
       lifecycle: ((dialog.querySelector('[data-edit-lifecycle]') || {}).textContent || '').trim(),
       historyEmpty: dialog.querySelector('[data-history-empty]') !== null,
       events,
+      historyError: dialog.querySelector('[data-history-error]') !== null,
+      historyErrorText: ((dialog.querySelector('[data-history-error]') || {}).textContent || '')
+        .replace(/\\s+/g, ' ')
+        .trim(),
       restoreHint: ((dialog.querySelector('[data-restore-hint]') || {}).textContent || '').trim(),
       actions: Array.from(dialog.querySelectorAll('[data-status-action]')).map((item) =>
         item.getAttribute('data-status-action')
@@ -562,6 +572,77 @@ async function clickStatus(action, label) {
   check(`status.click.${action}`, clicked === true, label);
 }
 
+const HISTORY_FAULT_CORS_HEADERS = [
+  { name: 'Access-Control-Allow-Origin', value: '*' },
+  { name: 'Access-Control-Allow-Methods', value: 'POST, OPTIONS' },
+  {
+    name: 'Access-Control-Allow-Headers',
+    value: 'content-type, tauri-callback, tauri-error, tauri-invoke-key'
+  },
+  { name: 'Access-Control-Expose-Headers', value: 'Tauri-Response, Content-Type' }
+];
+
+/**
+ * A2 故障注入：在 WebView2 的真实 IPC 传输层只让 `list_work_item_history` 返回错误。
+ * 通过 CDP Fetch 域拦截该命令的 custom protocol 请求，返回 `Tauri-Response: error`
+ * 和错误 JSON；其他命令、真实数据库和产品代码都不受影响。
+ */
+async function handleFetchPaused(params) {
+  const isHistoryRequest = params.request.url.includes('list_work_item_history');
+  try {
+    if (!historyFaultEnabled || !isHistoryRequest) {
+      await send('Fetch.continueRequest', { requestId: params.requestId });
+      return;
+    }
+    if (params.request.method === 'OPTIONS') {
+      await send('Fetch.fulfillRequest', {
+        requestId: params.requestId,
+        responseCode: 204,
+        responseHeaders: HISTORY_FAULT_CORS_HEADERS
+      });
+      return;
+    }
+    const body = Buffer.from(
+      JSON.stringify({
+        code: 'injected-history-read-failure',
+        message: '注入的状态历史读取失败（仅用于验证界面恢复路径）'
+      }),
+      'utf8'
+    ).toString('base64');
+    await send('Fetch.fulfillRequest', {
+      requestId: params.requestId,
+      responseCode: 200,
+      responseHeaders: [
+        { name: 'Tauri-Response', value: 'error' },
+        { name: 'Content-Type', value: 'application/json' },
+        ...HISTORY_FAULT_CORS_HEADERS
+      ],
+      body
+    });
+  } catch (error) {
+    console.error(`Fetch fault handling failed: ${error}`);
+  }
+}
+
+async function installHistoryReadFault() {
+  historyFaultEnabled = true;
+  await send('Fetch.enable', {
+    patterns: [{ urlPattern: '*list_work_item_history*', requestStage: 'Request' }]
+  });
+  check('a2.historyFaultInstalled', true);
+}
+
+async function setHistoryReadFault(enabled) {
+  historyFaultEnabled = enabled;
+  check(`a2.historyFault${enabled ? 'On' : 'Off'}`, true);
+}
+
+async function restoreHistoryReadFault() {
+  historyFaultEnabled = false;
+  await send('Fetch.disable');
+  check('a2.historyFaultRestored', true);
+}
+
 async function firstPath() {
   await assertIsolatedDebugInstance();
   prepareEvidenceDirectory();
@@ -608,12 +689,60 @@ async function firstPath() {
   );
   await screenshot('in-progress-dialog.png');
 
+  await installHistoryReadFault();
   await clickStatus('abandon', '放弃这项工作');
   await waitFor(
-    `document.querySelector('[data-edit-lifecycle]')?.textContent.includes('已放弃') && document.querySelector('[data-history-event="abandoned"]') !== null`,
+    `document.querySelector('[data-edit-lifecycle]')?.textContent.includes('已放弃') && document.querySelector('[data-history-error]') !== null`,
     12000,
-    'abandoned state and history'
+    'abandoned state with injected history failure'
   );
+  dialog = await readDialog();
+  check(
+    'a2.savedStatusShownBeforeHistory',
+    dialog?.open === true &&
+      dialog.lifecycle === '已放弃' &&
+      dialog.actions.join(',') === 'restore' &&
+      dialog.events.length === 0 &&
+      dialog.historyError === true,
+    `${dialog?.lifecycle} / ${dialog?.events?.join(',')} / ${dialog?.actions?.join(',')}`
+  );
+  check(
+    'a2.historyFailureExplainsSavedState',
+    dialog?.historyErrorText.includes('状态已保存') === true &&
+      dialog?.historyErrorText.includes('重读历史') === true,
+    dialog?.historyErrorText
+  );
+  await waitFor(
+    `document.querySelector(${JSON.stringify(`article[data-work-item-id="${itemId}"]`)}) === null`,
+    12000,
+    'item removed from current filter after abandon'
+  );
+  check(
+    'a2.removedFromCurrentFilter',
+    (await rowPresent(itemId)) === false,
+    '原「进行中」筛选已移除该事项'
+  );
+  await screenshot('abandon-history-error.png');
+
+  await setHistoryReadFault(false);
+  const retried = await clickByText('[data-history-error]', '重读历史');
+  check('a2.historyRetryClicked', retried === true);
+  await waitFor(
+    `document.querySelector('[data-history-event="abandoned"]') !== null && document.querySelectorAll('[data-history-event]').length === 1 && document.querySelector('[data-history-error]') === null`,
+    12000,
+    'history re-read after failure'
+  );
+  dialog = await readDialog();
+  check(
+    'a2.historyRetryShowsSingleAbandon',
+    dialog?.open === true &&
+      dialog.lifecycle === '已放弃' &&
+      dialog.historyError === false &&
+      dialog.events.join(',') === 'abandoned',
+    `${dialog?.lifecycle} / ${dialog?.events?.join(',')}`
+  );
+  await restoreHistoryReadFault();
+
   dialog = await readDialog();
   check(
     'firstPath.abandoned',
