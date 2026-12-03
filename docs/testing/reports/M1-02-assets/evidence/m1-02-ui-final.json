@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-02T10:39:57.242Z",
+  "generatedAt": "2026-12-03T04:17:30.803Z",
   "mode": "final",
   "port": 9345,
   "pass": true,
@@ -45,7 +45,7 @@
       "detail": ""
     },
     {
-      "name": "edit.opened.63f7a336",
+      "name": "edit.opened.3877bec3",
       "pass": true,
       "detail": ""
     },
@@ -62,7 +62,7 @@
     {
       "name": "final.batchRetry",
       "pass": true,
-      "detail": "f73659b3-6e8f-461f-9f09-2fc83aa9307b:abandoned,501cd1f3-7c66-40a0-a9c9-a1a6f5d580f4:pending"
+      "detail": "abd8ecf2-f20b-44f0-8a58-8b8e4ac06caf:abandoned,aa83ce0e-8883-4536-b788-65a46445cf73:pending"
     }
   ]
 }

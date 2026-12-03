@@ -118,7 +118,7 @@ T1-01～T1-04 保留为历史实现和审计编号。后续新业务开发统一
 | 批次 | 名称 | 核心交付 | 当前状态 |
 |---|---|---|---|
 | M0 | 现有代码收口 | T1-03、T1-04 整合与既有数据库只读核验 | 已完成，见 [STATUS.md](../STATUS.md) |
-| M1 | 完整工作事项管理 | 工作字段与编辑、状态流转与历史、恢复已放弃事项、轻量子任务 | M1-01 已合并；M1-02 开发自测通过，待独立审计 |
+| M1 | 完整工作事项管理 | 工作字段与编辑、状态流转与历史、恢复已放弃事项、轻量子任务 | M1-01 已合并；M1-02 独立复核三项已修复，开发自测通过，待再次独立复核 |
 | M2 | 每日工作管理 | 全局优先级与置顶、每日计划、当前工作、进度记录、四个真实页面 | 未开始 |
 | M3 | 每日复盘与提醒 | 工作日历、到岗记录、逐项复盘、提醒、托盘后台与开机启动 | 未开始 |
 | M4 | 历史查询与报表 | 四种维度查询、日报、周报、月报和统计口径 | 未开始 |
@@ -185,6 +185,8 @@ M0-06-SUP-01 是独立补充修复，不是 M0-06 本身。M0-06 仍保持只读
 **M1-01 实现范围（2026-12-01）：** 分支 `task/M1-01-work-item-view-edit`，基线 main `5b2e19bf`。查看和编辑走现有待安排列表与保存命令。migration `0005_work_item_work_link` 只增加可空 `work_link`。2026-12-02 补正追加 schema 6 的可空 `source_project_id`，用于记住批量创建时的项目集合。同日第二轮补正代码提交 `fd66472e8d9b0326c8e46a6cccb14c2a3d6166b4` 把现用验证同步到 schema 6。状态流转、状态历史、子任务和每日看板未做。开发自测见 [M1-01-REPORT.md](../testing/reports/M1-01-REPORT.md)。独立复审与用户验收通过，PR #18 已合入 main `f9c852aa`。
 
 **M1-02 实现范围（2026-12-02）：** 分支 `task/M1-02-work-item-lifecycle`，开工时远端 HEAD `40a43f5c`、main 基线 `f9c852aa`、schema 6。migration `0007_work_item_status_history` 追加只增不改的状态历史；完成、放弃和恢复在同一事务内更新状态并追加历史，恢复按 OPEN-012 回到待安排；编辑字段、跳过和未执行保持原状态；`participates_in_automatic_order` 只固定恢复后的排序参与条件，真正自动排序仍属 M2。新增按状态查询，使离开待安排的记录仍能在「今日工作 → 待安排」的状态筛选里找到并查看历史。轻量子任务、每日计划、当前工作和排序未做。开发自测见 [M1-02-REPORT.md](../testing/reports/M1-02-REPORT.md)。状态为开发自测通过，待独立审计；用户验收未做；PR 等待用户合并授权。
+
+**M1-02 独立复核修复（2026-12-03）：** 审计基线 `16cfcd2535b8a7083631cd710c09c5a412d4e47e`；确认远端与工作区均无新提交后修复三项。A1 在未发布的 migration `0007` 内增加内部 `write_order`，历史按持久写入顺序读回，`occurred_at` 只用于展示；A2 在状态动作成功后立即用返回记录更新详情和按钮并并行刷新当前筛选列表，历史读取失败单独提示且可只重读历史；A3 让 `seed-m1-02-in-progress.py` 在连接 SQLite 前复用现有 `database` 原生路径守卫，并用 `mode=rw` 打开既有库。修复提交 `9849d0f`、`2f0941d`、`eb4b27b`。定向与回归结果见 [M1-02-REPORT.md](../testing/reports/M1-02-REPORT.md)：`cargo test --workspace` 203 passed / 0 failed / 2 ignored，专项 68 passed，Debug 三轮 E2E 68 项 PASS，A3 夹具测试 11 PASS / 1 SKIP（符号链接无权限，未验证）。状态为独立复核三项已修复、开发自测通过，待再次独立复核；用户验收未做；PR 等待用户合并授权。
 
 阶段验收：
 
@@ -464,3 +466,12 @@ M0-06-SUP-01 是独立补充修复，不是 M0-06 本身。M0-06 仍保持只读
 - 「今日工作 → 待安排」增加按状态筛选，离开待安排的记录仍能在应用里找到并查看历史；详情增加只读历史列表和完成/放弃/恢复按钮。批量创建副本流转后重试原请求仍返回原批次、原副本 ID 和已保存状态；Bridge 的待安排列表仍只接受 `pending`。
 - 验证：`cargo test --workspace` 202 passed / 0 failed / 2 ignored；`npm run check`、`npm run build` 与 Debug 构建退出码 0；Debug 真实界面三轮 E2E 共 60 项 PASS。证据见 `docs/testing/reports/M1-02-REPORT.md`。
 - 未重跑 Release 便携验证和 T1-02/T1-04 Release UI 端到端；现用脚本 schema 期望已同步到 7。独立审计未做，用户验收未做。PR 等待用户合并授权。
+
+### 2026-12-03：M1-02 独立复核三项修复并完成开发自测
+
+- 审计基线：远端分支 HEAD `16cfcd2535b8a7083631cd710c09c5a412d4e47e`，与本地 worktree 一致、工作区干净；main `f9c852aa`，schema 6。确认没有新提交后从三项复核问题继续。
+- A1：`0007_work_item_status_history` 增加内部 `write_order INTEGER PRIMARY KEY`，历史查询按持久写入顺序读回，`occurred_at` 继续用于展示；同一毫秒先放弃再恢复不再因随机 UUID 排序颠倒。修复提交 `9849d0fd1a024a880bbc4e3b56bb02088d4093cc`。
+- A2：`transition_work_item` 成功后立即用返回记录更新详情状态和可用按钮，并刷新当前筛选列表；历史查询单独处理，失败时明确显示状态已保存、历史可重读并提供只重读历史的按钮。修复提交 `2f0941d362ff2c0bb314ec80488e37dbe0068197`。
+- A3：`seed-m1-02-in-progress.py` 在连接 SQLite 前把原始绝对路径交给现有 `database` 原生守卫（含 sidecar），通过后用 `mode=rw` 打开既有测试库；新增 `test-m1-02-seed-guard.py`。修复提交 `eb4b27b6f8fb06507d48735896bbd8b4b2157159`。
+- 验证：`cargo test --workspace` 203 passed / 0 failed / 2 ignored；生命周期/迁移/批量专项 68 passed；`npm run check`、`npm run build`、Debug 构建退出码 0；Debug 真实界面三轮 E2E 29/27/12，共 68 项 PASS；A3 定向测试 11 PASS / 0 FAIL / 1 SKIP（目录符号链接 `WinError 1314`，未验证）。证据见 [M1-02-REPORT.md](../testing/reports/M1-02-REPORT.md)。
+- 未重跑 Release 便携验证和 T1-02/T1-04 Release UI 端到端。独立复核三项已修复、开发自测通过，待再次独立复核；用户验收未做；PR [#19](https://github.com/shuaikun853-dev/work-kanban/pull/19) 等待用户合并授权，未合并。

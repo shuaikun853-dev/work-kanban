@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-02T10:39:19.697Z",
+  "generatedAt": "2026-12-03T04:16:58.248Z",
   "mode": "first",
   "port": 9345,
   "pass": true,
@@ -40,7 +40,7 @@
       "detail": ""
     },
     {
-      "name": "edit.opened.63f7a336",
+      "name": "edit.opened.3877bec3",
       "pass": true,
       "detail": ""
     },
@@ -50,9 +50,49 @@
       "detail": "进行中 /  / complete,abandon"
     },
     {
+      "name": "a2.historyFaultInstalled",
+      "pass": true,
+      "detail": ""
+    },
+    {
       "name": "status.click.abandon",
       "pass": true,
       "detail": "放弃这项工作"
+    },
+    {
+      "name": "a2.savedStatusShownBeforeHistory",
+      "pass": true,
+      "detail": "已放弃 /  / restore"
+    },
+    {
+      "name": "a2.historyFailureExplainsSavedState",
+      "pass": true,
+      "detail": "状态已保存，但状态历史读取失败。可点击「重读历史」重新读取。 错误码：injected-history-read-failure；注入的状态历史读取失败（仅用于验证界面恢复路径） 重读历史"
+    },
+    {
+      "name": "a2.removedFromCurrentFilter",
+      "pass": true,
+      "detail": "原「进行中」筛选已移除该事项"
+    },
+    {
+      "name": "a2.historyFaultOff",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a2.historyRetryClicked",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a2.historyRetryShowsSingleAbandon",
+      "pass": true,
+      "detail": "已放弃 / abandoned"
+    },
+    {
+      "name": "a2.historyFaultRestored",
+      "pass": true,
+      "detail": ""
     },
     {
       "name": "firstPath.abandoned",
@@ -75,7 +115,7 @@
       "detail": ""
     },
     {
-      "name": "edit.opened.63f7a336",
+      "name": "edit.opened.3877bec3",
       "pass": true,
       "detail": ""
     },

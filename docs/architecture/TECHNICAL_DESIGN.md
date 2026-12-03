@@ -538,7 +538,7 @@ priority_score = importance + urgency
 
   `work_logs`                          详细工作进度日志           `work_item_id`、`work_date`、`content`、`problem`、`solution`、`next_step`
 
-  `work_item_history`                  工作事项状态变更历史       `work_item_id`、`event_type`、旧值/新值、时间
+  `work_item_history`                  工作事项状态变更历史       `work_item_id`、`event_type`、旧值/新值、时间、持久写入顺序
 
   `focus_state`                        唯一当前工作指针           `singleton_id=1`、`current_work_item_id`
 
@@ -557,7 +557,7 @@ priority_score = importance + urgency
   `schema_migrations`                  数据库版本迁移             `version`、`applied_at`
   ---------------------------------------------------------------------------------------------------------------------------------------------------------------
 
-M1-01 已在 migration `0005_work_item_work_link` 为 `work_items` 增加可空 `work_link`。M1-02 已在 migration `0007_work_item_status_history` 追加只增不改的 `work_item_history`（事件类型 `completed` / `abandoned` / `restored`，记录旧状态、新状态、发生时间和事件类型；历史随工作事项外键级联删除，不覆盖旧记录）。`work_items.pinned_rank`、子任务和其余计划表仍属于后续任务，当前 schema 没有这些列或表。
+M1-01 已在 migration `0005_work_item_work_link` 为 `work_items` 增加可空 `work_link`。M1-02 已在 migration `0007_work_item_status_history` 追加只增不改的 `work_item_history`（事件类型 `completed` / `abandoned` / `restored`，记录旧状态、新状态、发生时间和事件类型；历史随工作事项外键级联删除，不覆盖旧记录）。历史读回按 SQLite 持久化的 `write_order` 写入顺序，`occurred_at` 只用于展示；同一毫秒内先放弃再恢复不会因随机 UUID 排序而颠倒显示。`work_items.pinned_rank`、子任务和其余计划表仍属于后续任务，当前 schema 没有这些列或表。
 
 ### 5.2 必须采用的快照策略
 
