@@ -101,12 +101,13 @@ fn completing_every_subtask_keeps_parent_status_and_history_untouched() {
     let second = WorkItemService::create_subtask(&mut database, &item.id, "第二条虚构子任务")
         .expect("第二条");
 
-    let checked =
-        WorkItemService::set_subtask_completed(&mut database, &first.id, true).expect("勾选第一条");
+    let checked = WorkItemService::set_subtask_completed(&mut database, &item.id, &first.id, true)
+        .expect("勾选第一条");
     assert!(checked.is_completed);
     assert_eq!(checked.title, first.title);
 
-    WorkItemService::set_subtask_completed(&mut database, &second.id, true).expect("勾选第二条");
+    WorkItemService::set_subtask_completed(&mut database, &item.id, &second.id, true)
+        .expect("勾选第二条");
     let listed = WorkItemService::list_subtasks(&database, &item.id).expect("全部勾选后清单");
     assert!(
         listed.iter().all(|row| row.is_completed),
@@ -124,8 +125,9 @@ fn completing_every_subtask_keeps_parent_status_and_history_untouched() {
         "勾选子任务不得写状态历史"
     );
 
-    let unchecked = WorkItemService::set_subtask_completed(&mut database, &first.id, false)
-        .expect("取消勾选第一条");
+    let unchecked =
+        WorkItemService::set_subtask_completed(&mut database, &item.id, &first.id, false)
+            .expect("取消勾选第一条");
     assert!(!unchecked.is_completed);
     let listed = WorkItemService::list_subtasks(&database, &item.id).expect("取消后清单");
     assert_eq!(
@@ -163,7 +165,7 @@ fn subtasks_of_one_batch_copy_do_not_touch_the_other_copy() {
 
     let only_left = WorkItemService::create_subtask(&mut database, &left.id, "只属于左侧副本")
         .expect("左侧子任务");
-    WorkItemService::set_subtask_completed(&mut database, &only_left.id, true)
+    WorkItemService::set_subtask_completed(&mut database, &left.id, &only_left.id, true)
         .expect("勾选左侧子任务");
 
     assert_eq!(
@@ -193,6 +195,70 @@ fn subtasks_of_one_batch_copy_do_not_touch_the_other_copy() {
 }
 
 #[test]
+fn rejects_mutations_when_parent_id_does_not_match_and_keeps_both_copies() {
+    let (_dir, mut database) = setup("subtasks-ownership");
+    let project_a =
+        workmanager_core::ProjectService::create(&mut database, "虚构归属项目甲").expect("项目甲");
+    let project_b =
+        workmanager_core::ProjectService::create(&mut database, "虚构归属项目乙").expect("项目乙");
+    let copies = WorkItemService::create_copies(
+        &mut database,
+        "9d1c0f6a-5f5e-4a41-9f4b-0f2fc7d1a0c2",
+        "虚构归属批量副本",
+        &[project_a.id.clone(), project_b.id.clone()],
+    )
+    .expect("批量创建两条副本");
+    let left = &copies.work_items[0];
+    let right = &copies.work_items[1];
+    let subtask = WorkItemService::create_subtask(&mut database, &left.id, "只属于甲副本的子任务")
+        .expect("甲副本子任务");
+    let left_before = WorkItemService::list_subtasks(&database, &left.id).expect("甲清单");
+    let right_before = WorkItemService::list_subtasks(&database, &right.id).expect("乙清单");
+
+    // 父事项 ID 来自乙副本，子任务 ID 来自甲副本：勾选和删除都必须拒绝。
+    let wrong_toggle =
+        WorkItemService::set_subtask_completed(&mut database, &right.id, &subtask.id, true)
+            .expect_err("父事项不匹配时勾选必须失败");
+    assert_eq!(wrong_toggle.code(), "subtask-not-found");
+    let wrong_delete = WorkItemService::delete_subtask(&mut database, &right.id, &subtask.id)
+        .expect_err("父事项不匹配时删除必须失败");
+    assert_eq!(wrong_delete.code(), "subtask-not-found");
+
+    assert_eq!(
+        WorkItemService::list_subtasks(&database, &left.id).expect("拒绝后甲清单"),
+        left_before,
+        "拒绝的请求不得修改甲副本数据"
+    );
+    assert_eq!(
+        WorkItemService::list_subtasks(&database, &right.id).expect("拒绝后乙清单"),
+        right_before,
+        "拒绝的请求不得修改乙副本数据"
+    );
+
+    // 正确的父事项 ID 下，勾选、取消勾选和删除都必须成功。
+    let checked =
+        WorkItemService::set_subtask_completed(&mut database, &left.id, &subtask.id, true)
+            .expect("正确父事项勾选");
+    assert!(checked.is_completed);
+    let unchecked =
+        WorkItemService::set_subtask_completed(&mut database, &left.id, &subtask.id, false)
+            .expect("正确父事项取消勾选");
+    assert!(!unchecked.is_completed);
+    WorkItemService::delete_subtask(&mut database, &left.id, &subtask.id).expect("正确父事项删除");
+    assert!(
+        WorkItemService::list_subtasks(&database, &left.id)
+            .expect("删除后甲清单")
+            .is_empty(),
+        "正确父事项删除后目标子任务必须消失"
+    );
+    assert_eq!(
+        WorkItemService::list_subtasks(&database, &right.id).expect("删除后乙清单"),
+        right_before,
+        "正确操作甲副本不得影响乙副本"
+    );
+}
+
+#[test]
 fn deletes_only_the_target_subtask_and_survives_reopen() {
     let (dir, mut database) = setup("subtasks-delete");
     let item = WorkItemService::create(&mut database, "虚构删除主事项", None).expect("创建主事项");
@@ -202,9 +268,10 @@ fn deletes_only_the_target_subtask_and_survives_reopen() {
         .expect("第二条");
     let third = WorkItemService::create_subtask(&mut database, &item.id, "最后一条虚构子任务")
         .expect("第三条");
-    WorkItemService::set_subtask_completed(&mut database, &second.id, true).expect("勾选保留项");
+    WorkItemService::set_subtask_completed(&mut database, &item.id, &second.id, true)
+        .expect("勾选保留项");
 
-    WorkItemService::delete_subtask(&mut database, &first.id).expect("删除第一条");
+    WorkItemService::delete_subtask(&mut database, &item.id, &first.id).expect("删除第一条");
     let listed = WorkItemService::list_subtasks(&database, &item.id).expect("删除后清单");
     assert_eq!(
         listed
@@ -215,11 +282,12 @@ fn deletes_only_the_target_subtask_and_survives_reopen() {
         "只删除目标子任务，其他顺序和勾选状态不变"
     );
 
-    let deleted_again =
-        WorkItemService::delete_subtask(&mut database, &first.id).expect_err("重复删除必须失败");
+    let deleted_again = WorkItemService::delete_subtask(&mut database, &item.id, &first.id)
+        .expect_err("重复删除必须失败");
     assert_eq!(deleted_again.code(), "subtask-not-found");
     let toggle_missing = WorkItemService::set_subtask_completed(
         &mut database,
+        &item.id,
         "9d1c0f6a-5f5e-4a41-9f4b-0f2fc7d1a098",
         true,
     )

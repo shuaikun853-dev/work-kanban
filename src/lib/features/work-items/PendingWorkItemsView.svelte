@@ -546,14 +546,15 @@
 
   /** 删除一条子任务。成功后才从清单移除，失败保留原清单。 */
   async function removeSubtask(id: string): Promise<void> {
-    if (subtaskMutationTarget() === null) {
+    const workItemId = subtaskMutationTarget();
+    if (workItemId === null) {
       return;
     }
     const request = editRequest;
     subtaskBusy = true;
     editSubtasksError = null;
     try {
-      await deleteSubtask(id);
+      await deleteSubtask(id, workItemId);
       if (request !== editRequest || !editOpen) {
         return;
       }

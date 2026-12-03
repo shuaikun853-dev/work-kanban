@@ -209,6 +209,13 @@ export interface CreateSubtaskInput {
 
 /** `set_subtask_completed` 请求体（对应 Rust `SetSubtaskCompletedRequest`）。 */
 export interface SetSubtaskCompletedInput {
+  readonly workItemId: string;
   readonly id: string;
   readonly completed: boolean;
+}
+
+/** `delete_subtask` 请求体（对应 Rust `DeleteSubtaskRequest`）。 */
+export interface DeleteSubtaskInput {
+  readonly workItemId: string;
+  readonly id: string;
 }

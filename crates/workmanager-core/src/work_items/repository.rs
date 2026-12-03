@@ -349,15 +349,16 @@ pub(crate) fn list_by_lifecycle_status(
 /// 不进入 DTO。
 const SUBTASK_COLUMNS: &str = "id, work_item_id, title, is_completed";
 
-/// 按稳定 ID 查询一条子任务。
+/// 按父事项和子任务两个稳定 ID 查询一条子任务。
 pub(crate) fn find_subtask(
     connection: &Connection,
     database_path: &Path,
+    work_item_id: &str,
     subtask_id: &str,
 ) -> Result<Option<Subtask>, WorkItemError> {
-    let sql = format!("SELECT {SUBTASK_COLUMNS} FROM subtasks WHERE id = ?1");
+    let sql = format!("SELECT {SUBTASK_COLUMNS} FROM subtasks WHERE id = ?1 AND work_item_id = ?2");
     connection
-        .query_row(&sql, params![subtask_id], map_subtask_row)
+        .query_row(&sql, params![subtask_id, work_item_id], map_subtask_row)
         .optional()
         .map_err(|error| map_error("查询子任务", database_path, error))
 }
@@ -425,16 +426,19 @@ pub(crate) fn insert_subtask(
 }
 
 /// 只更新勾选状态。返回受影响行数，由调用方区分“不存在”和成功。
+///
+/// 父事项 ID 和子任务 ID 同时参与匹配：写事务内没有同时匹配的记录就不写。
 pub(crate) fn update_subtask_completed(
     transaction: &Transaction<'_>,
     database_path: &Path,
+    work_item_id: &str,
     subtask_id: &str,
     completed: bool,
 ) -> Result<usize, WorkItemError> {
     transaction
         .execute(
-            "UPDATE subtasks SET is_completed = ?2 WHERE id = ?1",
-            params![subtask_id, completed],
+            "UPDATE subtasks SET is_completed = ?3 WHERE id = ?1 AND work_item_id = ?2",
+            params![subtask_id, work_item_id, completed],
         )
         .map_err(|error| map_error("更新子任务完成状态", database_path, error))
 }
@@ -443,10 +447,14 @@ pub(crate) fn update_subtask_completed(
 pub(crate) fn delete_subtask(
     transaction: &Transaction<'_>,
     database_path: &Path,
+    work_item_id: &str,
     subtask_id: &str,
 ) -> Result<usize, WorkItemError> {
     transaction
-        .execute("DELETE FROM subtasks WHERE id = ?1", params![subtask_id])
+        .execute(
+            "DELETE FROM subtasks WHERE id = ?1 AND work_item_id = ?2",
+            params![subtask_id, work_item_id],
+        )
         .map_err(|error| map_error("删除子任务", database_path, error))
 }
 

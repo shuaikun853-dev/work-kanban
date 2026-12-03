@@ -55,7 +55,8 @@
   }
 
   function handleDraftKeydown(event: KeyboardEvent): void {
-    if (event.key !== 'Enter') {
+    // 中文输入法组字期间的回车属于选词，不触发添加，也不阻止输入法默认行为。
+    if (event.key !== 'Enter' || event.isComposing) {
       return;
     }
     // 对话框本身是保存表单；子任务输入框的回车不能提交工作事项编辑。

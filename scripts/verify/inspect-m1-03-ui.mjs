@@ -9,15 +9,22 @@
  *   0008 子任务 migration，本脚本先验证旧事项升级后仍能打开和历史可读。
  *
  * 用法：
- *   node scripts/verify/inspect-m1-03-ui.mjs <port> <outputDir>
- *   node scripts/verify/inspect-m1-03-ui.mjs <port> <outputDir> --restart
+ *   node scripts/verify/inspect-m1-03-ui.mjs <port> <existingOutputDir>
+ *   node scripts/verify/inspect-m1-03-ui.mjs <port> <existingOutputDir> --restart
  *
- * 第一轮：A1 新增/勾选/取消/删除子任务并查看完成情况；A2 全部勾选不改变父事项状态
- * 且不写历史，多项目副本的子任务互相隔离；A4 同一事项查看编辑字段、放弃、恢复，
- * 状态历史按顺序显示。`--restart`：退出重开后读回子任务、勾选状态、完成情况、字段、
- * 历史和多项目副本独立性。
+ * `<existingOutputDir>` 必须是已准备好的隔离 UAT 目录，且已由
+ * `seed-m1-03-schema7.py` 创建 schema 7 数据库。本脚本不创建输出目录：先通过
+ * `guard-t1-04-path.ps1` 的 test-root / uat-root 原生校验，再进入 CDP、IPC 和写入步骤。
+ * 目录缺失、越出测试根或身份不符时退出码 2，且不产生任何写入。
  *
- * 创建目录、写截图和写 JSON 之前，必须通过 `guard-t1-04-path.ps1`。
+ * 第一轮：A1 新增/勾选/取消/删除子任务并查看完成情况；A1 归属校验用同一批量创建的
+ * 两份副本传错父事项 ID，确认勾选和删除均被拒绝且两份副本读回不变；A2 全部勾选不改变
+ * 父事项状态且不写历史，多项目副本的子任务互相隔离；A3 组字期间回车不新增，选词完成
+ * 后普通回车只新增一条中文子任务；A4 同一事项查看编辑字段、放弃、恢复，状态历史按
+ * 顺序显示。`--restart`：退出重开后读回子任务、勾选状态、完成情况、字段、历史和多项目
+ * 副本独立性。
+ *
+ * 创建证据目录、写截图和写 JSON 之前，必须通过 `guard-t1-04-path.ps1`。
  * 截图使用独占创建。路径越界或实例不符时退出码 2。
  */
 
@@ -27,7 +34,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const port = Number(process.argv[2] ?? '9348');
-const outputDir = process.argv[3] ?? `D:\\WorkManager-test-data\\m1-03-ui-${Date.now()}`;
+const outputDir = process.argv[3] ?? '';
 const restartMode = process.argv.includes('--restart');
 const TEST_ROOT = 'D:\\WorkManager-test-data';
 const OLD_ITEM_ID = '33333333-3333-4333-8333-333333333333';
@@ -39,6 +46,7 @@ const EDITED_DESCRIPTION = 'M1-03 虚构编辑描述';
 const EDITED_LINK = 'https://example.test/m1-03';
 const SUBTASK_ONE = '核对虚构子任务甲';
 const SUBTASK_TWO = '核对虚构子任务乙';
+const IME_SUBTASK = '确认后的中文子任务';
 const COPY_SUBTASK = '只属于甲副本的虚构子任务';
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const guardScript = path.join(scriptDir, 'guard-t1-04-path.ps1');
@@ -51,6 +59,7 @@ const SCREENSHOT_NAMES = new Set([
   'subtasks-after-delete.png',
   'stage-path-history.png',
   'copies-independent.png',
+  'a3-ime-subtask.png',
   'after-restart.png',
   'failure.png'
 ]);
@@ -138,10 +147,11 @@ let outputIdentity = null;
 let isolatedInstanceConfirmed = false;
 
 function prepareOutputDirectory() {
-  guard('test-root', { Path: TEST_ROOT });
-  if (!fs.existsSync(outputDir)) {
-    fs.mkdirSync(outputDir);
+  if (!outputDir) {
+    failClosed('缺少已准备好的隔离输出目录。用法：node inspect-m1-03-ui.mjs <port> <existingOutputDir>。已在写入前停止。');
   }
+  guard('test-root', { Path: TEST_ROOT });
+  // uat-root 同时要求目录已存在、位于测试根内且身份可核验；这里不再创建目录。
   const verified = guard('uat-root', { Path: outputDir });
   outputIdentity = identityOf(verified);
   if (!outputIdentity) {
@@ -552,6 +562,53 @@ async function deleteSubtask(id) {
   })()`);
 }
 
+function ipcErrorCode(result) {
+  if (!result || result.ok !== false || typeof result.error !== 'string') {
+    return null;
+  }
+  try {
+    const payload = JSON.parse(result.error);
+    return payload && typeof payload.code === 'string' ? payload.code : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * 在子任务输入框上派发回车。composing=true 时模拟中文输入法组字中的回车：
+ * 组字中不按回车，只触发 compositionend 完成选词。
+ */
+async function dispatchSubtaskEnter(title, composing) {
+  return evaluate(`(() => {
+    const input = document.querySelector('[data-subtask-input]');
+    if (!input) return null;
+    input.focus();
+    if (${composing}) {
+      input.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true, data: '' }));
+    }
+    input.value = ${JSON.stringify(title)};
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    const event = new KeyboardEvent('keydown', {
+      key: 'Enter',
+      code: 'Enter',
+      keyCode: 13,
+      which: 13,
+      bubbles: true,
+      cancelable: true,
+      composed: true,
+      isComposing: ${composing}
+    });
+    input.dispatchEvent(event);
+    if (${composing}) {
+      input.dispatchEvent(new CompositionEvent('compositionend', {
+        bubbles: true,
+        data: ${JSON.stringify(title)}
+      }));
+    }
+    return { defaultPrevented: event.defaultPrevented };
+  })()`);
+}
+
 async function assertIsolatedDebugInstance() {
   await waitFor(
     `typeof window.__TAURI_INTERNALS__?.invoke === 'function'`,
@@ -727,6 +784,69 @@ async function firstRound() {
   );
   await screenshot('subtasks-after-delete.png');
 
+  // A3：组字期间的回车不添加；选词完成后的普通回车只新增一条中文子任务。
+  // Tauri 的 __TAURI_INTERNALS__.invoke 在 WebView2 中不可写，无法安全包裹计数；
+  // 这里用后端清单读写和事件默认行为共同证明“组字回车未新增，普通回车只新增一条”。
+  const composingEnter = await dispatchSubtaskEnter(IME_SUBTASK, true);
+  await sleep(500);
+  const composingBackend = await directIpc('list_subtasks', { id: single.value.id });
+  subtasks = await readSubtasks();
+  check(
+    'a3.composingDefaultNotPrevented',
+    composingEnter !== null && composingEnter.defaultPrevented === false,
+    JSON.stringify(composingEnter)
+  );
+  check(
+    'a3.composingNoBackendWrite',
+    composingBackend.ok === true &&
+      Array.isArray(composingBackend.value) &&
+      composingBackend.value.length === 1 &&
+      !composingBackend.value.some((row) => row.title === IME_SUBTASK),
+    JSON.stringify(composingBackend)
+  );
+  check(
+    'a3.composingRowsUnchanged',
+    subtasks.rows.length === 1 && subtasks.summary === '已完成 1 / 1',
+    `${subtasks.summary} rows=${subtasks.rows.length}`
+  );
+
+  const normalEnter = await dispatchSubtaskEnter(IME_SUBTASK, false);
+  await waitFor(
+    `document.querySelectorAll('[data-subtask-id]').length === 2`,
+    10000,
+    'IME confirmed subtask row'
+  );
+  await waitForSubtaskIdle();
+  const normalBackend = await directIpc('list_subtasks', { id: single.value.id });
+  subtasks = await readSubtasks();
+  check(
+    'a3.normalDefaultPrevented',
+    normalEnter !== null && normalEnter.defaultPrevented === true,
+    JSON.stringify(normalEnter)
+  );
+  check(
+    'a3.normalSingleBackendWrite',
+    normalBackend.ok === true &&
+      Array.isArray(normalBackend.value) &&
+      normalBackend.value.length === 2 &&
+      normalBackend.value.filter((row) => row.title === IME_SUBTASK).length === 1,
+    JSON.stringify(normalBackend)
+  );
+  check(
+    'a3.normalChineseTitle',
+    subtasks.rows.length === 2 && subtasks.rows[1].title === IME_SUBTASK,
+    JSON.stringify(subtasks.rows.map((row) => row.title))
+  );
+  await screenshot('a3-ime-subtask.png');
+  const imeSubtaskId = subtasks.rows[1]?.id;
+  check('a3.cleanupDelete', (await deleteSubtask(imeSubtaskId)) === true);
+  await waitFor(
+    `document.querySelectorAll('[data-subtask-id]').length === 1`,
+    10000,
+    'one subtask after IME cleanup'
+  );
+  await waitForSubtaskIdle();
+
   // A4：查看并编辑字段，再放弃、恢复为待安排，确认历史顺序。
   await setField('importance', '4');
   await setField('urgency', '2');
@@ -806,7 +926,68 @@ async function firstRound() {
   await waitForSubtaskIdle();
   subtasks = await readSubtasks();
   const copySubtaskId = subtasks.rows[0]?.id;
-  check('a2.copyA.check', (await toggleSubtask(copySubtaskId, true)) === true);
+  const copyAListBefore = await directIpc('list_subtasks', { id: COPY_A_ID });
+  const copyBListBefore = await directIpc('list_subtasks', { id: COPY_B_ID });
+  const wrongParentToggle = await directIpc('set_subtask_completed', {
+    input: { workItemId: COPY_B_ID, id: copySubtaskId, completed: true }
+  });
+  check(
+    'a1.wrongParentToggleRejected',
+    ipcErrorCode(wrongParentToggle) === 'subtask-not-found',
+    wrongParentToggle.ok ? 'unexpected success' : wrongParentToggle.error
+  );
+  const wrongParentDelete = await directIpc('delete_subtask', {
+    input: { workItemId: COPY_B_ID, id: copySubtaskId }
+  });
+  check(
+    'a1.wrongParentDeleteRejected',
+    ipcErrorCode(wrongParentDelete) === 'subtask-not-found',
+    wrongParentDelete.ok ? 'unexpected success' : wrongParentDelete.error
+  );
+  const copyAListAfter = await directIpc('list_subtasks', { id: COPY_A_ID });
+  const copyBListAfter = await directIpc('list_subtasks', { id: COPY_B_ID });
+  check(
+    'a1.wrongParentReadbackUnchanged',
+    copyAListBefore.ok === true &&
+      copyBListBefore.ok === true &&
+      copyAListAfter.ok === true &&
+      copyBListAfter.ok === true &&
+      JSON.stringify(copyAListAfter.value) === JSON.stringify(copyAListBefore.value) &&
+      JSON.stringify(copyBListAfter.value) === JSON.stringify(copyBListBefore.value),
+    `${JSON.stringify(copyAListAfter)} ${JSON.stringify(copyBListAfter)}`
+  );
+
+  check('a1.correctParentCheck', (await toggleSubtask(copySubtaskId, true)) === true);
+  await waitFor(
+    `(document.querySelector('[data-subtask-summary]') || {}).textContent.replace(/\\s+/g, ' ').trim() === '已完成 1 / 1'`,
+    10000,
+    'copy A checked with correct parent'
+  );
+  await waitForSubtaskIdle();
+  check('a1.correctParentUncheck', (await toggleSubtask(copySubtaskId, false)) === true);
+  await waitFor(
+    `(document.querySelector('[data-subtask-summary]') || {}).textContent.replace(/\\s+/g, ' ').trim() === '已完成 0 / 1'`,
+    10000,
+    'copy A unchecked with correct parent'
+  );
+  await waitForSubtaskIdle();
+  check('a1.correctParentDelete', (await deleteSubtask(copySubtaskId)) === true);
+  await waitFor(
+    `document.querySelectorAll('[data-subtask-id]').length === 0`,
+    10000,
+    'copy A deleted with correct parent'
+  );
+  await waitForSubtaskIdle();
+  check('a2.copyA.reAdd', (await addSubtask(COPY_SUBTASK)) === true);
+  await waitFor(
+    `document.querySelectorAll('[data-subtask-id]').length === 1`,
+    10000,
+    'copy A subtask re-added for A2'
+  );
+  await waitForSubtaskIdle();
+  subtasks = await readSubtasks();
+  const reAddedCopySubtaskId = subtasks.rows[0]?.id;
+  check('a2.copyA.check', (await toggleSubtask(reAddedCopySubtaskId, true)) === true);
   await waitFor(
     `(document.querySelector('[data-subtask-summary]') || {}).textContent.replace(/\\s+/g, ' ').trim() === '已完成 1 / 1'`,
     10000,

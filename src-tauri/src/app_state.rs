@@ -323,9 +323,10 @@ impl WorkItemContext {
         WorkItemService::create_subtask(database, work_item_id, title)
     }
 
-    /// 勾选或取消勾选一条子任务；不改变父事项状态。
+    /// 勾选或取消勾选一条子任务；同时核对父事项 ID，不改变父事项状态。
     pub fn set_subtask_completed(
         &self,
+        work_item_id: &str,
         subtask_id: &str,
         completed: bool,
     ) -> Result<Subtask, WorkItemError> {
@@ -333,16 +334,20 @@ impl WorkItemContext {
         let database = guard
             .as_mut()
             .ok_or_else(|| work_item_database_closed_error("变更子任务完成状态"))?;
-        WorkItemService::set_subtask_completed(database, subtask_id, completed)
+        WorkItemService::set_subtask_completed(database, work_item_id, subtask_id, completed)
     }
 
-    /// 删除一条子任务。
-    pub fn delete_subtask(&self, subtask_id: &str) -> Result<(), WorkItemError> {
+    /// 删除一条子任务；同时核对父事项 ID。
+    pub fn delete_subtask(
+        &self,
+        work_item_id: &str,
+        subtask_id: &str,
+    ) -> Result<(), WorkItemError> {
         let mut guard = self.lock_database()?;
         let database = guard
             .as_mut()
             .ok_or_else(|| work_item_database_closed_error("删除子任务"))?;
-        WorkItemService::delete_subtask(database, subtask_id)
+        WorkItemService::delete_subtask(database, work_item_id, subtask_id)
     }
 
     fn lock_database(&self) -> Result<std::sync::MutexGuard<'_, Option<Database>>, WorkItemError> {

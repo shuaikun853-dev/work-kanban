@@ -195,11 +195,24 @@ pub struct CreateSubtaskRequest {
 }
 
 /// 勾选或取消勾选子任务请求。
+///
+/// 父事项 ID 和子任务 ID 都必须出现；Rust Core 在写事务内按两个 ID 同时匹配。
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct SetSubtaskCompletedRequest {
+    pub work_item_id: String,
     pub id: String,
     pub completed: bool,
+}
+
+/// 删除子任务请求。
+///
+/// 父事项 ID 和子任务 ID 都必须出现；Rust Core 在写事务内按两个 ID 同时匹配。
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct DeleteSubtaskRequest {
+    pub work_item_id: String,
+    pub id: String,
 }
 
 /// 读取一项工作的子任务清单。顺序由 Rust Core 决定。
@@ -230,15 +243,21 @@ pub async fn set_subtask_completed(
     input: SetSubtaskCompletedRequest,
 ) -> Result<Subtask, CommandError> {
     run_work_item_command(app, move |context| {
-        context.set_subtask_completed(&input.id, input.completed)
+        context.set_subtask_completed(&input.work_item_id, &input.id, input.completed)
     })
     .await
 }
 
-/// 删除一条子任务。不存在时返回稳定错误码。
+/// 删除一条子任务。父事项 ID 或子任务 ID 不匹配时返回稳定错误码。
 #[tauri::command]
-pub async fn delete_subtask(app: tauri::AppHandle, id: String) -> Result<(), CommandError> {
-    run_work_item_command(app, move |context| context.delete_subtask(&id)).await
+pub async fn delete_subtask(
+    app: tauri::AppHandle,
+    input: DeleteSubtaskRequest,
+) -> Result<(), CommandError> {
+    run_work_item_command(app, move |context| {
+        context.delete_subtask(&input.work_item_id, &input.id)
+    })
+    .await
 }
 
 async fn run_work_item_command<T, F>(app: tauri::AppHandle, action: F) -> Result<T, CommandError>
@@ -660,11 +679,21 @@ mod tests {
         assert_eq!(create.title, "新增虚构子任务");
 
         let toggle: SetSubtaskCompletedRequest = serde_json::from_value(json!({
+            "workItemId": "9d1c0f6a-5f5e-4a41-9f4b-0f2fc7d1a001",
             "id": "9d1c0f6a-5f5e-4a41-9f4b-0f2fc7d1a071",
             "completed": false
         }))
         .expect("合法勾选请求");
         assert!(!toggle.completed);
+        assert_eq!(toggle.work_item_id, "9d1c0f6a-5f5e-4a41-9f4b-0f2fc7d1a001");
+
+        let delete: DeleteSubtaskRequest = serde_json::from_value(json!({
+            "workItemId": "9d1c0f6a-5f5e-4a41-9f4b-0f2fc7d1a001",
+            "id": "9d1c0f6a-5f5e-4a41-9f4b-0f2fc7d1a071"
+        }))
+        .expect("合法删除请求");
+        assert_eq!(delete.work_item_id, "9d1c0f6a-5f5e-4a41-9f4b-0f2fc7d1a001");
+        assert_eq!(delete.id, "9d1c0f6a-5f5e-4a41-9f4b-0f2fc7d1a071");
 
         for invalid in [
             json!({ "work_item_id": "9d1c0f6a-5f5e-4a41-9f4b-0f2fc7d1a001", "title": "x" }),
@@ -677,13 +706,27 @@ mod tests {
             );
         }
         for invalid in [
-            json!({ "id": "9d1c0f6a-5f5e-4a41-9f4b-0f2fc7d1a071", "completed": "false" }),
-            json!({ "id": "9d1c0f6a-5f5e-4a41-9f4b-0f2fc7d1a071" }),
-            json!({ "subtask_id": "9d1c0f6a-5f5e-4a41-9f4b-0f2fc7d1a071", "completed": true }),
+            json!({ "workItemId": "9d1c0f6a-5f5e-4a41-9f4b-0f2fc7d1a001", "id": "9d1c0f6a-5f5e-4a41-9f4b-0f2fc7d1a071", "completed": "false" }),
+            json!({ "workItemId": "9d1c0f6a-5f5e-4a41-9f4b-0f2fc7d1a001", "id": "9d1c0f6a-5f5e-4a41-9f4b-0f2fc7d1a071" }),
+            json!({ "workItemId": "9d1c0f6a-5f5e-4a41-9f4b-0f2fc7d1a001", "completed": true }),
+            json!({ "id": "9d1c0f6a-5f5e-4a41-9f4b-0f2fc7d1a071", "completed": true }),
+            json!({ "work_item_id": "9d1c0f6a-5f5e-4a41-9f4b-0f2fc7d1a001", "id": "9d1c0f6a-5f5e-4a41-9f4b-0f2fc7d1a071", "completed": true }),
+            json!({ "workItemId": "9d1c0f6a-5f5e-4a41-9f4b-0f2fc7d1a001", "id": "9d1c0f6a-5f5e-4a41-9f4b-0f2fc7d1a071", "completed": true, "extra": true }),
         ] {
             assert!(
                 serde_json::from_value::<SetSubtaskCompletedRequest>(invalid.clone()).is_err(),
                 "非法勾选请求必须被拒绝：{invalid}"
+            );
+        }
+        for invalid in [
+            json!({ "workItemId": "9d1c0f6a-5f5e-4a41-9f4b-0f2fc7d1a001" }),
+            json!({ "id": "9d1c0f6a-5f5e-4a41-9f4b-0f2fc7d1a071" }),
+            json!({ "work_item_id": "9d1c0f6a-5f5e-4a41-9f4b-0f2fc7d1a001", "id": "9d1c0f6a-5f5e-4a41-9f4b-0f2fc7d1a071" }),
+            json!({ "workItemId": "9d1c0f6a-5f5e-4a41-9f4b-0f2fc7d1a001", "id": "9d1c0f6a-5f5e-4a41-9f4b-0f2fc7d1a071", "extra": true }),
+        ] {
+            assert!(
+                serde_json::from_value::<DeleteSubtaskRequest>(invalid.clone()).is_err(),
+                "非法删除子任务请求必须被拒绝：{invalid}"
             );
         }
     }

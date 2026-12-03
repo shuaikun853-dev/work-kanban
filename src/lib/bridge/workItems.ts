@@ -36,6 +36,7 @@ import type {
   CreateWorkItemCopiesInput,
   CreateWorkItemInput,
   CreatedWorkItemCopiesDto,
+  DeleteSubtaskInput,
   PendingWorkItemDto,
   SetSubtaskCompletedInput,
   SubtaskDto,
@@ -181,22 +182,23 @@ export async function createSubtask(
   return parseSubtask(raw, workItemId);
 }
 
-/** 勾选或取消勾选一条子任务。不改变父工作事项状态。 */
+/** 勾选或取消勾选一条子任务。父事项 ID 与子任务 ID 一起交给 Rust 核对归属。 */
 export async function setSubtaskCompleted(
   id: string,
   completed: boolean,
   workItemId: string
 ): Promise<SubtaskDto> {
   ensureDesktopRuntime();
-  const input: SetSubtaskCompletedInput = { id, completed };
+  const input: SetSubtaskCompletedInput = { workItemId, id, completed };
   const raw = await invokeWorkItemCommand(SET_SUBTASK_COMPLETED_COMMAND, { input });
   return parseSubtask(raw, workItemId);
 }
 
-/** 删除一条子任务。 */
-export async function deleteSubtask(id: string): Promise<void> {
+/** 删除一条子任务。父事项 ID 与子任务 ID 一起交给 Rust 核对归属。 */
+export async function deleteSubtask(id: string, workItemId: string): Promise<void> {
   ensureDesktopRuntime();
-  await invokeWorkItemCommand(DELETE_SUBTASK_COMMAND, { id });
+  const input: DeleteSubtaskInput = { workItemId, id };
+  await invokeWorkItemCommand(DELETE_SUBTASK_COMMAND, { input });
 }
 
 async function invokeWorkItemCommand(

@@ -444,8 +444,13 @@ impl WorkItemService {
                 is_completed: false,
             };
             repository::insert_subtask(transaction, &database_path, &subtask, sort_order)?;
-            let stored = repository::find_subtask(transaction, &database_path, &subtask.id)?
-                .ok_or(WorkItemError::PersistenceVerificationFailed)?;
+            let stored = repository::find_subtask(
+                transaction,
+                &database_path,
+                &subtask.work_item_id,
+                &subtask.id,
+            )?
+            .ok_or(WorkItemError::PersistenceVerificationFailed)?;
             if stored != subtask {
                 return Err(WorkItemError::PersistenceVerificationFailed);
             }
@@ -455,13 +460,16 @@ impl WorkItemService {
 
     /// 勾选或取消勾选一条子任务，返回数据库读回的记录。
     ///
-    /// 只改子任务自己的 `is_completed`；父事项状态、更新时间与状态历史保持不变。
-    /// 子任务不存在时返回 `subtask-not-found`。
+    /// 先在同一写事务内按父事项 ID 和子任务 ID 同时匹配记录；不匹配时返回
+    /// `subtask-not-found`，不写任何行。只改子任务自己的 `is_completed`；
+    /// 父事项状态、更新时间与状态历史保持不变。
     pub fn set_subtask_completed(
         database: &mut Database,
+        work_item_id: &str,
         subtask_id: &str,
         completed: bool,
     ) -> Result<Subtask, WorkItemError> {
+        let work_item_id = work_item_id.to_string();
         let subtask_id = subtask_id.to_string();
         let database_path = database.database_path().to_path_buf();
 
@@ -469,14 +477,16 @@ impl WorkItemService {
             let changed = repository::update_subtask_completed(
                 transaction,
                 &database_path,
+                &work_item_id,
                 &subtask_id,
                 completed,
             )?;
             if changed != 1 {
                 return Err(WorkItemError::SubtaskNotFound);
             }
-            let stored = repository::find_subtask(transaction, &database_path, &subtask_id)?
-                .ok_or(WorkItemError::SubtaskNotFound)?;
+            let stored =
+                repository::find_subtask(transaction, &database_path, &work_item_id, &subtask_id)?
+                    .ok_or(WorkItemError::SubtaskNotFound)?;
             if stored.is_completed != completed {
                 return Err(WorkItemError::PersistenceVerificationFailed);
             }
@@ -484,13 +494,24 @@ impl WorkItemService {
         })
     }
 
-    /// 删除一条子任务。不存在时返回 `subtask-not-found`，不静默成功。
-    pub fn delete_subtask(database: &mut Database, subtask_id: &str) -> Result<(), WorkItemError> {
+    /// 删除一条子任务。先在同一写事务内按父事项 ID 和子任务 ID 同时匹配记录；
+    /// 不匹配时返回 `subtask-not-found`，不删除任何行。
+    pub fn delete_subtask(
+        database: &mut Database,
+        work_item_id: &str,
+        subtask_id: &str,
+    ) -> Result<(), WorkItemError> {
+        let work_item_id = work_item_id.to_string();
         let subtask_id = subtask_id.to_string();
         let database_path = database.database_path().to_path_buf();
 
         database.write_transaction(move |transaction| {
-            let changed = repository::delete_subtask(transaction, &database_path, &subtask_id)?;
+            let changed = repository::delete_subtask(
+                transaction,
+                &database_path,
+                &work_item_id,
+                &subtask_id,
+            )?;
             if changed != 1 {
                 return Err(WorkItemError::SubtaskNotFound);
             }
