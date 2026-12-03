@@ -1,6 +1,6 @@
 # M2 每日工作管理测试报告（M2-01 ～ M2-05）
 
-**状态：** 开发自测通过，**待独立审计**。用户验收与合并授权另行记录。\
+**状态：** 开发自测通过，**待独立审计**。用户验收与合并授权另行记录。**PR：** [#22](https://github.com/shuaikun853-dev/work-kanban/pull/22)（未合并）。\
 **分支：** `task/M2-daily-work-management`\
 **基线：** main `18512936fcb1cc817c96d54662b7c22bb788b0c3`（schema 8）\
 **任务说明：** [M2-Daily-Work-Management.md](../../development/tasks/M2-Daily-Work-Management.md)\

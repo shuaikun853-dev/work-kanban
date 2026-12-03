@@ -3,7 +3,7 @@
 **更新日期** 2026-12-04（M2 开发自测完成）\
 **开发计划：** [DEVELOPMENT_PLAN.md V3.1](development/DEVELOPMENT_PLAN.md)\
 **当前里程碑** M2 已完成开发自测，待独立审计\
-**总体状态** M1 已完成并合入 main。M2-01～M2-05 已在独立分支 `task/M2-daily-work-management` 完成实现与开发自测，schema 8 → 10；阶段联测与重启/升级证据见 [M2-REPORT.md](testing/reports/M2-REPORT.md)。M2 PR 待创建/审计，未合并，未进行用户验收。
+**总体状态** M1 已完成并合入 main。M2-01～M2-05 已在独立分支 `task/M2-daily-work-management` 完成实现与开发自测，schema 8 → 10；阶段联测与重启/升级证据见 [M2-REPORT.md](testing/reports/M2-REPORT.md)。M2 [PR #22](https://github.com/shuaikun853-dev/work-kanban/pull/22) 待独立审计，未合并，未进行用户验收。
 
 ---
 
@@ -18,7 +18,7 @@
 | 开发理念/计划文档 | `docs/ai-development-principles` | PR #9 已合并进 main `9171fe35`。后续计划文字修订随具体任务分支提交 |
 | M1-02 | 验收基线 `4f5aa8aaad291edb1d49483b2c206ad885a4c9f4` | 独立复核和 78 项 Debug 实机辅助验收通过。用户确认 M1 收口。[PR #19](https://github.com/shuaikun853-dev/work-kanban/pull/19) 已合入 `9d4835cb9bfba584fc99e7b0a019b33f86ee3eaa` |
 | M1-03 | 验收基线 `ff8ad383cfa32bee503fe41159bb3dd033905181`，整合复测 `dfd406f` | 独立复核与用户验收通过。[PR #20](https://github.com/shuaikun853-dev/work-kanban/pull/20) 已合入 `c6ff0d8e378b9b69389276c16dac8fe9c90fac11` |
-| M2 | 分支 `task/M2-daily-work-management`，基线 main `18512936`，实测 HEAD `929d3ea` | **开发自测通过，待独立审计。** M2-01～M2-05 实现 + schema 10；Debug E2E 190+37+41 项 PASS、DB 探针 71 项 PASS；详见 [M2-REPORT.md](testing/reports/M2-REPORT.md)。未合并、未用户验收 |
+| M2 | 分支 `task/M2-daily-work-management`，基线 main `18512936`，实测 HEAD `929d3ea` | **开发自测通过，待独立审计。** M2-01～M2-05 实现 + schema 10；Debug E2E 190+37+41 项 PASS、DB 探针 71 项 PASS；详见 [M2-REPORT.md](testing/reports/M2-REPORT.md)。[PR #22](https://github.com/shuaikun853-dev/work-kanban/pull/22) 未合并、未用户验收 |
 | PR #10 / #11 / #12 | `docs/m0-closeout-sync` / `docs/t1-04-acceptance-status-20261130` / `docs/p2-01-risk-acceptance` | 均 OPEN、CONFLICTING。用户要求保持 OPEN；本任务不关闭、不合并、不修改它们 |
 
 ### P2-01（2026-11-30 用户决定）
@@ -105,7 +105,7 @@
 - 分支 `task/M2-daily-work-management`，开工基线 main `18512936fcb1cc817c96d54662b7c22bb788b0c3`（schema 8），实测产品代码 HEAD `929d3ea`（随后仅新增验证脚本与文档提交）；M2 PR 见本节创建后链接。
 - 已实现：schema 10（`pinned_rank`、每日计划与标题/项目快照、当前工作单行指针、切换/跳过/结束事件、追加式进度记录、历史新增 planned/started）；Rust Core 全局优先级/多日期独立顺序/唯一当前工作/切换/跳过/补录事务；10 个 typed IPC 与前端严格 Bridge；工作总览、今日工作、未来 7 天、待安排四个真实数据页面；标题栏右上角图标按钮（DEC-036）。
 - 实测：`cargo test --workspace` 237 passed / 0 failed / 2 ignored；`npm run check`、`npm run build`、`cargo fmt --check`、`git diff --check` 退出码 0；Debug 真实 WebView2 E2E 首轮 190 PASS、最小窗口 37 PASS、重启轮 41 PASS、DB 探针 71 PASS，关闭退出码 0/0，2 个 SKIP 已如实记录。详见 [M2-REPORT.md](testing/reports/M2-REPORT.md) 与 `docs/testing/reports/M2-assets/e2e-20261204-001253/`。
-- 状态：**待独立审计**；用户验收未做；M2 PR 未合并。Release 未验证、真实鼠标拖动建议用户验收时确认、最小窗口进度对话框需滚动观察项等限制见报告第 7 节。
+- 状态：**待独立审计**；[PR #22](https://github.com/shuaikun853-dev/work-kanban/pull/22) 未合并；用户验收未做。Release 未验证、真实鼠标拖动建议用户验收时确认、最小窗口进度对话框需滚动观察项等限制见报告第 7 节。
 
 ---
 

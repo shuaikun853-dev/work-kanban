@@ -119,7 +119,7 @@ T1-01～T1-04 保留为历史实现和审计编号。后续新业务开发统一
 |---|---|---|---|
 | M0 | 现有代码收口 | T1-03、T1-04 整合与既有数据库只读核验 | 已完成，见 [STATUS.md](../STATUS.md) |
 | M1 | 完整工作事项管理 | 工作字段与编辑、状态流转与历史、恢复已放弃事项、轻量子任务 | 已完成。[PR #18](https://github.com/shuaikun853-dev/work-kanban/pull/18)、[PR #19](https://github.com/shuaikun853-dev/work-kanban/pull/19)、[PR #20](https://github.com/shuaikun853-dev/work-kanban/pull/20) 已合入 main |
-| M2 | 每日工作管理 | 全局优先级与置顶、每日计划、当前工作、进度记录、四个真实页面 | 开发自测完成，**待独立审计**（分支 `task/M2-daily-work-management`） |
+| M2 | 每日工作管理 | 全局优先级与置顶、每日计划、当前工作、进度记录、四个真实页面 | 开发自测完成，**待独立审计**（[PR #22](https://github.com/shuaikun853-dev/work-kanban/pull/22)，分支 `task/M2-daily-work-management`） |
 | M3 | 每日复盘与提醒 | 工作日历、到岗记录、逐项复盘、提醒、托盘后台与开机启动 | 未开始 |
 | M4 | 历史查询与报表 | 四种维度查询、日报、周报、月报和统计口径 | 未开始 |
 | M5 | 附件、清理与备份 | 附件路径、保留期清理、用户确认后的备份恢复 | 未开始 |
@@ -215,7 +215,7 @@ M0-06-SUP-01 是独立补充修复，不是 M0-06 本身。M0-06 仍保持只读
 | M2-04 | 工作进度记录 | 追加保存做了什么、当前进度、遇到的问题、解决方案、下一步准备做什么；旧记录不被覆盖；切换或跳过工作后可补录 |
 | M2-05 | 四个真实业务页面 | 实现工作总览、今日工作、未来 7 天、待安排四个真实业务页面，使用真实数据；沿用已确认的紧凑 UI 原型。标题栏窗口控制移到右上角，常显最小化、最大化／还原和关闭图标，扩大点击区域及 WorkManager 标题字号 |
 
-**M2-01～M2-05 实现范围（2026-12-04）：** 分支 `task/M2-daily-work-management`，开工基线 main `18512936fcb1cc817c96d54662b7c22bb788b0c3`（schema 8），实测产品代码 HEAD `929d3ea`。追加 migration `0009_daily_work_management` 与 `0010_work_item_history_daily_events`（schema 8 → 10）；新增 Rust Core `daily_work` 领域（全局优先级/多个手动置顶/置顶顺序、多日期每日计划与独立顺序、标题/项目快照、唯一当前工作/切换/暂时跳过、追加式进度记录），完成/放弃在同一事务清置顶、清当前工作并记结束事件、解决待补充事件，恢复按 OPEN-012 回待安排；新增 10 个 typed IPC 与前端严格 Bridge；交付工作总览、今日工作、未来 7 天、待安排四个真实数据页面与右上角图标标题栏（DEC-036）。开发自测：`cargo test --workspace` 237 passed / 0 failed / 2 ignored，`npm run check`、`npm run build`、`cargo fmt --check`、`git diff --check` 退出码 0；Debug 真实 WebView2 阶段联测首轮 190 PASS、最小窗口 37 PASS、重启轮 41 PASS、数据库探针 71 PASS，2 个 SKIP 如实记录。**状态：开发自测通过，待独立审计；用户验收未做；PR 未合并；Release 未验证。** 详见 [M2-REPORT.md](../testing/reports/M2-REPORT.md)。
+**M2-01～M2-05 实现范围（2026-12-04）：** 分支 `task/M2-daily-work-management`，开工基线 main `18512936fcb1cc817c96d54662b7c22bb788b0c3`（schema 8），实测产品代码 HEAD `929d3ea`。追加 migration `0009_daily_work_management` 与 `0010_work_item_history_daily_events`（schema 8 → 10）；新增 Rust Core `daily_work` 领域（全局优先级/多个手动置顶/置顶顺序、多日期每日计划与独立顺序、标题/项目快照、唯一当前工作/切换/暂时跳过、追加式进度记录），完成/放弃在同一事务清置顶、清当前工作并记结束事件、解决待补充事件，恢复按 OPEN-012 回待安排；新增 10 个 typed IPC 与前端严格 Bridge；交付工作总览、今日工作、未来 7 天、待安排四个真实数据页面与右上角图标标题栏（DEC-036）。开发自测：`cargo test --workspace` 237 passed / 0 failed / 2 ignored，`npm run check`、`npm run build`、`cargo fmt --check`、`git diff --check` 退出码 0；Debug 真实 WebView2 阶段联测首轮 190 PASS、最小窗口 37 PASS、重启轮 41 PASS、数据库探针 71 PASS，2 个 SKIP 如实记录。**状态：开发自测通过，待独立审计；用户验收未做；[PR #22](https://github.com/shuaikun853-dev/work-kanban/pull/22) 未合并；Release 未验证。** 详见 [M2-REPORT.md](../testing/reports/M2-REPORT.md)。
 
 阶段验收：
 
