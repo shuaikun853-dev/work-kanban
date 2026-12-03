@@ -9,7 +9,7 @@
 **上一轮修复提交：** A1 `9849d0fd1a024a880bbc4e3b56bb02088d4093cc`、A2 `2f0941d362ff2c0bb314ec80488e37dbe0068197`、A3 `eb4b27b6f8fb06507d48735896bbd8b4b2157159`\
 **本轮重叠定向修复提交：** `dad7cd13739a5cbd821537a06a25b859b503d24e`（修复与 Debug 验证脚本）；**本轮证据/文档提交：** 本文件所在提交\
 **数据库：** schema 6 → schema 7（`0007_work_item_status_history`；上一轮在该未发布 migration 内增加持久写入顺序；本轮不改数据库）\
-**当前状态：** 独立复核三项已修复；2026-12-03 又完成「重读历史」与状态操作重叠的定向补正和开发自测；**待再次独立复核**；用户验收未做；[PR #19](https://github.com/shuaikun853-dev/work-kanban/pull/19) 等待用户合并授权\
+**当前状态** 独立复核及验收完成，[PR #19](https://github.com/shuaikun853-dev/work-kanban/pull/19) 已合入 main `9d4835cb9bfba584fc99e7b0a019b33f86ee3eaa`。验收基线 `4f5aa8aaad291edb1d49483b2c206ad885a4c9f4`。\
 **更新日期：** 2026-12-03
 
 ---
@@ -228,14 +228,11 @@ cargo test -p workmanager-core --test work_item_lifecycle history_reads_back_in_
 - **TOCTOU 残余风险**：A3 守卫仍存在“检查后、SQLite 打开前”的并发路径替换窗口；
   按 DEC-029 / Issue #2 延期，不宣称消除。
 - **历史表清理未实现**：三个月保留期清理属于 M5；当前只保证状态历史只追加。
-- 再次独立复核未做，用户验收未做，PR 未合并；合并等待用户另行授权。
+- 当时的开发交接状态为待再次独立复核。最终复核、验收与合并结果见第 9 节。
 
 ## 7. 状态与下一步
 
-- 当前开发状态：**独立复核三项已修复，开发自测通过，待再次独立复核。**
-- 下一步：独立复核按审计基线之外的当前 HEAD 复核 A1～A3 与回归证据；通过后交用户验收；
-  用户另行明确授权前，任何 AI Agent 不得合并 PR #19。
-- M1-03 轻量子任务未开始；需用户另行授权，不在本次修复范围。
+- [PR #19](https://github.com/shuaikun853-dev/work-kanban/pull/19) 已合入主线，最终复核、验收与合并记录见第 9 节。
 - 本任务不涉及 PR #8，不改变 P2-01 口径：服务端历史风险仍在，P2-01 未关闭，
   DEC-035 仍在未合并的 PR #12。
 
@@ -310,7 +307,7 @@ cargo test -p workmanager-core --test work_item_lifecycle history_reads_back_in_
 - **无前端组件测试框架**：仓库没有独立前端组件测试/视觉回归框架，本轮继续用仓库已有的 Debug 真实界面 + CDP 故障注入验证；没有新增测试依赖。`overlap.guardedEntryAttemptDispatched` 是向恢复按钮直接派发 click 的 DOM 层探针，不是用户路径，用于覆盖 disabled 尚未刷新的同一事件循环竞态。
 - **故障注入仅存在于 Debug 验证脚本**：在 WebView2 IPC 传输层暂停/放行 `list_work_item_history`，并只计数 `transition_work_item`；不修改产品代码、Rust 命令、数据库或正式运行目录。
 - 普通 SQLite 未加密（DEC-028）；TOCTOU 残余风险按 DEC-029 / Issue #2 保留；A3 目录符号链接仍为未验证 SKIP，不是 PASS。
-- 再次独立复核未做，用户验收未做，PR 未合并；合并等待用户另行授权。
+- 当时的开发交接状态为待再次独立复核。最终复核、验收与合并结果见第 9 节。
 
 ### 8.8 状态与下一步
 
@@ -318,3 +315,9 @@ cargo test -p workmanager-core --test work_item_lifecycle history_reads_back_in_
 - 下一步：独立复核按当前 HEAD 复核本轮改动、修复前后证据与回归范围；通过后交用户验收；用户另行明确授权前，任何 AI Agent 不得合并 PR #19。
 - M1-03 轻量子任务未开始，需用户另行授权。
 - 本任务不涉及 PR #8；P2-01 服务端历史风险仍在，P2-01 未关闭；DEC-035 仍在未合并的 PR #12。
+
+## 9. 复核、验收与合并（2026-12-03）
+
+- 独立复核通过，验收基线 `4f5aa8aaad291edb1d49483b2c206ad885a4c9f4`。
+- Debug 实机辅助验收首轮 39 项、首次重启 27 项、再次重启 12 项，全部通过。核对了放弃、恢复、显式完成、历史读回和批量重试。SQLite 完整性检查通过。
+- 用户在取得辅助验收结果后确认 M1 合并收口。[PR #19](https://github.com/shuaikun853-dev/work-kanban/pull/19) 以 `9d4835cb9bfba584fc99e7b0a019b33f86ee3eaa` 合入主线。
