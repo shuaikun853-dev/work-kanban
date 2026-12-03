@@ -8,11 +8,74 @@ use serde::Serialize;
 
 use super::error::WorkItemError;
 
-/// 工作事项生命周期状态：待安排。
-///
-/// T1-03 创建的工作事项固定写入该状态；其余状态（not_started / in_progress / completed /
-/// abandoned）已由 schema CHECK 约束预留，流转属于 T1-05。
+/// 工作事项生命周期状态。创建固定写入待安排；其余状态只由明确的状态动作写入。
 pub const WORK_ITEM_STATUS_PENDING: &str = "pending";
+pub const WORK_ITEM_STATUS_NOT_STARTED: &str = "not_started";
+pub const WORK_ITEM_STATUS_IN_PROGRESS: &str = "in_progress";
+pub const WORK_ITEM_STATUS_COMPLETED: &str = "completed";
+pub const WORK_ITEM_STATUS_ABANDONED: &str = "abandoned";
+
+/// 生命周期状态全集。按状态筛选列表时只接受这些值，与 `work_items` 的 CHECK 约束一致。
+pub const WORK_ITEM_LIFECYCLE_STATUSES: [&str; 5] = [
+    WORK_ITEM_STATUS_PENDING,
+    WORK_ITEM_STATUS_NOT_STARTED,
+    WORK_ITEM_STATUS_IN_PROGRESS,
+    WORK_ITEM_STATUS_COMPLETED,
+    WORK_ITEM_STATUS_ABANDONED,
+];
+
+/// 解析列表筛选状态；不合法时在查询前拒绝。
+pub fn parse_lifecycle_status(raw: &str) -> Result<&'static str, WorkItemError> {
+    WORK_ITEM_LIFECYCLE_STATUSES
+        .iter()
+        .copied()
+        .find(|status| *status == raw)
+        .ok_or(WorkItemError::InvalidLifecycleStatus)
+}
+
+/// 状态历史事件。完成和放弃只来自用户明确操作；恢复是用户主动恢复已放弃事项。
+pub const WORK_ITEM_EVENT_COMPLETED: &str = "completed";
+pub const WORK_ITEM_EVENT_ABANDONED: &str = "abandoned";
+pub const WORK_ITEM_EVENT_RESTORED: &str = "restored";
+
+/// 用户明确发起的状态动作。暂时跳过和“没做”不是状态动作。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WorkItemAction {
+    Complete,
+    Abandon,
+    Restore,
+}
+
+impl WorkItemAction {
+    /// 只接受完成、放弃、恢复。其他文本在打开写事务之前拒绝。
+    pub fn parse(raw: &str) -> Result<Self, WorkItemError> {
+        match raw {
+            "complete" => Ok(Self::Complete),
+            "abandon" => Ok(Self::Abandon),
+            "restore" => Ok(Self::Restore),
+            _ => Err(WorkItemError::InvalidStatusTransition),
+        }
+    }
+}
+
+/// 不改变生命周期的事件。每日计划、当前工作和复盘页面仍由后续任务实现。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StatusNeutralEvent {
+    /// 暂时跳过。原状态保持不变。
+    Skipped,
+    /// 某天没做 / 未执行。原状态保持不变。
+    NotExecuted,
+}
+
+/// 待安排不参与自动排序。重新安排离开待安排之后，未开始和进行中才参与。
+///
+/// 自动排序本身属于 M2-01，这里只固定参与条件。已完成和已放弃不参与。
+pub fn participates_in_automatic_order(lifecycle_status: &str) -> bool {
+    matches!(
+        lifecycle_status,
+        WORK_ITEM_STATUS_NOT_STARTED | WORK_ITEM_STATUS_IN_PROGRESS
+    )
+}
 
 /// 工作事项业务实体（创建成功后的权威记录）。
 ///
@@ -94,6 +157,21 @@ pub struct PendingWorkItem {
     pub lifecycle_status: String,
     pub created_at: String,
     pub updated_at: String,
+}
+
+/// 一条状态变化历史。只追加，不覆盖更早的放弃或完成记录。
+///
+/// **序列化契约：** 恰好 6 个 camelCase 字段：
+/// `id`、`workItemId`、`eventType`、`oldStatus`、`newStatus`、`occurredAt`。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WorkItemHistory {
+    pub id: String,
+    pub work_item_id: String,
+    pub event_type: String,
+    pub old_status: String,
+    pub new_status: String,
+    pub occurred_at: String,
 }
 
 /// 规范化并校验工作标题。

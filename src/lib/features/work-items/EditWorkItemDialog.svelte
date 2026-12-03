@@ -1,7 +1,18 @@
 <script lang="ts">
   import type { ProjectDto } from '../../contracts/projects';
   import { normalizeWorkItemTitle } from '../../contracts/workItemTitle';
-  import type { UpdateWorkItemInput, WorkItemDto } from '../../contracts/workItems';
+  import type {
+    UpdateWorkItemInput,
+    WorkItemActionName,
+    WorkItemDto,
+    WorkItemHistoryDto
+  } from '../../contracts/workItems';
+  import { formatBeijingTime } from '../../presentation/healthFormat';
+  import {
+    canFinishOrAbandon,
+    workItemEventLabel,
+    workItemStatusLabel
+  } from '../../presentation/workItemLifecycle';
   import Button from '../../ui/components/Button.svelte';
 
   interface EditFailure {
@@ -19,8 +30,16 @@
     projectsLoading?: boolean;
     projectsError?: string | null;
     submitting?: boolean;
+    /** 状态动作进行中。保存和状态按钮都要停住，避免同一次点击混用两条命令。 */
+    statusBusy?: boolean;
+    history?: readonly WorkItemHistoryDto[];
+    historyLoading?: boolean;
+    /** 状态已保存但历史读取失败；只影响历史区域，不回退状态显示。 */
+    historyError?: EditFailure | null;
     error?: EditFailure | null;
     onSubmit: (input: UpdateWorkItemInput) => void;
+    onStatusAction: (action: WorkItemActionName) => void;
+    onReloadHistory: () => void;
     onCancel: () => void;
   }
 
@@ -32,8 +51,14 @@
     projectsLoading = false,
     projectsError = null,
     submitting = false,
+    statusBusy = false,
+    history = [],
+    historyLoading = false,
+    historyError = null,
     error = null,
     onSubmit,
+    onStatusAction,
+    onReloadHistory,
     onCancel
   }: Props = $props();
 
@@ -65,8 +90,12 @@
       !loading &&
       normalizedTitle.length > 0 &&
       !submitting &&
+      !statusBusy &&
       !projectsLoading &&
       !projectSelectionMissing
+  );
+  const showRestoreHint = $derived(
+    item?.lifecycleStatus === 'pending' && history.some((row) => row.eventType === 'restored')
   );
   const showEmptyHint = $derived(touched && item !== null && normalizedTitle.length === 0 && !submitting);
 
@@ -132,9 +161,16 @@
   }
 
   function requestCancel(): void {
-    if (!submitting) {
+    if (!submitting && !statusBusy) {
       onCancel();
     }
+  }
+
+  function requestStatus(action: WorkItemActionName): void {
+    if (submitting || statusBusy || loading || item === null) {
+      return;
+    }
+    onStatusAction(action);
   }
 </script>
 
@@ -158,7 +194,7 @@
     <div class="dialog-body">
       <h2 id="edit-work-item-title" class="dialog-title">查看 / 编辑工作</h2>
       <p class="dialog-description">
-        修改后保存只更新这一项。生命周期状态在这里只展示，不在这里改变。
+        保存只更新这一项的字段，不改变状态。完成、放弃和恢复是单独的明确操作。
       </p>
 
       {#if loading}
@@ -168,8 +204,72 @@
       {:else}
         <p class="status-line">
           <span class="status-label">当前状态</span>
-          <span class="status-value" data-edit-lifecycle>待安排</span>
+          <span class="status-value" data-edit-lifecycle>{workItemStatusLabel(item.lifecycleStatus)}</span>
         </p>
+        {#if showRestoreHint}
+          <p class="field-hint" data-restore-hint>已恢复为待安排。重新安排后才参与自动排序。</p>
+        {/if}
+
+        <div class="status-actions" data-status-actions>
+          {#if canFinishOrAbandon(item.lifecycleStatus)}
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={submitting || statusBusy || historyLoading}
+              onclick={() => requestStatus('complete')}
+              statusAction="complete"
+            >
+              确认完成
+            </Button>
+            <Button
+              type="button"
+              variant="danger"
+              disabled={submitting || statusBusy || historyLoading}
+              onclick={() => requestStatus('abandon')}
+              statusAction="abandon"
+            >
+              放弃这项工作
+            </Button>
+          {:else if item.lifecycleStatus === 'abandoned'}
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={submitting || statusBusy || historyLoading}
+              onclick={() => requestStatus('restore')}
+              statusAction="restore"
+            >
+              恢复为待安排
+            </Button>
+          {/if}
+        </div>
+
+        <section class="history" aria-label="状态历史">
+          <h3 class="history-title">状态历史</h3>
+          {#if historyLoading}
+            <p class="field-hint" role="status">正在读取状态历史…</p>
+          {:else if historyError}
+            <div class="history-error" role="alert" data-history-error>
+              <p>状态已保存，但状态历史读取失败。可点击「重读历史」重新读取。</p>
+              <p class="history-error-code">
+                错误码：{historyError.code}；{historyError.message}
+              </p>
+              <Button type="button" variant="secondary" onclick={onReloadHistory}>
+                重读历史
+              </Button>
+            </div>
+          {:else if history.length === 0}
+            <p class="field-hint" data-history-empty>还没有状态变化。</p>
+          {:else}
+            <ol class="history-list" data-history-list>
+              {#each history as row (row.id)}
+                <li data-history-event={row.eventType}>
+                  <span>{workItemEventLabel(row.eventType)}：{workItemStatusLabel(row.oldStatus)} → {workItemStatusLabel(row.newStatus)}</span>
+                  <time datetime={row.occurredAt}>{formatBeijingTime(row.occurredAt)}</time>
+                </li>
+              {/each}
+            </ol>
+          {/if}
+        </section>
 
         <label class="field" for="edit-work-item-title-input">
           <span class="field-label">工作标题</span>
@@ -449,6 +549,61 @@
     color: var(--color-text-secondary);
     font-family: var(--font-mono);
     font-size: var(--font-size-caption);
+  }
+
+  .status-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-top: var(--space-3);
+  }
+
+  .history {
+    margin-top: var(--space-4);
+  }
+
+  .history-title {
+    color: var(--color-text-primary);
+    font-size: var(--font-size-auxiliary);
+    font-weight: 600;
+  }
+
+  .history-list {
+    margin-top: var(--space-2);
+    padding-left: 1.2em;
+    color: var(--color-text-primary);
+    font-size: var(--font-size-auxiliary);
+  }
+
+  .history-list li {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: var(--space-2);
+    margin-top: var(--space-1);
+  }
+
+  .history-list time {
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-caption);
+  }
+
+  .history-error {
+    margin-top: var(--space-2);
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--color-warning-border);
+    border-radius: var(--radius-sm);
+    background-color: var(--color-warning-bg);
+    color: var(--color-warning-text);
+    font-size: var(--font-size-auxiliary);
+  }
+
+  .history-error-code {
+    margin: var(--space-1) 0 var(--space-2);
+    color: var(--color-text-secondary);
+    font-family: var(--font-mono);
+    font-size: var(--font-size-caption);
+    overflow-wrap: anywhere;
   }
 
   .dialog-actions {

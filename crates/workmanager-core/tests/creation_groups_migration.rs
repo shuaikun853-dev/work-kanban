@@ -135,7 +135,7 @@ fn upgrades_real_schema_three_database_and_preserves_existing_rows() {
         database.schema_version().expect("schema version"),
         LATEST_SCHEMA_VERSION
     );
-    assert_eq!(LATEST_SCHEMA_VERSION, 6);
+    assert_eq!(LATEST_SCHEMA_VERSION, 7);
 
     // 项目与 work_items 数据完整保留（含归档项目与已存在状态）。
     let projects: Vec<(String, String, i64)> = {
@@ -228,7 +228,7 @@ fn upgrades_real_schema_three_database_and_preserves_existing_rows() {
             .collect::<Result<_, _>>()
             .expect("收集 migration 版本")
     };
-    assert_eq!(migrations, vec![1, 2, 3, 4, 5, 6]);
+    assert_eq!(migrations, vec![1, 2, 3, 4, 5, 6, 7]);
 
     database.check_foreign_keys().expect("升级后外键检查");
     let health = database.health_report().expect("升级后健康检查");
@@ -434,7 +434,7 @@ fn real_0004_migration_failure_rolls_back_all_changes() {
     .expect("移除冲突索引后真实 0004 migration 必须成功");
     assert_eq!(outcome.previous_version, 3);
     assert_eq!(outcome.current_version, LATEST_SCHEMA_VERSION);
-    assert_eq!(outcome.applied_versions, vec![4, 5, 6]);
+    assert_eq!(outcome.applied_versions, vec![4, 5, 6, 7]);
     assert_eq!(
         read_schema_version(&connection, paths.database_file()).expect("升级后 schema version"),
         LATEST_SCHEMA_VERSION
@@ -708,8 +708,9 @@ fn creation_group_tables_only_add_expected_business_tables() {
             "settings".to_string(),
             "work_item_creation_group_members".to_string(),
             "work_item_creation_groups".to_string(),
+            "work_item_history".to_string(),
             "work_items".to_string(),
         ],
-        "T1-04 只允许新增创建组与成员关系两张表，不得提前创建其他业务表"
+        "当前 schema 包含创建组、成员关系和状态历史，不得提前创建其余业务表"
     );
 }

@@ -1,0 +1,68 @@
+{
+  "generatedAt": "2026-12-03T04:17:30.803Z",
+  "mode": "final",
+  "port": 9345,
+  "pass": true,
+  "checks": [
+    {
+      "name": "ipc.schemaVersion7",
+      "pass": true,
+      "detail": "7"
+    },
+    {
+      "name": "final.status",
+      "pass": true,
+      "detail": "completed / 虚构已恢复并改标题事项"
+    },
+    {
+      "name": "final.history",
+      "pass": true,
+      "detail": "abandoned,restored,completed"
+    },
+    {
+      "name": "final.absentFromPending",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "nav.today",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "view.pending",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "final.notInPendingList",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "filter.click.completed",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "edit.opened.3877bec3",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "final.completedFilterHistory",
+      "pass": true,
+      "detail": "已完成 / abandoned,restored,completed"
+    },
+    {
+      "name": "dialog.close",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "final.batchRetry",
+      "pass": true,
+      "detail": "abd8ecf2-f20b-44f0-8a58-8b8e4ac06caf:abandoned,aa83ce0e-8883-4536-b788-65a46445cf73:pending"
+    }
+  ]
+}

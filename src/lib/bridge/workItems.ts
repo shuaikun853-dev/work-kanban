@@ -1,7 +1,8 @@
 /**
  * 工作事项 Tauri Bridge：类型安全地封装
  * `create_work_item` / `create_work_item_copies` / `list_pending_work_items` /
- * `get_work_item` / `update_work_item`。
+ * `list_work_items_by_status` / `get_work_item` / `update_work_item` /
+ * `transition_work_item` / `list_work_item_history`。
  *
  * 职责：
  * - 只调用明确的业务命令，不提供任意 SQL / 任意文件读写入口；
@@ -21,6 +22,9 @@ import {
   CREATE_WORK_ITEM_COPIES_COMMAND,
   GET_WORK_ITEM_COMMAND,
   LIST_PENDING_WORK_ITEMS_COMMAND,
+  LIST_WORK_ITEM_HISTORY_COMMAND,
+  LIST_WORK_ITEMS_BY_STATUS_COMMAND,
+  TRANSITION_WORK_ITEM_COMMAND,
   UPDATE_WORK_ITEM_COMMAND
 } from '../contracts/workItems';
 import type {
@@ -28,15 +32,20 @@ import type {
   CreateWorkItemInput,
   CreatedWorkItemCopiesDto,
   PendingWorkItemDto,
+  TransitionWorkItemInput,
   UpdateWorkItemInput,
-  WorkItemDto
+  WorkItemDto,
+  WorkItemHistoryDto,
+  WorkItemLifecycleStatus
 } from '../contracts/workItems';
 import {
   WorkItemIpcError,
   parseCreatedWorkItemCopies,
   parsePendingWorkItemList,
   parseStoredWorkItem,
-  parseWorkItem
+  parseWorkItem,
+  parseWorkItemHistoryList,
+  parseWorkItemListByStatus
 } from './workItemValidation';
 
 export {
@@ -44,7 +53,9 @@ export {
   parseCreatedWorkItemCopies,
   parsePendingWorkItemList,
   parseStoredWorkItem,
-  parseWorkItem
+  parseWorkItem,
+  parseWorkItemHistoryList,
+  parseWorkItemListByStatus
 };
 
 const COMMAND_FAILED_CODE = 'ipc-command-failed';
@@ -70,7 +81,8 @@ export async function createWorkItem(
  *   作为创建组主键，因此响应 `groupId` 必须与本次 `requestId` 逐字相等；
  * - `projectIds` 必须包含 2 个及以上不同项目；少于 2 个或重复项目由 Rust Core 拒绝；
  * - 响应必须通过严格运行时契约校验（groupId == requestId、数量与请求项目数一致、
- *   ID 唯一、全部 pending）。标题和项目按已保存的副本返回；
+ *   ID 唯一）。首次创建的副本是 pending；同一请求重试可以带回后来的合法状态。
+ *   标题和项目按已保存的副本返回；
  * - 任一项目不存在/已归档时后端整批失败，不会返回部分成功。
  */
 export async function createWorkItemCopies(
@@ -107,11 +119,37 @@ export async function updateWorkItem(input: UpdateWorkItemInput): Promise<WorkIt
   return parseStoredWorkItem(raw);
 }
 
+/** 用户明确完成、放弃或恢复。返回数据库读回的事项，不在这里改字段。 */
+export async function transitionWorkItem(input: TransitionWorkItemInput): Promise<WorkItemDto> {
+  ensureDesktopRuntime();
+  const raw = await invokeWorkItemCommand(TRANSITION_WORK_ITEM_COMMAND, { input });
+  return parseStoredWorkItem(raw);
+}
+
+/** 读取一项工作的状态历史。顺序保持后端返回的旧到新。 */
+export async function listWorkItemHistory(id: string): Promise<WorkItemHistoryDto[]> {
+  ensureDesktopRuntime();
+  const raw = await invokeWorkItemCommand(LIST_WORK_ITEM_HISTORY_COMMAND, { id });
+  return parseWorkItemHistoryList(raw, id);
+}
+
 /** 查询待安排工作事项（排序由 Rust Core 决定：created_at DESC, id DESC）。 */
 export async function listPendingWorkItems(): Promise<PendingWorkItemDto[]> {
   ensureDesktopRuntime();
   const raw = await invokeWorkItemCommand(LIST_PENDING_WORK_ITEMS_COMMAND);
   return parsePendingWorkItemList(raw);
+}
+
+/**
+ * 按一个合法生命周期状态查询工作事项，供「查看 / 编辑」找到离开待安排的记录。
+ * 状态由 Rust Core 再次校验；响应里每个条目必须与查询状态一致。
+ */
+export async function listWorkItemsByStatus(
+  status: WorkItemLifecycleStatus
+): Promise<PendingWorkItemDto[]> {
+  ensureDesktopRuntime();
+  const raw = await invokeWorkItemCommand(LIST_WORK_ITEMS_BY_STATUS_COMMAND, { status });
+  return parseWorkItemListByStatus(raw, status);
 }
 
 async function invokeWorkItemCommand(

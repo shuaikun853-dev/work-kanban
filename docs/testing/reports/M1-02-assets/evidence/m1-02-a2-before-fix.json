@@ -1,0 +1,68 @@
+{
+  "generatedAt": "2026-12-03T04:24:08.333Z",
+  "mode": "first",
+  "port": 9346,
+  "pass": false,
+  "checks": [
+    {
+      "name": "ipc.schemaVersion7",
+      "pass": true,
+      "detail": "7"
+    },
+    {
+      "name": "nav.today",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "view.pending",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "filter.options",
+      "pass": true,
+      "detail": "待安排,未开始,进行中,已完成,已放弃"
+    },
+    {
+      "name": "filter.defaultPending",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "seed.inProgress",
+      "pass": true,
+      "detail": "in_progress"
+    },
+    {
+      "name": "filter.click.in_progress",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "edit.opened.e43702ec",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "firstPath.beforeAbandon",
+      "pass": true,
+      "detail": "进行中 /  / complete,abandon"
+    },
+    {
+      "name": "a2.historyFaultInstalled",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "status.click.abandon",
+      "pass": true,
+      "detail": "放弃这项工作"
+    },
+    {
+      "name": "run.exception",
+      "pass": false,
+      "detail": "Timed out waiting for: abandoned state with injected history failure"
+    }
+  ]
+}

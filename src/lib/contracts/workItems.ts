@@ -3,7 +3,7 @@
  *
  * 字段必须与 Rust 后端 serde camelCase 输出逐字段一致：
  * - 命令：`create_work_item` / `list_pending_work_items` / `create_work_item_copies` /
- *   `get_work_item` / `update_work_item`
+ *   `get_work_item` / `update_work_item` / `transition_work_item` / `list_work_item_history`
  * - 成功：`WorkItem`（创建、查看和保存返回，11 字段）、`PendingWorkItem`（待安排列表，8 字段）、
  *   `CreatedWorkItemCopies`（多项目批量创建，`{groupId, workItems}`）
  *   （crates/workmanager-core/src/work_items/model.rs）
@@ -15,10 +15,12 @@
  * - `importance`、`urgency` 为 `null` 或 1–5 的整数；
  * - `dueDate`、`description`、`workLink` 为 `null` 或字符串；
  * - `workLink` 只保存和展示文本，不抓取链接、不读取页面、不上传；
- * - `lifecycleStatus` 在待安排列表和创建响应里只接受 `"pending"`；
+ * - `lifecycleStatus` 在待安排列表和单条创建响应里只接受 `"pending"`；
+ *   批量创建重试接受已保存的合法状态；
  * - 查看和保存返回已保存记录，接受 `pending`、`not_started`、`in_progress`、
  *   `completed`、`abandoned`；
- * - 批量创建响应数量必须与请求项目数一致，工作事项 ID 不重复，副本全部为 `pending`；
+ * - 批量创建响应数量必须与请求项目数一致，工作事项 ID 不重复。首次创建时副本为
+ *   `pending`；同一请求重试可以带回后来流转的合法生命周期状态；
  * - 批量创建 `groupId` 必须与本次请求的 `requestId` 逐字相等（Rust Core 校验后直接
  *   复用请求标识作为创建组主键，合法但不同的 UUID 也是契约错误）；
  * - 批量创建的请求标题仍按 Unicode `White_Space` 规范化。响应副本是已保存记录：
@@ -39,6 +41,23 @@ export const CREATE_WORK_ITEM_COPIES_COMMAND = 'create_work_item_copies' as cons
 export const LIST_PENDING_WORK_ITEMS_COMMAND = 'list_pending_work_items' as const;
 export const GET_WORK_ITEM_COMMAND = 'get_work_item' as const;
 export const UPDATE_WORK_ITEM_COMMAND = 'update_work_item' as const;
+export const TRANSITION_WORK_ITEM_COMMAND = 'transition_work_item' as const;
+export const LIST_WORK_ITEM_HISTORY_COMMAND = 'list_work_item_history' as const;
+export const LIST_WORK_ITEMS_BY_STATUS_COMMAND = 'list_work_items_by_status' as const;
+
+/** 用户明确发起的状态动作。跳过和没做不是这里的动作。 */
+export const WORK_ITEM_ACTIONS = ['complete', 'abandon', 'restore'] as const;
+export type WorkItemActionName = (typeof WORK_ITEM_ACTIONS)[number];
+
+/** 生命周期状态全集，与 `work_items.lifecycle_status` 的 CHECK 约束一致。 */
+export const WORK_ITEM_LIFECYCLE_STATUSES = [
+  'pending',
+  'not_started',
+  'in_progress',
+  'completed',
+  'abandoned'
+] as const;
+export type WorkItemLifecycleStatus = (typeof WORK_ITEM_LIFECYCLE_STATUSES)[number];
 
 /** T1-03 唯一会写入的生命周期状态：待安排。 */
 export const WORK_ITEM_STATUS_PENDING = 'pending' as const;
@@ -67,7 +86,7 @@ export interface WorkItemDto {
   readonly updatedAt: string;
 }
 
-/** 待安排列表项 DTO（对应 Rust `PendingWorkItem`，serde camelCase，共 8 字段）。 */
+/** 工作事项列表项 DTO（对应 Rust `PendingWorkItem`，serde camelCase，共 8 字段）。 */
 export interface PendingWorkItemDto {
   /** Rust Core 生成的稳定 UUID；作为 Svelte keyed each 的 key。 */
   readonly id: string;
@@ -77,7 +96,7 @@ export interface PendingWorkItemDto {
   /** 关联项目是否已归档；未归属项目时为 `false`。 */
   readonly projectIsArchived: boolean;
   readonly title: string;
-  readonly lifecycleStatus: string;
+  readonly lifecycleStatus: WorkItemLifecycleStatus;
   readonly createdAt: string;
   readonly updatedAt: string;
 }
@@ -134,11 +153,33 @@ export interface CreateWorkItemCopiesInput {
  * - `groupId`：客户端本次请求的 `requestId`（规范 UUID）——Rust Core 校验后直接复用
  *   为 `work_item_creation_groups.id`，不是 Rust Core 新生成的 UUID；Bridge 必须验证
  *   `groupId === requestId`；
- * - `workItems`：数量与请求项目数一致，全部为 `pending`；副本 ID 由 Rust Core 生成。
- *   首次创建时标题和项目与请求一致。重试返回已保存的副本，可以保留后来的编辑；
+ * - `workItems`：数量与请求项目数一致；副本 ID 由 Rust Core 生成。
+ *   首次创建时标题、项目和状态与当时写入的待安排副本一致。重试返回已保存的副本，
+ *   可以保留后来的编辑，也可以保留后来流转的状态；
  * - 整批原子提交（DEC-034）：成功响应保证全部副本与成员关系已提交，不存在部分成功。
  */
 export interface CreatedWorkItemCopiesDto {
   readonly groupId: string;
   readonly workItems: readonly WorkItemDto[];
+}
+
+/** `transition_work_item` 请求体。`action` 只能是完成、放弃或恢复。 */
+export interface TransitionWorkItemInput {
+  readonly id: string;
+  readonly action: WorkItemActionName;
+}
+
+/**
+ * 一条状态历史（对应 Rust `WorkItemHistory`，serde camelCase，共 6 字段）。
+ *
+ * 只追加。恢复记录不会替换原来的放弃记录。
+ */
+export interface WorkItemHistoryDto {
+  readonly id: string;
+  readonly workItemId: string;
+  readonly eventType: string;
+  readonly oldStatus: string;
+  readonly newStatus: string;
+  /** UTC RFC3339。展示时转换为 Asia/Shanghai。 */
+  readonly occurredAt: string;
 }

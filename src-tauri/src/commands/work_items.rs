@@ -12,7 +12,8 @@ use serde::Deserialize;
 use serde::Deserializer;
 use tauri::Manager;
 use workmanager_core::{
-    CreatedWorkItemCopies, PendingWorkItem, WorkItem, WorkItemError, WorkItemUpdate,
+    CreatedWorkItemCopies, PendingWorkItem, WorkItem, WorkItemError, WorkItemHistory,
+    WorkItemUpdate,
 };
 
 use super::CommandError;
@@ -143,6 +144,48 @@ pub async fn list_pending_work_items(
     run_work_item_command(app, |context| context.list_pending_work_items()).await
 }
 
+/// 用户明确完成、放弃或恢复一项工作。
+///
+/// `action` 只接受 `complete`、`abandon`、`restore`。暂时跳过和没做不是本命令。
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct TransitionWorkItemRequest {
+    pub id: String,
+    pub action: String,
+}
+
+#[tauri::command]
+pub async fn transition_work_item(
+    app: tauri::AppHandle,
+    input: TransitionWorkItemRequest,
+) -> Result<WorkItem, CommandError> {
+    run_work_item_command(app, move |context| {
+        context.transition_work_item(&input.id, &input.action)
+    })
+    .await
+}
+
+/// 按稳定 ID 读取一项工作的状态历史。顺序由 Rust Core 决定。
+#[tauri::command]
+pub async fn list_work_item_history(
+    app: tauri::AppHandle,
+    id: String,
+) -> Result<Vec<WorkItemHistory>, CommandError> {
+    run_work_item_command(app, move |context| context.list_work_item_history(&id)).await
+}
+
+/// 按一个合法生命周期状态读取工作事项，供界面找到离开待安排的记录。
+#[tauri::command]
+pub async fn list_work_items_by_status(
+    app: tauri::AppHandle,
+    status: String,
+) -> Result<Vec<PendingWorkItem>, CommandError> {
+    run_work_item_command(app, move |context| {
+        context.list_work_items_by_status(&status)
+    })
+    .await
+}
+
 async fn run_work_item_command<T, F>(app: tauri::AppHandle, action: F) -> Result<T, CommandError>
 where
     T: Send + 'static,
@@ -165,7 +208,7 @@ mod tests {
 
     use super::*;
     use workmanager_core::{
-        CreatedWorkItemCopies, PendingWorkItem, WORK_ITEM_STATUS_PENDING, WorkItem,
+        CreatedWorkItemCopies, PendingWorkItem, WORK_ITEM_STATUS_PENDING, WorkItem, WorkItemHistory,
     };
 
     #[test]
@@ -490,6 +533,50 @@ mod tests {
     }
 
     #[test]
+    fn transition_request_accepts_only_camel_case_actions() {
+        let request: TransitionWorkItemRequest = serde_json::from_value(json!({
+            "id": "9d1c0f6a-5f5e-4a41-9f4b-0f2fc7d1a001",
+            "action": "abandon"
+        }))
+        .expect("合法状态动作");
+        assert_eq!(request.action, "abandon");
+
+        for invalid in [
+            json!({ "id": "9d1c0f6a-5f5e-4a41-9f4b-0f2fc7d1a001" }),
+            json!({ "action": "complete" }),
+            json!({ "id": "9d1c0f6a-5f5e-4a41-9f4b-0f2fc7d1a001", "action": "complete", "lifecycleStatus": "completed" }),
+            json!({ "work_item_id": "9d1c0f6a-5f5e-4a41-9f4b-0f2fc7d1a001", "action": "complete" }),
+        ] {
+            assert!(
+                serde_json::from_value::<TransitionWorkItemRequest>(invalid.clone()).is_err(),
+                "非法状态动作请求必须被拒绝：{invalid}"
+            );
+        }
+    }
+
+    #[test]
+    fn history_serializes_six_camel_case_fields() {
+        let history = WorkItemHistory {
+            id: "9d1c0f6a-5f5e-4a41-9f4b-0f2fc7d1a090".to_string(),
+            work_item_id: "9d1c0f6a-5f5e-4a41-9f4b-0f2fc7d1a001".to_string(),
+            event_type: "restored".to_string(),
+            old_status: "abandoned".to_string(),
+            new_status: "pending".to_string(),
+            occurred_at: "2026-12-02T02:00:00.000Z".to_string(),
+        };
+        let value = serde_json::to_value(&history).expect("序列化状态历史");
+        let object = value.as_object().expect("状态历史对象");
+        assert_eq!(object.len(), 6);
+        assert_eq!(value["workItemId"], "9d1c0f6a-5f5e-4a41-9f4b-0f2fc7d1a001");
+        assert_eq!(value["eventType"], "restored");
+        assert_eq!(value["oldStatus"], "abandoned");
+        assert_eq!(value["newStatus"], "pending");
+        assert_eq!(value["occurredAt"], "2026-12-02T02:00:00.000Z");
+        assert!(value.get("work_item_id").is_none());
+        assert!(value.get("event_type").is_none());
+    }
+
+    #[test]
     fn command_error_maps_work_item_codes() {
         for (error, expected_code) in [
             (WorkItemError::EmptyTitle, "work-item-title-empty"),
@@ -518,6 +605,10 @@ mod tests {
             ),
             (WorkItemError::InvalidUrgency, "work-item-urgency-invalid"),
             (WorkItemError::InvalidDueDate, "work-item-due-date-invalid"),
+            (
+                WorkItemError::InvalidStatusTransition,
+                "work-item-status-transition-invalid",
+            ),
         ] {
             let command_error = CommandError::from(error);
             assert_eq!(command_error.code, expected_code);

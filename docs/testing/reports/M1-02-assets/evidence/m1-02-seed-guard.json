@@ -1,0 +1,67 @@
+{
+  "generatedAt": "2026-12-03T04:19:30Z",
+  "pass": true,
+  "checks": [
+    {
+      "name": "seed.validIsolatedDatabaseInserts",
+      "pass": true,
+      "detail": "exit=0 rows=1 title=路径守卫虚构进行中事项 status=in_progress"
+    },
+    {
+      "name": "seed.validIsolatedDatabaseStillTrusted",
+      "pass": true,
+      "detail": "写入后数据库仍通过原生守卫"
+    },
+    {
+      "name": "seed.outsideRootRejected",
+      "pass": true,
+      "detail": "exit=2 detail={\"ok\": false, \"message\": \"数据库路径未通过原生安全检查：路径不在专用测试根目录内：<test-root>-outside-34972-1796271543088\\\\work.db。已按 fail-closed 拒绝。\"}"
+    },
+    {
+      "name": "seed.outsideRootNoNewFiles",
+      "pass": true,
+      "detail": "测试根外目标及 sidecar 均不存在"
+    },
+    {
+      "name": "seed.junctionParentRejected",
+      "pass": true,
+      "detail": "exit=2 detail={\"ok\": false, \"message\": \"数据库路径未通过原生安全检查：输出目录路径检查失败：路径组件是未获批准的 Windows 重解析点（Junction / Symbolic Link / 其他 reparse point），重解析标签=0xA0000003：<test-root>\\\\t1-04-path-test-seed-guard-junction-parent-34972-1796271543937\\\\linked。本任务未"
+    },
+    {
+      "name": "seed.junctionParentTargetUnchanged",
+      "pass": true,
+      "detail": "rows=0"
+    },
+    {
+      "name": "seed.sidecarJunctionRejected",
+      "pass": true,
+      "detail": "exit=2 detail={\"ok\": false, \"message\": \"数据库路径未通过原生安全检查：SQLite sidecar -wal本身是未获批准的 Windows 重解析点（Junction / Symbolic Link / 其他 reparse point，tag=0xA0000003）：<test-root>\\\\t1-04-path-test-seed-guard-junction-sidecar-34972-1796271551675\\\\work.d"
+    },
+    {
+      "name": "seed.sidecarJunctionNoNewRecord",
+      "pass": true,
+      "detail": "rows=0"
+    },
+    {
+      "name": "seed.missingDatabaseRejected",
+      "pass": true,
+      "detail": "exit=2 detail={\"ok\": false, \"message\": \"数据库路径未通过原生安全检查：UAT 数据库文件不存在，无法确认文件身份：<test-root>\\\\t1-04-path-test-seed-guard-missing-34972-1796271558977\\\\missing.db。已按 fail-closed 拒绝。\"}"
+    },
+    {
+      "name": "seed.missingDatabaseNotCreated",
+      "pass": true,
+      "detail": "缺失数据库未被 SQLite 自动创建"
+    },
+    {
+      "name": "seed.relativePathRejected",
+      "pass": true,
+      "detail": "exit=2 detail={\"ok\": false, \"message\": \"数据库路径必须是绝对路径\"}"
+    }
+  ],
+  "skips": [
+    {
+      "name": "seed.symlinkParentRejected",
+      "reason": "本机无法创建目录符号链接，未验证：[WinError 1314] 客户端没有所需的特权。: '<test-root>\\\\t1-04-path-test-seed-guard-symlink-parent-34972-1796271563436\\\\target' -> '<test-root>\\\\t1-04-path-test-seed-guard-symlink-parent-34972-1796271563436\\\\linked'"
+    }
+  ]
+}

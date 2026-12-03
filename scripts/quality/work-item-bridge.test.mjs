@@ -9,7 +9,7 @@
  *   响应 groupId 必须与之逐字相等（Rust 直接复用请求标识作为创建组主键）；
  * - 请求 title 去除首尾 Unicode White_Space 后必须非空。响应副本是已保存记录，
  *   重试可以保留后来的标题、项目或清空后的归属；
- * - 创建和待安排列表仍只接受 pending。查看和保存接受 schema 中的合法生命周期状态；
+ * - 创建和待安排列表仍只接受 pending。查看、保存和批量创建重试接受 schema 中的合法生命周期状态；
  * - 缺少必需字段、字段类型错误、非法 lifecycleStatus、未知字段一律拒绝；
  * - 拒绝时抛出稳定错误码 `ipc-contract-violation` 的 WorkItemIpcError。
  *
@@ -26,7 +26,9 @@ import {
   parseCreatedWorkItemCopies,
   parsePendingWorkItemList,
   parseStoredWorkItem,
-  parseWorkItem
+  parseWorkItem,
+  parseWorkItemHistoryList,
+  parseWorkItemListByStatus
 } from '../../src/lib/bridge/workItemValidation.ts';
 import {
   WORK_ITEM_TITLE_WHITESPACE_CODEPOINTS,
@@ -254,6 +256,28 @@ test('待安排列表 DTO 非 pending 状态被拒绝', () => {
       parsePendingWorkItemList([rustSerializedPendingWorkItem({ lifecycleStatus: status })])
     );
   }
+});
+
+test('按状态筛选列表只接受与查询状态一致且合法的生命周期状态', () => {
+  for (const status of ['pending', 'not_started', 'in_progress', 'completed', 'abandoned']) {
+    const parsed = parseWorkItemListByStatus(
+      [rustSerializedPendingWorkItem({ lifecycleStatus: status })],
+      status
+    );
+    assert.equal(parsed.length, 1);
+    assert.equal(parsed[0].lifecycleStatus, status);
+  }
+
+  expectContractViolation(() =>
+    parseWorkItemListByStatus([rustSerializedPendingWorkItem({ lifecycleStatus: 'completed' })], 'abandoned')
+  );
+  expectContractViolation(() =>
+    parseWorkItemListByStatus([rustSerializedPendingWorkItem({ lifecycleStatus: 'skipped' })], 'skipped')
+  );
+  expectContractViolation(() => parseWorkItemListByStatus({ items: [] }, 'pending'));
+  expectContractViolation(() =>
+    parseWorkItemListByStatus([rustSerializedPendingWorkItem({ unexpected: true })], 'pending')
+  );
 });
 
 test('待安排列表 DTO 项目字段语义不一致被拒绝', () => {
@@ -492,12 +516,72 @@ test('批量创建重试可以返回已保存的标题、改派项目和清空�
   assert.ok(parsed.workItems.every((item) => item.lifecycleStatus === 'pending'));
 });
 
-test('批量创建响应中任一副本非 pending 被拒绝', () => {
-  for (const status of ['not_started', 'in_progress', 'completed', 'abandoned']) {
-    const raw = rustSerializedCreatedCopies([PROJECT_A, PROJECT_B]);
-    raw.workItems[1].lifecycleStatus = status;
-    expectContractViolation(() => parseCreatedWorkItemCopies(raw, createdCopiesRequest()));
+test('批量创建重试在副本已流转后仍返回原批次和原 ID', () => {
+  const raw = rustSerializedCreatedCopies([PROJECT_A, PROJECT_B]);
+  const firstId = raw.workItems[0].id;
+  const secondId = raw.workItems[1].id;
+  raw.workItems[0].lifecycleStatus = 'abandoned';
+  raw.workItems[1].lifecycleStatus = 'completed';
+  const parsed = parseCreatedWorkItemCopies(raw, createdCopiesRequest());
+  assert.equal(parsed.groupId, REQUEST_ID);
+  assert.deepEqual(
+    parsed.workItems.map((item) => item.id),
+    [firstId, secondId]
+  );
+  assert.equal(parsed.workItems[0].lifecycleStatus, 'abandoned');
+  assert.equal(parsed.workItems[1].lifecycleStatus, 'completed');
+
+  for (const status of ['pending', 'not_started', 'in_progress', 'completed', 'abandoned']) {
+    const again = rustSerializedCreatedCopies([PROJECT_A, PROJECT_B]);
+    again.workItems[1].lifecycleStatus = status;
+    const accepted = parseCreatedWorkItemCopies(again, createdCopiesRequest());
+    assert.equal(accepted.groupId, REQUEST_ID);
+    assert.equal(accepted.workItems[0].id, again.workItems[0].id);
+    assert.equal(accepted.workItems[1].id, again.workItems[1].id);
+    assert.equal(accepted.workItems[1].lifecycleStatus, status);
   }
+
+  const unknown = rustSerializedCreatedCopies([PROJECT_A, PROJECT_B]);
+  unknown.workItems[1].lifecycleStatus = 'skipped';
+  expectContractViolation(() => parseCreatedWorkItemCopies(unknown, createdCopiesRequest()));
+});
+
+test('状态历史只接受六字段、三种事件，且必须属于所查询事项', () => {
+  const workItemId = '9d1c0f6a-5f5e-4a41-9f4b-0f2fc7d1a002';
+  const row = {
+    id: '9d1c0f6a-5f5e-4a41-9f4b-0f2fc7d1a090',
+    workItemId,
+    eventType: 'abandoned',
+    oldStatus: 'pending',
+    newStatus: 'abandoned',
+    occurredAt: '2026-12-02T02:00:00.000Z'
+  };
+  const restored = {
+    ...row,
+    id: '9d1c0f6a-5f5e-4a41-9f4b-0f2fc7d1a091',
+    eventType: 'restored',
+    oldStatus: 'abandoned',
+    newStatus: 'pending',
+    occurredAt: '2026-12-02T03:00:00.000Z'
+  };
+  const parsed = parseWorkItemHistoryList([row, restored], workItemId);
+  assert.equal(parsed.length, 2);
+  assert.equal(parsed[0].eventType, 'abandoned');
+  assert.equal(parsed[1].eventType, 'restored');
+  assert.equal(parsed[1].newStatus, 'pending');
+
+  expectContractViolation(() => parseWorkItemHistoryList({ items: [row] }, workItemId));
+  const wrongItem = { ...row, workItemId: '9d1c0f6a-5f5e-4a41-9f4b-0f2fc7d1a099' };
+  expectContractViolation(() => parseWorkItemHistoryList([wrongItem], workItemId));
+  expectContractViolation(() =>
+    parseWorkItemHistoryList([{ ...row, eventType: 'skip' }], workItemId)
+  );
+  expectContractViolation(() =>
+    parseWorkItemHistoryList([{ ...row, unexpected: true }], workItemId)
+  );
+  const missing = { ...row };
+  delete missing.occurredAt;
+  expectContractViolation(() => parseWorkItemHistoryList([missing], workItemId));
 });
 
 test('批量创建响应中任一副本缺字段/多字段被拒绝', () => {
@@ -572,7 +656,7 @@ test('请求 title 带首尾空白时，响应 title 等于 Unicode White_Space 
 test('批量创建响应契约错误包含字段路径且错误码稳定', () => {
   try {
     const raw = rustSerializedCreatedCopies([PROJECT_A, PROJECT_B]);
-    raw.workItems[1].lifecycleStatus = 'in_progress';
+    raw.workItems[1].lifecycleStatus = 'skipped';
     parseCreatedWorkItemCopies(raw, createdCopiesRequest());
     assert.fail('必须抛出契约错误');
   } catch (error) {

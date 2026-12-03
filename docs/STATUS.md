@@ -1,9 +1,9 @@
 # WorkManager 开发状态
 
-**更新日期** 2026-12-02（M1-01 用户验收通过）\
+**更新日期** 2026-12-03（M1-02 独立复核三项与「重读历史/状态操作重叠」定向补正已修复，开发自测通过，待再次独立复核）\
 **开发计划：** [DEVELOPMENT_PLAN.md V3.1](development/DEVELOPMENT_PLAN.md)\
 **当前里程碑** M1 — 完整工作事项管理\
-**总体状态** M1-01 已通过独立复审和用户验收，验收基线为 `e4f8d758`。[PR #18](https://github.com/shuaikun853-dev/work-kanban/pull/18) 等待合并授权。下一项是 M1-02 状态流转与历史。
+**总体状态** M1-01 独立复审与用户验收通过，[PR #18](https://github.com/shuaikun853-dev/work-kanban/pull/18) 已合入 main `f9c852aa`。M1-02 状态流转与历史的独立复核三项（历史写入顺序、状态保存后界面立即反映、seed 夹具原生路径守卫）已修复，2026-12-03 又定向补正「重读历史」期间的状态操作重叠，两轮均完成开发自测；[PR #19](https://github.com/shuaikun853-dev/work-kanban/pull/19) 等待再次独立复核和用户验收；合并等待用户另行授权。
 
 ---
 
@@ -11,11 +11,12 @@
 
 | 分支/PR | 当前事实 | 状态 |
 |---|---|---|
-| main | `5b2e19bfdaab1ad6540ff1ddc381698cd9b0678b` | PR #16 的合并提交（`task/T1-04-integrate-main`）。含 Migration 0001～0004。PR #8 的合并提交 `1f91b68` 是其祖先 |
+| main | `f9c852aa9b740a5603ee2adb63f9e04e5405a488` | PR #18 合并提交。主线包含 M1-01 与 Migration 0001～0006 |
 | T1-03 | 已合并的 HEAD `dde939e86c4139e159f447f7b64407e48ea0602e` | 审计状态：**用户豁免**。用户于 2026-12-01 确认，将 2026-11-27 的豁免延伸至该提交。用户验收基线仍是 `7e317585`。豁免不是审计通过 |
 | T1-04 | PR #16 已合并为 main `5b2e19bf` | 第六轮独立审计通过（代码基线 `4bd69f1`）；用户 2026-11-30 验收通过。本任务不重做该审计，也不把合并写成新的审计结论 |
 | 原集成分支 | `task/M0-04-t104-integration`，HEAD `d8a437cebfa82df93a6a9f64d07ea5b457b8a5a9` | 产品整合提交 `df7e8a4`。相对更新后的 main，差异只剩 T1-04 自身改动 |
 | 开发理念/计划文档 | `docs/ai-development-principles` | PR #9 已合并进 main `9171fe35`。后续计划文字修订随具体任务分支提交 |
+| M1-02 | `task/M1-02-work-item-lifecycle`，独立复核审计基线 `16cfcd2`；复核修复提交 `9849d0f`、`2f0941d`、`eb4b27b`；重叠定向补正开工基线 `151c34c`、修复提交 `dad7cd1` | 独立复核三项与重读历史重叠定向补正均已修复，开发自测通过，待再次独立复核；用户验收未做；PR 等待用户合并授权。基于 main `f9c852aa`，schema 6 → 7 |
 | PR #10 / #11 / #12 | `docs/m0-closeout-sync` / `docs/t1-04-acceptance-status-20261130` / `docs/p2-01-risk-acceptance` | 均 OPEN、CONFLICTING。用户要求保持 OPEN；本任务不关闭、不合并、不修改它们 |
 
 ### P2-01（2026-11-30 用户决定）
@@ -77,6 +78,15 @@
 - **审计状态：待审计 / 待核实。** [M0-06-SUP-01-REPORT.md](testing/reports/M0-06-SUP-01-REPORT.md) 写明“第四轮补正后待审计、独立审计未进行”；PR #13 正文写明“独立审计尚未进行”，该 PR 无 review、无评论；PR #10 / PR #11 文档中也没有 M0-06-SUP-01 的审计 PASS 记录。**用户合并 PR #13 不等于独立审计通过**，本文件不把合并写成审计结论。
 - 已知环境项：PR #13 记录 `cargo test --workspace` 在本机唯一失败为 `subst_drive_to_c_volume_is_detected_by_handle_volume_identity`（SUBST Q: 卷身份与 C: 不同），属环境问题；跳过该项的运行不能写成完整命令通过。
 
+### M1-02：工作事项状态流转与历史
+
+- 分支：`task/M1-02-work-item-lifecycle`。独立复核审计基线是远端 HEAD `16cfcd2535b8a7083631cd710c09c5a412d4e47e`；main `f9c852aa`、schema 6。复核修复提交 A1 `9849d0f`、A2 `2f0941d`、A3 `eb4b27b`。2026-12-03 重叠定向补正开工基线 `151c34c2ed3ad21b8e1e02199f440ca67444f634`（远端 HEAD 与本地 worktree 一致、工作区干净），修复提交 `dad7cd13739a5cbd821537a06a25b859b503d24e`。PR：[#19](https://github.com/shuaikun853-dev/work-kanban/pull/19)，等待再次独立复核、用户验收和用户合并授权。
+- 已实现：migration `0007_work_item_status_history`；完成/放弃/恢复与历史同一事务；历史按数据库持久化的 `write_order` 读回，`occurred_at` 只用于展示；恢复按 OPEN-012 回到待安排并保留原放弃记录；编辑、跳过和未执行保持原状态；按状态查询使离开待安排的记录仍能在应用里找到并查看历史；批量创建副本流转后重试仍返回原批次和原 ID。
+- 独立复核三项（2026-12-03）：A1 同毫秒先放弃再恢复不再因 UUID 排序颠倒；A2 状态保存后立即更新详情与按钮并刷新列表，历史读取失败单独提示且可只重读历史；A3 seed 夹具在连接 SQLite 前复用现有 `database` 原生守卫，拒绝根外目标、Junction、sidecar 重解析点和缺失数据库，并用 `mode=rw` 打开既有库。
+- 重读历史重叠定向补正（2026-12-03）：历史读取期间禁用详情里当前可见的完成、放弃、恢复按钮；`submitStatus` 入口同时检查 `editHistoryLoading`，拦截同一事件循环内的状态操作，避免晚到的旧历史覆盖刚显示的恢复记录。只改前端两个组件和 Debug 验证脚本，不涉及 Rust、Bridge、DTO、数据库或 migration。
+- 验证：`cargo test --workspace` 203 passed / 0 failed / 2 ignored；生命周期/迁移/批量专项 68 passed；`npm run check`、`npm run build`、Debug 构建退出码 0；Debug 真实界面三轮 E2E 共 68 项 PASS；A3 定向测试 11 PASS / 0 FAIL / 1 SKIP（目录符号链接无权限，未验证）。重叠定向补正另用同一 Debug 故障注入脚本：修复前基线 33 项检查出现预期失败（`restoreDisabled=false`、状态调用数 1、旧历史返回后显示「待安排 / abandoned」），修复后首轮 **39/39 PASS**。详见 [M1-02-REPORT.md](testing/reports/M1-02-REPORT.md)、[m1-02-ui.json](testing/reports/M1-02-assets/evidence/m1-02-ui.json)、[m1-02-overlap-before-fix.json](testing/reports/M1-02-assets/evidence/m1-02-overlap-before-fix.json) 和 [m1-02-seed-guard.json](testing/reports/M1-02-assets/evidence/m1-02-seed-guard.json)。
+- 状态：**独立复核三项与重读历史重叠定向补正均已修复，开发自测通过，待再次独立复核；用户验收未做。** 未重跑 Release 便携验证和 T1-02/T1-04 Release UI 端到端；重叠定向补正本轮只重跑 Debug 首轮，未重跑重启轮/再次重启轮。现用脚本 schema 期望保持 7。`0007` 尚未合并或发布，上一轮直接调整其表结构，旧 0007 开发库需重建。PR 等待用户合并授权，未合并。
+
 ---
 
 ## 4. M0～M6 新计划状态
@@ -88,10 +98,10 @@
 | M0-03 | P2-01 残留风险 | 用户于 2026-11-30 接受残留风险，合并门禁已豁免。不提交 GitHub Support 工单。服务端历史清理没有完成。DEC-035 记录在未合并的 PR #12，尚未进入 main |
 | M0-04 | T1-03/T1-04 按顺序处理 PR 和合并 | PR #8 已合并为 `1f91b68`。T1-04 已由用户合并为 PR #16（`5b2e19bf`）。本任务不重做该合并 |
 | M0-05 | PR #9 与 PR #14 的规则入库 | PR #9 合并于 `9171fe35`，PR #14 合并于 `7942461` |
-| M0-06 | 核验 T1-01 已有数据库初始化和异常保护 | 只读核验已执行（2026-11-30，基线 `9171fe35`），报告在 PR #11 分支、未进入 main。本行不因补充修复而关闭 |
+| M0-06 | 核验 T1-01 已有数据库初始化和异常保护 | 已形成只读核验结论，见 [PR #15](https://github.com/shuaikun853-dev/work-kanban/pull/15) |
 | M0-06-SUP-01 | T1-01 Sidecar fail-closed 与 Migration 写锁内版本重读 | 代码已随用户合并的 PR #13 进入 main `ab57bcf`。**独立审计无记录在案的 PASS 证据，保留待审计 / 待核实**；合并不等于审计通过。不替代 M0-06 只读核验 |
-| M1-01 | 工作事项查看与编辑 | **用户验收通过。** 2026-12-02 确认，验收基线 `e4f8d758`。独立复审已通过。[PR #18](https://github.com/shuaikun853-dev/work-kanban/pull/18) 等待合并授权 |
-| M1-02 | 生命周期状态与状态变化历史 | 待开始。准备最新 `main` 基线，并确认 OPEN-012 |
+| M1-01 | 工作事项查看与编辑 | **已验收、已合并。** 复审与验收基线 `e4f8d758`。[PR #18](https://github.com/shuaikun853-dev/work-kanban/pull/18) 合入 `f9c852aa` |
+| M1-02 | 生命周期状态与状态变化历史 | **独立复核三项与重读历史重叠定向补正均已修复，开发自测通过，待再次独立复核。** 复核修复提交 `9849d0f`、`2f0941d`、`eb4b27b`；重叠定向补正修复提交 `dad7cd1`；schema 6 → 7；恢复规则按已确认的 OPEN-012；[PR #19](https://github.com/shuaikun853-dev/work-kanban/pull/19)；[M1-02-REPORT.md](testing/reports/M1-02-REPORT.md) |
 | M1-03 | 轻量子任务 | 未开始 |
 | M2 | 每日工作管理 | 未开始 |
 | M3 | 每日复盘与提醒 | 未开始 |
@@ -106,10 +116,12 @@
 1. **DEC-029 TOCTOU：** 路径校验与后续按路径写入之间的竞争窗口尚未消除，按用户决定延期至 [Issue #2](https://github.com/shuaikun853-dev/work-kanban/issues/2)。不得声称绝对不会写入 C 盘。
 2. **普通 SQLite 未加密：** 按 DEC-028 使用普通 SQLite；拥有相应文件权限的人可以读取数据库内容。
 3. **P2-01 残留风险：** 服务端历史没有清理，用户已于 2026-11-30 接受。它不再阻断 PR #8。
-4. **T1-04 已合并：** 用户已将 T1-04 独立 PR 合并为 PR #16（`5b2e19bf`）。本任务不合并 M1-01，也不把该合并写成新的独立审计。
-5. **绕过门禁风险：** 严格禁止 Cherry-pick、创建替代 PR、强制推送或堆叠分支绕过 PR #8；发现此类操作必须立即停止并报告。
-6. **T1-04 复选框视觉观察项：** 归档冲突场景下自动化截图中复选框外观为空（摘要与后端行为正确）。用户已知悉并接受；未经人工复测前不得写成视觉状态已通过。
-7. **M0-06-SUP-01 未经独立审计：** 代码已在 main，但没有记录在案的独立审计 PASS。是否补做审计由用户决定。
+4. **合并授权**后续任务按各自的提交记录单独取得用户合并授权。
+5. **T1-04 复选框视觉观察项**归档冲突时自动化截图中复选框外观为空，用户已知悉并接受，视觉状态沿用原验收记录。
+6. **M0-06-SUP-01 审计状态**代码已在 main，独立审计待核实。是否补做审计由用户决定。
+7. **M1-02 Release 回归未重跑：** 现用验证脚本的 schema 期望保持 7，但最近两轮只在 Debug 构建上执行 M1-02 专项、故障注入 E2E 与 Rust/Bridge 回归；重叠定向补正本轮只重跑 Debug 首轮，未重跑重启轮/再次重启轮；Release 便携验证和 T1-02/T1-04 Release UI 端到端尚未在最新提交上复跑。
+8. **M1-02 A3 符号链接未验证：** 本机创建目录符号链接返回 `WinError 1314`，测试显式 SKIP；Junction（重解析 tag `0xA0000003`）已真实构造并验证拒绝。SKIP 不得写成 PASS。
+9. **M1-02 migration 0007 结构调整：** 该 migration 尚未合并或发布，本轮直接增加内部 `write_order` 列；已按旧 0007 初始化的开发库需要重建，正式用户从 schema 6 升级不受影响。
 
 ### 待用户确认事项
 
@@ -122,7 +134,6 @@
 | 3 | 上班时间默认值 | OPEN-004 | M3-04 |
 | 4 | 中国大陆节假日、调休日历数据来源和更新机制 | OPEN-006 | M3-01/M3-03 |
 | 5 | 三个月保留期限按自然月还是固定天数 | OPEN-007 | M5-02 |
-| 待确认（新增） | 已放弃工作恢复后的具体状态和是否重新参与自动排序 | OPEN-012 | M1-02（开发前必须提交用户确认） |
 
 内部状态：OPEN-005（重复/周期任务）已由用户 2026-11-25 明确为第一版排除，不在 V1 开发；OPEN-008（次级页面 UI 细节）沿用已确认 UI 设计系统，不属于阻塞性待确认项。
 
@@ -130,9 +141,9 @@
 
 ## 6. 下一步执行顺序
 
-1. 按用户合并授权处理 [PR #18](https://github.com/shuaikun853-dev/work-kanban/pull/18)，验收见 [M1-01 报告](testing/reports/M1-01-REPORT.md)。
+1. M1-02 独立复核三项与重读历史重叠定向补正均已修复，等待再次独立复核；复核通过后交给用户验收。合并 PR 仍须用户另行明确授权，任何开发者或 AI Agent 不得自行合并。
 2. M0-06-SUP-01 是否补做独立审计由用户决定；在补做并记录 PASS 之前保持待审计 / 待核实。
-3. 确认 OPEN-012 后，在包含 M1-01 的最新 `main` 上开始 M1-02 状态流转与历史。
+3. M1-03 轻量子任务排在 M1-02 后，按独立任务推进，需用户另行授权，不扩大 M1-02 范围。
 
 ---
 
@@ -147,5 +158,3 @@
 - PR Open ≠ 已合并；分支上已有代码 ≠ main 已包含。
 - 未取得用户决定的方案只能标记为建议或待确认。
 - 所有状态变化必须同步更新 DEVELOPMENT_PLAN.md 和 STATUS.md，并保留历史证据。
-
-**当前真实结论：** main 为 `5b2e19bf`（PR #16）。PR #8 与 PR #16 均已合并，main 含 Migration 0001～0004。T1-03 审计状态仍为「用户豁免」，范围是 `dde939e`。T1-04 第六轮独立审计与 2026-11-30 用户验收记录保持原样；复选框视觉观察项已披露并接受。P2-01 门禁已豁免，服务端历史未清理。M0-06-SUP-01 代码已在 main，独立审计无记录在案的 PASS 证据。M1-01 独立复审与用户验收已通过，验收基线为 `e4f8d758`，PR #18 等待合并授权。

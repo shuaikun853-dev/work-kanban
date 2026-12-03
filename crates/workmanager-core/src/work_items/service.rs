@@ -21,8 +21,11 @@ use crate::database::Database;
 
 use super::error::WorkItemError;
 use super::model::{
-    CreatedWorkItemCopies, PendingWorkItem, WORK_ITEM_STATUS_PENDING, WorkItem, WorkItemUpdate,
-    normalize_title,
+    CreatedWorkItemCopies, PendingWorkItem, StatusNeutralEvent, WORK_ITEM_EVENT_ABANDONED,
+    WORK_ITEM_EVENT_COMPLETED, WORK_ITEM_EVENT_RESTORED, WORK_ITEM_STATUS_ABANDONED,
+    WORK_ITEM_STATUS_COMPLETED, WORK_ITEM_STATUS_IN_PROGRESS, WORK_ITEM_STATUS_NOT_STARTED,
+    WORK_ITEM_STATUS_PENDING, WorkItem, WorkItemAction, WorkItemHistory, WorkItemUpdate,
+    normalize_title, parse_lifecycle_status,
 };
 use super::repository;
 
@@ -145,10 +148,22 @@ impl WorkItemService {
 
     /// 查询全部待安排工作事项（`lifecycle_status = 'pending'`）。
     pub fn list_pending(database: &Database) -> Result<Vec<PendingWorkItem>, WorkItemError> {
-        repository::list_pending(
+        Self::list_by_status(database, WORK_ITEM_STATUS_PENDING)
+    }
+
+    /// 按一个合法生命周期状态查询工作事项，供「查看 / 编辑」找到离开待安排的记录。
+    ///
+    /// 状态不是 schema 中的合法值时返回 `work-item-status-invalid`，不执行查询。
+    /// 排序仍由 Rust 决定（创建时间倒序、稳定 ID），前端不得自行排序。
+    pub fn list_by_status(
+        database: &Database,
+        lifecycle_status: &str,
+    ) -> Result<Vec<PendingWorkItem>, WorkItemError> {
+        let lifecycle_status = parse_lifecycle_status(lifecycle_status)?;
+        repository::list_by_lifecycle_status(
             database.connection(),
             database.database_path(),
-            WORK_ITEM_STATUS_PENDING,
+            lifecycle_status,
         )
     }
 
@@ -318,12 +333,93 @@ impl WorkItemService {
             })
         })
     }
+
+    /// 用户明确完成、放弃或恢复一项工作，并在同一事务内追加状态历史。
+    ///
+    /// - 完成、放弃只接受待安排、未开始、进行中；
+    /// - 恢复只接受已放弃，新状态固定为待安排；
+    /// - 已放弃记录保留，恢复只追加一条新历史；
+    /// - 安排到日期、自动排序和子任务不在这里实现。
+    pub fn transition(
+        database: &mut Database,
+        work_item_id: &str,
+        action: WorkItemAction,
+    ) -> Result<WorkItem, WorkItemError> {
+        let timestamp = now_utc();
+        let database_path = database.database_path().to_path_buf();
+        let work_item_id = work_item_id.to_string();
+
+        database.write_transaction(move |transaction| {
+            let existing = repository::find(transaction, &database_path, &work_item_id)?
+                .ok_or(WorkItemError::NotFound)?;
+            let (event_type, new_status) = apply_action(&existing.lifecycle_status, action)?;
+            repository::update_lifecycle(
+                transaction,
+                &database_path,
+                &existing.id,
+                &existing.lifecycle_status,
+                new_status,
+                &timestamp,
+            )?;
+            let history = WorkItemHistory {
+                id: Uuid::new_v4().to_string(),
+                work_item_id: existing.id.clone(),
+                event_type: event_type.to_string(),
+                old_status: existing.lifecycle_status.clone(),
+                new_status: new_status.to_string(),
+                occurred_at: timestamp.clone(),
+            };
+            repository::insert_history(transaction, &database_path, &history)?;
+
+            let stored = repository::find(transaction, &database_path, &existing.id)?
+                .ok_or(WorkItemError::PersistenceVerificationFailed)?;
+            if stored.lifecycle_status != new_status
+                || stored.updated_at != timestamp
+                || stored.created_at != existing.created_at
+                || stored.title != existing.title
+                || stored.project_id != existing.project_id
+            {
+                return Err(WorkItemError::PersistenceVerificationFailed);
+            }
+            let stored_history =
+                repository::list_history(transaction, &database_path, &existing.id)?;
+            if !stored_history.iter().any(|row| row == &history) {
+                return Err(WorkItemError::PersistenceVerificationFailed);
+            }
+            Ok(stored)
+        })
+    }
+
+    /// 读取一项工作的状态历史。事项不存在时返回 `work-item-not-found`，不返回空列表冒充成功。
+    pub fn list_history(
+        database: &Database,
+        work_item_id: &str,
+    ) -> Result<Vec<WorkItemHistory>, WorkItemError> {
+        let database_path = database.database_path();
+        if repository::find(database.connection(), database_path, work_item_id)?.is_none() {
+            return Err(WorkItemError::NotFound);
+        }
+        repository::list_history(database.connection(), database_path, work_item_id)
+    }
+
+    /// 暂时跳过和“没做”保留原状态，不追加状态历史。
+    pub fn record_status_neutral_event(
+        database: &Database,
+        work_item_id: &str,
+        event: StatusNeutralEvent,
+    ) -> Result<WorkItem, WorkItemError> {
+        match event {
+            StatusNeutralEvent::Skipped | StatusNeutralEvent::NotExecuted => {}
+        }
+        Self::get(database, work_item_id)
+    }
 }
 
 /// 在写事务内按客户端请求标识查找既有批次。
 ///
 /// 返回 `Ok(None)` 表示请求标识尚未处理，可创建新批次；
-/// 返回 `Ok(Some(..))` 表示幂等重试，返回既有副本的当前内容，不写入任何行；
+/// 返回 `Ok(Some(..))` 表示幂等重试，返回既有副本的当前内容，不写入任何行。
+/// 副本后来的生命周期状态原样返回，不要求仍是待安排。
 /// 相同请求标识对应不同创建标题或不同创建项目集合时返回 [`WorkItemError::CreateRequestConflict`]。
 /// 批次内部数据不一致时 fail-closed 返回持久化验证失败，绝不静默重建。
 fn find_existing_batch(
@@ -465,6 +561,29 @@ fn normalize_due_date(value: Option<&str>) -> Result<Option<String>, WorkItemErr
     match NaiveDate::parse_from_str(&trimmed, "%Y-%m-%d") {
         Ok(date) => Ok(Some(date.format("%Y-%m-%d").to_string())),
         Err(_) => Err(WorkItemError::InvalidDueDate),
+    }
+}
+
+/// 把明确动作映射成事件类型和新状态。不合法的组合不写库。
+fn apply_action(
+    current: &str,
+    action: WorkItemAction,
+) -> Result<(&'static str, &'static str), WorkItemError> {
+    let open = matches!(
+        current,
+        WORK_ITEM_STATUS_PENDING | WORK_ITEM_STATUS_NOT_STARTED | WORK_ITEM_STATUS_IN_PROGRESS
+    );
+    match (action, open, current) {
+        (WorkItemAction::Complete, true, _) => {
+            Ok((WORK_ITEM_EVENT_COMPLETED, WORK_ITEM_STATUS_COMPLETED))
+        }
+        (WorkItemAction::Abandon, true, _) => {
+            Ok((WORK_ITEM_EVENT_ABANDONED, WORK_ITEM_STATUS_ABANDONED))
+        }
+        (WorkItemAction::Restore, _, WORK_ITEM_STATUS_ABANDONED) => {
+            Ok((WORK_ITEM_EVENT_RESTORED, WORK_ITEM_STATUS_PENDING))
+        }
+        _ => Err(WorkItemError::InvalidStatusTransition),
     }
 }
 

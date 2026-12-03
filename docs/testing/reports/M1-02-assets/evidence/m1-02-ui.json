@@ -1,0 +1,203 @@
+{
+  "generatedAt": "2026-12-03T07:15:20.160Z",
+  "mode": "first",
+  "port": 9347,
+  "pass": true,
+  "checks": [
+    {
+      "name": "ipc.schemaVersion7",
+      "pass": true,
+      "detail": "7"
+    },
+    {
+      "name": "nav.today",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "view.pending",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "filter.options",
+      "pass": true,
+      "detail": "待安排,未开始,进行中,已完成,已放弃"
+    },
+    {
+      "name": "filter.defaultPending",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "seed.inProgress",
+      "pass": true,
+      "detail": "in_progress"
+    },
+    {
+      "name": "filter.click.in_progress",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "edit.opened.e05c3f94",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "firstPath.beforeAbandon",
+      "pass": true,
+      "detail": "进行中 /  / complete,abandon"
+    },
+    {
+      "name": "a2.historyFaultInstalled",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "status.click.abandon",
+      "pass": true,
+      "detail": "放弃这项工作"
+    },
+    {
+      "name": "a2.savedStatusShownBeforeHistory",
+      "pass": true,
+      "detail": "已放弃 /  / restore"
+    },
+    {
+      "name": "a2.historyFailureExplainsSavedState",
+      "pass": true,
+      "detail": "状态已保存，但状态历史读取失败。可点击「重读历史」重新读取。 错误码：injected-history-read-failure；注入的状态历史读取失败（仅用于验证界面恢复路径） 重读历史"
+    },
+    {
+      "name": "a2.removedFromCurrentFilter",
+      "pass": true,
+      "detail": "原「进行中」筛选已移除该事项"
+    },
+    {
+      "name": "a2.historyFaultOff",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "overlap.staleHistoryCaptured",
+      "pass": true,
+      "detail": "abandoned"
+    },
+    {
+      "name": "overlap.historyDelayArmed",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a2.historyRetryClicked",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "overlap.restoreDisabledDuringHistoryRead",
+      "pass": true,
+      "detail": "已放弃 / restoreDisabled=true / historyLoading=true"
+    },
+    {
+      "name": "overlap.statusChangeCallsZeroDuringHistoryRead",
+      "pass": true,
+      "detail": "transition_work_item 调用数=0"
+    },
+    {
+      "name": "overlap.itemStillAbandonedDuringHistoryRead",
+      "pass": true,
+      "detail": "已放弃 / db=abandoned"
+    },
+    {
+      "name": "overlap.guardedEntryAttemptDispatched",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "overlap.guardedStatusEntryBlocksDuringHistoryRead",
+      "pass": true,
+      "detail": "transition_work_item 调用数=0 / 已放弃 / db=abandoned"
+    },
+    {
+      "name": "overlap.delayedHistoryReleased",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "overlap.historyAfterReturn",
+      "pass": true,
+      "detail": "已放弃 / abandoned"
+    },
+    {
+      "name": "overlap.restoreEnabledAfterHistoryRead",
+      "pass": true,
+      "detail": "restoreDisabled=false"
+    },
+    {
+      "name": "a2.historyRetryShowsSingleAbandon",
+      "pass": true,
+      "detail": "已放弃 / abandoned"
+    },
+    {
+      "name": "a2.historyFaultRestored",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "firstPath.abandoned",
+      "pass": true,
+      "detail": "已放弃 / abandoned / restore"
+    },
+    {
+      "name": "dialog.close",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "firstPath.leftInProgress",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "filter.click.abandoned",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "edit.opened.e05c3f94",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "firstPath.foundAbandoned",
+      "pass": true,
+      "detail": "虚构进行中事项 / 已放弃 / abandoned"
+    },
+    {
+      "name": "status.click.restore",
+      "pass": true,
+      "detail": "恢复为待安排"
+    },
+    {
+      "name": "firstPath.restored",
+      "pass": true,
+      "detail": "待安排 / abandoned,restored / 已恢复为待安排。重新安排后才参与自动排序。"
+    },
+    {
+      "name": "dialog.close",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "filter.click.pending",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "firstPath.backInPending",
+      "pass": true,
+      "detail": ""
+    }
+  ]
+}

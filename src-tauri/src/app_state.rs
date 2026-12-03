@@ -15,8 +15,8 @@ use std::sync::{Arc, Mutex};
 use serde::Serialize;
 use workmanager_core::{
     CreatedWorkItemCopies, Database, DatabaseError, DatabaseHealth, PendingWorkItem, PortablePaths,
-    Project, ProjectError, ProjectService, WorkItem, WorkItemError, WorkItemService,
-    WorkItemUpdate,
+    Project, ProjectError, ProjectService, WorkItem, WorkItemAction, WorkItemError,
+    WorkItemHistory, WorkItemService, WorkItemUpdate,
 };
 
 use crate::APP_NAME;
@@ -261,6 +261,44 @@ impl WorkItemContext {
             .as_mut()
             .ok_or_else(|| work_item_database_closed_error("批量创建工作事项副本"))?;
         WorkItemService::create_copies(database, request_id, title, project_ids)
+    }
+
+    /// 用户明确完成、放弃或恢复。非法动作在进入写事务前拒绝。
+    pub fn transition_work_item(
+        &self,
+        work_item_id: &str,
+        action: &str,
+    ) -> Result<WorkItem, WorkItemError> {
+        let action = WorkItemAction::parse(action)?;
+        let mut guard = self.lock_database()?;
+        let database = guard
+            .as_mut()
+            .ok_or_else(|| work_item_database_closed_error("变更工作事项状态"))?;
+        WorkItemService::transition(database, work_item_id, action)
+    }
+
+    /// 读取一项工作的状态历史。事项不存在时由 Core 返回未找到。
+    pub fn list_work_item_history(
+        &self,
+        work_item_id: &str,
+    ) -> Result<Vec<WorkItemHistory>, WorkItemError> {
+        let guard = self.lock_database()?;
+        let database = guard
+            .as_ref()
+            .ok_or_else(|| work_item_database_closed_error("查询工作事项状态历史"))?;
+        WorkItemService::list_history(database, work_item_id)
+    }
+
+    /// 按状态读取工作事项，供界面找到离开待安排的记录。状态非法时由 Core 拒绝。
+    pub fn list_work_items_by_status(
+        &self,
+        lifecycle_status: &str,
+    ) -> Result<Vec<PendingWorkItem>, WorkItemError> {
+        let guard = self.lock_database()?;
+        let database = guard
+            .as_ref()
+            .ok_or_else(|| work_item_database_closed_error("按状态查询工作事项"))?;
+        WorkItemService::list_by_status(database, lifecycle_status)
     }
 
     fn lock_database(&self) -> Result<std::sync::MutexGuard<'_, Option<Database>>, WorkItemError> {

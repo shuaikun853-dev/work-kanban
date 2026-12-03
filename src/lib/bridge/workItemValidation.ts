@@ -12,15 +12,16 @@
  * - `projectId`、`projectName` 支持 `null`（未归属项目）；
  * - `importance` / `urgency` 支持 `null` 或 1–5 的整数；
  * - `dueDate` / `description` / `workLink` 支持 `null` 或字符串；
- * - 待安排列表与创建响应只接受 `lifecycleStatus = 'pending'`；
- * - 查看和保存返回的是已保存记录，接受 schema 中的合法生命周期状态；
+ * - 待安排列表与单条创建响应只接受 `lifecycleStatus = 'pending'`；
+ * - 按状态筛选列表只接受与查询状态逐字相等、且属于 schema 的合法生命周期状态；
+ * - 查看、保存和批量创建重试返回的是已保存记录，接受 schema 中的合法生命周期状态；
  * - 批量创建必须传入完整请求上下文：`requestId` 必须是规范小写连字符 UUID，
  *   响应 `groupId` 必须与 `requestId` 逐字相等（Rust 直接复用请求标识作为创建组主键，
  *   合法但不同的 UUID 也拒绝）；
  * - 请求 `title` 去除首尾 Unicode `White_Space` 后必须非空。响应副本是已保存的记录：
  *   首次创建时标题和项目与请求一致；同一请求重试时保留后来的标题、项目或清空后的归属；
  * - 批量创建响应必须恰好包含 `{groupId, workItems}`，数量与请求项目数一致、
- *   工作事项 ID 不重复、全部 pending；
+ *   工作事项 ID 不重复。副本状态接受 schema 中的合法值，重试不必仍是 pending；
  * - 校验失败抛出稳定错误码 `ipc-contract-violation` 的 `WorkItemIpcError`。
  */
 
@@ -28,7 +29,8 @@ import { normalizeWorkItemTitle } from '../contracts/workItemTitle.ts';
 import type {
   CreatedWorkItemCopiesDto,
   PendingWorkItemDto,
-  WorkItemDto
+  WorkItemDto,
+  WorkItemHistoryDto
 } from '../contracts/workItems';
 
 export const CONTRACT_VIOLATION_CODE = 'ipc-contract-violation';
@@ -36,8 +38,15 @@ export const CONTRACT_VIOLATION_CODE = 'ipc-contract-violation';
 /** 与 `contracts/workItems.ts` 中的常量保持一致（本模块不引入运行时依赖，便于 Node 测试）。 */
 const PENDING_STATUS = 'pending';
 
-/** 与 `work_items.lifecycle_status` 的 CHECK 约束一致。查看和保存可以读到其中任一状态。 */
-const STORED_LIFECYCLE_STATUSES = new Set([
+/** 与 `work_items.lifecycle_status` 的 CHECK 约束一致。查看、保存和按状态列表可以读到其中任一状态。 */
+type StoredLifecycleStatus =
+  | 'pending'
+  | 'not_started'
+  | 'in_progress'
+  | 'completed'
+  | 'abandoned';
+
+const STORED_LIFECYCLE_STATUSES = new Set<string>([
   'pending',
   'not_started',
   'in_progress',
@@ -74,6 +83,18 @@ const PENDING_WORK_ITEM_KEYS = [
 
 /** Rust `CreatedWorkItemCopies` serialize 后的完整字段集合（2 字段，serde camelCase）。 */
 const CREATED_COPIES_KEYS = ['groupId', 'workItems'] as const;
+
+/** Rust `WorkItemHistory` serialize 后的完整字段集合（6 字段，serde camelCase）。 */
+const HISTORY_KEYS = [
+  'id',
+  'workItemId',
+  'eventType',
+  'oldStatus',
+  'newStatus',
+  'occurredAt'
+] as const;
+
+const HISTORY_EVENT_TYPES = new Set(['completed', 'abandoned', 'restored']);
 
 /** 规范 UUID 文本（8-4-4-4-12 十六进制，大小写不敏感）；Rust Core 生成的工作事项 ID 与客户端 requestId 均应是此类文本。 */
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -156,9 +177,34 @@ export function parsePendingWorkItemList(raw: unknown): PendingWorkItemDto[] {
   return raw.map((item, index) => parsePendingWorkItemAt(item, `待安排工作列表[${index}]`));
 }
 
-function parsePendingWorkItemAt(raw: unknown, path: string): PendingWorkItemDto {
+/**
+ * 校验并解析按状态筛选的工作列表（Rust `PendingWorkItem`，8 字段）。
+ *
+ * 每一项的 `lifecycleStatus` 必须与本次查询的状态逐字相等；列表里混入其他状态时
+ * 返回契约错误，不静默过滤或重排。顺序保持后端 `created_at DESC, id DESC`。
+ */
+export function parseWorkItemListByStatus(
+  raw: unknown,
+  expectedStatus: string
+): PendingWorkItemDto[] {
+  if (!Array.isArray(raw)) {
+    throw contractViolation('工作事项列表', '数组', raw);
+  }
+  return raw.map((item, index) =>
+    parsePendingWorkItemAt(item, `工作事项列表[${index}]`, expectedStatus)
+  );
+}
+
+function parsePendingWorkItemAt(
+  raw: unknown,
+  path: string,
+  expectedStatus: string = PENDING_STATUS
+): PendingWorkItemDto {
   const record = expectStrictRecord(raw, PENDING_WORK_ITEM_KEYS, path);
-  const lifecycleStatus = expectPendingStatus(record.lifecycleStatus, `${path}.lifecycleStatus`);
+  const lifecycleStatus = expectStoredLifecycleStatus(record.lifecycleStatus, `${path}.lifecycleStatus`);
+  if (lifecycleStatus !== expectedStatus) {
+    throw contractViolation(`${path}.lifecycleStatus`, `列表只包含 "${expectedStatus}"`, lifecycleStatus);
+  }
   const projectId = expectNullableNonEmptyString(record.projectId, `${path}.projectId`);
   const projectName = expectNullableNonEmptyString(record.projectName, `${path}.projectName`);
   const projectIsArchived = expectBoolean(record.projectIsArchived, `${path}.projectIsArchived`);
@@ -214,7 +260,8 @@ function parsePendingWorkItemAt(raw: unknown, path: string): PendingWorkItemDto 
  * 3. 请求 `title` 去除首尾 Unicode `White_Space` 后必须非空（空标题/非字符串请求直接拒绝）；
  * 4. 响应数量必须等于请求项目数（不允许部分成功后返回较短数组）；
  * 5. 每个副本工作事项 ID 唯一；
- * 6. 全部副本 `lifecycleStatus = 'pending'` 且 DTO 无缺失/额外字段（由 `parseWorkItemAt` 保证）。
+ * 6. 每个副本的生命周期是 schema 中的合法状态。首次创建仍是 `pending`；
+ *    同一请求重试可以带回后来流转的状态，并保留原来的副本 ID。
  *
  * 任一不满足都抛 `ipc-contract-violation`，不静默忽略契约错误。
  */
@@ -254,7 +301,7 @@ export function parseCreatedWorkItemCopies(
   }
 
   const workItems = record.workItems.map((item, index) =>
-    parseWorkItemAt(item, `批量创建工作结果.workItems[${index}]`, 'pending')
+    parseWorkItemAt(item, `批量创建工作结果.workItems[${index}]`, 'stored')
   );
 
   const seenWorkItemIds = new Set<string>();
@@ -267,6 +314,34 @@ export function parseCreatedWorkItemCopies(
   });
 
   return { groupId, workItems };
+}
+
+/** 校验一项工作的状态历史。顺序保持后端返回的旧到新，不在这里重排。 */
+export function parseWorkItemHistoryList(raw: unknown, workItemId: string): WorkItemHistoryDto[] {
+  if (!Array.isArray(raw)) {
+    throw contractViolation('状态历史', '数组', raw);
+  }
+  return raw.map((item, index) => parseHistoryAt(item, `状态历史[${index}]`, workItemId));
+}
+
+function parseHistoryAt(raw: unknown, path: string, workItemId: string): WorkItemHistoryDto {
+  const record = expectStrictRecord(raw, HISTORY_KEYS, path);
+  const eventType = expectString(record.eventType, `${path}.eventType`);
+  if (!HISTORY_EVENT_TYPES.has(eventType)) {
+    throw contractViolation(`${path}.eventType`, 'completed、abandoned 或 restored', eventType);
+  }
+  const parsedWorkItemId = expectNonEmptyString(record.workItemId, `${path}.workItemId`);
+  if (parsedWorkItemId !== workItemId) {
+    throw contractViolation(`${path}.workItemId`, `与所查询事项 ${workItemId} 相同`, parsedWorkItemId);
+  }
+  return {
+    id: expectNonEmptyString(record.id, `${path}.id`),
+    workItemId: parsedWorkItemId,
+    eventType,
+    oldStatus: expectStoredLifecycleStatus(record.oldStatus, `${path}.oldStatus`),
+    newStatus: expectStoredLifecycleStatus(record.newStatus, `${path}.newStatus`),
+    occurredAt: expectString(record.occurredAt, `${path}.occurredAt`)
+  };
 }
 
 /**
@@ -436,7 +511,7 @@ function expectPendingStatus(value: unknown, path: string): string {
   return status;
 }
 
-function expectStoredLifecycleStatus(value: unknown, path: string): string {
+function expectStoredLifecycleStatus(value: unknown, path: string): StoredLifecycleStatus {
   const status = expectString(value, path);
   if (!STORED_LIFECYCLE_STATUSES.has(status)) {
     throw contractViolation(
@@ -445,7 +520,7 @@ function expectStoredLifecycleStatus(value: unknown, path: string): string {
       value
     );
   }
-  return status;
+  return status as StoredLifecycleStatus;
 }
 
 function contractViolation(path: string, expected: string, actual: unknown): WorkItemIpcError {
