@@ -7,7 +7,7 @@
 **独立审计补正基线：** `39ad5291b8b19e94d880e5d6ffa1e562c927dc40`（远端 HEAD 与本地一致，工作区干净）
 **实现与实测提交：** `37f7538`；独立审计补正代码与证据提交：`23077d8d5e873e1e753b2df3401d1298c0a9ac37`；代码复核补强提交：`be78ac0e71c78827474e4b0b10abaa0d0464f854`
 **本报告提交：** 本文件所在 docs 提交
-**状态** **独立复核与用户验收通过。** 验收基线为 `ff8ad383cfa32bee503fe41159bb3dd033905181`。等待 PR #19 经授权合入后整合至主线并提交独立 PR，合并授权另行记录。
+**状态** 独立复核、用户验收与合并已完成。验收基线 `ff8ad383cfa32bee503fe41159bb3dd033905181`。[PR #20](https://github.com/shuaikun853-dev/work-kanban/pull/20) 合入 `c6ff0d8e378b9b69389276c16dac8fe9c90fac11`。
 
 ---
 
@@ -212,7 +212,7 @@ A1～A4 全部通过；Rust 全量测试 211 passed / 0 failed / 2 ignored；`np
 
 ## 8. 未做与风险
 
-1. **PR #19 未合并。** 本分支从 `4f5aa8a` 创建，历史中包含 M1-02 提交；当前没有指向 main 的 PR。PR #19 合并后，必须把 M1-03 同步到最新 main、复测受影响路径，再提交只包含 M1-03 改动的独立 PR。不得用本分支绕过 PR #19 合入 main。
+1. 开发交接时本分支从 `4f5aa8a` 创建。[PR #19](https://github.com/shuaikun853-dev/work-kanban/pull/19) 后续先合入主线，[PR #20](https://github.com/shuaikun853-dev/work-kanban/pull/20) 随后独立合入 M1-03。整合结果见第 12 节。
 2. **未重跑 Release 端到端。** 本轮只构建并执行 Debug 实例；没有重新构建 Release 便携包，没有重跑 `verify-release-portable.ps1`、`verify-release-faults.ps1`、T1-02/T1-04 Release UI 端到端。不能把 Debug 结果写成 Release 已通过。
 3. **子任务读取失败的 UI 路径未做故障注入 E2E。** 代码已改为读取失败时禁止新增并提供「重读子任务」，但本轮没有像 M1-02 那样在 CDP 层注入 `list_subtasks` 失败。该路径目前只有代码审查和类型检查，独立审计可要求补做。
 4. **migration 0008 尚未发布。** 不在本轮修改已发布的旧 migration；如果开发库已执行过本轮之前的 0008 草案（不存在公开草案），需按本文件表结构重建；正式用户从 schema 7 升级不受影响。
@@ -226,8 +226,8 @@ A1～A4 全部通过；Rust 全量测试 211 passed / 0 failed / 2 ignored；`np
 
 1. M1-03 的三项补正已通过独立复核，验收版本见第 11 节。
 2. 用户已确认 M1-03 验收通过。合并授权仍单独记录。
-3. PR #19 合并后同步 M1-03 到最新 main，复测受影响路径，创建只含 M1-03 改动的独立 PR。
-4. 合并、用户验收和审计状态全部核实后，再登记 M1 完成。M2 不在本轮范围。
+3. [PR #19](https://github.com/shuaikun853-dev/work-kanban/pull/19) 合入后同步 M1-03 至最新 main。受影响路径复测及 [PR #20](https://github.com/shuaikun853-dev/work-kanban/pull/20) 合并记录见第 12 节。
+4. M1 已收口，M2 等后续授权。
 
 ---
 
@@ -325,7 +325,7 @@ Debug 首轮和重启轮都由真实应用窗口关闭退出（`CLOSE_MAIN_WINDO
 2. A3 使用合成 `isComposing` 事件，未使用真实物理中文输入法端到端操作；合成事件没有候选词默认动作，`defaultPrevented=false` 只证明 handler 未拦截，请求计数也无法通过 non-writable 的 Tauri internals 直接测量。真实输入法人工验收仍属于用户验收范围。
 3. A2 只验证脚本写入前路径守卫，不消除 DEC-029 的“校验与后续写入之间”TOCTOU 残余风险。
 4. 父事项 ID 不匹配与子任务不存在都返回既有 `subtask-not-found`，未新增可区分错误码。
-5. PR #19 仍为 OPEN，本分支历史包含 M1-02 提交；未创建指向 main 的 PR，未合并任何 PR。PR #19 经用户授权合入 main 后，需同步最新主线、复测受影响路径，再提交只含 M1-03 改动的独立 PR。
+5. 补正开发交接时 PR #19 仍开放，后续整合和合并见第 12 节。
 6. 补正开发交接时等待独立复核、用户验收和合并授权。后续复核及验收结果见第 11 节。
 
 ### 10.8 两轴 Code Review 记录
@@ -338,4 +338,11 @@ Debug 首轮和重启轮都由真实应用窗口关闭退出（`CLOSE_MAIN_WINDO
 
 - 独立复核通过。代码与补强测试提交为 `be78ac0e71c78827474e4b0b10abaa0d0464f854`，复核分支基线为 `ff8ad383cfa32bee503fe41159bb3dd033905181`。定向验证覆盖父子 ID 错配时零行写入、输出根目录校验前零写入、组字期间回车不提交。开发提供的 Debug 证据为首轮 72 项及重启轮 23 项。
 - 用户验收通过。2026-12-03 用户在项目会话中确认「同意验收 M1-03」，适用提交为 `ff8ad383cfa32bee503fe41159bb3dd033905181`。真实输入法人工操作与 Release 的测试覆盖见第 10.7 节。
-- 下一步待 PR #19 获授权并合入 main 后，同步 M1-03 到最新主线，复测受影响路径，提交只包含 M1-03 改动的独立 PR。合并另行授权。
+- 主线整合、复测及合并记录见第 12 节。
+
+## 12. 主线整合验证与合并（2026-12-03）
+
+- [PR #19](https://github.com/shuaikun853-dev/work-kanban/pull/19) 合入后，以 `9d4835cb9bfba584fc99e7b0a019b33f86ee3eaa` 为主线基线。M1-03 整合提交 `dfd406f12f3f813f2fa1646f5cf792ab2598d43f` 的代码树与已验收版本一致。
+- 整合复测 `node --test scripts/quality/work-item-bridge.test.mjs` 退出码 0，共 55 项通过。内存 SQLite 应用实际迁移 SQL，核对旧事项、状态历史、批量副本和子任务归属，退出码 0，完整性检查通过。`git diff --check` 退出码 0。
+- 开发提供的 Debug 首轮 72 项、重启轮 23 项对应相同产品代码树。证据见第 10 节。
+- 用户授权 M1 合并收口。[PR #20](https://github.com/shuaikun853-dev/work-kanban/pull/20) 以 `c6ff0d8e378b9b69389276c16dac8fe9c90fac11` 合入 main。

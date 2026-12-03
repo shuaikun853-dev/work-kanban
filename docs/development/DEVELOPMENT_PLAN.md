@@ -118,7 +118,7 @@ T1-01～T1-04 保留为历史实现和审计编号。后续新业务开发统一
 | 批次 | 名称 | 核心交付 | 当前状态 |
 |---|---|---|---|
 | M0 | 现有代码收口 | T1-03、T1-04 整合与既有数据库只读核验 | 已完成，见 [STATUS.md](../STATUS.md) |
-| M1 | 完整工作事项管理 | 工作字段与编辑、状态流转与历史、恢复已放弃事项、轻量子任务 | M1-01 已合并。M1-02 独立复核及实机辅助验收通过，待用户验收确认和合并授权。M1-03 独立复核及用户验收通过，待主线整合与独立 PR。详见 [STATUS.md](../STATUS.md) |
+| M1 | 完整工作事项管理 | 工作字段与编辑、状态流转与历史、恢复已放弃事项、轻量子任务 | 已完成。[PR #18](https://github.com/shuaikun853-dev/work-kanban/pull/18)、[PR #19](https://github.com/shuaikun853-dev/work-kanban/pull/19)、[PR #20](https://github.com/shuaikun853-dev/work-kanban/pull/20) 已合入 main |
 | M2 | 每日工作管理 | 全局优先级与置顶、每日计划、当前工作、进度记录、四个真实页面 | 未开始 |
 | M3 | 每日复盘与提醒 | 工作日历、到岗记录、逐项复盘、提醒、托盘后台与开机启动 | 未开始 |
 | M4 | 历史查询与报表 | 四种维度查询、日报、周报、月报和统计口径 | 未开始 |
@@ -188,11 +188,11 @@ M0-06-SUP-01 是独立补充修复，不是 M0-06 本身。M0-06 仍保持只读
 
 **M1-02 独立复核修复（2026-12-03）：** 审计基线 `16cfcd2535b8a7083631cd710c09c5a412d4e47e`；确认远端与工作区均无新提交后修复三项。A1 在未发布的 migration `0007` 内增加内部 `write_order`，历史按持久写入顺序读回，`occurred_at` 只用于展示；A2 在状态动作成功后立即用返回记录更新详情和按钮并并行刷新当前筛选列表，历史读取失败单独提示且可只重读历史；A3 让 `seed-m1-02-in-progress.py` 在连接 SQLite 前复用现有 `database` 原生路径守卫，并用 `mode=rw` 打开既有库。修复提交 `9849d0f`、`2f0941d`、`eb4b27b`。定向与回归结果见 [M1-02-REPORT.md](../testing/reports/M1-02-REPORT.md)：`cargo test --workspace` 203 passed / 0 failed / 2 ignored，专项 68 passed，Debug 三轮 E2E 68 项 PASS，A3 夹具测试 11 PASS / 1 SKIP（符号链接无权限，未验证）。状态为独立复核三项已修复、开发自测通过，待再次独立复核；用户验收未做；PR 等待用户合并授权。
 
-**M1-02 重叠定向补正（2026-12-03）：** 开工基线 `151c34c2ed3ad21b8e1e02199f440ca67444f634`（远端分支 HEAD 与本地 worktree 一致，工作区干净）。只修复「重读历史」尚未返回时点击「恢复为待安排」的竞态：`EditWorkItemDialog.svelte` 在 `historyLoading` 期间禁用当前可见的完成、放弃、恢复按钮；`PendingWorkItemsView.svelte` 的 `submitStatus` 入口检查 `editHistoryLoading`，拦截同一事件循环内的状态操作。修复提交 `dad7cd13739a5cbd821537a06a25b859b503d24e`。Debug 验证脚本新增动作前历史响应捕获、IPC 传输层延迟旧历史响应、`transition_work_item` 调用计数和重读期间按钮检查。修复前基线 33 项检查记录 4 项预期失败（含 `restoreDisabled=false`、状态调用数 1、旧历史返回后显示「待安排 / abandoned」）；修复后首轮 39/39 PASS。详见 [M1-02-REPORT.md](../testing/reports/M1-02-REPORT.md)。状态仍为待再次独立复核；用户验收未做；PR [#19](https://github.com/shuaikun853-dev/work-kanban/pull/19) 等待用户合并授权。
+**M1-02 重叠定向补正（2026-12-03）：** 开工基线 `151c34c2ed3ad21b8e1e02199f440ca67444f634`（远端分支 HEAD 与本地 worktree 一致，工作区干净）。只修复「重读历史」尚未返回时点击「恢复为待安排」的竞态：`EditWorkItemDialog.svelte` 在 `historyLoading` 期间禁用当前可见的完成、放弃、恢复按钮；`PendingWorkItemsView.svelte` 的 `submitStatus` 入口检查 `editHistoryLoading`，拦截同一事件循环内的状态操作。修复提交 `dad7cd13739a5cbd821537a06a25b859b503d24e`。Debug 验证脚本新增动作前历史响应捕获、IPC 传输层延迟旧历史响应、`transition_work_item` 调用计数和重读期间按钮检查。修复前基线 33 项检查记录 4 项预期失败（含 `restoreDisabled=false`、状态调用数 1、旧历史返回后显示「待安排 / abandoned」）；修复后首轮 39/39 PASS。详见 [M1-02-REPORT.md](../testing/reports/M1-02-REPORT.md)。随后通过独立复核和 78 项 Debug 实机辅助验收。[PR #19](https://github.com/shuaikun853-dev/work-kanban/pull/19) 已合入 main `9d4835cb9bfba584fc99e7b0a019b33f86ee3eaa`。
 
 **M1-03 实现范围（2026-12-03）：** PR #19 仍为 OPEN，按任务说明从已独立复核并完成实机辅助验收的提交 `4f5aa8aaad291edb1d49483b2c206ad885a4c9f4` 创建独立分支 `task/M1-03-subtasks`，暂不提交指向 main 的 PR。migration `0008_subtasks` 追加简单清单表（`id`、`work_item_id`、`title`、`is_completed`、`sort_order`，随工作事项级联删除）。Core、typed IPC 和 Bridge 复用既有工作事项结构，提供列出、新增、勾选/取消和删除子任务；子任务全部完成不改变父事项生命周期状态，也不追加状态历史。详情对话框增加子任务清单、完成情况计数、新增输入和删除操作；子任务读取失败时禁止新增并提供「重读子任务」，不把空数组当成“没有子任务”。现用验证脚本 schema 期望统一到 8，新增 schema 7 升级夹具和 Debug 真实界面检查。详细逐项结果见 [M1-03-REPORT.md](../testing/reports/M1-03-REPORT.md)。
 
-**M1-03 独立审计 A1～A3 补正（2026-12-03）：** 补正开工基线 `39ad5291b8b19e94d880e5d6ffa1e562c927dc40`，补正提交 `23077d8`，代码复核补强提交 `be78ac0`。A1 勾选/取消勾选/删除从界面经 Bridge、IPC 同时传递父事项 ID 和子任务 ID，Repository 在同一写事务内按两个 ID 匹配并沿用 `subtask-not-found`；A2 验收脚本要求输出目录已存在并通过现有原生路径守卫后才进入后续步骤；A3 在中文输入法 `isComposing` 期间不拦截回车。详见 [M1-03-REPORT.md](../testing/reports/M1-03-REPORT.md)。独立复核通过。2026-12-03 用户确认在 `ff8ad38` 验收通过。等 PR #19 经授权合入后，复测整合版本并提交 M1-03 独立 PR。
+**M1-03 独立审计 A1～A3 补正（2026-12-03）：** 补正开工基线 `39ad5291b8b19e94d880e5d6ffa1e562c927dc40`，补正提交 `23077d8`，代码复核补强提交 `be78ac0`。A1 勾选/取消勾选/删除从界面经 Bridge、IPC 同时传递父事项 ID 和子任务 ID，Repository 在同一写事务内按两个 ID 匹配并沿用 `subtask-not-found`；A2 验收脚本要求输出目录已存在并通过现有原生路径守卫后才进入后续步骤；A3 在中文输入法 `isComposing` 期间不拦截回车。详见 [M1-03-REPORT.md](../testing/reports/M1-03-REPORT.md)。独立复核通过。2026-12-03 用户确认在 `ff8ad38` 验收通过。[PR #19](https://github.com/shuaikun853-dev/work-kanban/pull/19) 合入后完成整合复测，[PR #20](https://github.com/shuaikun853-dev/work-kanban/pull/20) 已合入 main `c6ff0d8e378b9b69389276c16dac8fe9c90fac11`。
 
 阶段验收：
 
@@ -205,7 +205,7 @@ M0-06-SUP-01 是独立补充修复，不是 M0-06 本身。M0-06 仍保持只读
 
 ## 8. M2：每日工作管理
 
-**目标：** 实现软件最核心的日常工作台，直接服务每天的真实使用。
+**目标：** 实现软件最核心的日常工作台，直接服务每天的真实使用。 用户确认从 M2 起按整个阶段连续开发，子项自测后继续，阶段完成后统一独立审计。
 
 | 任务 | 内容 | 核心验收 |
 |---|---|---|
@@ -213,7 +213,7 @@ M0-06-SUP-01 是独立补充修复，不是 M0-06 本身。M0-06 仍保持只读
 | M2-02 | 每日计划与未来 7 天 | 同一工作可以安排到多个日期；可查看今日工作和未来 7 天；每天独立调整顺序；每日排序不影响全局排序；计划数据持久化 |
 | M2-03 | 当前工作、切换和暂时跳过 | 同时只能有一个当前工作；切换保留历史；暂时跳过不改变原工作状态；被跳过的工作进入待跟进（待补充进度），不丢失历史 |
 | M2-04 | 工作进度记录 | 追加保存做了什么、当前进度、遇到的问题、解决方案、下一步准备做什么；旧记录不被覆盖；切换或跳过工作后可补录 |
-| M2-05 | 四个真实业务页面 | 实现工作总览、今日工作、未来 7 天、待安排四个真实业务页面，使用真实数据；沿用已确认的紧凑 UI 原型，不重新设计整套 UI |
+| M2-05 | 四个真实业务页面 | 实现工作总览、今日工作、未来 7 天、待安排四个真实业务页面，使用真实数据；沿用已确认的紧凑 UI 原型。标题栏窗口控制移到右上角，常显最小化、最大化／还原和关闭图标，扩大点击区域及 WorkManager 标题字号 |
 
 阶段验收：
 
