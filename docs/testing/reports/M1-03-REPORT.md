@@ -1,12 +1,13 @@
 # M1-03 轻量子任务 开发自测报告
 
 **任务：** M1-03 轻量子任务（V1 开发计划 M1）
-**更新日期：** 2026-12-03
+**更新日期：** 2026-12-03（独立审计三项补正）
 **分支：** `task/M1-03-subtasks`
 **开工基线：** `4f5aa8aaad291edb1d49483b2c206ad885a4c9f4`（PR #19 当时的已复核提交）
-**实现与实测提交：** `37f7538`（`feat(M1-03): add lightweight work item subtasks`）
+**独立审计补正基线：** `39ad5291b8b19e94d880e5d6ffa1e562c927dc40`（远端 HEAD 与本地一致，工作区干净）
+**实现与实测提交：** `37f7538`；独立审计补正代码与证据提交：`23077d8d5e873e1e753b2df3401d1298c0a9ac37`；代码复核补强提交：`be78ac0e71c78827474e4b0b10abaa0d0464f854`
 **本报告提交：** 本文件所在 docs 提交
-**状态：** **开发自测通过，待独立审计。** 用户验收未做；PR #19 未合并，本任务尚未提交指向 main 的独立 PR；合并未授权。
+**状态：** **独立审计 A1～A3 三项补正完成，开发自测通过，待再次独立复核。** 用户验收未做；PR #19 未合并，本任务尚未提交指向 main 的独立 PR；合并未授权。
 
 ---
 
@@ -77,6 +78,19 @@ A1～A4 全部通过；Rust 全量测试 211 passed / 0 failed / 2 ignored；`np
 - 实现遵循最小完整改动：复用现有 `work_items` 模块、命令和 Bridge，不引入新依赖、不新增抽象层、不加排序/拖拽/统计等未要求能力。
 - TDD：先写 `subtasks.rs` 集成测试并确认编译/行为红，再补 Core 实现转绿；随后补勾选/副本隔离/删除/重开持久化和 schema 7→8 迁移测试。
 - Code Review：按两轴（Standards / Spec）做开发自审。发现并修复：子任务忙时保存/状态/关闭语义不一致、子任务读取失败仍可新增导致错误完成情况、migration 夹具只有一条副本却声称验证“批量副本”、两处 PowerShell BOM 被编辑器去掉、过时注释和检查名。**开发自审不是独立审计。**
+
+### 3.1 独立审计补正轮（2026-12-03）
+
+| Skill | 级别/文件 | 上游 commit | 读取日期 |
+|---|---|---|---|
+| Ponytail | `skills/ponytail/SKILL.md`，full | `ebd8654c2c627f721eb8f9c0d1bd4090a29f9e10`（2026-12-03 读取） | 2026-12-03 |
+| Matt Pocock Implement | `skills/engineering/implement/SKILL.md` | `793bb190af8077b579b3d0e1b6dcfc5f41c21f6f`（2026-12-03 读取） | 2026-12-03 |
+| Matt Pocock TDD | `skills/engineering/tdd/SKILL.md` | `793bb190af8077b579b3d0e1b6dcfc5f41c21f6f`（2026-12-03 读取） | 2026-12-03 |
+| Matt Pocock Code Review | `skills/engineering/code-review/SKILL.md` | `793bb190af8077b579b3d0e1b6dcfc5f41c21f6f`（2026-12-03 读取） | 2026-12-03 |
+
+- 实现遵循最小完整改动：A1 复用现有 Core 写事务、错误码、IPC DTO 和 Bridge 返回校验；A3 只增加 `isComposing` 分支；A2 只调整验收脚本的写入前路径校验顺序，不新增路径安全实现。
+- TDD：先扩展 `subtasks.rs` 的归属拒绝场景并确认测试需要新的双 ID 签名，再修改 Repository/Service 使测试转绿；IPC DTO 测试同步覆盖新增必填字段。
+- Code Review：按 Standards / Spec 两轴由独立子代理复核，结论见本节补正记录；开发自审不等于独立审计。
 
 ---
 
@@ -214,3 +228,108 @@ A1～A4 全部通过；Rust 全量测试 211 passed / 0 failed / 2 ignored；`np
 2. 独立审计通过后交用户验收；用户验收和合并授权分别记录。
 3. PR #19 合并后同步 M1-03 到最新 main，复测受影响路径，创建只含 M1-03 改动的独立 PR。
 4. 合并、用户验收和审计状态全部核实后，再登记 M1 完成。M2 不在本轮范围。
+
+---
+
+## 10. 独立审计 A1～A3 三项补正（2026-12-03）
+
+独立审计指出三项问题。本节记录本轮实际修改、实测命令、退出码和证据；第 1～9 节保留 2026-12-03 早先开发自测的历史记录。
+
+### 10.1 补正范围
+
+- **A1 子任务归属在写入前核对：** 子任务勾选、取消勾选和删除的请求从界面经 Bridge、IPC 同时携带父事项 ID 和子任务 ID；Rust Repository 在同一 `UPDATE` / `DELETE` 中按 `work_item_id` 与 `id` 同时匹配，Service 在同一写事务内读回。Bridge 继续用 `parseSubtask(raw, workItemId)` 校验返回归属。沿用现有 `subtask-not-found` 错误码，不新增错误码。
+- **A2 验收脚本先校验路径：** `inspect-m1-03-ui.mjs` 不再创建输出目录；缺少输出目录参数直接退出 2，输出目录必须先由 `guard-t1-04-path.ps1` 的 `test-root` / `uat-root` 原生守卫确认存在、位于测试根内且身份可核验，之后才进入 CDP、IPC、证据目录和截图步骤。
+- **A3 中文输入法组字期间回车：** `SubtaskList.svelte` 的 `handleDraftKeydown` 在 `event.key === 'Enter'` 时先检查 `event.isComposing`；组字期间直接返回，不调用 `preventDefault`、不触发 `submitAdd`。选词结束后的普通回车才添加。
+- 不改 migration、schema、Release 打包、状态历史或其他无关模块。
+
+### 10.2 A1 验收
+
+**通过。**
+
+- Core 新增测试 `rejects_mutations_when_parent_id_does_not_match_and_keeps_both_copies`：同批次两份虚构副本，**乙副本**有一条子任务；用**甲父事项 ID + 乙子任务 ID** 调用勾选和删除，均返回 `subtask-not-found`；甲副本（空清单）与乙副本（1 条未勾选）与操作前逐项相等；用乙父事项 ID 勾选、取消勾选、删除均成功，甲副本不受影响。
+- IPC 测试 `subtask_requests_require_camel_case_and_reject_unknown_fields` 覆盖：勾选/删除请求缺少 `workItemId`、使用 snake_case 或未知字段均被 serde 拒绝；合法请求解析出父事项 ID。
+- Debug 真实界面 + 真实 IPC 定向检查（`m1-03-ui.json`）。错父 ID 场景只能直接调用 IPC，因为界面正常路径不会发送错误父 ID；正确 ID 的成功路径全部通过真实界面按钮操作：
+  - `a1.wrongParentToggleRejected` PASS，错误码 `subtask-not-found`；
+  - `a1.wrongParentDeleteRejected` PASS，错误码 `subtask-not-found`；
+  - `a1.wrongParentReadbackUnchanged` PASS，甲副本仍为空、乙副本仍为 1 条未勾选；
+  - `a1.correctParentCheck` / `a1.correctParentCheckBackend` PASS，界面勾选后后端读回 `isCompleted=true`；
+  - `a1.correctParentUncheck` / `a1.correctParentUncheckBackend` PASS，界面取消勾选后后端读回 `isCompleted=false`；
+  - `a1.correctParentDelete` / `a1.correctParentDeleteBackend` PASS，界面删除后乙副本后端清单为空、甲副本仍为空；
+  - 正常新增、勾选、取消、删除由 `a1.*` 和 `a2.*` 既有检查继续覆盖。
+
+### 10.3 A2 验收
+
+**通过。**
+
+修改后脚本先执行 `guard('test-root')` 和 `guard('uat-root')`，`uat-root` 本身要求目标目录已存在且位于测试根内；脚本中已删除 `fs.mkdirSync(outputDir)`。用无应用监听端口运行，确认路径校验发生在连接 CDP 之前：
+
+| 命令（虚构路径） | 退出码 | 观察 |
+|---|---|---|
+| `node scripts\verify\inspect-m1-03-ui.mjs 1` | 2 | 缺少输出目录参数，直接拒绝，未进入 CDP |
+| `node scripts\verify\inspect-m1-03-ui.mjs 1 D:\WorkManager-test-data\m1-03-a2-missing-1796307023629` | 2 | 原生守卫拒绝“UAT 目录不存在”；运行后目标仍不存在 |
+| `node scripts\verify\inspect-m1-03-ui.mjs 1 D:\m1-03-a2-outside-1796307023629` | 2 | 测试根外目标在写入前 fail-closed；运行后目标仍不存在 |
+| `node scripts\verify\inspect-m1-03-ui.mjs 1 D:\工作事项看板` | 2 | 已存在的仓库目录被原生守卫以“实际最终路径不在专用测试根目录内”拒绝；未写入任何测试文件 |
+
+上表四项由脚本化验收复核，机器可读结果见 [A2 路径预检证据 JSON](M1-03-assets/correction-20261203/evidence/m1-03-a2-preflight.json)：`pass=true`、4 个用例全部退出码 2、两个虚构目标运行后仍不存在、`git status` 前后一致。
+
+合规的已准备隔离库使用 `D:\WorkManager-test-data\m1-03-correction-20261203-2238`（先由 `seed-m1-03-schema7.py` 创建 schema 7 数据库）继续运行，首轮和重启轮均通过。
+
+### 10.4 A3 验收
+
+**通过。**
+
+- `SubtaskList.svelte` 只在 `Enter` 且 `!event.isComposing` 时 `preventDefault()` 并调用 `submitAdd()`；组字期间直接返回，不拦截回车、不触发添加。
+- CDP 真实 WebView2 定向检查用 `CompositionEvent` + `KeyboardEvent { key: 'Enter', isComposing: true }` 模拟组字回车：`a3.composingDefaultNotPrevented` PASS（`defaultPrevented=false`）；`a3.composingNoBackendWrite` PASS（后端清单仍只有 1 条既有子任务，未出现输入标题）；`a3.composingRowsUnchanged` PASS。
+- 随后派发普通回车：`a3.normalDefaultPrevented` PASS（`defaultPrevented=true`）；`a3.normalSingleBackendWrite` PASS（后端清单恰好新增 1 条）；`a3.normalChineseTitle` PASS（新标题为 `确认后的中文子任务`）；`a3.cleanupDelete` PASS。
+- 请求计数限制：Tauri 的 `window.__TAURI_INTERNALS__.invoke` 在 WebView2 中是 non-writable / non-configurable，无法在不改产品代码的前提下安全包裹计数。因此“添加请求为 0”以后端可观察结果为证据：组字回车后清单没有新增行，且 handler 在调用 `submitAdd` 前返回；没有把零持久化行写成“IPC 请求数直接计数”。
+- 局限：本机自动化用合成 `KeyboardEvent.isComposing` 事件验证处理分支，合成事件没有真实输入法候选词默认动作，也没有真实物理中文输入法端到端操作；`defaultPrevented=false` 只证明 handler 未调用 `preventDefault`。真实输入法人工验收仍属于用户验收范围。
+
+### 10.5 本轮实际命令与退出码
+
+验证代码为补正提交 `23077d8` 加代码复核补强提交 `be78ac0`；以下命令在最终工作区内容上执行。
+
+环境：Windows 10，Debug EXE `target\debug\workmanager.exe`，大小 16,062,464 字节，SHA-256 `6915347BFF69A47C7ABB87FFB3128BCE0C671EB2D653CA917DE24B75B87F5F9C`；隔离根目录 `D:\WorkManager-test-data\m1-03-correction-20261203-2238`；CDP 端口 9362（首轮）/9363（重启轮）；业务时区 Asia/Shanghai。
+
+| 命令 | 退出码 | 结果 |
+|---|---|---|
+| `cargo test -p workmanager-core --test subtasks --test subtasks_migration` | 0 | `subtasks` 5 passed；`subtasks_migration` 2 passed |
+| `cargo test -p workmanager --lib` | 0 | 20 passed / 0 failed |
+| `cargo test --workspace` | 0 | **212 passed / 0 failed / 2 ignored**；ignored 不是 PASS |
+| `npm run check` | 0 | svelte-check 0 errors / 0 warnings；Bridge 55 passed；标题交叉契约 1 passed；Design Token 检查 0 violations、正反向测试 49 passed |
+| `npm run build` | 0 | Vite 构建成功 |
+| `npm run tauri -- build --debug --no-bundle` | 0 | 生成 Debug EXE；`WORKMANAGER_TEST_PORTABLE_ROOT` + CDP 启动 |
+| `node scripts\verify\inspect-m1-03-ui.mjs 9362 D:\WorkManager-test-data\m1-03-correction-20261203-2238` | 0 | **72/72 PASS**；应用 `CloseMainWindow` 真实退出，退出码 0 |
+| `node scripts\verify\inspect-m1-03-ui.mjs 9363 D:\WorkManager-test-data\m1-03-correction-20261203-2238 --restart` | 0 | **23/23 PASS**；应用真实退出，退出码 0 |
+| A2 路径预检四用例（缺失参数 / 缺失目录 / 测试根外缺失 / 测试根外既有目录） | 2 / 2 / 2 / 2 | 均在连接 CDP 和写入前拒绝；虚构目标仍不存在；`git status` 前后一致 |
+| `cargo fmt --all -- --check` | 0 | 无格式差异 |
+| `node --check scripts\verify\inspect-m1-03-ui.mjs` | 0 | 脚本语法有效 |
+| `git diff --check` | 0 | 无空白错误 |
+
+Debug 首轮和重启轮都由真实应用窗口关闭退出（`CLOSE_MAIN_WINDOW=True`、`APP_EXIT=0`），没有强制结束进程制造“重启”。证据 JSON 的 `pass` 均为 `true`，失败项为 0。
+
+### 10.6 迁移与重启证据引用
+
+- `migration 0008_subtasks` 和 schema 8 本轮未改；原开发自测提交 `37f7538` 的 schema 7 → 8 迁移、旧事项/历史保留和重启读回证据继续适用。
+- 本轮另重跑 `subtasks_migration` 2 passed；真实应用从 `seed-m1-03-schema7.py` 的 schema 7 数据库启动后升级到 schema 8，旧事项字段与 `abandoned,restored` 历史可读，重启轮 23/23 PASS。
+- 本轮新证据（非旧证据覆盖）：
+  - [首轮检查 JSON](M1-03-assets/correction-20261203/evidence/m1-03-ui.json)：72 项全 PASS；
+  - [重启轮检查 JSON](M1-03-assets/correction-20261203/evidence/m1-03-ui-restart.json)：23 项全 PASS；
+  - [A2 路径预检 JSON](M1-03-assets/correction-20261203/evidence/m1-03-a2-preflight.json)：`pass=true`；
+  - [期望值 JSON](M1-03-assets/correction-20261203/evidence/expected.json)；
+  - [组字后中文子任务截图](M1-03-assets/correction-20261203/screenshots/a3-ime-subtask.png)；
+  - 其余首轮截图位于 `M1-03-assets/correction-20261203/screenshots/`。
+
+### 10.7 未做与风险
+
+1. 仅 Debug 构建；未重跑 Release 便携验证、Release 故障路径或 T1-02/T1-04 Release UI 端到端，不能写成 Release 已通过。
+2. A3 使用合成 `isComposing` 事件，未使用真实物理中文输入法端到端操作；合成事件没有候选词默认动作，`defaultPrevented=false` 只证明 handler 未拦截，请求计数也无法通过 non-writable 的 Tauri internals 直接测量。真实输入法人工验收仍属于用户验收范围。
+3. A2 只验证脚本写入前路径守卫，不消除 DEC-029 的“校验与后续写入之间”TOCTOU 残余风险。
+4. 父事项 ID 不匹配与子任务不存在都返回既有 `subtask-not-found`，未新增可区分错误码。
+5. PR #19 仍为 OPEN，本分支历史包含 M1-02 提交；未创建指向 main 的 PR，未合并任何 PR。PR #19 经用户授权合入 main 后，需同步最新主线、复测受影响路径，再提交只含 M1-03 改动的独立 PR。
+6. 用户验收未做，合并未授权；本轮补正只达到“开发自测通过，待再次独立复核”。
+
+### 10.8 两轴 Code Review 记录
+
+- **Standards：** 未发现硬性规范违反。判断项修复：Rust 查询/更新/删除改为 `work_item_id` 在前、`id` 在后，并让 SQL 占位参数顺序与函数参数顺序一致；Bridge 的 `setSubtaskCompleted` / `deleteSubtask` 统一改为父事项 ID 在前；修正验收辅助函数的组字事件说明。检查名位置（A1 检查在副本段落内）保留，因不影响行为或可读性。
+- **Spec：** 未发现功能缺陷。证据补强：A1 错父 ID 场景改为规格要求的“甲父事项 ID + 乙子任务 ID”，并增加正确 ID 勾选/取消勾选/删除后的后端读回；A2 增加提交内的机器可读路径预检 JSON；A3 不再把“零持久化行”写成已直接计数 IPC 请求，并明确合成事件不能替代真实物理输入法验收。以上补强见复核提交 `be78ac0`。
+- 结论：两轴复核均无阻塞问题；Code Review 是开发自审，不是独立审计。
