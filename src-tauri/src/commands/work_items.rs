@@ -12,7 +12,7 @@ use serde::Deserialize;
 use serde::Deserializer;
 use tauri::Manager;
 use workmanager_core::{
-    CreatedWorkItemCopies, PendingWorkItem, WorkItem, WorkItemError, WorkItemHistory,
+    CreatedWorkItemCopies, PendingWorkItem, Subtask, WorkItem, WorkItemError, WorkItemHistory,
     WorkItemUpdate,
 };
 
@@ -186,6 +186,61 @@ pub async fn list_work_items_by_status(
     .await
 }
 
+/// 新增子任务请求。标题由 Rust Core 负责 trim 与空值拒绝。
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct CreateSubtaskRequest {
+    pub work_item_id: String,
+    pub title: String,
+}
+
+/// 勾选或取消勾选子任务请求。
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct SetSubtaskCompletedRequest {
+    pub id: String,
+    pub completed: bool,
+}
+
+/// 读取一项工作的子任务清单。顺序由 Rust Core 决定。
+#[tauri::command]
+pub async fn list_subtasks(
+    app: tauri::AppHandle,
+    id: String,
+) -> Result<Vec<Subtask>, CommandError> {
+    run_work_item_command(app, move |context| context.list_subtasks(&id)).await
+}
+
+/// 为一项工作追加子任务。子任务不改变父事项状态或状态历史。
+#[tauri::command]
+pub async fn create_subtask(
+    app: tauri::AppHandle,
+    input: CreateSubtaskRequest,
+) -> Result<Subtask, CommandError> {
+    run_work_item_command(app, move |context| {
+        context.create_subtask(&input.work_item_id, &input.title)
+    })
+    .await
+}
+
+/// 勾选或取消勾选一条子任务。
+#[tauri::command]
+pub async fn set_subtask_completed(
+    app: tauri::AppHandle,
+    input: SetSubtaskCompletedRequest,
+) -> Result<Subtask, CommandError> {
+    run_work_item_command(app, move |context| {
+        context.set_subtask_completed(&input.id, input.completed)
+    })
+    .await
+}
+
+/// 删除一条子任务。不存在时返回稳定错误码。
+#[tauri::command]
+pub async fn delete_subtask(app: tauri::AppHandle, id: String) -> Result<(), CommandError> {
+    run_work_item_command(app, move |context| context.delete_subtask(&id)).await
+}
+
 async fn run_work_item_command<T, F>(app: tauri::AppHandle, action: F) -> Result<T, CommandError>
 where
     T: Send + 'static,
@@ -208,7 +263,8 @@ mod tests {
 
     use super::*;
     use workmanager_core::{
-        CreatedWorkItemCopies, PendingWorkItem, WORK_ITEM_STATUS_PENDING, WorkItem, WorkItemHistory,
+        CreatedWorkItemCopies, PendingWorkItem, Subtask, WORK_ITEM_STATUS_PENDING, WorkItem,
+        WorkItemHistory,
     };
 
     #[test]
@@ -577,6 +633,62 @@ mod tests {
     }
 
     #[test]
+    fn subtask_serializes_four_camel_case_fields() {
+        let subtask = Subtask {
+            id: "9d1c0f6a-5f5e-4a41-9f4b-0f2fc7d1a071".to_string(),
+            work_item_id: "9d1c0f6a-5f5e-4a41-9f4b-0f2fc7d1a001".to_string(),
+            title: "核对虚构清单第一项".to_string(),
+            is_completed: true,
+        };
+        let value = serde_json::to_value(&subtask).expect("序列化子任务");
+        let object = value.as_object().expect("子任务对象");
+        assert_eq!(object.len(), 4);
+        assert_eq!(value["workItemId"], "9d1c0f6a-5f5e-4a41-9f4b-0f2fc7d1a001");
+        assert_eq!(value["title"], "核对虚构清单第一项");
+        assert_eq!(value["isCompleted"], true);
+        assert!(value.get("work_item_id").is_none());
+        assert!(value.get("sort_order").is_none(), "排序号不进入 DTO");
+    }
+
+    #[test]
+    fn subtask_requests_require_camel_case_and_reject_unknown_fields() {
+        let create: CreateSubtaskRequest = serde_json::from_value(json!({
+            "workItemId": "9d1c0f6a-5f5e-4a41-9f4b-0f2fc7d1a001",
+            "title": "新增虚构子任务"
+        }))
+        .expect("合法新增子任务请求");
+        assert_eq!(create.title, "新增虚构子任务");
+
+        let toggle: SetSubtaskCompletedRequest = serde_json::from_value(json!({
+            "id": "9d1c0f6a-5f5e-4a41-9f4b-0f2fc7d1a071",
+            "completed": false
+        }))
+        .expect("合法勾选请求");
+        assert!(!toggle.completed);
+
+        for invalid in [
+            json!({ "work_item_id": "9d1c0f6a-5f5e-4a41-9f4b-0f2fc7d1a001", "title": "x" }),
+            json!({ "workItemId": "9d1c0f6a-5f5e-4a41-9f4b-0f2fc7d1a001", "title": "x", "extra": true }),
+            json!({ "workItemId": "9d1c0f6a-5f5e-4a41-9f4b-0f2fc7d1a001" }),
+        ] {
+            assert!(
+                serde_json::from_value::<CreateSubtaskRequest>(invalid.clone()).is_err(),
+                "非法新增子任务请求必须被拒绝：{invalid}"
+            );
+        }
+        for invalid in [
+            json!({ "id": "9d1c0f6a-5f5e-4a41-9f4b-0f2fc7d1a071", "completed": "false" }),
+            json!({ "id": "9d1c0f6a-5f5e-4a41-9f4b-0f2fc7d1a071" }),
+            json!({ "subtask_id": "9d1c0f6a-5f5e-4a41-9f4b-0f2fc7d1a071", "completed": true }),
+        ] {
+            assert!(
+                serde_json::from_value::<SetSubtaskCompletedRequest>(invalid.clone()).is_err(),
+                "非法勾选请求必须被拒绝：{invalid}"
+            );
+        }
+    }
+
+    #[test]
     fn command_error_maps_work_item_codes() {
         for (error, expected_code) in [
             (WorkItemError::EmptyTitle, "work-item-title-empty"),
@@ -609,6 +721,8 @@ mod tests {
                 WorkItemError::InvalidStatusTransition,
                 "work-item-status-transition-invalid",
             ),
+            (WorkItemError::SubtaskTitleEmpty, "subtask-title-empty"),
+            (WorkItemError::SubtaskNotFound, "subtask-not-found"),
         ] {
             let command_error = CommandError::from(error);
             assert_eq!(command_error.code, expected_code);

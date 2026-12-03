@@ -17,9 +17,9 @@ mod service;
 
 pub use error::WorkItemError;
 pub use model::{
-    CreatedWorkItemCopies, PendingWorkItem, StatusNeutralEvent, WORK_ITEM_STATUS_ABANDONED,
-    WORK_ITEM_STATUS_COMPLETED, WORK_ITEM_STATUS_IN_PROGRESS, WORK_ITEM_STATUS_NOT_STARTED,
-    WORK_ITEM_STATUS_PENDING, WorkItem, WorkItemAction, WorkItemHistory, WorkItemUpdate,
-    participates_in_automatic_order,
+    CreatedWorkItemCopies, PendingWorkItem, StatusNeutralEvent, Subtask,
+    WORK_ITEM_STATUS_ABANDONED, WORK_ITEM_STATUS_COMPLETED, WORK_ITEM_STATUS_IN_PROGRESS,
+    WORK_ITEM_STATUS_NOT_STARTED, WORK_ITEM_STATUS_PENDING, WorkItem, WorkItemAction,
+    WorkItemHistory, WorkItemUpdate, participates_in_automatic_order,
 };
 pub use service::WorkItemService;

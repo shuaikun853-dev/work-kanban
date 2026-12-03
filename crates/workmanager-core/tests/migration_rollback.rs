@@ -230,12 +230,13 @@ fn latest_schema_creates_only_authorized_business_tables() {
             "projects".to_string(),
             "schema_migrations".to_string(),
             "settings".to_string(),
+            "subtasks".to_string(),
             "work_item_creation_group_members".to_string(),
             "work_item_creation_groups".to_string(),
             "work_item_history".to_string(),
             "work_items".to_string()
         ],
-        "当前 schema 包含 projects、work_items、创建组和状态历史，不得提前创建其余业务表"
+        "当前 schema 包含 projects、work_items、创建组、状态历史和子任务，不得提前创建其余业务表"
     );
 
     for business_table in [
@@ -245,12 +246,11 @@ fn latest_schema_creates_only_authorized_business_tables() {
         "daily_review_entries",
         "attachments",
         "work_logs",
-        "subtasks",
         "focus_state",
     ] {
         assert!(
             !tables.contains(&business_table.to_string()),
-            "T1-04 不得提前创建未授权业务表 {business_table}"
+            "M1-03 不得提前创建未授权业务表 {business_table}"
         );
     }
 }

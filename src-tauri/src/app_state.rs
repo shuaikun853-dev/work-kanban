@@ -15,7 +15,7 @@ use std::sync::{Arc, Mutex};
 use serde::Serialize;
 use workmanager_core::{
     CreatedWorkItemCopies, Database, DatabaseError, DatabaseHealth, PendingWorkItem, PortablePaths,
-    Project, ProjectError, ProjectService, WorkItem, WorkItemAction, WorkItemError,
+    Project, ProjectError, ProjectService, Subtask, WorkItem, WorkItemAction, WorkItemError,
     WorkItemHistory, WorkItemService, WorkItemUpdate,
 };
 
@@ -299,6 +299,50 @@ impl WorkItemContext {
             .as_ref()
             .ok_or_else(|| work_item_database_closed_error("按状态查询工作事项"))?;
         WorkItemService::list_by_status(database, lifecycle_status)
+    }
+
+    /// 读取一项工作的子任务清单。顺序由 Rust Core 决定。
+    pub fn list_subtasks(&self, work_item_id: &str) -> Result<Vec<Subtask>, WorkItemError> {
+        let guard = self.lock_database()?;
+        let database = guard
+            .as_ref()
+            .ok_or_else(|| work_item_database_closed_error("查询子任务清单"))?;
+        WorkItemService::list_subtasks(database, work_item_id)
+    }
+
+    /// 为一项工作追加子任务。
+    pub fn create_subtask(
+        &self,
+        work_item_id: &str,
+        title: &str,
+    ) -> Result<Subtask, WorkItemError> {
+        let mut guard = self.lock_database()?;
+        let database = guard
+            .as_mut()
+            .ok_or_else(|| work_item_database_closed_error("新增子任务"))?;
+        WorkItemService::create_subtask(database, work_item_id, title)
+    }
+
+    /// 勾选或取消勾选一条子任务；不改变父事项状态。
+    pub fn set_subtask_completed(
+        &self,
+        subtask_id: &str,
+        completed: bool,
+    ) -> Result<Subtask, WorkItemError> {
+        let mut guard = self.lock_database()?;
+        let database = guard
+            .as_mut()
+            .ok_or_else(|| work_item_database_closed_error("变更子任务完成状态"))?;
+        WorkItemService::set_subtask_completed(database, subtask_id, completed)
+    }
+
+    /// 删除一条子任务。
+    pub fn delete_subtask(&self, subtask_id: &str) -> Result<(), WorkItemError> {
+        let mut guard = self.lock_database()?;
+        let database = guard
+            .as_mut()
+            .ok_or_else(|| work_item_database_closed_error("删除子任务"))?;
+        WorkItemService::delete_subtask(database, subtask_id)
     }
 
     fn lock_database(&self) -> Result<std::sync::MutexGuard<'_, Option<Database>>, WorkItemError> {

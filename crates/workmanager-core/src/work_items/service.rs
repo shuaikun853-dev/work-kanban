@@ -21,7 +21,7 @@ use crate::database::Database;
 
 use super::error::WorkItemError;
 use super::model::{
-    CreatedWorkItemCopies, PendingWorkItem, StatusNeutralEvent, WORK_ITEM_EVENT_ABANDONED,
+    CreatedWorkItemCopies, PendingWorkItem, StatusNeutralEvent, Subtask, WORK_ITEM_EVENT_ABANDONED,
     WORK_ITEM_EVENT_COMPLETED, WORK_ITEM_EVENT_RESTORED, WORK_ITEM_STATUS_ABANDONED,
     WORK_ITEM_STATUS_COMPLETED, WORK_ITEM_STATUS_IN_PROGRESS, WORK_ITEM_STATUS_NOT_STARTED,
     WORK_ITEM_STATUS_PENDING, WorkItem, WorkItemAction, WorkItemHistory, WorkItemUpdate,
@@ -400,6 +400,102 @@ impl WorkItemService {
             return Err(WorkItemError::NotFound);
         }
         repository::list_history(database.connection(), database_path, work_item_id)
+    }
+
+    /// 读取一项工作的子任务清单。事项不存在时返回 `work-item-not-found`，不返回空列表冒充成功。
+    ///
+    /// 顺序由 SQLite 持久化的 `sort_order` 决定，前端不得自行重排。
+    pub fn list_subtasks(
+        database: &Database,
+        work_item_id: &str,
+    ) -> Result<Vec<Subtask>, WorkItemError> {
+        let database_path = database.database_path();
+        if repository::find(database.connection(), database_path, work_item_id)?.is_none() {
+            return Err(WorkItemError::NotFound);
+        }
+        repository::list_subtasks(database.connection(), database_path, work_item_id)
+    }
+
+    /// 为一项工作追加子任务，返回数据库读回的记录。
+    ///
+    /// - 标题沿用工作标题的首尾空白规则；空白标题返回 `subtask-title-empty`；
+    /// - 主事项不存在时返回 `work-item-not-found`，不得写入孤儿子任务；
+    /// - `sort_order` 在同一 `IMMEDIATE` 写事务内按当前最大值追加；
+    /// - 子任务不改变父事项状态，也不写状态历史。
+    pub fn create_subtask(
+        database: &mut Database,
+        work_item_id: &str,
+        raw_title: &str,
+    ) -> Result<Subtask, WorkItemError> {
+        let title = normalize_title(raw_title).map_err(|_| WorkItemError::SubtaskTitleEmpty)?;
+        let work_item_id = work_item_id.to_string();
+        let database_path = database.database_path().to_path_buf();
+
+        database.write_transaction(move |transaction| {
+            if repository::find(transaction, &database_path, &work_item_id)?.is_none() {
+                return Err(WorkItemError::NotFound);
+            }
+            let sort_order =
+                repository::next_subtask_sort_order(transaction, &database_path, &work_item_id)?;
+            let subtask = Subtask {
+                id: Uuid::new_v4().to_string(),
+                work_item_id,
+                title,
+                is_completed: false,
+            };
+            repository::insert_subtask(transaction, &database_path, &subtask, sort_order)?;
+            let stored = repository::find_subtask(transaction, &database_path, &subtask.id)?
+                .ok_or(WorkItemError::PersistenceVerificationFailed)?;
+            if stored != subtask {
+                return Err(WorkItemError::PersistenceVerificationFailed);
+            }
+            Ok(stored)
+        })
+    }
+
+    /// 勾选或取消勾选一条子任务，返回数据库读回的记录。
+    ///
+    /// 只改子任务自己的 `is_completed`；父事项状态、更新时间与状态历史保持不变。
+    /// 子任务不存在时返回 `subtask-not-found`。
+    pub fn set_subtask_completed(
+        database: &mut Database,
+        subtask_id: &str,
+        completed: bool,
+    ) -> Result<Subtask, WorkItemError> {
+        let subtask_id = subtask_id.to_string();
+        let database_path = database.database_path().to_path_buf();
+
+        database.write_transaction(move |transaction| {
+            let changed = repository::update_subtask_completed(
+                transaction,
+                &database_path,
+                &subtask_id,
+                completed,
+            )?;
+            if changed != 1 {
+                return Err(WorkItemError::SubtaskNotFound);
+            }
+            let stored = repository::find_subtask(transaction, &database_path, &subtask_id)?
+                .ok_or(WorkItemError::SubtaskNotFound)?;
+            if stored.is_completed != completed {
+                return Err(WorkItemError::PersistenceVerificationFailed);
+            }
+            Ok(stored)
+        })
+    }
+
+    /// 删除一条子任务。不存在时返回 `subtask-not-found`，不静默成功。
+    pub fn delete_subtask(database: &mut Database, subtask_id: &str) -> Result<(), WorkItemError> {
+        let subtask_id = subtask_id.to_string();
+        let database_path = database.database_path().to_path_buf();
+
+        database.write_transaction(move |transaction| {
+            let changed = repository::delete_subtask(transaction, &database_path, &subtask_id)?;
+            if changed != 1 {
+                return Err(WorkItemError::SubtaskNotFound);
+            }
+            Ok(())
+        })
     }
 
     /// 暂时跳过和“没做”保留原状态，不追加状态历史。

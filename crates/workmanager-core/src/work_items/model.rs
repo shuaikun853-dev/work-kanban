@@ -174,6 +174,19 @@ pub struct WorkItemHistory {
     pub occurred_at: String,
 }
 
+/// 一条轻量子任务。只属于一个工作事项，不参与父事项的生命周期。
+///
+/// **序列化契约：** 恰好 4 个 camelCase 字段：
+/// `id`、`workItemId`、`title`、`isCompleted`。顺序由 Rust Core 按新增顺序返回。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Subtask {
+    pub id: String,
+    pub work_item_id: String,
+    pub title: String,
+    pub is_completed: bool,
+}
+
 /// 规范化并校验工作标题。
 ///
 /// 规则（PRD 5.2 / T1-03 任务说明）：

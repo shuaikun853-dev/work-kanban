@@ -369,10 +369,10 @@ async function assertIsolatedDebugInstance() {
   if (health.value.runtimeMode !== 'debug-test') {
     failClosed('连接的不是 Debug 测试实例。已在创建测试数据和写入前停止。');
   }
-  if (health.value.database?.schemaVersion !== 7) {
-    failClosed(`当前数据库不是 schema 7：${health.value.database?.schemaVersion}。已停止。`);
+  if (health.value.database?.schemaVersion !== 8) {
+    failClosed(`当前数据库不是 schema 8：${health.value.database?.schemaVersion}。已停止。`);
   }
-  check('ipc.schemaVersion7', true, String(health.value.database.schemaVersion));
+  check('ipc.schemaVersion8', true, String(health.value.database.schemaVersion));
   const dataRootIdentity = identityOf(guard('uat-root', { Path: health.value.dataRoot }));
   if (!dataRootIdentity || !outputIdentity || !sameIdentity(dataRootIdentity, outputIdentity)) {
     failClosed('数据根目录与本次隔离目录不一致。已在创建测试数据和写入前停止。');
