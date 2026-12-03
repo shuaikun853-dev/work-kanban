@@ -3,6 +3,7 @@
 **任务：** M1-02 生命周期状态与状态变化历史\
 **分支：** `task/M1-02-work-item-lifecycle`\
 **独立复核审计基线：** `16cfcd2535b8a7083631cd710c09c5a412d4e47e`（远端分支 HEAD，也是本轮开工时本地 worktree HEAD）\
+**原实现提交：** `e6cdfd9ee0fca9225c5cc2d43d4a1383d02d877a`；**2026-12-02 证据/文档提交：** `8c5ca07e49398ec02f740742a33991d0fe741073`\
 **开工核对：** 远端 `origin/task/M1-02-work-item-lifecycle` 与本地 worktree 均为审计基线，工作区干净；main 为 `f9c852aa`（schema 6）。确认审计基线之后没有新提交后，从三项复核问题继续。\
 **本轮修复提交：** A1 `9849d0fd1a024a880bbc4e3b56bb02088d4093cc`、A2 `2f0941d362ff2c0bb314ec80488e37dbe0068197`、A3 `eb4b27b6f8fb06507d48735896bbd8b4b2157159`\
 **数据库：** schema 6 → schema 7（`0007_work_item_status_history`；本轮在该未发布 migration 内增加持久写入顺序）\
@@ -174,7 +175,7 @@ cargo test -p workmanager-core --test work_item_lifecycle history_reads_back_in_
 - 重启轮 27 项：[m1-02-ui-restart.json](M1-02-assets/evidence/m1-02-ui-restart.json)
 - 再次重启轮 12 项：[m1-02-ui-final.json](M1-02-assets/evidence/m1-02-ui-final.json)
 
-原始运行日志只保留在本地临时目录；`*.log` 被 `.gitignore` 排除，未提交，不作为交付证据。修复前 A2 复现证据见 [m1-02-a2-before-fix.json](M1-02-assets/evidence/m1-02-a2-before-fix.json) 和 [a2-before-fix.png](M1-02-assets/screenshots/a2-before-fix.png)。
+原始运行日志只保留在本地临时目录；`*.log` 被 `.gitignore` 排除，未提交，不作为交付证据。2026-12-02 的旧三轮证据提交为 `8c5ca07e49398ec02f740742a33991d0fe741073`；本轮 A1/A2 改变历史读回顺序和状态动作后的界面行为，已重新生成并覆盖当前 JSON，旧证据可在该提交中复核。修复前 A2 复现证据见 [m1-02-a2-before-fix.json](M1-02-assets/evidence/m1-02-a2-before-fix.json) 和 [a2-before-fix.png](M1-02-assets/screenshots/a2-before-fix.png)。
 
 调试应用构建命令：`npm run tauri -- build --debug --no-bundle`，产物
 `target\debug\workmanager.exe`。启动环境变量：
