@@ -232,5 +232,6 @@ cargo test -p workmanager-core --test work_item_lifecycle history_reads_back_in_
 - 当前开发状态：**独立复核三项已修复，开发自测通过，待再次独立复核。**
 - 下一步：独立复核按审计基线之外的当前 HEAD 复核 A1～A3 与回归证据；通过后交用户验收；
   用户另行明确授权前，任何 AI Agent 不得合并 PR #19。
+- M1-03 轻量子任务未开始；需用户另行授权，不在本次修复范围。
 - 本任务不涉及 PR #8，不改变 P2-01 口径：服务端历史风险仍在，P2-01 未关闭，
   DEC-035 仍在未合并的 PR #12。
