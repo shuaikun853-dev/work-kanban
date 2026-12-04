@@ -8,7 +8,7 @@ E2E 在完成真实 IPC 操作后，用本夹具把该事项**最后一次** `re
 - `same`：最后一次恢复的 occurred_at 等于第一次恢复；
 - `rollback`：最后一次恢复的 occurred_at 早于第一次恢复 1 小时（模拟时钟回拨）。
 
-夹具只改 occurrred_at 展示时间，不改 write_order，也不改计划行或状态；它用于证明
+夹具只改 occurred_at 展示时间，不改 write_order，也不改计划行或状态；它用于证明
 活跃计划判定不再依赖 occurred_at。只允许操作 `D:\\WorkManager-test-data` 下的既有
 隔离数据库，连接前必须通过现有 `database` 原生路径守卫；不创建数据库、不写证据外文件。
 
