@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { WorkLogDto } from '../../contracts/dailyWork';
   import type { ProjectDto } from '../../contracts/projects';
   import { normalizeWorkItemTitle } from '../../contracts/workItemTitle';
   import type {
@@ -8,6 +9,7 @@
     WorkItemDto,
     WorkItemHistoryDto
   } from '../../contracts/workItems';
+  import { formatBusinessDate } from '../../presentation/businessDate';
   import { formatBeijingTime } from '../../presentation/healthFormat';
   import {
     canFinishOrAbandon,
@@ -44,6 +46,11 @@
     subtasksLoaded?: boolean;
     subtasksBusy?: boolean;
     subtasksError?: EditFailure | null;
+    /** 只读工作进度记录（list_work_logs）。读取失败只影响该区域。 */
+    workLogs?: readonly WorkLogDto[];
+    workLogsLoading?: boolean;
+    workLogsLoaded?: boolean;
+    workLogsError?: EditFailure | null;
     error?: EditFailure | null;
     onSubmit: (input: UpdateWorkItemInput) => void;
     onStatusAction: (action: WorkItemActionName) => void;
@@ -52,6 +59,7 @@
     onToggleSubtask: (id: string, completed: boolean) => void;
     onDeleteSubtask: (id: string) => void;
     onReloadSubtasks: () => void;
+    onReloadWorkLogs: () => void;
     onCancel: () => void;
   }
 
@@ -72,6 +80,10 @@
     subtasksLoaded = true,
     subtasksBusy = false,
     subtasksError = null,
+    workLogs = [],
+    workLogsLoading = false,
+    workLogsLoaded = true,
+    workLogsError = null,
     error = null,
     onSubmit,
     onStatusAction,
@@ -80,6 +92,7 @@
     onToggleSubtask,
     onDeleteSubtask,
     onReloadSubtasks,
+    onReloadWorkLogs,
     onCancel
   }: Props = $props();
 
@@ -304,6 +317,66 @@
           onDelete={onDeleteSubtask}
           onReload={onReloadSubtasks}
         />
+
+        <section class="work-logs" aria-labelledby="work-log-history-title" data-work-log-section>
+          <div class="work-logs-header">
+            <h3 id="work-log-history-title" class="work-logs-title">工作进度记录</h3>
+            {#if !workLogsLoading && workLogsLoaded}
+              <span class="work-logs-count">共 {workLogs.length} 条</span>
+            {/if}
+          </div>
+
+          {#if workLogsLoading}
+            <p class="field-hint" role="status" data-work-log-loading>正在读取工作进度记录…</p>
+          {:else if workLogsError}
+            <div class="work-logs-error" role="alert" data-work-log-error>
+              <p>工作进度记录读取失败。可点击「重读进度记录」重新读取。</p>
+              <p class="work-logs-error-code">
+                错误码：{workLogsError.code}；{workLogsError.message}
+              </p>
+              <Button type="button" size="sm" variant="secondary" onclick={onReloadWorkLogs}>
+                重读进度记录
+              </Button>
+            </div>
+          {:else if !workLogsLoaded}
+            <div class="work-logs-retry">
+              <Button type="button" size="sm" variant="secondary" onclick={onReloadWorkLogs}>
+                重读进度记录
+              </Button>
+            </div>
+          {:else if workLogs.length === 0}
+            <p class="field-hint" data-work-log-empty>还没有进度记录。可在当前工作或待跟进中记录进度。</p>
+          {:else}
+            <ol class="work-log-list" data-work-log-list>
+              {#each workLogs as log, index (log.id)}
+                <li class="work-log-item" data-work-log-id={log.id} data-work-date={log.workDate}>
+                  <div class="work-log-head">
+                    <span class="work-log-index">第 {index + 1} 条 · {formatBusinessDate(log.workDate)}</span>
+                    <time datetime={log.createdAt}>{formatBeijingTime(log.createdAt)}</time>
+                  </div>
+                  <p class="work-log-what">{log.whatDone}</p>
+                  {#if log.currentProgress}
+                    <p class="work-log-field"><span class="work-log-label">当前进度</span>{log.currentProgress}</p>
+                  {/if}
+                  {#if log.problem}
+                    <p class="work-log-field"><span class="work-log-label">问题</span>{log.problem}</p>
+                  {/if}
+                  {#if log.solution}
+                    <p class="work-log-field"><span class="work-log-label">解决方案</span>{log.solution}</p>
+                  {/if}
+                  {#if log.nextStep}
+                    <p class="work-log-field"><span class="work-log-label">下一步</span>{log.nextStep}</p>
+                  {/if}
+                </li>
+              {/each}
+            </ol>
+            <div class="work-logs-retry">
+              <Button type="button" size="sm" variant="secondary" onclick={onReloadWorkLogs}>
+                重读进度记录
+              </Button>
+            </div>
+          {/if}
+        </section>
 
         <label class="field" for="edit-work-item-title-input">
           <span class="field-label">工作标题</span>
@@ -638,6 +711,108 @@
     font-family: var(--font-mono);
     font-size: var(--font-size-caption);
     overflow-wrap: anywhere;
+  }
+
+  .work-logs {
+    margin-top: var(--space-4);
+    padding-top: var(--space-3);
+    border-top: 1px solid var(--color-divider);
+  }
+
+  .work-logs-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-2);
+  }
+
+  .work-logs-title {
+    color: var(--color-text-primary);
+    font-size: var(--font-size-auxiliary);
+    font-weight: 600;
+  }
+
+  .work-logs-count {
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-caption);
+  }
+
+  .work-log-list {
+    margin: var(--space-2) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .work-log-item {
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--color-divider);
+    border-radius: var(--radius-md);
+    background-color: var(--color-surface-muted);
+  }
+
+  .work-log-item + .work-log-item {
+    margin-top: var(--space-2);
+  }
+
+  .work-log-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-2);
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-caption);
+  }
+
+  .work-log-what {
+    margin-top: var(--space-1);
+    color: var(--color-text-primary);
+    font-size: var(--font-size-auxiliary);
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+  }
+
+  .work-log-field {
+    margin-top: var(--space-1);
+    color: var(--color-text-primary);
+    font-size: var(--font-size-caption);
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+  }
+
+  .work-log-label {
+    margin-right: var(--space-1);
+    padding: 0 6px;
+    border-radius: var(--radius-pill);
+    background-color: var(--color-surface);
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-caption);
+    font-weight: 600;
+  }
+
+  .work-logs-error {
+    margin-top: var(--space-2);
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--color-warning-border);
+    border-radius: var(--radius-sm);
+    background-color: var(--color-warning-bg);
+    color: var(--color-warning-text);
+    font-size: var(--font-size-caption);
+  }
+
+  .work-logs-error-code {
+    margin: var(--space-1) 0 var(--space-2);
+    color: var(--color-text-secondary);
+    font-family: var(--font-mono);
+    font-size: var(--font-size-caption);
+    overflow-wrap: anywhere;
+  }
+
+  .work-logs-retry {
+    margin-top: var(--space-2);
   }
 
   .dialog-actions {

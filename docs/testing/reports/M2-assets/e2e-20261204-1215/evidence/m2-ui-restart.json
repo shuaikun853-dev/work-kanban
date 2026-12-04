@@ -1,0 +1,268 @@
+{
+  "generatedAt": "2026-12-04T04:15:43.216Z",
+  "mode": "restart",
+  "upgradeMode": false,
+  "port": 9361,
+  "uatRoot": "D:\\WorkManager-test-data\\m2-ui-20261204-1215",
+  "pass": true,
+  "totals": {
+    "pass": 48,
+    "fail": 0,
+    "skip": 0,
+    "total": 48
+  },
+  "checks": [
+    {
+      "name": "a8.restart.schema11",
+      "pass": true,
+      "detail": "11"
+    },
+    {
+      "name": "a8.restart.snapshotReadable",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a8.restart.currentWork",
+      "pass": true,
+      "detail": "current=ba41eb68-7fec-49cc-863e-4ad2a308c356 expected=ba41eb68-7fec-49cc-863e-4ad2a308c356"
+    },
+    {
+      "name": "a8.restart.pinnedOrder",
+      "pass": true,
+      "detail": "[{\"id\":\"a2000000-0000-4000-8000-000000000011\",\"rank\":1},{\"id\":\"a2000000-0000-4000-8000-000000000016\",\"rank\":2},{\"id\":\"bc4e530e-1c0e-47c0-9ead-0217d687f4e9\",\"rank\":3}]"
+    },
+    {
+      "name": "a8.restart.todayPlanOrder",
+      "pass": true,
+      "detail": "a2000000-0000-4000-8000-000000000011,a2000000-0000-4000-8000-000000000016,1ad0a11c-609f-409d-9d92-b5776f0dc448,8b46dce8-359b-4160-bd2c-b7b805811317,c7dbc2db-db06-4555-a63a-090c1a662f51,f2c0fbec-09c2-48fe-ab7a-9349ddf781e6,ba41eb68-7fec-49cc-863e-4ad2a308c356,bc4e530e-1c0e-47c0-9ead-0217d687f4e9 vs a2000000-0000-4000-8000-000000000011,a2000000-0000-4000-8000-000000000016,1ad0a11c-609f-409d-9d92-b5776f0dc448,8b46dce8-359b-4160-bd2c-b7b805811317,c7dbc2db-db06-4555-a63a-090c1a662f51,f2c0fbec-09c2-48fe-ab7a-9349ddf781e6,ba41eb68-7fec-49cc-863e-4ad2a308c356,bc4e530e-1c0e-47c0-9ead-0217d687f4e9"
+    },
+    {
+      "name": "a8.restart.completedToday",
+      "pass": true,
+      "detail": "344d6cad-ef58-4c61-aca3-142f13b218a5,c947d565-4cf9-46b7-9d09-c0ebe5c0be1a,a2000000-0000-4000-8000-000000000013"
+    },
+    {
+      "name": "a8.restart.followUpsResolved",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "a8.restart.lifecycleCounts",
+      "pass": true,
+      "detail": "{\"pending\":2,\"not_started\":5,\"in_progress\":7,\"completed\":4,\"abandoned\":1} vs {\"pending\":2,\"not_started\":5,\"in_progress\":7,\"completed\":4,\"abandoned\":1}"
+    },
+    {
+      "name": "a8.restart.overviewCurrentWork",
+      "pass": true,
+      "detail": "ba41eb68-7fec-49cc-863e-4ad2a308c356"
+    },
+    {
+      "name": "a8.restart.overviewCompleted",
+      "pass": true,
+      "detail": "[\"344d6cad-ef58-4c61-aca3-142f13b218a5\",\"c947d565-4cf9-46b7-9d09-c0ebe5c0be1a\",\"a2000000-0000-4000-8000-000000000013\"]"
+    },
+    {
+      "name": "a8.restart.overviewNoFollowUps",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "nav.upcoming.clicked",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a16.restart.same.dateAHidden",
+      "pass": true,
+      "detail": "[\"a2000000-0000-4000-8000-000000000011\",\"6db748ce-ae26-453c-8f46-e76f35438bb6\"]"
+    },
+    {
+      "name": "a16.restart.same.dateBActive",
+      "pass": true,
+      "detail": "[\"6db748ce-ae26-453c-8f46-e76f35438bb6\",\"4d98c14b-a065-4002-8477-4d633ae13354\",\"3b0bb4fa-69ee-4842-989c-ece012fa8116\"]"
+    },
+    {
+      "name": "a16.restart.rollback.dateAHidden",
+      "pass": true,
+      "detail": "[\"a2000000-0000-4000-8000-000000000011\",\"6db748ce-ae26-453c-8f46-e76f35438bb6\"]"
+    },
+    {
+      "name": "a16.restart.rollback.dateBActive",
+      "pass": true,
+      "detail": "[\"6db748ce-ae26-453c-8f46-e76f35438bb6\",\"4d98c14b-a065-4002-8477-4d633ae13354\",\"3b0bb4fa-69ee-4842-989c-ece012fa8116\"]"
+    },
+    {
+      "name": "a17.restart.lateWriteNotPersistedAsCurrent",
+      "pass": true,
+      "detail": "current=ba41eb68-7fec-49cc-863e-4ad2a308c356 lateWriteItem=f2c0fbec-09c2-48fe-ab7a-9349ddf781e6"
+    },
+    {
+      "name": "a17.restart.pinPersisted",
+      "pass": true,
+      "detail": "{\"id\":\"bc4e530e-1c0e-47c0-9ead-0217d687f4e9\",\"title\":\"跨页时序虚构置顶工作\",\"projectName\":null,\"importance\":null,\"urgency\":null,\"priorityScore\":0,\"lifecycleStatus\":\"not_started\",\"dueDate\":null,\"isPinned\":true,\"pinnedRank\":3}"
+    },
+    {
+      "name": "nav.today.clicked",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "today.view.switched",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a8.restart.todayRowsOrder",
+      "pass": true,
+      "detail": "[\"a2000000-0000-4000-8000-000000000011\",\"a2000000-0000-4000-8000-000000000016\",\"1ad0a11c-609f-409d-9d92-b5776f0dc448\",\"8b46dce8-359b-4160-bd2c-b7b805811317\",\"c7dbc2db-db06-4555-a63a-090c1a662f51\",\"f2c0fbec-09c2-48fe-ab7a-9349ddf781e6\",\"bc4e530e-1c0e-47c0-9ead-0217d687f4e9\"]"
+    },
+    {
+      "name": "a8.restart.currentNotInTodo",
+      "pass": true,
+      "detail": "[\"a2000000-0000-4000-8000-000000000011\",\"a2000000-0000-4000-8000-000000000016\",\"1ad0a11c-609f-409d-9d92-b5776f0dc448\",\"8b46dce8-359b-4160-bd2c-b7b805811317\",\"c7dbc2db-db06-4555-a63a-090c1a662f51\",\"f2c0fbec-09c2-48fe-ab7a-9349ddf781e6\",\"bc4e530e-1c0e-47c0-9ead-0217d687f4e9\"]"
+    },
+    {
+      "name": "nav.today.clicked",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "today.pendingView.opened",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "pending.filter.pending",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "pending.globalPriority.opened",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a2.restartPinnedOrder",
+      "pass": true,
+      "detail": "[\"a2000000-0000-4000-8000-000000000011:1\",\"a2000000-0000-4000-8000-000000000016:2\",\"bc4e530e-1c0e-47c0-9ead-0217d687f4e9:3\"]"
+    },
+    {
+      "name": "dialog.open.priority.16",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a8.restart.workLogOrder",
+      "pass": true,
+      "detail": "[\"62d703d3-47a1-44e2-b1c8-23b48435cbdd\",\"c2914478-d640-4c77-83c5-613690397f44\"]"
+    },
+    {
+      "name": "a8.restart.workLogFields",
+      "pass": true,
+      "detail": "[4,0]"
+    },
+    {
+      "name": "a8.restart.historyPersisted",
+      "pass": true,
+      "detail": "planned,started"
+    },
+    {
+      "name": "dialog.detail.close",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "nav.today.clicked",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "today.pendingView.opened",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "pending.filter.pending",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "pending.filter.pending",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "dialog.open.pending.14",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a8.restart.historyItemOrder",
+      "pass": true,
+      "detail": "completed,abandoned,restored"
+    },
+    {
+      "name": "dialog.detail.close",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "nav.today.clicked",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "today.pendingView.opened",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "pending.filter.pending",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "pending.globalPriority.opened",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "dialog.open.priority.12",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a8.restart.subtasksPreserved",
+      "pass": true,
+      "detail": "已完成 1 / 2 [\"虚构子任务甲\",\"虚构子任务乙\"]"
+    },
+    {
+      "name": "dialog.detail.close",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "nav.overview.clicked",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a9.close.clicked",
+      "pass": true,
+      "detail": ""
+    }
+  ],
+  "skipped": [],
+  "ipcErrors": [],
+  "screenshots": [
+    "restart.png"
+  ],
+  "evidenceFiles": [
+    "m2-db-after-main.json",
+    "m2-db-pre-upgrade.json",
+    "m2-expected.json",
+    "m2-min-window.json",
+    "m2-ui.json"
+  ]
+}

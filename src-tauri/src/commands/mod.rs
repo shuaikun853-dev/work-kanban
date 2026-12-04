@@ -3,19 +3,22 @@
 //! 当前暴露：
 //! - 数据库健康检查（T1-01）；
 //! - 项目列表 / 创建 / 编辑 / 归档（T1-02）；
-//! - 工作事项创建 / 多项目独立副本批量创建 / 待安排列表（T1-03 / T1-04）。
+//! - 工作事项创建 / 多项目独立副本批量创建 / 待安排列表（T1-03 / T1-04）；
+//! - 每日工作管理：工作台快照、安排日期、每日顺序、置顶、当前工作、暂时跳过、
+//!   工作进度记录（M2-01 ～ M2-04）。
 //!
 //! 刻意不提供：`execute_sql`、`query_sql`、任意文件读写或任意命令执行接口（TD 6.1）。
 //!
 //! 数据库健康检查会在阻塞线程池中执行（`spawn_blocking`），避免完整
 //! `PRAGMA integrity_check` 阻塞 UI/主线程（审计 P2）。IPC DTO 契约保持不变。
 
+pub mod daily_work;
 pub mod projects;
 pub mod work_items;
 
 use serde::Serialize;
 use tauri::Manager;
-use workmanager_core::{DatabaseError, ProjectError, WorkItemError};
+use workmanager_core::{DailyWorkError, DatabaseError, ProjectError, WorkItemError};
 
 use crate::app_state::{AppState, DatabaseHealthResponse};
 
@@ -47,6 +50,15 @@ impl From<ProjectError> for CommandError {
 
 impl From<WorkItemError> for CommandError {
     fn from(error: WorkItemError) -> Self {
+        Self {
+            code: error.code().to_string(),
+            message: error.to_string(),
+        }
+    }
+}
+
+impl From<DailyWorkError> for CommandError {
+    fn from(error: DailyWorkError) -> Self {
         Self {
             code: error.code().to_string(),
             message: error.to_string(),

@@ -1,0 +1,233 @@
+{
+  "generatedAt": "2026-12-04T00:07:52.939Z",
+  "mode": "restart",
+  "upgradeMode": false,
+  "port": 9361,
+  "uatRoot": "D:\\WorkManager-test-data\\m2-ui-20261204-080622",
+  "pass": true,
+  "totals": {
+    "pass": 41,
+    "fail": 0,
+    "skip": 0,
+    "total": 41
+  },
+  "checks": [
+    {
+      "name": "a8.restart.schema10",
+      "pass": true,
+      "detail": "10"
+    },
+    {
+      "name": "a8.restart.snapshotReadable",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a8.restart.currentWork",
+      "pass": true,
+      "detail": "current=a2000000-0000-4000-8000-000000000016 expected=a2000000-0000-4000-8000-000000000016"
+    },
+    {
+      "name": "a8.restart.pinnedOrder",
+      "pass": true,
+      "detail": "[{\"id\":\"a2000000-0000-4000-8000-000000000011\",\"rank\":1},{\"id\":\"a2000000-0000-4000-8000-000000000016\",\"rank\":2}]"
+    },
+    {
+      "name": "a8.restart.todayPlanOrder",
+      "pass": true,
+      "detail": "a2000000-0000-4000-8000-000000000011,a2000000-0000-4000-8000-000000000016,0bd21d7c-8f2a-43ad-83f4-3355ce3ae08a,769e2d7b-4cd8-4a0a-8388-2c69656182fd vs a2000000-0000-4000-8000-000000000011,a2000000-0000-4000-8000-000000000016,0bd21d7c-8f2a-43ad-83f4-3355ce3ae08a,769e2d7b-4cd8-4a0a-8388-2c69656182fd"
+    },
+    {
+      "name": "a8.restart.completedToday",
+      "pass": true,
+      "detail": "f77cd079-01dd-4707-866c-d217ec452e51,786785d3-fe0a-4f67-a364-2206959f3431,a2000000-0000-4000-8000-000000000013"
+    },
+    {
+      "name": "a8.restart.followUpsResolved",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "a8.restart.lifecycleCounts",
+      "pass": true,
+      "detail": "{\"pending\":2,\"not_started\":2,\"in_progress\":4,\"completed\":4,\"abandoned\":1} vs {\"pending\":2,\"not_started\":2,\"in_progress\":4,\"completed\":4,\"abandoned\":1}"
+    },
+    {
+      "name": "a8.restart.overviewCurrentWork",
+      "pass": true,
+      "detail": "a2000000-0000-4000-8000-000000000016"
+    },
+    {
+      "name": "a8.restart.overviewCompleted",
+      "pass": true,
+      "detail": "[\"f77cd079-01dd-4707-866c-d217ec452e51\",\"786785d3-fe0a-4f67-a364-2206959f3431\",\"a2000000-0000-4000-8000-000000000013\"]"
+    },
+    {
+      "name": "a8.restart.overviewNoFollowUps",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "nav.today.clicked",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "today.view.switched",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a8.restart.todayRowsOrder",
+      "pass": true,
+      "detail": "[\"a2000000-0000-4000-8000-000000000011\",\"0bd21d7c-8f2a-43ad-83f4-3355ce3ae08a\",\"769e2d7b-4cd8-4a0a-8388-2c69656182fd\"]"
+    },
+    {
+      "name": "a8.restart.currentNotInTodo",
+      "pass": true,
+      "detail": "[\"a2000000-0000-4000-8000-000000000011\",\"0bd21d7c-8f2a-43ad-83f4-3355ce3ae08a\",\"769e2d7b-4cd8-4a0a-8388-2c69656182fd\"]"
+    },
+    {
+      "name": "nav.today.clicked",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "today.pendingView.opened",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "pending.filter.pending",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "pending.globalPriority.opened",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a2.restartPinnedOrder",
+      "pass": true,
+      "detail": "[\"a2000000-0000-4000-8000-000000000011:1\",\"a2000000-0000-4000-8000-000000000016:2\"]"
+    },
+    {
+      "name": "dialog.open.priority.16",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a8.restart.workLogOrder",
+      "pass": true,
+      "detail": "[\"133967ab-b327-439e-a0f0-dc530b19c906\",\"758fb881-7d09-4ba6-8cbd-a40886740892\"]"
+    },
+    {
+      "name": "a8.restart.workLogFields",
+      "pass": true,
+      "detail": "[4,0]"
+    },
+    {
+      "name": "a8.restart.historyPersisted",
+      "pass": true,
+      "detail": "planned,started"
+    },
+    {
+      "name": "dialog.detail.close",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "nav.today.clicked",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "today.pendingView.opened",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "pending.filter.pending",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "pending.filter.pending",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "dialog.open.pending.14",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a8.restart.historyItemOrder",
+      "pass": true,
+      "detail": "completed,abandoned,restored"
+    },
+    {
+      "name": "dialog.detail.close",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "nav.today.clicked",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "today.pendingView.opened",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "pending.filter.pending",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "pending.globalPriority.opened",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "dialog.open.priority.12",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a8.restart.subtasksPreserved",
+      "pass": true,
+      "detail": "已完成 1 / 2 [\"虚构子任务甲\",\"虚构子任务乙\"]"
+    },
+    {
+      "name": "dialog.detail.close",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "nav.overview.clicked",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a9.close.clicked",
+      "pass": true,
+      "detail": ""
+    }
+  ],
+  "skipped": [],
+  "ipcErrors": [],
+  "screenshots": [
+    "restart.png"
+  ],
+  "evidenceFiles": [
+    "m2-db-after-main.json",
+    "m2-db-pre-upgrade.json",
+    "m2-expected.json",
+    "m2-min-window.json",
+    "m2-ui.json"
+  ]
+}

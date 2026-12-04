@@ -1,0 +1,66 @@
+{
+  "generatedAt": "2026-12-04T00:07:12.172Z",
+  "businessDate": "2026-12-04",
+  "futureDate": "2026-12-05",
+  "todayPlanWorkItemIds": [
+    "a2000000-0000-4000-8000-000000000011",
+    "a2000000-0000-4000-8000-000000000016",
+    "0bd21d7c-8f2a-43ad-83f4-3355ce3ae08a",
+    "769e2d7b-4cd8-4a0a-8388-2c69656182fd"
+  ],
+  "todayPlanItemIds": [
+    "57d69d6e-c1b5-4186-b5c1-29eef32ad91f",
+    "fa0032f5-6b02-405c-a1d4-446c9e4fa75d",
+    "24d0156c-1a17-4edd-a15b-1fa36e6183dc",
+    "266bc2b8-5955-49ad-92e2-5be2fdb45357"
+  ],
+  "pinned": [
+    {
+      "id": "a2000000-0000-4000-8000-000000000011",
+      "rank": 1
+    },
+    {
+      "id": "a2000000-0000-4000-8000-000000000016",
+      "rank": 2
+    }
+  ],
+  "currentWorkId": "a2000000-0000-4000-8000-000000000016",
+  "completedTodayId": "a2000000-0000-4000-8000-000000000013",
+  "completedTodayIds": [
+    "f77cd079-01dd-4707-866c-d217ec452e51",
+    "786785d3-fe0a-4f67-a364-2206959f3431",
+    "a2000000-0000-4000-8000-000000000013"
+  ],
+  "workLogIds": [
+    "133967ab-b327-439e-a0f0-dc530b19c906",
+    "758fb881-7d09-4ba6-8cbd-a40886740892"
+  ],
+  "workLogFirstId": "133967ab-b327-439e-a0f0-dc530b19c906",
+  "workLogSecondId": "758fb881-7d09-4ba6-8cbd-a40886740892",
+  "lifecycleCounts": {
+    "pending": 2,
+    "not_started": 2,
+    "in_progress": 4,
+    "completed": 4,
+    "abandoned": 1
+  },
+  "historyItemId": "a2000000-0000-4000-8000-000000000014",
+  "historyOrder": "completed,abandoned,restored",
+  "notStartedItemId": "a2000000-0000-4000-8000-000000000012",
+  "subtaskTitles": [
+    "虚构子任务甲",
+    "虚构子任务乙"
+  ],
+  "pendingItemId": "a2000000-0000-4000-8000-000000000011",
+  "copyAId": "a2000000-0000-4000-8000-000000000016",
+  "restorePlanHistory": {
+    "workItemId": "3a16f1d3-9055-41cc-8555-376ce85c2259",
+    "todayPlanItemId": "d2df3462-6028-41f6-93f4-6a75acc4f306",
+    "tomorrowPlanItemId": "ca66f2eb-c924-4466-933c-ff2c3c69f810",
+    "dayAfterPlanItemId": "5ba1b1c5-767d-4b43-ad8b-dfb3054dbfbf"
+  },
+  "terminalBackfill": {
+    "completedWorkItemId": "786785d3-fe0a-4f67-a364-2206959f3431",
+    "abandonedWorkItemId": "3aabff54-de11-4ee3-bc83-5b89053fd773"
+  }
+}

@@ -1,0 +1,467 @@
+{
+    "task":  "M2 阶段联测：schema 8 基线 + Debug UI/IPC/SQLite 端到端 + A8 重启 + A10 升级",
+    "runStartedLocal":  "2026-12-04T12:13:48+08:00",
+    "runFinishedLocal":  "2026-12-04T12:15:51+08:00",
+    "branch":  "task/M2-daily-work-management",
+    "headCommit":  "22ecf77f84621ade38bb31aae180c16834e9fd7c",
+    "command":  "powershell -NoProfile -ExecutionPolicy Bypass -File scripts\\verify\\verify-m2-ui.ps1 -MinWindow -OutputDir \"D:\\WorkManager-test-data\\m2-ui-20261204-1215\" -ExePath \"target/debug/workmanager.exe\"",
+    "exitCode":  0,
+    "uatRoot":  "D:\\WorkManager-test-data\\m2-ui-20261204-1215",
+    "exe":  {
+                "path":  "target/debug/workmanager.exe",
+                "sha256":  "568af3e1032fa8bc8db26549408153ec938f4e33065556dd30586c83a8abbbf8",
+                "sizeBytes":  16754176,
+                "mtime":  "2026-12-04 12:09:14"
+            },
+    "remoteDebugPort":  9360,
+    "schema8Fixture":  true,
+    "checks":  {
+                   "mainUi":  {
+                                  "exitCode":  0,
+                                  "pass":  339,
+                                  "fail":  0,
+                                  "skip":  1,
+                                  "total":  339
+                              },
+                   "minWindow":  {
+                                     "exitCode":  0,
+                                     "pass":  37,
+                                     "fail":  0,
+                                     "skip":  1,
+                                     "total":  37,
+                                     "viewport":  {
+                                                      "width":  844,
+                                                      "height":  632
+                                                  }
+                                 },
+                   "restart":  {
+                                   "exitCode":  0,
+                                   "pass":  48,
+                                   "fail":  0,
+                                   "skip":  0,
+                                   "total":  48
+                               },
+                   "dbProbe":  {
+                                   "total":  77,
+                                   "fail":  0
+                               },
+                   "closeExitCodes":  {
+                                          "firstRound":  0,
+                                          "restartRound":  0
+                                      },
+                   "mainWindowMinimizedByTitlebarClick":  true,
+                   "minWindowResizeOk":  true
+               },
+    "skips":  [
+                  {
+                      "stage":  "main",
+                      "name":  "a9.minimize.iconicAssertion",
+                      "reason":  "窗口是否真正最小化由编排脚本 verify-m2-ui.ps1 用 Win32 IsIconic(主窗口句柄) 断言（汇总 ui.mainWindow.minimizedByTitlebarClick）；页面内无法可靠断言最小化状态，这里不伪造 PASS"
+                  },
+                  {
+                      "stage":  "minWindow",
+                      "name":  "minWindow.dialog.submitInitiallyVisible",
+                      "reason":  "最小窗口下 WorkLogDialog 内容高于 90vh，提交按钮初始位于对话框滚动区下方；滚动后可完整可见可点。初始 rect={\"left\":573,\"top\":696.390625,\"right\":663,\"bottom\":734.390625,\"width\":90,\"height\":38} 对话框={\"left\":142,\"top\":31.59375,\"right\":702,\"bottom\":600.390625}"
+                  }
+              ],
+    "dbProbeConclusions":  {
+                               "preUpgrade":  {
+                                                  "schemaVersion":  8,
+                                                  "migrationVersions":  [
+                                                                            1,
+                                                                            2,
+                                                                            3,
+                                                                            4,
+                                                                            5,
+                                                                            6,
+                                                                            7,
+                                                                            8
+                                                                        ],
+                                                  "integrityCheck":  "ok",
+                                                  "journalMode":  "delete",
+                                                  "foreignKeyViolations":  0,
+                                                  "m2TablesPresent":  false,
+                                                  "workItems":  7,
+                                                  "lifecycleCounts":  {
+                                                                          "pending":  4,
+                                                                          "not_started":  1,
+                                                                          "in_progress":  1,
+                                                                          "completed":  1,
+                                                                          "abandoned":  0
+                                                                      },
+                                                  "historyTotal":  4,
+                                                  "historyEventCounts":  {
+                                                                             "abandoned":  1,
+                                                                             "completed":  2,
+                                                                             "restored":  1
+                                                                         },
+                                                  "subtasks":  2,
+                                                  "creationGroups":  1,
+                                                  "creationGroupMembers":  2
+                                              },
+                               "afterMain":  {
+                                                 "schemaVersion":  11,
+                                                 "migrationVersions":  [
+                                                                           1,
+                                                                           2,
+                                                                           3,
+                                                                           4,
+                                                                           5,
+                                                                           6,
+                                                                           7,
+                                                                           8,
+                                                                           9,
+                                                                           10,
+                                                                           11
+                                                                       ],
+                                                 "integrityCheck":  "ok",
+                                                 "journalMode":  "wal",
+                                                 "foreignKeyViolations":  0,
+                                                 "m2TablesPresent":  true,
+                                                 "workItems":  19,
+                                                 "lifecycleCounts":  {
+                                                                         "pending":  2,
+                                                                         "not_started":  5,
+                                                                         "in_progress":  7,
+                                                                         "completed":  4,
+                                                                         "abandoned":  1
+                                                                     },
+                                                 "historyTotal":  45,
+                                                 "historyEventCounts":  {
+                                                                            "abandoned":  7,
+                                                                            "completed":  5,
+                                                                            "planned":  18,
+                                                                            "restored":  6,
+                                                                            "started":  9
+                                                                        },
+                                                 "subtasks":  2,
+                                                 "creationGroups":  1,
+                                                 "creationGroupMembers":  2,
+                                                 "pinnedRanks":  [
+                                                                     {
+                                                                         "id":  "a2000000-0000-4000-8000-000000000011",
+                                                                         "pinnedRank":  1
+                                                                     },
+                                                                     {
+                                                                         "id":  "a2000000-0000-4000-8000-000000000016",
+                                                                         "pinnedRank":  2
+                                                                     },
+                                                                     {
+                                                                         "id":  "bc4e530e-1c0e-47c0-9ead-0217d687f4e9",
+                                                                         "pinnedRank":  3
+                                                                     }
+                                                                 ],
+                                                 "focusState":  {
+                                                                    "rowCount":  1,
+                                                                    "currentWorkItemId":  "ba41eb68-7fec-49cc-863e-4ad2a308c356"
+                                                                },
+                                                 "dailyPlanOrder":  [
+                                                                        {
+                                                                            "workDate":  "2026-12-04",
+                                                                            "items":  [
+                                                                                          {
+                                                                                              "workItemId":  "a2000000-0000-4000-8000-000000000011",
+                                                                                              "sortOrder":  1
+                                                                                          },
+                                                                                          {
+                                                                                              "workItemId":  "a2000000-0000-4000-8000-000000000016",
+                                                                                              "sortOrder":  2
+                                                                                          },
+                                                                                          {
+                                                                                              "workItemId":  "6db748ce-ae26-453c-8f46-e76f35438bb6",
+                                                                                              "sortOrder":  3
+                                                                                          },
+                                                                                          {
+                                                                                              "workItemId":  "1ad0a11c-609f-409d-9d92-b5776f0dc448",
+                                                                                              "sortOrder":  4
+                                                                                          },
+                                                                                          {
+                                                                                              "workItemId":  "8b46dce8-359b-4160-bd2c-b7b805811317",
+                                                                                              "sortOrder":  5
+                                                                                          },
+                                                                                          {
+                                                                                              "workItemId":  "c947d565-4cf9-46b7-9d09-c0ebe5c0be1a",
+                                                                                              "sortOrder":  6
+                                                                                          },
+                                                                                          {
+                                                                                              "workItemId":  "314d5959-cc8a-427e-a824-eae074af0069",
+                                                                                              "sortOrder":  7
+                                                                                          },
+                                                                                          {
+                                                                                              "workItemId":  "c7dbc2db-db06-4555-a63a-090c1a662f51",
+                                                                                              "sortOrder":  8
+                                                                                          },
+                                                                                          {
+                                                                                              "workItemId":  "f2c0fbec-09c2-48fe-ab7a-9349ddf781e6",
+                                                                                              "sortOrder":  9
+                                                                                          },
+                                                                                          {
+                                                                                              "workItemId":  "ba41eb68-7fec-49cc-863e-4ad2a308c356",
+                                                                                              "sortOrder":  10
+                                                                                          },
+                                                                                          {
+                                                                                              "workItemId":  "bc4e530e-1c0e-47c0-9ead-0217d687f4e9",
+                                                                                              "sortOrder":  11
+                                                                                          }
+                                                                                      ]
+                                                                        },
+                                                                        {
+                                                                            "workDate":  "2026-12-05",
+                                                                            "items":  [
+                                                                                          {
+                                                                                              "workItemId":  "a2000000-0000-4000-8000-000000000011",
+                                                                                              "sortOrder":  1
+                                                                                          },
+                                                                                          {
+                                                                                              "workItemId":  "6db748ce-ae26-453c-8f46-e76f35438bb6",
+                                                                                              "sortOrder":  3
+                                                                                          },
+                                                                                          {
+                                                                                              "workItemId":  "4d98c14b-a065-4002-8477-4d633ae13354",
+                                                                                              "sortOrder":  5
+                                                                                          },
+                                                                                          {
+                                                                                              "workItemId":  "3b0bb4fa-69ee-4842-989c-ece012fa8116",
+                                                                                              "sortOrder":  7
+                                                                                          }
+                                                                                      ]
+                                                                        },
+                                                                        {
+                                                                            "workDate":  "2026-12-06",
+                                                                            "items":  [
+                                                                                          {
+                                                                                              "workItemId":  "6db748ce-ae26-453c-8f46-e76f35438bb6",
+                                                                                              "sortOrder":  1
+                                                                                          },
+                                                                                          {
+                                                                                              "workItemId":  "4d98c14b-a065-4002-8477-4d633ae13354",
+                                                                                              "sortOrder":  2
+                                                                                          },
+                                                                                          {
+                                                                                              "workItemId":  "3b0bb4fa-69ee-4842-989c-ece012fa8116",
+                                                                                              "sortOrder":  3
+                                                                                          }
+                                                                                      ]
+                                                                        }
+                                                                    ],
+                                                 "workLogIdsByWriteOrder":  [
+                                                                                "62d703d3-47a1-44e2-b1c8-23b48435cbdd",
+                                                                                "c2914478-d640-4c77-83c5-613690397f44",
+                                                                                "e2afd010-d60f-4ce9-b8cd-4cfc639b0006",
+                                                                                "8eef9ab2-7400-4a69-999b-bc7734953333",
+                                                                                "6105d415-fad3-4b53-a672-ed030e21f7c6"
+                                                                            ],
+                                                 "focusEvents":  {
+                                                                     "total":  16,
+                                                                     "eventTypeCounts":  {
+                                                                                             "started":  5,
+                                                                                             "switched":  7,
+                                                                                             "skipped":  4,
+                                                                                             "ended":  0
+                                                                                         },
+                                                                     "pendingUnresolved":  0,
+                                                                     "resolved":  4
+                                                                 }
+                                             },
+                               "afterRestart":  {
+                                                    "schemaVersion":  11,
+                                                    "migrationVersions":  [
+                                                                              1,
+                                                                              2,
+                                                                              3,
+                                                                              4,
+                                                                              5,
+                                                                              6,
+                                                                              7,
+                                                                              8,
+                                                                              9,
+                                                                              10,
+                                                                              11
+                                                                          ],
+                                                    "integrityCheck":  "ok",
+                                                    "journalMode":  "wal",
+                                                    "foreignKeyViolations":  0,
+                                                    "m2TablesPresent":  true,
+                                                    "workItems":  19,
+                                                    "lifecycleCounts":  {
+                                                                            "pending":  2,
+                                                                            "not_started":  5,
+                                                                            "in_progress":  7,
+                                                                            "completed":  4,
+                                                                            "abandoned":  1
+                                                                        },
+                                                    "historyTotal":  45,
+                                                    "historyEventCounts":  {
+                                                                               "abandoned":  7,
+                                                                               "completed":  5,
+                                                                               "planned":  18,
+                                                                               "restored":  6,
+                                                                               "started":  9
+                                                                           },
+                                                    "subtasks":  2,
+                                                    "creationGroups":  1,
+                                                    "creationGroupMembers":  2,
+                                                    "pinnedRanks":  [
+                                                                        {
+                                                                            "id":  "a2000000-0000-4000-8000-000000000011",
+                                                                            "pinnedRank":  1
+                                                                        },
+                                                                        {
+                                                                            "id":  "a2000000-0000-4000-8000-000000000016",
+                                                                            "pinnedRank":  2
+                                                                        },
+                                                                        {
+                                                                            "id":  "bc4e530e-1c0e-47c0-9ead-0217d687f4e9",
+                                                                            "pinnedRank":  3
+                                                                        }
+                                                                    ],
+                                                    "focusState":  {
+                                                                       "rowCount":  1,
+                                                                       "currentWorkItemId":  "ba41eb68-7fec-49cc-863e-4ad2a308c356"
+                                                                   },
+                                                    "dailyPlanOrder":  [
+                                                                           {
+                                                                               "workDate":  "2026-12-04",
+                                                                               "items":  [
+                                                                                             {
+                                                                                                 "workItemId":  "a2000000-0000-4000-8000-000000000011",
+                                                                                                 "sortOrder":  1
+                                                                                             },
+                                                                                             {
+                                                                                                 "workItemId":  "a2000000-0000-4000-8000-000000000016",
+                                                                                                 "sortOrder":  2
+                                                                                             },
+                                                                                             {
+                                                                                                 "workItemId":  "6db748ce-ae26-453c-8f46-e76f35438bb6",
+                                                                                                 "sortOrder":  3
+                                                                                             },
+                                                                                             {
+                                                                                                 "workItemId":  "1ad0a11c-609f-409d-9d92-b5776f0dc448",
+                                                                                                 "sortOrder":  4
+                                                                                             },
+                                                                                             {
+                                                                                                 "workItemId":  "8b46dce8-359b-4160-bd2c-b7b805811317",
+                                                                                                 "sortOrder":  5
+                                                                                             },
+                                                                                             {
+                                                                                                 "workItemId":  "c947d565-4cf9-46b7-9d09-c0ebe5c0be1a",
+                                                                                                 "sortOrder":  6
+                                                                                             },
+                                                                                             {
+                                                                                                 "workItemId":  "314d5959-cc8a-427e-a824-eae074af0069",
+                                                                                                 "sortOrder":  7
+                                                                                             },
+                                                                                             {
+                                                                                                 "workItemId":  "c7dbc2db-db06-4555-a63a-090c1a662f51",
+                                                                                                 "sortOrder":  8
+                                                                                             },
+                                                                                             {
+                                                                                                 "workItemId":  "f2c0fbec-09c2-48fe-ab7a-9349ddf781e6",
+                                                                                                 "sortOrder":  9
+                                                                                             },
+                                                                                             {
+                                                                                                 "workItemId":  "ba41eb68-7fec-49cc-863e-4ad2a308c356",
+                                                                                                 "sortOrder":  10
+                                                                                             },
+                                                                                             {
+                                                                                                 "workItemId":  "bc4e530e-1c0e-47c0-9ead-0217d687f4e9",
+                                                                                                 "sortOrder":  11
+                                                                                             }
+                                                                                         ]
+                                                                           },
+                                                                           {
+                                                                               "workDate":  "2026-12-05",
+                                                                               "items":  [
+                                                                                             {
+                                                                                                 "workItemId":  "a2000000-0000-4000-8000-000000000011",
+                                                                                                 "sortOrder":  1
+                                                                                             },
+                                                                                             {
+                                                                                                 "workItemId":  "6db748ce-ae26-453c-8f46-e76f35438bb6",
+                                                                                                 "sortOrder":  3
+                                                                                             },
+                                                                                             {
+                                                                                                 "workItemId":  "4d98c14b-a065-4002-8477-4d633ae13354",
+                                                                                                 "sortOrder":  5
+                                                                                             },
+                                                                                             {
+                                                                                                 "workItemId":  "3b0bb4fa-69ee-4842-989c-ece012fa8116",
+                                                                                                 "sortOrder":  7
+                                                                                             }
+                                                                                         ]
+                                                                           },
+                                                                           {
+                                                                               "workDate":  "2026-12-06",
+                                                                               "items":  [
+                                                                                             {
+                                                                                                 "workItemId":  "6db748ce-ae26-453c-8f46-e76f35438bb6",
+                                                                                                 "sortOrder":  1
+                                                                                             },
+                                                                                             {
+                                                                                                 "workItemId":  "4d98c14b-a065-4002-8477-4d633ae13354",
+                                                                                                 "sortOrder":  2
+                                                                                             },
+                                                                                             {
+                                                                                                 "workItemId":  "3b0bb4fa-69ee-4842-989c-ece012fa8116",
+                                                                                                 "sortOrder":  3
+                                                                                             }
+                                                                                         ]
+                                                                           }
+                                                                       ],
+                                                    "workLogIdsByWriteOrder":  [
+                                                                                   "62d703d3-47a1-44e2-b1c8-23b48435cbdd",
+                                                                                   "c2914478-d640-4c77-83c5-613690397f44",
+                                                                                   "e2afd010-d60f-4ce9-b8cd-4cfc639b0006",
+                                                                                   "8eef9ab2-7400-4a69-999b-bc7734953333",
+                                                                                   "6105d415-fad3-4b53-a672-ed030e21f7c6"
+                                                                               ],
+                                                    "focusEvents":  {
+                                                                        "total":  16,
+                                                                        "eventTypeCounts":  {
+                                                                                                "started":  5,
+                                                                                                "switched":  7,
+                                                                                                "skipped":  4,
+                                                                                                "ended":  0
+                                                                                            },
+                                                                        "pendingUnresolved":  0,
+                                                                        "resolved":  4
+                                                                    }
+                                                }
+                           },
+    "evidenceFiles":  [
+                          "evidence/m2-db-after-main.json",
+                          "evidence/m2-db-after-restart.json",
+                          "evidence/m2-db-pre-upgrade.json",
+                          "evidence/m2-expected.json",
+                          "evidence/m2-min-window.json",
+                          "evidence/m2-ui.json",
+                          "evidence/m2-ui-orchestration.json",
+                          "evidence/m2-ui-restart.json"
+                      ],
+    "screenshots":  [
+                        "screenshots/follow-up.png",
+                        "screenshots/min-window-page.png",
+                        "screenshots/min-window-titlebar.png",
+                        "screenshots/overview.png",
+                        "screenshots/pending-global-priority.png",
+                        "screenshots/restart.png",
+                        "screenshots/today-plan.png",
+                        "screenshots/upcoming-days.png",
+                        "screenshots/upgrade-history.png",
+                        "screenshots/work-log-dialog.png"
+                    ],
+    "notes":  [
+                  "A1 第二个日期通过今日计划行真实「安排日期」入口 + PlanDateDialog 完成；未使用 IPC 旁路。",
+                  "A1 合成 dragstart/dragover/drop 在真实 Debug WebView2 中验证重排；真实鼠标拖动仍建议用户验收。",
+                  "本文件由 verify-m2-ui.ps1 在本轮 E2E 真实运行结束时生成；exe.path 为仓库相对路径或 \u003cexternal-exe\u003e，sha256/sizeBytes/mtime 对应本轮实际运行的 Debug EXE。",
+                  "screenshots 实际位于 \u003cUatRoot\u003e 根目录的 .png，入库时归档到 screenshots/ 子目录；evidenceFiles 相对 \u003cUatRoot\u003e。",
+                  "所有截图/JSON 写入前经 screenshot-file / evidence-file 原生守卫；只使用虚构测试数据。"
+              ],
+    "limitations":  [
+                        "未运行 Release 构建/便携验证；本轮为 Debug 真实 WebView2 端到端，不能写成 Release 通过。",
+                        "合成 DragEvent 已验证拖动路径；真实鼠标手势仍建议用户人工验收。",
+                        "关闭兜底的 CDP 分支只在页面内 runtimeMode/dataRoot/databasePath 与本轮 UAT 完全一致时才点击；身份不匹配返回非 0 且不点击。",
+                        "TOCTOU 残余窗口按 DEC-029 / Issue #2 仍未消除。",
+                        "普通 SQLite 未加密（DEC-028），拥有文件访问权限者可读取数据库内容。"
+                    ]
+}

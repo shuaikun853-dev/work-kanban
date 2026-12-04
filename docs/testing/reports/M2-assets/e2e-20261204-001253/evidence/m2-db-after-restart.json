@@ -1,0 +1,216 @@
+{
+  "task": "M2",
+  "status": "ok",
+  "scope": "uat",
+  "schema_version": 10,
+  "schema_stage": "schema10",
+  "integrity_check": "ok",
+  "journal_mode": "wal",
+  "foreign_keys": true,
+  "foreign_key_violations": 0,
+  "schema_migrations": {
+    "versions": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10
+    ],
+    "names": [
+      "0001_initial_foundation",
+      "0002_projects",
+      "0003_work_items",
+      "0004_work_item_creation_groups",
+      "0005_work_item_work_link",
+      "0006_creation_group_source_project",
+      "0007_work_item_status_history",
+      "0008_subtasks",
+      "0009_daily_work_management",
+      "0010_work_item_history_daily_events"
+    ]
+  },
+  "tables": {
+    "schema8_required_present": true,
+    "m2_tables_present": true
+  },
+  "schema8": {
+    "work_items": {
+      "total": 7,
+      "lifecycle_counts": {
+        "pending": 2,
+        "not_started": 1,
+        "in_progress": 2,
+        "completed": 2,
+        "abandoned": 0
+      },
+      "with_importance": 4,
+      "with_urgency": 4,
+      "with_due_date": 4,
+      "with_work_link": 4
+    },
+    "work_item_history": {
+      "total": 9,
+      "event_type_counts": {
+        "abandoned": 1,
+        "completed": 3,
+        "planned": 2,
+        "restored": 1,
+        "started": 2
+      }
+    },
+    "projects": {
+      "total": 2,
+      "archived": 0
+    },
+    "subtasks": {
+      "total": 2,
+      "completed": 1,
+      "by_work_item": [
+        {
+          "work_item_id": "a2000000-0000-4000-8000-000000000012",
+          "subtasks": 2,
+          "completed": 1
+        }
+      ]
+    },
+    "creation_groups": {
+      "total": 1,
+      "members_total": 2,
+      "size_histogram": {
+        "2": 1
+      },
+      "groups_without_members": 0,
+      "orphan_members": 0,
+      "work_items_in_multiple_groups": 0
+    }
+  },
+  "m2": {
+    "pinned_rank_available": true,
+    "pinned_ranks": [
+      {
+        "id": "a2000000-0000-4000-8000-000000000011",
+        "pinned_rank": 1
+      },
+      {
+        "id": "a2000000-0000-4000-8000-000000000016",
+        "pinned_rank": 2
+      }
+    ],
+    "daily_plans": {
+      "total": 2,
+      "items_total": 3,
+      "days": [
+        {
+          "work_date": "2026-12-04",
+          "item_count": 2,
+          "sort_orders_unique": true,
+          "items": [
+            {
+              "id": "2b34b326-b50d-42a8-aae7-5329b67d57e6",
+              "work_item_id": "a2000000-0000-4000-8000-000000000011",
+              "sort_order": 1
+            },
+            {
+              "id": "e641f740-1be1-4183-b2cc-12ef0176e45f",
+              "work_item_id": "a2000000-0000-4000-8000-000000000016",
+              "sort_order": 2
+            }
+          ]
+        },
+        {
+          "work_date": "2026-12-05",
+          "item_count": 1,
+          "sort_orders_unique": true,
+          "items": [
+            {
+              "id": "6936f2ce-7d1d-4426-8f30-5fce3649999b",
+              "work_item_id": "a2000000-0000-4000-8000-000000000011",
+              "sort_order": 1
+            }
+          ]
+        }
+      ]
+    },
+    "focus_state": {
+      "row_count": 1,
+      "singleton_ids": [
+        1
+      ],
+      "current_work_item_present": true,
+      "current_work_item_id": "a2000000-0000-4000-8000-000000000016"
+    },
+    "focus_switch_events": {
+      "total": 4,
+      "event_type_counts": {
+        "started": 2,
+        "switched": 1,
+        "skipped": 1,
+        "ended": 0
+      },
+      "pending_follow_up_total": 1,
+      "pending_unresolved": 0,
+      "resolved": 1,
+      "resolved_by_work_log": 0,
+      "by_write_order": [
+        {
+          "write_order": 1,
+          "id": "901dc963-1964-4aee-b702-daa38bded7d7",
+          "event_type": "started",
+          "from_work_item_id": null,
+          "to_work_item_id": "a2000000-0000-4000-8000-000000000011",
+          "pending_follow_up": 0,
+          "resolved": false
+        },
+        {
+          "write_order": 2,
+          "id": "1fe6991a-d62d-4a54-b693-59835774b4ea",
+          "event_type": "switched",
+          "from_work_item_id": "a2000000-0000-4000-8000-000000000011",
+          "to_work_item_id": "a2000000-0000-4000-8000-000000000016",
+          "pending_follow_up": 0,
+          "resolved": false
+        },
+        {
+          "write_order": 3,
+          "id": "627e3175-d6ad-4ff6-b0ab-03972d6bfd2a",
+          "event_type": "skipped",
+          "from_work_item_id": "a2000000-0000-4000-8000-000000000016",
+          "to_work_item_id": null,
+          "pending_follow_up": 1,
+          "resolved": true
+        },
+        {
+          "write_order": 4,
+          "id": "7a920fc6-6eb3-4f2f-93ed-92d79869a23e",
+          "event_type": "started",
+          "from_work_item_id": null,
+          "to_work_item_id": "a2000000-0000-4000-8000-000000000016",
+          "pending_follow_up": 0,
+          "resolved": false
+        }
+      ]
+    },
+    "work_logs": {
+      "total": 2,
+      "by_write_order": [
+        {
+          "write_order": 1,
+          "id": "4f7f0230-84f9-476e-80c7-567e0dd0030e",
+          "work_item_id": "a2000000-0000-4000-8000-000000000016",
+          "work_date": "2026-12-04"
+        },
+        {
+          "write_order": 2,
+          "id": "06474fd0-85ec-4870-8d8b-5027de83a552",
+          "work_item_id": "a2000000-0000-4000-8000-000000000016",
+          "work_date": "2026-12-04"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,986 @@
+{
+  "generatedAt": "2026-12-03T16:13:37.231Z",
+  "mode": "first",
+  "upgradeMode": true,
+  "port": 9360,
+  "uatRoot": "D:\\WorkManager-test-data\\m2-ui-20261204-001253",
+  "pass": true,
+  "totals": {
+    "pass": 190,
+    "fail": 0,
+    "skip": 1,
+    "total": 190
+  },
+  "checks": [
+    {
+      "name": "a10.health.runtimeMode",
+      "pass": true,
+      "detail": "debug-test"
+    },
+    {
+      "name": "a10.health.schemaVersion10",
+      "pass": true,
+      "detail": "10"
+    },
+    {
+      "name": "a10.health.latestSchemaVersion10",
+      "pass": true,
+      "detail": "10"
+    },
+    {
+      "name": "a10.health.journalModeWal",
+      "pass": true,
+      "detail": "wal"
+    },
+    {
+      "name": "a10.health.integrityOk",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "a10.health.foreignKeyClean",
+      "pass": true,
+      "detail": "0"
+    },
+    {
+      "name": "a10.health.migrations1To10",
+      "pass": true,
+      "detail": "1:0001_initial_foundation,2:0002_projects,3:0003_work_items,4:0004_work_item_creation_groups,5:0005_work_item_work_link,6:0006_creation_group_source_project,7:0007_work_item_status_history,8:0008_subtasks,9:0009_daily_work_management,10:0010_work_item_history_daily_events"
+    },
+    {
+      "name": "a10.preUpgradeProbe.schema8",
+      "pass": true,
+      "detail": "schema=8 m2_tables=false"
+    },
+    {
+      "name": "a10.preUpgradeProbe.rows",
+      "pass": true,
+      "detail": "items=7 history=4 subtasks=2 groups=1/2"
+    },
+    {
+      "name": "nav.today.clicked",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "today.pendingView.opened",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "pending.filter.pending",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "dialog.open.pending.14",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a10.historyItem.title",
+      "pass": true,
+      "detail": "历史流转虚构工作丁"
+    },
+    {
+      "name": "a10.historyItem.lifecycle",
+      "pass": true,
+      "detail": "待安排"
+    },
+    {
+      "name": "a10.historyItem.importance",
+      "pass": true,
+      "detail": "2"
+    },
+    {
+      "name": "a10.historyItem.urgency",
+      "pass": true,
+      "detail": "3"
+    },
+    {
+      "name": "a10.historyItem.historyOrder",
+      "pass": true,
+      "detail": "completed,abandoned,restored"
+    },
+    {
+      "name": "dialog.detail.close",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "nav.today.clicked",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "today.pendingView.opened",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "pending.filter.pending",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "pending.globalPriority.opened",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "dialog.open.priority.12",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a10.notStarted.title",
+      "pass": true,
+      "detail": "未开始虚构工作乙"
+    },
+    {
+      "name": "a10.notStarted.lifecycle",
+      "pass": true,
+      "detail": "未开始"
+    },
+    {
+      "name": "a10.notStarted.importance",
+      "pass": true,
+      "detail": "5"
+    },
+    {
+      "name": "a10.notStarted.urgency",
+      "pass": true,
+      "detail": "2"
+    },
+    {
+      "name": "a10.notStarted.dueDate",
+      "pass": true,
+      "detail": "2026-12-20"
+    },
+    {
+      "name": "a10.notStarted.workLink",
+      "pass": true,
+      "detail": "https://example.test/m2/not-started"
+    },
+    {
+      "name": "a10.notStarted.subtasks",
+      "pass": true,
+      "detail": "已完成 1 / 2 虚构子任务甲:true|虚构子任务乙:false"
+    },
+    {
+      "name": "dialog.detail.close",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "nav.today.clicked",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "today.pendingView.opened",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "pending.filter.pending",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a10.batchCopyPreserved",
+      "pass": true,
+      "detail": "[{\"id\":\"a2000000-0000-4000-8000-000000000017\",\"title\":\"批量副本虚构工作\"},{\"id\":\"a2000000-0000-4000-8000-000000000016\",\"title\":\"批量副本虚构工作\"},{\"id\":\"a2000000-0000-4000-8000-000000000014\",\"title\":\"历史流转虚构工作丁\"},{\"id\":\"a2000000-0000-4000-8000-000000000011\",\"title\":\"待安排虚构工作甲\"}]"
+    },
+    {
+      "name": "setup.snapshot",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "setup.futureDate",
+      "pass": true,
+      "detail": "2026-12-05"
+    },
+    {
+      "name": "nav.today.clicked",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "today.pendingView.opened",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "pending.filter.pending",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a1.planDialog.open.11",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a1.planDialog.quick.today",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a1.planDialog.submit.11",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a1.planToday.snapshot",
+      "pass": true,
+      "detail": "a2000000-0000-4000-8000-000000000011"
+    },
+    {
+      "name": "nav.today.clicked",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "today.view.switched",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a1.planDialog.openFromPlanRow.secondDate",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a1.planDialog.date.secondDate",
+      "pass": true,
+      "detail": "2026-12-05"
+    },
+    {
+      "name": "a1.planDialog.submit.secondDate",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a1.planSecondDate.realUi",
+      "pass": true,
+      "detail": "通过今日计划行真实「安排日期」入口提交 futureDate=2026-12-05；今日计划仍只有一条该事项"
+    },
+    {
+      "name": "nav.today.clicked",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "today.pendingView.opened",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "pending.filter.pending",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a1.planDialog.open.16",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a1.planDialog.quick.today",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a1.planDialog.submit.16",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a1.todayOrderInitial",
+      "pass": true,
+      "detail": "a2000000-0000-4000-8000-000000000011,a2000000-0000-4000-8000-000000000016"
+    },
+    {
+      "name": "a1.futureDayHasItem",
+      "pass": true,
+      "detail": "[\"a2000000-0000-4000-8000-000000000011\"]"
+    },
+    {
+      "name": "nav.upcoming.clicked",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a1.planDateEntry.upcomingRow",
+      "pass": true,
+      "detail": "{\"scope\":true,\"row\":true,\"button\":true}"
+    },
+    {
+      "name": "a1.planDateEntry.wired.upcoming.clicked",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a1.planDateEntry.wired.upcoming.cancelled",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "nav.today.clicked",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "today.pendingView.opened",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "pending.filter.pending",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "pending.globalPriority.opened",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a1.planDateEntry.globalPriorityRow",
+      "pass": true,
+      "detail": "{\"scope\":true,\"row\":true,\"button\":true}"
+    },
+    {
+      "name": "a1.planDateEntry.wired.globalPriority.clicked",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a1.planDateEntry.wired.globalPriority.cancelled",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "nav.today.clicked",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "today.view.switched",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a1.todayRowsInitial",
+      "pass": true,
+      "detail": "[{\"planItemId\":\"2b34b326-b50d-42a8-aae7-5329b67d57e6\",\"workItemId\":\"a2000000-0000-4000-8000-000000000011\",\"title\":\"待安排虚构工作甲\",\"hasStart\":true,\"hasMoveUp\":true,\"hasMoveDown\":true},{\"planItemId\":\"e641f740-1be1-4183-b2cc-12ef0176e45f\",\"workItemId\":\"a2000000-0000-4000-8000-000000000016\",\"title\":\"批量副本虚构工作\",\"hasStart\":true,\"hasMoveUp\":true,\"hasMoveDown\":true}]"
+    },
+    {
+      "name": "a1.moveUp.clicked",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a1.todayOrderAfterMove",
+      "pass": true,
+      "detail": "[\"a2000000-0000-4000-8000-000000000016\",\"a2000000-0000-4000-8000-000000000011\"]"
+    },
+    {
+      "name": "a1.otherDayOrderUnchanged",
+      "pass": true,
+      "detail": "[\"a2000000-0000-4000-8000-000000000011\"]"
+    },
+    {
+      "name": "a1.globalOrderUnchanged",
+      "pass": true,
+      "detail": "a2000000-0000-4000-8000-000000000013,a2000000-0000-4000-8000-000000000012,a2000000-0000-4000-8000-000000000016,a2000000-0000-4000-8000-000000000011 -> a2000000-0000-4000-8000-000000000013,a2000000-0000-4000-8000-000000000012,a2000000-0000-4000-8000-000000000016,a2000000-0000-4000-8000-000000000011"
+    },
+    {
+      "name": "a1.drag.eventsDispatched",
+      "pass": true,
+      "detail": "{\"ok\":true}"
+    },
+    {
+      "name": "a1.dragReorder",
+      "pass": true,
+      "detail": "a2000000-0000-4000-8000-000000000011,a2000000-0000-4000-8000-000000000016"
+    },
+    {
+      "name": "nav.today.clicked",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "today.pendingView.opened",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "pending.filter.pending",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "pending.globalPriority.opened",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a2.pin.first.clicked",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a2.pin.second.clicked",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a2.pinnedRanksInitial",
+      "pass": true,
+      "detail": "a2000000-0000-4000-8000-000000000012:1,a2000000-0000-4000-8000-000000000013:2"
+    },
+    {
+      "name": "a2.pinned.moveUp.clicked",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a2.pinned.domOrder",
+      "pass": true,
+      "detail": "a2000000-0000-4000-8000-000000000013:1:置顶 1,a2000000-0000-4000-8000-000000000012:2:置顶 2"
+    },
+    {
+      "name": "a2.pinned.snapshotOrder",
+      "pass": true,
+      "detail": "a2000000-0000-4000-8000-000000000013:1,a2000000-0000-4000-8000-000000000012:2"
+    },
+    {
+      "name": "a3.unpin.clicked",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a3.unpin.snapshot",
+      "pass": true,
+      "detail": "a2000000-0000-4000-8000-000000000013:1"
+    },
+    {
+      "name": "dialog.open.priority.13",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a3.complete.clicked",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a3.complete.uiLifecycle",
+      "pass": true,
+      "detail": "已完成"
+    },
+    {
+      "name": "a3.complete.history",
+      "pass": true,
+      "detail": "completed"
+    },
+    {
+      "name": "dialog.detail.close",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a3.complete.removedFromPriority",
+      "pass": true,
+      "detail": "a2000000-0000-4000-8000-000000000012,a2000000-0000-4000-8000-000000000016,a2000000-0000-4000-8000-000000000011"
+    },
+    {
+      "name": "a3.complete.backendCompleted",
+      "pass": true,
+      "detail": "completed"
+    },
+    {
+      "name": "nav.overview.clicked",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a3.complete.completedTodayVisible",
+      "pass": true,
+      "detail": "[\"a2000000-0000-4000-8000-000000000013\"]"
+    },
+    {
+      "name": "a3.complete.noFollowUpsYet",
+      "pass": true,
+      "detail": "当前没有待跟进（尚未跳过）"
+    },
+    {
+      "name": "nav.today.clicked",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "today.pendingView.opened",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "pending.filter.pending",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "pending.globalPriority.opened",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a4.pinnedFirst",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a4.scoreDescending",
+      "pass": true,
+      "detail": "7,0,0"
+    },
+    {
+      "name": "a4.tieStableByIdDesc",
+      "pass": true,
+      "detail": "seed 的 created_at 全部相同，因此同分按 id DESC：12(7),16(0),11(0)"
+    },
+    {
+      "name": "a4.expectedOrder",
+      "pass": true,
+      "detail": "a2000000-0000-4000-8000-000000000012,a2000000-0000-4000-8000-000000000016,a2000000-0000-4000-8000-000000000011"
+    },
+    {
+      "name": "dialog.open.priority.16",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a4.dueDate.setField",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a4.dueDate.save",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a4.dueDate.saved",
+      "pass": true,
+      "detail": "2027-01-15"
+    },
+    {
+      "name": "a4.dueDate.orderUnchanged",
+      "pass": true,
+      "detail": "a2000000-0000-4000-8000-000000000012,a2000000-0000-4000-8000-000000000016,a2000000-0000-4000-8000-000000000011 -> a2000000-0000-4000-8000-000000000012,a2000000-0000-4000-8000-000000000016,a2000000-0000-4000-8000-000000000011"
+    },
+    {
+      "name": "nav.today.clicked",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "today.pendingView.opened",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "pending.filter.pending",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "pending.globalPriority.opened",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a8.pin.first.clicked",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a8.pin.second.clicked",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a8.pinnedBeforeRestart",
+      "pass": true,
+      "detail": "a2000000-0000-4000-8000-000000000011:1,a2000000-0000-4000-8000-000000000016:2"
+    },
+    {
+      "name": "nav.today.clicked",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "today.view.switched",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a5.startA.clicked",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a5.startA.currentWork",
+      "pass": true,
+      "detail": "a2000000-0000-4000-8000-000000000011"
+    },
+    {
+      "name": "a5.startA.inProgress",
+      "pass": true,
+      "detail": "in_progress"
+    },
+    {
+      "name": "a5.startA.historyStarted",
+      "pass": true,
+      "detail": "planned,started"
+    },
+    {
+      "name": "a5.switchB.clicked",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a5.switchB.currentWork",
+      "pass": true,
+      "detail": "a2000000-0000-4000-8000-000000000016"
+    },
+    {
+      "name": "a5.currentWork.uniqueDom",
+      "pass": true,
+      "detail": "1"
+    },
+    {
+      "name": "a5.switchB.remainsInProgress",
+      "pass": true,
+      "detail": "in_progress"
+    },
+    {
+      "name": "a5.switchB.historyStarted",
+      "pass": true,
+      "detail": "B work_item_history=planned,started；switched 事件由 DB 探针 focus_switch_events 校验"
+    },
+    {
+      "name": "a5.skip.clicked",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a5.skip.currentWorkEmpty",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a5.skip.BStillInProgress",
+      "pass": true,
+      "detail": "in_progress"
+    },
+    {
+      "name": "a5.skip.BFollowUp",
+      "pass": true,
+      "detail": "[\"a2000000-0000-4000-8000-000000000016:1\"]"
+    },
+    {
+      "name": "nav.overview.clicked",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a6.backfill.clicked",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a6.backfill.fieldsFilled",
+      "pass": true,
+      "detail": "5"
+    },
+    {
+      "name": "a6.backfill.dialogValues",
+      "pass": true,
+      "detail": "{\"open\":true,\"whatDone\":\"M2 虚构补录：梳理了被跳过工作的处理结果\",\"currentProgress\":\"虚构进度：已完成一半\",\"problem\":\"虚构问题：等待外部资料\",\"solution\":\"虚构方案：先整理已有清单\",\"nextStep\":\"虚构下一步：明天继续核对\",\"rect\":{\"left\":270,\"top\":39,\"right\":830,\"bottom\":741}}"
+    },
+    {
+      "name": "a6.backfill.submitted",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a6.backfill.followUpResolved",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a6.backfill.logCount",
+      "pass": true,
+      "detail": "1"
+    },
+    {
+      "name": "a6.backfill.logFields",
+      "pass": true,
+      "detail": "{\"id\":\"4f7f0230-84f9-476e-80c7-567e0dd0030e\",\"workItemId\":\"a2000000-0000-4000-8000-000000000016\",\"workDate\":\"2026-12-04\",\"whatDone\":\"M2 虚构补录：梳理了被跳过工作的处理结果\",\"currentProgress\":\"虚构进度：已完成一半\",\"problem\":\"虚构问题：等待外部资料\",\"solution\":\"虚构方案：先整理已有清单\",\"nextStep\":\"虚构下一步：明天继续核对\",\"createdAt\":\"2026-12-03T16:13:28.523Z\"}"
+    },
+    {
+      "name": "nav.today.clicked",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "today.view.switched",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a6.resume.clicked",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a6.resume.currentWork",
+      "pass": true,
+      "detail": "a2000000-0000-4000-8000-000000000016"
+    },
+    {
+      "name": "a6.secondLog.dialogOpen",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a6.secondLog.whatDoneSet",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a6.secondLog.submit",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a6.secondLog.order",
+      "pass": true,
+      "detail": "[\"4f7f0230-84f9-476e-80c7-567e0dd0030e:M2 虚构补录：梳理了被跳过工作的处理结果\",\"06474fd0-85ec-4870-8d8b-5027de83a552:M2 虚构第二条进度：恢复当前工作后补记\"]"
+    },
+    {
+      "name": "a6.secondLog.optionalNull",
+      "pass": true,
+      "detail": "{\"id\":\"06474fd0-85ec-4870-8d8b-5027de83a552\",\"workItemId\":\"a2000000-0000-4000-8000-000000000016\",\"workDate\":\"2026-12-04\",\"whatDone\":\"M2 虚构第二条进度：恢复当前工作后补记\",\"currentProgress\":null,\"problem\":null,\"solution\":null,\"nextStep\":null,\"createdAt\":\"2026-12-03T16:13:28.736Z\"}"
+    },
+    {
+      "name": "a6.secondLog.currentWorkKept",
+      "pass": true,
+      "detail": "a2000000-0000-4000-8000-000000000016"
+    },
+    {
+      "name": "a7.completedTodayContainsCompletedItem",
+      "pass": true,
+      "detail": "a2000000-0000-4000-8000-000000000013"
+    },
+    {
+      "name": "nav.overview.clicked",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a7.overview.page",
+      "pass": true,
+      "detail": "overview"
+    },
+    {
+      "name": "a7.overview.currentWork",
+      "pass": true,
+      "detail": "a2000000-0000-4000-8000-000000000016"
+    },
+    {
+      "name": "a7.overview.currentNotInTodo",
+      "pass": true,
+      "detail": "[\"a2000000-0000-4000-8000-000000000011\"]"
+    },
+    {
+      "name": "a7.overview.completedToday",
+      "pass": true,
+      "detail": "[\"a2000000-0000-4000-8000-000000000013\"]"
+    },
+    {
+      "name": "a7.overview.noFollowUps",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "nav.today.clicked",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "today.view.switched",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a7.today.page",
+      "pass": true,
+      "detail": "today"
+    },
+    {
+      "name": "a7.today.currentWork",
+      "pass": true,
+      "detail": "a2000000-0000-4000-8000-000000000016"
+    },
+    {
+      "name": "a7.today.currentNotInTodo",
+      "pass": true,
+      "detail": "[\"a2000000-0000-4000-8000-000000000011\"]"
+    },
+    {
+      "name": "a7.today.completedToday",
+      "pass": true,
+      "detail": "[\"a2000000-0000-4000-8000-000000000013\"]"
+    },
+    {
+      "name": "nav.upcoming.clicked",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a7.upcoming.futureDayItem",
+      "pass": true,
+      "detail": "[\"a2000000-0000-4000-8000-000000000011\"]"
+    },
+    {
+      "name": "a7.upcoming.sevenDaysRendered",
+      "pass": true,
+      "detail": "7"
+    },
+    {
+      "name": "nav.today.clicked",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "today.pendingView.opened",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "pending.filter.pending",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "pending.filter.pending",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a7.pending.rowsMatchSnapshot",
+      "pass": true,
+      "detail": "[{\"id\":\"a2000000-0000-4000-8000-000000000017\",\"title\":\"批量副本虚构工作\"},{\"id\":\"a2000000-0000-4000-8000-000000000014\",\"title\":\"历史流转虚构工作丁\"}] vs 历史流转虚构工作丁|批量副本虚构工作"
+    },
+    {
+      "name": "a7.pending.copyBVisible",
+      "pass": true,
+      "detail": "[\"a2000000-0000-4000-8000-000000000017\",\"a2000000-0000-4000-8000-000000000014\"]"
+    },
+    {
+      "name": "a7.sameDbTitles",
+      "pass": true,
+      "detail": "current=批量副本虚构工作 completed=进行中虚构工作丙 future=待安排虚构工作甲"
+    },
+    {
+      "name": "a9.titlebar.present",
+      "pass": true,
+      "detail": "\"WorkManager 窗口标题栏\""
+    },
+    {
+      "name": "a9.titlebar.controlsRight",
+      "pass": true,
+      "detail": "controls={\"left\":958,\"top\":14.5,\"width\":134,\"height\":30,\"right\":1092,\"bottom\":44.5} viewport=1100"
+    },
+    {
+      "name": "a9.titlebar.appName",
+      "pass": true,
+      "detail": "fontSize=19 width=126.03125"
+    },
+    {
+      "name": "a9.titlebar.button.minimize",
+      "pass": true,
+      "detail": "{\"svg\":true,\"disabled\":false,\"rect\":{\"left\":958,\"top\":14.5,\"width\":42,\"height\":30,\"right\":1000,\"bottom\":44.5},\"aria\":\"最小化窗口\"}"
+    },
+    {
+      "name": "a9.titlebar.button.maximize",
+      "pass": true,
+      "detail": "{\"svg\":true,\"disabled\":false,\"rect\":{\"left\":1004,\"top\":14.5,\"width\":42,\"height\":30,\"right\":1046,\"bottom\":44.5},\"aria\":\"最大化窗口\"}"
+    },
+    {
+      "name": "a9.titlebar.button.close",
+      "pass": true,
+      "detail": "{\"svg\":true,\"disabled\":false,\"rect\":{\"left\":1050,\"top\":14.5,\"width\":42,\"height\":30,\"right\":1092,\"bottom\":44.5},\"aria\":\"关闭 WorkManager\"}"
+    },
+    {
+      "name": "a9.titlebar.dragPath",
+      "pass": true,
+      "detail": "源码证据：WindowTitlebar.svelte 通过 currentWindow.startDragging() 实现拖动，按钮区域被排除"
+    },
+    {
+      "name": "a9.maximize.initialState",
+      "pass": true,
+      "detail": "{\"aria\":\"最大化窗口\",\"maximized\":\"false\"}"
+    },
+    {
+      "name": "a9.maximize.clicked",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a9.maximize.applied",
+      "pass": true,
+      "detail": "before=1100 after=1920"
+    },
+    {
+      "name": "a9.restore.clicked",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a9.restore.applied",
+      "pass": true,
+      "detail": "restored=1100 before=1100"
+    },
+    {
+      "name": "a9.minimize.clicked",
+      "pass": true,
+      "detail": ""
+    }
+  ],
+  "skipped": [
+    {
+      "name": "a9.minimize.iconicAssertion",
+      "reason": "窗口是否真正最小化由编排脚本 verify-m2-ui.ps1 用 Win32 IsIconic(主窗口句柄) 断言（汇总 ui.mainWindow.minimizedByTitlebarClick）；页面内无法可靠断言最小化状态，这里不伪造 PASS"
+    }
+  ],
+  "ipcErrors": [],
+  "screenshots": [
+    "upgrade-history.png",
+    "pending-global-priority.png",
+    "follow-up.png",
+    "work-log-dialog.png",
+    "overview.png",
+    "today-plan.png",
+    "upcoming-days.png"
+  ],
+  "evidenceFiles": [
+    "m2-db-pre-upgrade.json",
+    "m2-expected.json"
+  ]
+}

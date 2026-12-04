@@ -98,7 +98,11 @@ const HISTORY_KEYS = [
 /** Rust `Subtask` serialize 后的完整字段集合（4 字段，serde camelCase）。 */
 const SUBTASK_KEYS = ['id', 'workItemId', 'title', 'isCompleted'] as const;
 
-const HISTORY_EVENT_TYPES = new Set(['completed', 'abandoned', 'restored']);
+/**
+ * 状态历史事件类型：M1 的完成/放弃/恢复，以及 M2 migration 0010 增加的
+ * `planned`（安排日期）与 `started`（开始处理）。
+ */
+const HISTORY_EVENT_TYPES = new Set(['planned', 'started', 'completed', 'abandoned', 'restored']);
 
 /** 规范 UUID 文本（8-4-4-4-12 十六进制，大小写不敏感）；Rust Core 生成的工作事项 ID 与客户端 requestId 均应是此类文本。 */
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -332,7 +336,11 @@ function parseHistoryAt(raw: unknown, path: string, workItemId: string): WorkIte
   const record = expectStrictRecord(raw, HISTORY_KEYS, path);
   const eventType = expectString(record.eventType, `${path}.eventType`);
   if (!HISTORY_EVENT_TYPES.has(eventType)) {
-    throw contractViolation(`${path}.eventType`, 'completed、abandoned 或 restored', eventType);
+    throw contractViolation(
+      `${path}.eventType`,
+      'planned、started、completed、abandoned 或 restored',
+      eventType
+    );
   }
   const parsedWorkItemId = expectNonEmptyString(record.workItemId, `${path}.workItemId`);
   if (parsedWorkItemId !== workItemId) {

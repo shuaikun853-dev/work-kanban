@@ -1,0 +1,50 @@
+{
+  "generatedAt": "2026-12-03T16:13:35.701Z",
+  "businessDate": "2026-12-04",
+  "futureDate": "2026-12-05",
+  "todayPlanWorkItemIds": [
+    "a2000000-0000-4000-8000-000000000011",
+    "a2000000-0000-4000-8000-000000000016"
+  ],
+  "todayPlanItemIds": [
+    "2b34b326-b50d-42a8-aae7-5329b67d57e6",
+    "e641f740-1be1-4183-b2cc-12ef0176e45f"
+  ],
+  "pinned": [
+    {
+      "id": "a2000000-0000-4000-8000-000000000011",
+      "rank": 1
+    },
+    {
+      "id": "a2000000-0000-4000-8000-000000000016",
+      "rank": 2
+    }
+  ],
+  "currentWorkId": "a2000000-0000-4000-8000-000000000016",
+  "completedTodayId": "a2000000-0000-4000-8000-000000000013",
+  "completedTodayIds": [
+    "a2000000-0000-4000-8000-000000000013"
+  ],
+  "workLogIds": [
+    "4f7f0230-84f9-476e-80c7-567e0dd0030e",
+    "06474fd0-85ec-4870-8d8b-5027de83a552"
+  ],
+  "workLogFirstId": "4f7f0230-84f9-476e-80c7-567e0dd0030e",
+  "workLogSecondId": "06474fd0-85ec-4870-8d8b-5027de83a552",
+  "lifecycleCounts": {
+    "pending": 2,
+    "not_started": 1,
+    "in_progress": 2,
+    "completed": 2,
+    "abandoned": 0
+  },
+  "historyItemId": "a2000000-0000-4000-8000-000000000014",
+  "historyOrder": "completed,abandoned,restored",
+  "notStartedItemId": "a2000000-0000-4000-8000-000000000012",
+  "subtaskTitles": [
+    "虚构子任务甲",
+    "虚构子任务乙"
+  ],
+  "pendingItemId": "a2000000-0000-4000-8000-000000000011",
+  "copyAId": "a2000000-0000-4000-8000-000000000016"
+}

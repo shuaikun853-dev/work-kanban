@@ -74,7 +74,7 @@
     });
   }
 
-  /** 工具栏内支持左右方向键切换三个窗口控制按钮。 */
+  /** 工具栏内支持左右方向键在三个窗口控制按钮之间移动焦点。 */
   function handleTitlebarKeyDown(event: KeyboardEvent): void {
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') {
       return;
@@ -141,35 +141,94 @@
   onmousedown={handleTitlebarMouseDown}
   onkeydown={handleTitlebarKeyDown}
 >
-  <div class="window-titlebar__brand">
-    <div class="window-titlebar__controls" role="group" aria-label="窗口控制">
-      <button
-        class="window-control window-control--close"
-        type="button"
-        aria-label="关闭 WorkManager"
-        title="关闭"
-        disabled={!desktopRuntime}
-        onclick={closeWindow}
-      ></button>
-      <button
-        class="window-control window-control--minimize"
-        type="button"
-        aria-label="最小化窗口"
-        title="最小化"
-        disabled={!desktopRuntime}
-        onclick={minimizeWindow}
-      ></button>
-      <button
-        class="window-control window-control--maximize"
-        type="button"
-        aria-label={maximized ? '还原窗口' : '最大化窗口'}
-        title={maximized ? '还原' : '最大化'}
-        disabled={!desktopRuntime}
-        onclick={toggleMaximize}
-      ></button>
-    </div>
+  <span class="window-titlebar__app-name">WorkManager</span>
 
-    <span class="window-titlebar__app-name">WorkManager</span>
+  <div class="window-titlebar__controls" role="group" aria-label="窗口控制">
+    <button
+      class="window-control window-control--minimize"
+      type="button"
+      aria-label="最小化窗口"
+      title="最小化"
+      data-window-control="minimize"
+      disabled={!desktopRuntime}
+      onclick={minimizeWindow}
+    >
+      <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false">
+        <path
+          d="M3.5 8.5h9"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.5"
+          stroke-linecap="round"
+        ></path>
+      </svg>
+    </button>
+
+    <button
+      class="window-control window-control--maximize"
+      type="button"
+      aria-label={maximized ? '还原窗口' : '最大化窗口'}
+      title={maximized ? '还原' : '最大化'}
+      data-window-control="maximize"
+      data-window-maximized={maximized ? 'true' : 'false'}
+      disabled={!desktopRuntime}
+      onclick={toggleMaximize}
+    >
+      {#if maximized}
+        <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false">
+          <rect
+            x="2.75"
+            y="5.25"
+            width="8"
+            height="8"
+            rx="0.5"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.4"
+          ></rect>
+          <path
+            d="M5.25 5.25V3.25c0-.28.22-.5.5-.5h7c.28 0 .5.22.5.5v7c0 .28-.22.5-.5.5h-2"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.4"
+            stroke-linecap="round"
+          ></path>
+        </svg>
+      {:else}
+        <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false">
+          <rect
+            x="3.25"
+            y="3.25"
+            width="9.5"
+            height="9.5"
+            rx="0.75"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+          ></rect>
+        </svg>
+      {/if}
+    </button>
+
+    <button
+      class="window-control window-control--close"
+      type="button"
+      aria-label="关闭 WorkManager"
+      title="关闭"
+      data-window-control="close"
+      disabled={!desktopRuntime}
+      onclick={closeWindow}
+    >
+      <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false">
+        <path
+          d="M4.25 4.25l7.5 7.5M11.75 4.25l-7.5 7.5"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.5"
+          stroke-linecap="round"
+        ></path>
+      </svg>
+    </button>
   </div>
 
   <span class="visually-hidden" role="status" aria-live="polite">{actionError}</span>
@@ -185,52 +244,71 @@
     flex: 0 0 60px;
     height: 60px;
     min-height: 60px;
-    padding: 0 20px;
+    padding: 0 var(--space-2) 0 var(--space-4);
     border-bottom: 1px solid var(--color-border);
     background-color: var(--color-titlebar);
     user-select: none;
     -webkit-user-select: none;
   }
 
-  .window-titlebar__brand {
-    display: flex;
-    align-items: center;
-    gap: 24px;
+  .window-titlebar__app-name {
     min-width: 0;
-    height: 100%;
+    overflow: hidden;
+    color: var(--color-text-primary);
+    font-size: var(--font-size-titlebar-title);
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .window-titlebar__controls {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--space-1);
+    margin-left: auto;
   }
 
   .window-control {
-    display: block;
-    flex: 0 0 13px;
-    width: 13px;
-    height: 13px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 42px;
+    height: 30px;
     padding: 0;
     border: 0;
-    border-radius: 50%;
+    border-radius: var(--radius-sm);
+    background-color: transparent;
+    color: var(--color-titlebar-control);
     cursor: pointer;
     transition:
-      filter 120ms ease,
-      transform 120ms ease;
+      background-color var(--duration-fast) ease,
+      color var(--duration-fast) ease;
   }
 
   .window-control:hover:not(:disabled) {
-    filter: brightness(0.92);
+    background-color: var(--color-titlebar-control-hover-bg);
+    color: var(--color-titlebar-control-hover-text);
   }
 
   .window-control:active:not(:disabled) {
-    transform: scale(0.9);
+    background-color: var(--color-titlebar-control-active-bg);
+  }
+
+  .window-control--close:hover:not(:disabled) {
+    background-color: var(--color-titlebar-control-close-hover-bg);
+    color: var(--color-titlebar-control-close-hover-text);
+  }
+
+  .window-control--close:active:not(:disabled) {
+    background-color: var(--color-titlebar-control-close-active-bg);
+    color: var(--color-titlebar-control-close-hover-text);
   }
 
   .window-control:focus-visible {
-    outline: 2px solid var(--color-accent);
-    outline-offset: 3px;
+    outline: var(--focus-ring);
+    outline-offset: -2px;
   }
 
   .window-control:disabled {
@@ -238,23 +316,13 @@
     opacity: 0.58;
   }
 
-  .window-control--close {
-    background: var(--color-window-close);
-  }
+  @media (max-width: 900px) {
+    .window-titlebar {
+      padding-left: var(--space-3);
+    }
 
-  .window-control--minimize {
-    background: var(--color-window-minimize);
-  }
-
-  .window-control--maximize {
-    background: var(--color-window-maximize);
-  }
-
-  .window-titlebar__app-name {
-    color: var(--color-text);
-    font-size: 14px;
-    font-weight: 700;
-    letter-spacing: -0.01em;
-    white-space: nowrap;
+    .window-control {
+      width: 40px;
+    }
   }
 </style>

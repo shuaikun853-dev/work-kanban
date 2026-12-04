@@ -86,13 +86,13 @@ def run_seed(database_path: Path, title: str = TITLE) -> tuple[int, dict | None,
     return completed.returncode, payload, detail
 
 
-def create_schema8_database(path: Path) -> None:
+def create_current_schema_database(path: Path) -> None:
     support.create_database_file(path, b"")
     connection = sqlite3.connect(path)
     try:
         connection.executescript(
             """
-            PRAGMA user_version = 8;
+            PRAGMA user_version = 10;
             CREATE TABLE work_items (
                 id               TEXT PRIMARY KEY NOT NULL,
                 project_id       TEXT,
@@ -140,7 +140,7 @@ def main() -> int:
         # 1. 合规隔离库：守卫通过后仍能插入一条虚构事项。
         valid_case = registry.new_case("seed-guard-valid")
         valid_db = valid_case.path / "work.db"
-        create_schema8_database(valid_db)
+        create_current_schema_database(valid_db)
         code, payload, detail = run_seed(valid_db)
         row_count = read_row_count(valid_db)
         title = None
@@ -196,7 +196,7 @@ def main() -> int:
         junction_target = junction_case.path / "target"
         junction_target.mkdir()
         junction_db = junction_target / "work.db"
-        create_schema8_database(junction_db)
+        create_current_schema_database(junction_db)
         junction_link = junction_case.path / "linked"
         support.make_junction(junction_link, junction_target)
         junction_case.track_link(junction_link)
@@ -221,7 +221,7 @@ def main() -> int:
         # 4. 数据库侧车路径是 Junction：守卫拒绝，数据库不新增记录。
         sidecar_case = registry.new_case("seed-guard-junction-sidecar")
         sidecar_db = sidecar_case.path / "work.db"
-        create_schema8_database(sidecar_db)
+        create_current_schema_database(sidecar_db)
         sidecar_target = sidecar_case.path / "target"
         sidecar_target.mkdir()
         sidecar_link = sidecar_case.path / "work.db-wal"
@@ -278,7 +278,7 @@ def main() -> int:
         symlink_target = symlink_case.path / "target"
         symlink_target.mkdir()
         symlink_db = symlink_target / "work.db"
-        create_schema8_database(symlink_db)
+        create_current_schema_database(symlink_db)
         symlink_link = symlink_case.path / "linked"
         try:
             os.symlink(symlink_target, symlink_link, target_is_directory=True)

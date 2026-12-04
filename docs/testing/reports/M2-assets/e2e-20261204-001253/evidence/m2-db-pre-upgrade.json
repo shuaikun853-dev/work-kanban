@@ -1,0 +1,87 @@
+{
+  "task": "M2",
+  "status": "ok",
+  "scope": "uat",
+  "schema_version": 8,
+  "schema_stage": "schema8",
+  "integrity_check": "ok",
+  "journal_mode": "delete",
+  "foreign_keys": true,
+  "foreign_key_violations": 0,
+  "schema_migrations": {
+    "versions": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8
+    ],
+    "names": [
+      "0001_initial_foundation",
+      "0002_projects",
+      "0003_work_items",
+      "0004_work_item_creation_groups",
+      "0005_work_item_work_link",
+      "0006_creation_group_source_project",
+      "0007_work_item_status_history",
+      "0008_subtasks"
+    ]
+  },
+  "tables": {
+    "schema8_required_present": true,
+    "m2_tables_present": false
+  },
+  "schema8": {
+    "work_items": {
+      "total": 7,
+      "lifecycle_counts": {
+        "pending": 4,
+        "not_started": 1,
+        "in_progress": 1,
+        "completed": 1,
+        "abandoned": 0
+      },
+      "with_importance": 4,
+      "with_urgency": 4,
+      "with_due_date": 3,
+      "with_work_link": 4
+    },
+    "work_item_history": {
+      "total": 4,
+      "event_type_counts": {
+        "abandoned": 1,
+        "completed": 2,
+        "restored": 1
+      }
+    },
+    "projects": {
+      "total": 2,
+      "archived": 0
+    },
+    "subtasks": {
+      "total": 2,
+      "completed": 1,
+      "by_work_item": [
+        {
+          "work_item_id": "a2000000-0000-4000-8000-000000000012",
+          "subtasks": 2,
+          "completed": 1
+        }
+      ]
+    },
+    "creation_groups": {
+      "total": 1,
+      "members_total": 2,
+      "size_histogram": {
+        "2": 1
+      },
+      "groups_without_members": 0,
+      "orphan_members": 0,
+      "work_items_in_multiple_groups": 0
+    }
+  },
+  "m2": null
+}

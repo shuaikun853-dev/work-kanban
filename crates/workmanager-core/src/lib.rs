@@ -5,16 +5,23 @@
 //! - [`database`]：普通 SQLite 连接、PRAGMA 配置、`user_version` migration、完整性检查与健康快照；
 //! - [`error`]：结构化错误码；
 //! - [`projects`]：项目创建、编辑、归档（T1-02）；
-//! - [`work_items`]：工作事项快速创建、待安排查询与多项目独立副本批量创建（T1-03 / T1-04）。
+//! - [`work_items`]：工作事项快速创建、待安排查询与多项目独立副本批量创建（T1-03 / T1-04）；
+//! - [`daily_work`]：每日工作管理（M2-01 ～ M2-04）：全局优先级与置顶、每日计划、
+//!   当前工作/切换/暂时跳过、工作进度记录。
 //!
 //! Tauri 适配层（`src-tauri`）只负责命令、窗口和 IPC DTO，不在此 crate 内出现。
 
+pub mod daily_work;
 pub mod database;
 pub mod error;
 pub mod portable_paths;
 pub mod projects;
 pub mod work_items;
 
+pub use daily_work::{
+    CompletedTodayItem, CurrentWork, DailyPlanItem, DailyWorkError, DailyWorkService, FollowUpItem,
+    GlobalPriorityItem, UpcomingDay, WorkLog, WorkLogDraft, WorkspaceSnapshot,
+};
 pub use database::{
     AppliedMigration, BUSY_TIMEOUT_MS, Database, DatabaseHealth, InitializationLock,
     LATEST_SCHEMA_VERSION, MIGRATIONS, Migration, MigrationOutcome,
@@ -25,9 +32,10 @@ pub use portable_paths::{
 };
 pub use projects::{Project, ProjectError, ProjectService};
 pub use work_items::{
-    CreatedWorkItemCopies, PendingWorkItem, StatusNeutralEvent, Subtask,
-    WORK_ITEM_STATUS_ABANDONED, WORK_ITEM_STATUS_COMPLETED, WORK_ITEM_STATUS_IN_PROGRESS,
-    WORK_ITEM_STATUS_NOT_STARTED, WORK_ITEM_STATUS_PENDING, WorkItem, WorkItemAction,
-    WorkItemError, WorkItemHistory, WorkItemService, WorkItemUpdate,
+    CreatedWorkItemCopies, PendingWorkItem, StatusNeutralEvent, Subtask, WORK_ITEM_EVENT_ABANDONED,
+    WORK_ITEM_EVENT_COMPLETED, WORK_ITEM_EVENT_PLANNED, WORK_ITEM_EVENT_RESTORED,
+    WORK_ITEM_EVENT_STARTED, WORK_ITEM_STATUS_ABANDONED, WORK_ITEM_STATUS_COMPLETED,
+    WORK_ITEM_STATUS_IN_PROGRESS, WORK_ITEM_STATUS_NOT_STARTED, WORK_ITEM_STATUS_PENDING, WorkItem,
+    WorkItemAction, WorkItemError, WorkItemHistory, WorkItemService, WorkItemUpdate,
     participates_in_automatic_order,
 };
