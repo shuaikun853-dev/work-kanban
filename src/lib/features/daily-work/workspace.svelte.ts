@@ -43,18 +43,45 @@ export function createWorkspaceStore() {
   let commandFailure = $state<WorkspaceFailure | null>(null);
 
   /**
+   * 最小异步时序保护：每次读取/写入在发出时领取递增序号，只有序号大于已应用序号的
+   * 结果才能替换快照。这样先发出但晚返回的旧读取不会覆盖之后已应用的切换/写命令结果
+   * （例如延迟的“当前工作 A”读取响应不能在已切换到 B 后把 A 写回界面）。
+   */
+  let requestSequence = 0;
+  let appliedSequence = 0;
+
+  function beginRequest(): number {
+    requestSequence += 1;
+    return requestSequence;
+  }
+
+  /** 序号过期（已有更新的权威结果先到）时丢弃旧响应，保持当前快照。 */
+  function applyIfNewest(sequence: number, next: WorkspaceSnapshotDto): boolean {
+    if (sequence <= appliedSequence) {
+      return false;
+    }
+    appliedSequence = sequence;
+    snapshot = next;
+    return true;
+  }
+
+  /**
    * 读取权威快照。
    *
    * `showLoading` 为 true 时显示整页加载态；已有快照的刷新保持旧内容可见，
-   * 失败时只显示错误提示，不把旧数据当成最新数据。
+   * 失败时只显示错误提示，不把旧数据当成最新数据。读取响应晚于更新的权威结果返回时丢弃。
    */
   async function load(showLoading: boolean = snapshot === null): Promise<boolean> {
+    const sequence = beginRequest();
     if (showLoading) {
       loading = true;
     }
     failure = null;
     try {
-      snapshot = await getWorkspaceSnapshot();
+      const next = await getWorkspaceSnapshot();
+      if (!applyIfNewest(sequence, next)) {
+        return false;
+      }
       // 一次成功的权威读取视为已恢复一致：清掉上一次写命令遗留的页面级错误提示。
       commandFailure = null;
       return true;
@@ -78,10 +105,13 @@ export function createWorkspaceStore() {
   async function runMutation(
     action: () => Promise<WorkspaceSnapshotDto>
   ): Promise<boolean> {
+    const sequence = beginRequest();
     commandFailure = null;
     try {
-      snapshot = await action();
-      failure = null;
+      const next = await action();
+      if (applyIfNewest(sequence, next)) {
+        failure = null;
+      }
       return true;
     } catch (cause: unknown) {
       commandFailure = toWorkspaceFailure(cause);
@@ -89,8 +119,9 @@ export function createWorkspaceStore() {
     }
   }
 
-  /** 直接采纳命令返回的权威快照（例如安排日期命令）。 */
+  /** 直接采纳命令返回的权威快照（例如安排日期命令），并让进行中的旧读取失效。 */
   function applySnapshot(next: WorkspaceSnapshotDto): void {
+    appliedSequence = beginRequest();
     snapshot = next;
     failure = null;
     commandFailure = null;

@@ -31,6 +31,12 @@ pub enum DailyWorkError {
     #[error("当前没有正在处理的工作，无法暂时跳过。")]
     FocusNoCurrent,
 
+    /// 暂时跳过的目标已不是当前工作（异步读取后当前工作被切换或结束）。
+    ///
+    /// 只返回稳定错误码，不回显工作标题；用户刷新后基于最新快照重新操作。
+    #[error("当前工作已变化，请刷新后再试。")]
+    FocusWorkItemChanged,
+
     /// 目标事项不存在，或已完成/已放弃，不能设为当前工作。
     #[error("这项工作当前不能开始，请刷新后再试。")]
     FocusItemInvalid,
@@ -69,6 +75,7 @@ impl DailyWorkError {
             Self::PlanNotFound => "daily-plan-not-found",
             Self::PlanOrderInvalid => "daily-plan-order-invalid",
             Self::FocusNoCurrent => "focus-no-current",
+            Self::FocusWorkItemChanged => "focus-work-item-changed",
             Self::FocusItemInvalid => "focus-item-invalid",
             Self::PinStatusInvalid => "work-item-pin-status-invalid",
             Self::PinOrderInvalid => "work-item-pin-order-invalid",
@@ -101,6 +108,10 @@ mod tests {
         );
         assert_eq!(DailyWorkError::FocusNoCurrent.code(), "focus-no-current");
         assert_eq!(
+            DailyWorkError::FocusWorkItemChanged.code(),
+            "focus-work-item-changed"
+        );
+        assert_eq!(
             DailyWorkError::FocusItemInvalid.code(),
             "focus-item-invalid"
         );
@@ -127,6 +138,7 @@ mod tests {
             DailyWorkError::PlanNotFound,
             DailyWorkError::PlanOrderInvalid,
             DailyWorkError::FocusNoCurrent,
+            DailyWorkError::FocusWorkItemChanged,
             DailyWorkError::FocusItemInvalid,
             DailyWorkError::PinStatusInvalid,
             DailyWorkError::PinOrderInvalid,

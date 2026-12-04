@@ -10,7 +10,8 @@ use support::TestDir;
 use workmanager_core::daily_work::WorkLogDraft;
 use workmanager_core::{
     DailyWorkError, DailyWorkService, Database, PortablePaths, ProjectService,
-    WORK_ITEM_EVENT_PLANNED, WORK_ITEM_EVENT_STARTED, WORK_ITEM_STATUS_COMPLETED,
+    WORK_ITEM_EVENT_ABANDONED, WORK_ITEM_EVENT_COMPLETED, WORK_ITEM_EVENT_PLANNED,
+    WORK_ITEM_EVENT_STARTED, WORK_ITEM_STATUS_ABANDONED, WORK_ITEM_STATUS_COMPLETED,
     WORK_ITEM_STATUS_IN_PROGRESS, WORK_ITEM_STATUS_NOT_STARTED, WORK_ITEM_STATUS_PENDING, WorkItem,
     WorkItemAction, WorkItemService, WorkItemUpdate, WorkspaceSnapshot,
 };
@@ -90,6 +91,29 @@ fn status_of(database: &Database, work_item_id: &str) -> String {
     WorkItemService::get(database, work_item_id)
         .expect("读取工作事项")
         .lifecycle_status
+}
+
+/// 某事项待补充进度事件数：`(全部 skipped 事件, 未解决数)`。
+fn pending_follow_up_event_counts(database: &Database, work_item_id: &str) -> (i64, i64) {
+    database
+        .connection()
+        .query_row(
+            "SELECT COUNT(*), COALESCE(SUM(CASE WHEN resolved_at IS NULL THEN 1 ELSE 0 END), 0) \
+             FROM focus_switch_events \
+             WHERE from_work_item_id = ?1 AND pending_follow_up = 1",
+            [work_item_id],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .expect("统计待补充进度事件")
+}
+
+fn plan_item_row_count(database: &Database) -> i64 {
+    database
+        .connection()
+        .query_row("SELECT COUNT(*) FROM daily_plan_items", [], |row| {
+            row.get(0)
+        })
+        .expect("统计每日计划行")
 }
 
 fn error_code<T: std::fmt::Debug>(result: Result<T, DailyWorkError>) -> &'static str {
@@ -585,6 +609,112 @@ fn reorder_daily_plan_only_touches_visible_active_rows() {
     );
 }
 
+#[test]
+fn restore_only_activates_dates_planned_after_restore() {
+    let (_dir, _paths, mut database) = open("m2-restore-plan-visibility");
+    let date = today();
+    let initial = snapshot(&database);
+    let tomorrow = initial.upcoming_days[0].date.clone();
+    let day_after_tomorrow = initial.upcoming_days[1].date.clone();
+    let item = create_item(&mut database, "恢复后重新安排虚构工作");
+
+    plan(&mut database, &item.id, &date);
+    plan(&mut database, &item.id, &tomorrow);
+    let before_abandon = snapshot(&database);
+    assert_eq!(
+        plan_titles(&before_abandon.today_plan),
+        vec!["恢复后重新安排虚构工作"]
+    );
+    assert_eq!(
+        plan_titles(&before_abandon.plan_items_for_date(&tomorrow)),
+        vec!["恢复后重新安排虚构工作"]
+    );
+
+    WorkItemService::transition(&mut database, &item.id, WorkItemAction::Abandon)
+        .expect("放弃工作");
+    WorkItemService::transition(&mut database, &item.id, WorkItemAction::Restore)
+        .expect("恢复工作");
+    assert_eq!(status_of(&database, &item.id), WORK_ITEM_STATUS_PENDING);
+
+    // 恢复后只安排后天：放弃前安排的今天/明天旧计划行只作历史，不重新出现在活跃计划。
+    plan(&mut database, &item.id, &day_after_tomorrow);
+    let after_replan = snapshot(&database);
+    assert!(
+        after_replan.today_plan.is_empty(),
+        "今天旧计划行必须保持隐藏"
+    );
+    assert!(
+        after_replan.plan_items_for_date(&tomorrow).is_empty(),
+        "明天旧计划行必须保持隐藏"
+    );
+    assert_eq!(
+        plan_titles(&after_replan.plan_items_for_date(&day_after_tomorrow)),
+        vec!["恢复后重新安排虚构工作"]
+    );
+    assert_eq!(
+        plan_item_row_count(&database),
+        3,
+        "旧计划行不删除，今天/明天/后天三条快照全部保留"
+    );
+
+    // 恢复后重新安排的计划历史时间必须严格晚于恢复时间，旧行才会保持隐藏。
+    let restored_at: String = database
+        .connection()
+        .query_row(
+            "SELECT occurred_at FROM work_item_history \
+             WHERE work_item_id = ?1 AND event_type = 'restored'",
+            [&item.id],
+            |row| row.get(0),
+        )
+        .expect("读取恢复时间");
+    let planned_after_restore: String = database
+        .connection()
+        .query_row(
+            "SELECT occurred_at FROM work_item_history \
+             WHERE work_item_id = ?1 AND event_type = 'planned' \
+             ORDER BY write_order DESC LIMIT 1",
+            [&item.id],
+            |row| row.get(0),
+        )
+        .expect("读取重新安排时间");
+    assert!(
+        planned_after_restore > restored_at,
+        "重新安排的计划历史必须晚于恢复时间"
+    );
+
+    // 重新安排恢复前的原日期（明天）：复用旧计划行并刷新，不新增重复行。
+    plan(&mut database, &item.id, &tomorrow);
+    let after_original_date = snapshot(&database);
+    assert!(
+        after_original_date.today_plan.is_empty(),
+        "未重新安排的今天旧行仍隐藏"
+    );
+    assert_eq!(
+        plan_titles(&after_original_date.plan_items_for_date(&tomorrow)),
+        vec!["恢复后重新安排虚构工作"]
+    );
+    assert_eq!(
+        plan_titles(&after_original_date.plan_items_for_date(&day_after_tomorrow)),
+        vec!["恢复后重新安排虚构工作"]
+    );
+    assert_eq!(
+        plan_item_row_count(&database),
+        3,
+        "重新安排原日期复用旧行，计划行数量不变"
+    );
+
+    // 只有待安排 → 未开始的真实状态变化追加 planned 历史；重新安排已未开始事项不写历史。
+    assert_eq!(
+        history_events(&database, &item.id),
+        vec![
+            WORK_ITEM_EVENT_PLANNED,
+            WORK_ITEM_EVENT_ABANDONED,
+            "restored",
+            WORK_ITEM_EVENT_PLANNED
+        ]
+    );
+}
+
 // ---------------------------------------------------------------------------
 // M2-03 当前工作、切换和暂时跳过
 // ---------------------------------------------------------------------------
@@ -666,7 +796,10 @@ fn focus_is_singleton_switch_records_events_and_completion_clears_pointer() {
 
     // 没有当前工作时暂时跳过返回稳定错误。
     assert_eq!(
-        error_code(DailyWorkService::skip_focus_work_item(&mut database)),
+        error_code(DailyWorkService::skip_focus_work_item(
+            &mut database,
+            &first.id
+        )),
         "focus-no-current"
     );
     // 已完成/已放弃工作不能设为当前工作。
@@ -686,7 +819,8 @@ fn skip_keeps_in_progress_and_follow_up_accumulates() {
     let item = create_item(&mut database, "跳过虚构工作");
     plan(&mut database, &item.id, &date);
     DailyWorkService::set_focus_work_item(&mut database, &item.id).expect("开始");
-    let skipped = DailyWorkService::skip_focus_work_item(&mut database).expect("暂时跳过");
+    let skipped =
+        DailyWorkService::skip_focus_work_item(&mut database, &item.id).expect("暂时跳过");
     assert!(skipped.current_work.is_none(), "跳过清空当前工作指针");
     assert_eq!(status_of(&database, &item.id), WORK_ITEM_STATUS_IN_PROGRESS);
     assert_eq!(
@@ -700,13 +834,68 @@ fn skip_keeps_in_progress_and_follow_up_accumulates() {
 
     // 再次开始并跳过：出现两条待补充事件，但待跟进按事项去重。
     DailyWorkService::set_focus_work_item(&mut database, &item.id).expect("再次开始");
-    let skipped_again = DailyWorkService::skip_focus_work_item(&mut database).expect("再次跳过");
+    let skipped_again =
+        DailyWorkService::skip_focus_work_item(&mut database, &item.id).expect("再次跳过");
     assert_eq!(skipped_again.follow_ups.len(), 1);
     assert_eq!(skipped_again.follow_ups[0].pending_event_count, 2);
     let events = focus_events(&database);
     assert_eq!(
         events.iter().filter(|event| event.0 == "skipped").count(),
         2
+    );
+}
+
+#[test]
+fn skip_rejects_stale_work_item_after_focus_switch() {
+    let (_dir, _paths, mut database) = open("m2-skip-stale-focus");
+    let date = today();
+    let first = create_item(&mut database, "跳过时序虚构甲");
+    let second = create_item(&mut database, "跳过时序虚构乙");
+    plan(&mut database, &first.id, &date);
+    plan(&mut database, &second.id, &date);
+    DailyWorkService::set_focus_work_item(&mut database, &first.id).expect("开始甲");
+    DailyWorkService::set_focus_work_item(&mut database, &second.id).expect("切换到乙");
+    assert_eq!(
+        snapshot(&database).current_work_id(),
+        Some(second.id.as_str())
+    );
+    assert_eq!(focus_events(&database).len(), 2);
+
+    // 用已过期的当前工作（甲）跳过：事务内核对失败，不误跳乙、不追加事件。
+    assert_eq!(
+        error_code(DailyWorkService::skip_focus_work_item(
+            &mut database,
+            &first.id
+        )),
+        "focus-work-item-changed"
+    );
+    let after_rejected = snapshot(&database);
+    assert_eq!(
+        after_rejected.current_work_id(),
+        Some(second.id.as_str()),
+        "被拒绝的跳过不得改变当前工作"
+    );
+    assert!(
+        after_rejected.follow_ups.is_empty(),
+        "被拒绝的跳过不得生成待跟进"
+    );
+    assert_eq!(
+        focus_events(&database).len(),
+        2,
+        "被拒绝的跳过不得追加 skipped 事件"
+    );
+
+    // 用事务内核对通过的当前工作（乙）跳过成功：乙进入待跟进，事件数 +1。
+    let skipped =
+        DailyWorkService::skip_focus_work_item(&mut database, &second.id).expect("用当前工作跳过");
+    assert!(skipped.current_work.is_none());
+    assert_eq!(skipped.follow_ups.len(), 1);
+    assert_eq!(skipped.follow_ups[0].work_item_id, second.id);
+    let events = focus_events(&database);
+    assert_eq!(events.len(), 3);
+    assert_eq!(
+        events.last(),
+        Some(&("skipped".to_string(), Some(second.id.clone()), None, 1))
     );
 }
 
@@ -721,7 +910,7 @@ fn work_logs_append_in_order_resolve_follow_ups_and_persist() {
     let item = create_item(&mut database, "进度虚构工作");
     plan(&mut database, &item.id, &date);
     DailyWorkService::set_focus_work_item(&mut database, &item.id).expect("开始");
-    DailyWorkService::skip_focus_work_item(&mut database).expect("跳过");
+    DailyWorkService::skip_focus_work_item(&mut database, &item.id).expect("跳过");
     assert_eq!(snapshot(&database).follow_ups.len(), 1);
 
     let first = DailyWorkService::append_work_log(
@@ -824,6 +1013,128 @@ fn work_log_validation_and_terminal_items() {
         DailyWorkService::list_work_logs(&database, &item.id)
             .expect("读取空进度")
             .is_empty()
+    );
+}
+
+/// 完成/放弃后待跟进保留，且仅凭未解决的 skipped 事件仍可补录进度。
+fn assert_terminal_item_keeps_follow_up_until_supplemented(
+    label: &str,
+    action: WorkItemAction,
+    expected_status: &str,
+    expected_history: &[&str],
+) {
+    let (_dir, _paths, mut database) = open(label);
+    let date = today();
+    let item = create_item(&mut database, "结束后补录虚构工作");
+    plan(&mut database, &item.id, &date);
+    DailyWorkService::set_focus_work_item(&mut database, &item.id).expect("开始");
+    DailyWorkService::skip_focus_work_item(&mut database, &item.id).expect("第一次跳过");
+    DailyWorkService::set_focus_work_item(&mut database, &item.id).expect("再次开始");
+    DailyWorkService::skip_focus_work_item(&mut database, &item.id).expect("第二次跳过");
+    assert_eq!(pending_follow_up_event_counts(&database, &item.id), (2, 2));
+
+    WorkItemService::transition(&mut database, &item.id, action).expect("结束工作事项");
+    assert_eq!(status_of(&database, &item.id), expected_status);
+    let after_close = snapshot(&database);
+    assert_eq!(after_close.follow_ups.len(), 1, "结束后待跟进必须保留");
+    assert_eq!(after_close.follow_ups[0].work_item_id, item.id);
+    assert_eq!(
+        after_close.follow_ups[0].lifecycle_status, expected_status,
+        "待跟进返回事项当前生命周期状态"
+    );
+    assert_eq!(after_close.follow_ups[0].pending_event_count, 2);
+
+    // 结束后补录：仅因仍有未解决 skipped 事件被允许，并在同一事务内全部解决。
+    let log = DailyWorkService::append_work_log(
+        &mut database,
+        &WorkLogDraft {
+            work_item_id: item.id.clone(),
+            what_done: "结束后补录虚构结果".to_string(),
+            current_progress: Some("已完成".to_string()),
+            problem: None,
+            solution: None,
+            next_step: None,
+        },
+    )
+    .expect("结束后补录进度");
+    assert_eq!(log.what_done, "结束后补录虚构结果");
+    assert_eq!(
+        status_of(&database, &item.id),
+        expected_status,
+        "补录不改变事项状态"
+    );
+    assert!(
+        snapshot(&database).follow_ups.is_empty(),
+        "补录后待跟进清空"
+    );
+    assert_eq!(
+        pending_follow_up_event_counts(&database, &item.id),
+        (2, 0),
+        "同一事务解决全部待补充事件"
+    );
+    assert_eq!(
+        DailyWorkService::list_work_logs(&database, &item.id)
+            .expect("读取补录记录")
+            .len(),
+        1
+    );
+    assert!(
+        focus_events(&database)
+            .iter()
+            .any(|event| event.0 == "skipped"),
+        "skipped 事件保留为历史，不删除"
+    );
+    assert_eq!(
+        history_events(&database, &item.id),
+        expected_history
+            .iter()
+            .map(|event| (*event).to_string())
+            .collect::<Vec<_>>(),
+        "结束与补录都不改写原状态历史"
+    );
+
+    // 待补充事件全部解决后，终态事项重新回到“不能追加进度”的原有边界。
+    assert_eq!(
+        error_code(DailyWorkService::append_work_log(
+            &mut database,
+            &WorkLogDraft {
+                work_item_id: item.id.clone(),
+                what_done: "再次补录".to_string(),
+                current_progress: None,
+                problem: None,
+                solution: None,
+                next_step: None,
+            }
+        )),
+        "work-log-status-invalid"
+    );
+}
+
+#[test]
+fn completed_item_stays_in_follow_up_until_supplemented() {
+    assert_terminal_item_keeps_follow_up_until_supplemented(
+        "m2-follow-up-completed",
+        WorkItemAction::Complete,
+        WORK_ITEM_STATUS_COMPLETED,
+        &[
+            WORK_ITEM_EVENT_PLANNED,
+            WORK_ITEM_EVENT_STARTED,
+            WORK_ITEM_EVENT_COMPLETED,
+        ],
+    );
+}
+
+#[test]
+fn abandoned_item_stays_in_follow_up_until_supplemented() {
+    assert_terminal_item_keeps_follow_up_until_supplemented(
+        "m2-follow-up-abandoned",
+        WorkItemAction::Abandon,
+        WORK_ITEM_STATUS_ABANDONED,
+        &[
+            WORK_ITEM_EVENT_PLANNED,
+            WORK_ITEM_EVENT_STARTED,
+            WORK_ITEM_EVENT_ABANDONED,
+        ],
     );
 }
 

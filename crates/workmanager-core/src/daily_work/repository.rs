@@ -19,6 +19,9 @@ use super::model::{
 };
 
 /// 计划项查询列（含快照回退），必须与 [`map_plan_item_row`] 一致。
+///
+/// 活跃条件：事项存在时必须是未开始/进行中，且计划行不早于该事项最近一次恢复事件。
+/// 恢复前安排的旧日期只作为历史快照保留（不删除、不改快照），不重新出现在活跃计划。
 const PLAN_ITEM_SELECT: &str = "\
     SELECT dpi.id, dpi.work_item_id, \
            CASE WHEN w.id IS NULL THEN dpi.work_title_snapshot ELSE w.title END, \
@@ -30,7 +33,12 @@ const PLAN_ITEM_SELECT: &str = "\
     LEFT JOIN work_items w ON w.id = dpi.work_item_id \
     LEFT JOIN projects p ON p.id = w.project_id \
     WHERE dp.work_date = ?1 \
-      AND (w.id IS NULL OR w.lifecycle_status IN ('not_started', 'in_progress')) \
+      AND (w.id IS NULL \
+           OR (w.lifecycle_status IN ('not_started', 'in_progress') \
+               AND NOT EXISTS (SELECT 1 FROM work_item_history rh \
+                               WHERE rh.work_item_id = w.id \
+                                 AND rh.event_type = 'restored' \
+                                 AND rh.occurred_at >= dpi.updated_at))) \
     ORDER BY dpi.sort_order ASC, dpi.id ASC";
 
 /// 按工作日期读取当天计划项（已按每日顺序排序）。
@@ -119,19 +127,32 @@ pub(crate) fn touch_plan(
     Ok(())
 }
 
-/// 查找同一事项在该日期的计划项 ID。
-pub(crate) fn find_plan_item_id(
+/// 同一事项在同一日期已存在的计划行。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct PlanItemRow {
+    pub id: String,
+    /// 该计划行最近一次安排时间；早于最近一次恢复即恢复前旧计划行。
+    pub updated_at: String,
+}
+
+/// 查找同一事项在该日期的计划项。
+pub(crate) fn find_plan_item(
     transaction: &Transaction<'_>,
     database_path: &Path,
     plan_id: &str,
     work_item_id: &str,
-) -> Result<Option<String>, DailyWorkError> {
+) -> Result<Option<PlanItemRow>, DailyWorkError> {
     transaction
         .query_row(
-            "SELECT id FROM daily_plan_items \
+            "SELECT id, updated_at FROM daily_plan_items \
              WHERE daily_plan_id = ?1 AND work_item_id = ?2",
             params![plan_id, work_item_id],
-            |row| row.get::<_, String>(0),
+            |row| {
+                Ok(PlanItemRow {
+                    id: row.get(0)?,
+                    updated_at: row.get(1)?,
+                })
+            },
         )
         .optional()
         .map_err(|error| map_error("检查每日计划项", database_path, error))
@@ -218,7 +239,7 @@ pub(crate) fn insert_plan_item(
     Ok(())
 }
 
-/// 按每日顺序返回“可见”计划项 ID：未开始/进行中，或工作事项已缺失的快照行。
+/// 按每日顺序返回“可见”计划项 ID：未开始/进行中且不早于最近一次恢复，或工作事项已缺失的快照行。
 ///
 /// 已完成/已放弃/恢复后遗留的待安排计划行只作为历史快照保留，不参与每日排序；
 /// 该集合必须与 [`list_plan_items`] 返回的项完全一致。
@@ -233,7 +254,12 @@ pub(crate) fn list_visible_plan_item_ids(
              FROM daily_plan_items dpi \
              LEFT JOIN work_items w ON w.id = dpi.work_item_id \
              WHERE dpi.daily_plan_id = ?1 \
-               AND (w.id IS NULL OR w.lifecycle_status IN ('not_started', 'in_progress')) \
+               AND (w.id IS NULL \
+                    OR (w.lifecycle_status IN ('not_started', 'in_progress') \
+                        AND NOT EXISTS (SELECT 1 FROM work_item_history rh \
+                                        WHERE rh.work_item_id = w.id \
+                                          AND rh.event_type = 'restored' \
+                                          AND rh.occurred_at >= dpi.updated_at))) \
              ORDER BY dpi.sort_order ASC, dpi.id ASC",
         )
         .map_err(|error| map_error("查询可见每日计划项顺序", database_path, error))?;
@@ -242,6 +268,26 @@ pub(crate) fn list_visible_plan_item_ids(
         .map_err(|error| map_error("读取可见每日计划项顺序", database_path, error))?;
     rows.collect::<Result<Vec<_>, _>>()
         .map_err(|error| map_error("解析可见每日计划项顺序", database_path, error))
+}
+
+/// 某工作事项最近一次恢复事件的 `occurred_at`；从未恢复时返回 `None`。
+///
+/// 恢复后重新安排时用该时间判断旧计划行是否只作历史，并保证新计划时间晚于恢复。
+pub(crate) fn latest_restored_occurred_at(
+    connection: &Connection,
+    database_path: &Path,
+    work_item_id: &str,
+) -> Result<Option<String>, DailyWorkError> {
+    connection
+        .query_row(
+            "SELECT occurred_at FROM work_item_history \
+             WHERE work_item_id = ?1 AND event_type = 'restored' \
+             ORDER BY occurred_at DESC, write_order DESC LIMIT 1",
+            params![work_item_id],
+            |row| row.get::<_, String>(0),
+        )
+        .optional()
+        .map_err(|error| map_error("查询工作事项恢复时间", database_path, error))
 }
 
 /// 更新一个计划项的排序号。
@@ -581,6 +627,25 @@ pub(crate) fn resolve_pending_follow_ups(
         )
         .map_err(|error| map_error("解决待补充进度事件", database_path, error))?;
     Ok(())
+}
+
+/// 某事项是否存在未解决的“暂时跳过”待补充事件。
+///
+/// 已完成/已放弃事项仅在存在此类事件时允许补录进度。
+pub(crate) fn has_unresolved_pending_follow_up(
+    transaction: &Transaction<'_>,
+    database_path: &Path,
+    work_item_id: &str,
+) -> Result<bool, DailyWorkError> {
+    transaction
+        .query_row(
+            "SELECT EXISTS (SELECT 1 FROM focus_switch_events \
+             WHERE from_work_item_id = ?1 AND pending_follow_up = 1 AND resolved_at IS NULL)",
+            params![work_item_id],
+            |row| row.get::<_, i64>(0),
+        )
+        .map(|flag| flag != 0)
+        .map_err(|error| map_error("检查待补充进度事件", database_path, error))
 }
 
 /// 追加一条工作进度记录；`write_order` 由 SQLite 递增并持久化。

@@ -468,13 +468,16 @@ impl DailyWorkContext {
         DailyWorkService::set_focus_work_item(database, work_item_id)
     }
 
-    /// 暂时跳过当前工作。
-    pub fn skip_focus_work_item(&self) -> Result<WorkspaceSnapshot, DailyWorkError> {
+    /// 暂时跳过当前工作；`work_item_id` 是点击时看到的当前工作 ID，事务内核验后才跳过。
+    pub fn skip_focus_work_item(
+        &self,
+        work_item_id: &str,
+    ) -> Result<WorkspaceSnapshot, DailyWorkError> {
         let mut guard = self.lock_database()?;
         let database = guard
             .as_mut()
             .ok_or_else(|| daily_work_database_closed_error("暂时跳过当前工作"))?;
-        DailyWorkService::skip_focus_work_item(database)
+        DailyWorkService::skip_focus_work_item(database, work_item_id)
     }
 
     /// 追加工作进度记录。
@@ -900,7 +903,7 @@ mod tests {
             .expect("set focus via context");
         assert_eq!(focused.current_work_id(), Some(item.id.as_str()));
         let skipped = daily_work_context
-            .skip_focus_work_item()
+            .skip_focus_work_item(&item.id)
             .expect("skip focus via context");
         assert!(skipped.current_work.is_none());
         assert_eq!(skipped.follow_ups.len(), 1);

@@ -37,6 +37,13 @@ pub struct WorkItemIdRequest {
     pub id: String,
 }
 
+/// 暂时跳过当前工作的请求：`workItemId` 是用户点击跳过时看到的当前工作 ID。
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct SkipFocusWorkItemRequest {
+    pub work_item_id: String,
+}
+
 /// 保存置顶顺序的请求。`ids` 必须恰好包含当前全部置顶事项。
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -134,11 +141,18 @@ pub async fn set_focus_work_item(
 }
 
 /// 暂时跳过当前工作：清空当前工作指针，原工作保持进行中并进入待跟进。
+///
+/// 携带点击时看到的当前工作 ID；期间当前工作已被切换/结束时返回
+/// `focus-work-item-changed`，不误跳其他工作。
 #[tauri::command]
 pub async fn skip_focus_work_item(
     app: tauri::AppHandle,
+    input: SkipFocusWorkItemRequest,
 ) -> Result<WorkspaceSnapshot, CommandError> {
-    run_daily_work_command(app, |context| context.skip_focus_work_item()).await
+    run_daily_work_command(app, move |context| {
+        context.skip_focus_work_item(&input.work_item_id)
+    })
+    .await
 }
 
 /// 追加一条工作进度记录；只追加，不覆盖历史。
@@ -284,6 +298,28 @@ mod tests {
             assert!(
                 serde_json::from_value::<AppendWorkLogRequest>(invalid.clone()).is_err(),
                 "非法进度请求必须被拒绝：{invalid}"
+            );
+        }
+    }
+
+    #[test]
+    fn skip_focus_request_requires_camel_case_work_item_id() {
+        let request: SkipFocusWorkItemRequest = serde_json::from_value(json!({
+            "workItemId": "9d1c0f6a-5f5e-4a41-9f4b-0f2fc7d1a001"
+        }))
+        .expect("合法跳过请求");
+        assert_eq!(request.work_item_id, "9d1c0f6a-5f5e-4a41-9f4b-0f2fc7d1a001");
+
+        for invalid in [
+            json!({}),
+            json!({ "work_item_id": "x" }),
+            json!({ "id": "x" }),
+            json!({ "workItemId": 3 }),
+            json!({ "workItemId": "x", "extra": true }),
+        ] {
+            assert!(
+                serde_json::from_value::<SkipFocusWorkItemRequest>(invalid.clone()).is_err(),
+                "非法跳过请求必须被拒绝：{invalid}"
             );
         }
     }
@@ -442,6 +478,10 @@ mod tests {
             (DailyWorkError::PlanNotFound, "daily-plan-not-found"),
             (DailyWorkError::PlanOrderInvalid, "daily-plan-order-invalid"),
             (DailyWorkError::FocusNoCurrent, "focus-no-current"),
+            (
+                DailyWorkError::FocusWorkItemChanged,
+                "focus-work-item-changed",
+            ),
             (DailyWorkError::FocusItemInvalid, "focus-item-invalid"),
             (
                 DailyWorkError::PinStatusInvalid,

@@ -127,10 +127,19 @@ export async function setFocusWorkItem(id: string): Promise<WorkspaceSnapshotDto
   return parseWorkspaceSnapshot(raw);
 }
 
-/** 暂时跳过当前工作，清空当前工作指针并标记待补充进度。 */
-export async function skipFocusWorkItem(): Promise<WorkspaceSnapshotDto> {
+/**
+ * 暂时跳过当前工作，清空当前工作指针并标记待补充进度。
+ *
+ * `workItemId` 是用户点击跳过时看到的当前工作 ID；Rust 在同一事务内核对它仍是
+ * 当前工作后才执行跳过，过期的点击（期间已切换）返回 `focus-work-item-changed`，
+ * 不会误跳其他工作。
+ */
+export async function skipFocusWorkItem(workItemId: string): Promise<WorkspaceSnapshotDto> {
   ensureDesktopRuntime();
-  const raw = await invokeDailyWorkCommand(SKIP_FOCUS_WORK_ITEM_COMMAND);
+  const id = expectWorkItemId(workItemId, '请求 workItemId');
+  const raw = await invokeDailyWorkCommand(SKIP_FOCUS_WORK_ITEM_COMMAND, {
+    input: { workItemId: id }
+  });
   return parseWorkspaceSnapshot(raw);
 }
 

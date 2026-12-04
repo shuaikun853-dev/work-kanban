@@ -3,6 +3,7 @@
 
   import {
     appendWorkLog,
+    DailyWorkIpcError,
     planWorkItem,
     reorderDailyPlan,
     setFocusWorkItem,
@@ -130,15 +131,21 @@
   }
 
   async function skipCurrent(): Promise<void> {
-    if (actionBusy) {
+    // 携带点击当时的当前工作 ID：读取响应晚到时也不会误跳过其他工作。
+    const target = currentWork;
+    if (actionBusy || target === null) {
       return;
     }
     actionBusy = true;
     actionError = null;
     try {
-      workspace.applySnapshot(await skipFocusWorkItem());
+      workspace.applySnapshot(await skipFocusWorkItem(target.id));
     } catch (cause: unknown) {
       actionError = toWorkspaceFailure(cause);
+      // 当前工作已变化：刷新权威快照，让页面显示真实当前工作。
+      if (cause instanceof DailyWorkIpcError && cause.code === 'focus-work-item-changed') {
+        await workspace.refreshWorkspace();
+      }
     } finally {
       actionBusy = false;
     }

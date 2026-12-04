@@ -5,7 +5,7 @@
  * M2-Daily-Work-Management.md「IPC / DTO 契约（前后端唯一契约，冻结）」）：
  * - `get_workspace_snapshot` / `plan_work_item` / `reorder_daily_plan` / `pin_work_item` /
  *   `unpin_work_item` / `reorder_pinned_work_items` / `set_focus_work_item` /
- *   `skip_focus_work_item` 成功返回 `WorkspaceSnapshotDto`；
+ *   `skip_focus_work_item`（携带点击时看到的 `workItemId`）成功返回 `WorkspaceSnapshotDto`；
  * - `append_work_log` 成功返回 `WorkLogDto`；
  * - `list_work_logs` 成功返回 `WorkLogDto[]`。
  *

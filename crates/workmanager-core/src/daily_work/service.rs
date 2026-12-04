@@ -9,7 +9,7 @@
 
 use std::collections::HashSet;
 
-use chrono::{Days, Duration, FixedOffset, NaiveDate, SecondsFormat, Utc};
+use chrono::{DateTime, Days, Duration, FixedOffset, NaiveDate, SecondsFormat, Utc};
 use uuid::Uuid;
 
 use crate::database::Database;
@@ -49,6 +49,8 @@ impl DailyWorkService {
     /// - 同一事项同一日期只允许一条计划，重复返回 `daily-plan-item-duplicate`；
     /// - 计划保存安排当时的标题与项目名快照；
     /// - 待安排事项在同一事务内变为未开始，并追加 `planned` 状态历史；
+    /// - 恢复后重新安排时，计划时间保证晚于最近一次恢复；恢复前安排的旧日期计划行
+    ///   只作历史快照保留，重新安排其中某天时复用并刷新该行（不新增重复行）；
     /// - 每个日期的顺序独立：新计划追加到当天末尾。
     pub fn plan_work_item(
         database: &mut Database,
@@ -74,6 +76,15 @@ impl DailyWorkService {
                 ));
             }
 
+            // 恢复后重新安排：本次计划必须晚于最近一次恢复，恢复前安排的旧日期快照行
+            // 才会继续隐藏；同一毫秒内恢复与安排时顺延到恢复时间 +1ms。
+            let latest_restored = repository::latest_restored_occurred_at(
+                transaction,
+                &database_path,
+                &work_item_id,
+            )?;
+            let timestamp = plan_timestamp_after_restore(timestamp, latest_restored.as_deref());
+
             let plan_id = match repository::find_plan_id(transaction, &database_path, &work_date)? {
                 Some(plan_id) => plan_id,
                 None => {
@@ -92,18 +103,21 @@ impl DailyWorkService {
                 repository::find_project_name(transaction, &database_path, &work_item_id)?;
             let sort_order =
                 repository::next_plan_item_sort_order(transaction, &database_path, &plan_id)?;
-            if let Some(existing_item_id) =
-                repository::find_plan_item_id(transaction, &database_path, &plan_id, &work_item_id)?
+            if let Some(existing) =
+                repository::find_plan_item(transaction, &database_path, &plan_id, &work_item_id)?
             {
-                // 计划项来自被放弃后恢复的旧计划：只有待安排事项可以重新安排同一天，
-                // 复用原计划行并刷新快照；正常活动事项重复安排同一天仍拒绝。
-                if work_item.lifecycle_status != WORK_ITEM_STATUS_PENDING {
+                // 恢复前安排的旧计划行只作历史：重新安排同一天时复用原行并刷新快照；
+                // 待安排事项也可以重新安排同一天；正常活动事项重复安排同一天仍拒绝。
+                let stale_before_restore = latest_restored
+                    .as_deref()
+                    .is_some_and(|restored| existing.updated_at.as_str() <= restored);
+                if work_item.lifecycle_status != WORK_ITEM_STATUS_PENDING && !stale_before_restore {
                     return Err(DailyWorkError::DuplicatePlanItem);
                 }
                 repository::update_plan_item_snapshot(
                     transaction,
                     &database_path,
-                    &existing_item_id,
+                    &existing.id,
                     work_item.project_id.as_deref(),
                     &work_item.title,
                     project_name.as_deref(),
@@ -331,10 +345,14 @@ impl DailyWorkService {
 
     /// 暂时跳过当前工作：清空当前工作指针，原事项保持进行中，追加待补充事件。
     ///
-    /// 当前没有工作时返回 `focus-no-current`；不改变事项状态或状态历史。
+    /// 在同一个写事务内核对 `expected_work_item_id` 仍是当前工作后才执行跳过：
+    /// 当前没有工作时返回 `focus-no-current`；期间当前工作已被切换/结束时返回
+    /// `focus-work-item-changed`，不误跳其他工作。不改变事项状态或状态历史。
     pub fn skip_focus_work_item(
         database: &mut Database,
+        expected_work_item_id: &str,
     ) -> Result<WorkspaceSnapshot, DailyWorkError> {
+        let expected_work_item_id = expected_work_item_id.to_string();
         let timestamp = now_utc();
         let database_path = database.database_path().to_path_buf();
 
@@ -342,6 +360,9 @@ impl DailyWorkService {
             let current = repository::load_focus_row(transaction, &database_path)?
                 .and_then(|(current, _)| current)
                 .ok_or(DailyWorkError::FocusNoCurrent)?;
+            if current != expected_work_item_id {
+                return Err(DailyWorkError::FocusWorkItemChanged);
+            }
             repository::insert_focus_event(
                 transaction,
                 &database_path,
@@ -363,7 +384,8 @@ impl DailyWorkService {
 
     /// 追加一条工作进度记录（只追加，不覆盖）。
     ///
-    /// - 只允许待安排/未开始/进行中事项；
+    /// - 只允许待安排/未开始/进行中事项；已完成/已放弃事项仅在仍有未解决的
+    ///   “暂时跳过”待补充事件时允许补录；
     /// - “做了什么”必填（trim 后非空），其余可空字段空白视为未填写；
     /// - 同一事务内解决该事项全部未解决的待补充进度事件。
     pub fn append_work_log(
@@ -391,7 +413,13 @@ impl DailyWorkService {
             let work_item =
                 crate::work_items::repository::find(transaction, &database_path, &work_item_id)?
                     .ok_or(WorkItemError::NotFound)?;
-            if !is_plannable_status(&work_item.lifecycle_status) {
+            if !is_plannable_status(&work_item.lifecycle_status)
+                && !repository::has_unresolved_pending_follow_up(
+                    transaction,
+                    &database_path,
+                    &work_item_id,
+                )?
+            {
                 return Err(DailyWorkError::WorkLogStatusInvalid);
             }
             repository::insert_work_log(transaction, &database_path, &log)?;
@@ -450,8 +478,10 @@ impl DailyWorkService {
     }
 }
 
-/// 完成/放弃事项时在同一事务内做 M2 联动：清置顶、清当前工作指针并追加结束事件、
-/// 解决该事项全部待补充事件。仅供 [`crate::work_items::WorkItemService::transition`] 调用。
+/// 完成/放弃事项时在同一事务内做 M2 联动：清置顶、清当前工作指针并追加结束事件。
+///
+/// 该事项未解决的待补充进度事件保留不解决：已完成/已放弃事项仍留在待跟进，
+/// 用户可在结束后补录进度。仅供 [`crate::work_items::WorkItemService::transition`] 调用。
 pub(crate) fn on_work_item_closed(
     transaction: &rusqlite::Transaction<'_>,
     database_path: &std::path::Path,
@@ -480,8 +510,6 @@ pub(crate) fn on_work_item_closed(
         repository::set_focus_row(transaction, database_path, None, timestamp)
             .map_err(to_work_item_error)?;
     }
-    repository::resolve_pending_follow_ups(transaction, database_path, work_item_id, timestamp)
-        .map_err(to_work_item_error)?;
     Ok(())
 }
 
@@ -628,6 +656,28 @@ fn now_utc() -> String {
     Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true)
 }
 
+/// 恢复后重新安排时使用的计划时间戳：必须严格晚于最近一次恢复事件。
+///
+/// 恢复与重新安排可能落在同一毫秒，若计划行 `updated_at` 与 `restored.occurred_at`
+/// 相等，活跃条件会把新计划误判为恢复前旧行；此时顺延到恢复时间 +1ms。
+fn plan_timestamp_after_restore(now: String, latest_restored: Option<&str>) -> String {
+    let Some(latest_restored) = latest_restored else {
+        return now;
+    };
+    let (Ok(restored_at), Ok(now_at)) = (
+        DateTime::parse_from_rfc3339(latest_restored),
+        DateTime::parse_from_rfc3339(&now),
+    ) else {
+        return now;
+    };
+    if now_at > restored_at {
+        return now;
+    }
+    (restored_at + Duration::milliseconds(1))
+        .with_timezone(&Utc)
+        .to_rfc3339_opts(SecondsFormat::Millis, true)
+}
+
 impl WorkspaceSnapshot {
     /// 便于测试断言：按业务日期找到未来某天的计划项。
     pub fn plan_items_for_date(&self, date: &str) -> Vec<DailyPlanItem> {
@@ -651,5 +701,32 @@ impl CurrentWork {
     /// 便于测试断言：当前工作是否处于进行中。
     pub fn is_in_progress(&self) -> bool {
         self.lifecycle_status == WORK_ITEM_STATUS_IN_PROGRESS
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::plan_timestamp_after_restore;
+
+    /// 恢复与重新安排同一毫秒（或时钟回拨）时，计划时间必须顺延到恢复时间 +1ms。
+    #[test]
+    fn plan_timestamp_is_strictly_after_latest_restore() {
+        let restored = "2026-12-04T07:31:42.123Z";
+        assert_eq!(
+            plan_timestamp_after_restore(restored.to_string(), Some(restored)),
+            "2026-12-04T07:31:42.124Z"
+        );
+        assert_eq!(
+            plan_timestamp_after_restore("2026-12-04T07:31:42.000Z".to_string(), Some(restored)),
+            "2026-12-04T07:31:42.124Z"
+        );
+
+        // 当前时间已晚于恢复时间时保持当前时间；从未恢复时也保持当前时间。
+        let now = "2026-12-04T07:31:42.200Z".to_string();
+        assert_eq!(
+            plan_timestamp_after_restore(now.clone(), Some(restored)),
+            now
+        );
+        assert_eq!(plan_timestamp_after_restore(now.clone(), None), now);
     }
 }
