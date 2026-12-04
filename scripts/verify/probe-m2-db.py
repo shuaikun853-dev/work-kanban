@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
-"""M2 UAT 数据库只读探针（schema 8 / schema 10）。
+"""M2 UAT 数据库只读探针（schema 8 / schema 11）。
 
 用标准库 sqlite3 以 `mode=ro` 只读方式检查独立 UAT 便携目录中的数据库，输出机器可读
 JSON 供阶段联测与 A10 升级验证使用：
 
-- schema 版本（升级前 8 / 升级后 10）、完整性、journal_mode、schema_migrations；
+- schema 版本（升级前 8 / 升级后 11）、完整性、journal_mode、schema_migrations；
 - work_items 数量、生命周期分布、评分/截止日期/工作链接计数；
 - pinned_rank（只输出事项 ID 与 rank，不输出标题）；
 - daily_plans / daily_plan_items 每日期顺序（只输出 ID 与 sort_order，不输出标题快照）；
-  每条计划行额外输出 `active`（与 Rust `PLAN_ITEM_SELECT` 规则一致：工作事项缺失（快照行）
-  或事项未开始/进行中且不存在 occurred_at >= 该计划行 updated_at 的 restored 历史时活跃），
-  每天输出 `active_item_ids`（按每日顺序的活跃事项 ID，供与工作区快照交叉核对）；
+  每条计划行额外输出 `restore_watermark` 与 `active`（与 Rust `PLAN_ITEM_SELECT` 规则一致：
+  工作事项缺失（快照行）或事项未开始/进行中且计划行恢复水位等于该事项最新一次
+  `restored` 历史 write_order 时活跃），每天输出 `active_item_ids`（按每日顺序的活跃
+  事项 ID，供与工作区快照交叉核对）；
 - focus_state 固定单行与 current_work_item_id 是否存在；
 - focus_switch_events 事件类型、待补充/已解决计数与 write_order 顺序；
 - work_logs 按 write_order 的 ID 顺序（不输出进度正文）；
@@ -43,7 +44,7 @@ from urllib.parse import quote
 
 from t1_04_path_guard import PathGuardError, assert_guarded_path
 
-SUPPORTED_SCHEMA_VERSIONS = (8, 10)
+SUPPORTED_SCHEMA_VERSIONS = (8, 11)
 SCHEMA8_TABLES = {
     "schema_migrations",
     "settings",
@@ -220,21 +221,21 @@ def build_m2_section(connection: sqlite3.Connection) -> dict:
     ]
 
     # 活跃条件必须与 crates/workmanager-core/src/daily_work/repository.rs 的
-    # PLAN_ITEM_SELECT 一致：事项缺失时保留快照行；事项必须未开始/进行中，且该计划行
-    # 不早于该事项最近一次 restored 历史。恢复前安排的旧行只作历史快照保留。
+    # PLAN_ITEM_SELECT 一致：事项缺失时保留快照行；事项必须未开始/进行中，且计划行
+    # restore_watermark 等于该事项最新 restored 历史 write_order（0 表示从未恢复）。
+    # 使用 SQLite 持久化写入顺序而不是系统时钟，恢复/重新安排同一毫秒或时钟回拨不影响判断。
     plan_item_select = (
-        "SELECT dpi.id, dpi.work_item_id, dpi.sort_order, "
+        "SELECT dpi.id, dpi.work_item_id, dpi.sort_order, dpi.restore_watermark, "
         "  CASE "
         "    WHEN dpi.work_item_id IS NULL THEN 1 "
         "    WHEN w.id IS NULL THEN 1 "
         "    WHEN w.lifecycle_status NOT IN ('not_started', 'in_progress') THEN 0 "
-        "    WHEN EXISTS ("
-        "      SELECT 1 FROM work_item_history rh "
+        "    WHEN dpi.restore_watermark = COALESCE(("
+        "      SELECT MAX(rh.write_order) FROM work_item_history rh "
         "      WHERE rh.work_item_id = dpi.work_item_id "
-        "        AND rh.event_type = 'restored' "
-        "        AND rh.occurred_at >= dpi.updated_at"
-        "    ) THEN 0 "
-        "    ELSE 1 "
+        "        AND rh.event_type = 'restored'"
+        "    ), 0) THEN 1 "
+        "    ELSE 0 "
         "  END AS active "
         "FROM daily_plan_items dpi "
         "LEFT JOIN work_items w ON w.id = dpi.work_item_id "
@@ -250,7 +251,8 @@ def build_m2_section(connection: sqlite3.Connection) -> dict:
                 "id": str(row[0]),
                 "work_item_id": None if row[1] is None else str(row[1]),
                 "sort_order": int(row[2]),
-                "active": bool(row[3]),
+                "restore_watermark": int(row[3]),
+                "active": bool(row[4]),
             }
             for row in connection.execute(plan_item_select, (plan_id,)).fetchall()
         ]
@@ -374,7 +376,7 @@ def build_report(connection: sqlite3.Connection) -> dict:
     if schema_version not in SUPPORTED_SCHEMA_VERSIONS:
         raise ProbeError(
             f"user_version={schema_version} 不在 M2 探针支持范围 "
-            f"{SUPPORTED_SCHEMA_VERSIONS}（升级前 8 / 升级后 10）"
+            f"{SUPPORTED_SCHEMA_VERSIONS}（升级前 8 / 当前 11）"
         )
 
     tables = table_names(connection)
@@ -382,8 +384,10 @@ def build_report(connection: sqlite3.Connection) -> dict:
     if missing_schema8:
         raise ProbeError("缺少 schema 8 必需表：" + ",".join(missing_schema8))
     m2_tables_present = M2_TABLES.issubset(tables)
-    if schema_version == 10 and not m2_tables_present:
-        raise ProbeError("user_version=10 但缺少 M2 表：" + ",".join(sorted(M2_TABLES - tables)))
+    if schema_version >= 10 and not m2_tables_present:
+        raise ProbeError(
+            f"user_version={schema_version} 但缺少 M2 表：" + ",".join(sorted(M2_TABLES - tables))
+        )
 
     integrity_rows = [
         str(row[0]) for row in connection.execute("PRAGMA integrity_check").fetchall()
@@ -406,7 +410,7 @@ def build_report(connection: sqlite3.Connection) -> dict:
         "status": "ok",
         "scope": "uat",
         "schema_version": schema_version,
-        "schema_stage": "schema10" if schema_version == 10 else "schema8",
+        "schema_stage": "schema11" if schema_version == 11 else "schema8",
         "integrity_check": integrity_check,
         "journal_mode": str(scalar(connection, "PRAGMA journal_mode")),
         "foreign_keys": bool(scalar(connection, "PRAGMA foreign_keys")),

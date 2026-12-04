@@ -3,7 +3,6 @@
 
   import {
     appendWorkLog,
-    DailyWorkIpcError,
     planWorkItem,
     reorderDailyPlan,
     setFocusWorkItem,
@@ -107,9 +106,10 @@
     actionBusy = true;
     actionError = null;
     try {
-      workspace.applySnapshot(await reorderDailyPlan(businessDate, itemIds));
-    } catch (cause: unknown) {
-      actionError = toWorkspaceFailure(cause);
+      const result = await workspace.runCommand(() => reorderDailyPlan(businessDate, itemIds));
+      if (!result.ok) {
+        actionError = result.failure;
+      }
     } finally {
       actionBusy = false;
     }
@@ -122,9 +122,10 @@
     actionBusy = true;
     actionError = null;
     try {
-      workspace.applySnapshot(await setFocusWorkItem(workItemId));
-    } catch (cause: unknown) {
-      actionError = toWorkspaceFailure(cause);
+      const result = await workspace.runCommand(() => setFocusWorkItem(workItemId));
+      if (!result.ok) {
+        actionError = result.failure;
+      }
     } finally {
       actionBusy = false;
     }
@@ -139,12 +140,13 @@
     actionBusy = true;
     actionError = null;
     try {
-      workspace.applySnapshot(await skipFocusWorkItem(target.id));
-    } catch (cause: unknown) {
-      actionError = toWorkspaceFailure(cause);
-      // 当前工作已变化：刷新权威快照，让页面显示真实当前工作。
-      if (cause instanceof DailyWorkIpcError && cause.code === 'focus-work-item-changed') {
-        await workspace.refreshWorkspace();
+      const result = await workspace.runCommand(() => skipFocusWorkItem(target.id));
+      if (!result.ok) {
+        actionError = result.failure;
+        // 当前工作已变化：刷新权威快照，让页面显示真实当前工作。
+        if (result.failure?.code === 'focus-work-item-changed') {
+          await workspace.refreshWorkspace();
+        }
       }
     } finally {
       actionBusy = false;
@@ -166,10 +168,12 @@
     switchSubmitting = true;
     switchError = null;
     try {
-      workspace.applySnapshot(await setFocusWorkItem(workItemId));
-      switchOpen = false;
-    } catch (cause: unknown) {
-      switchError = toWorkspaceFailure(cause);
+      const result = await workspace.runCommand(() => setFocusWorkItem(workItemId));
+      if (result.ok) {
+        switchOpen = false;
+      } else {
+        switchError = result.failure;
+      }
     } finally {
       switchSubmitting = false;
     }
@@ -245,17 +249,20 @@
 
   /** 再次安排日期：成功后用 Rust 返回的新快照刷新今日与未来 7 天。 */
   async function submitPlanDate(workDate: string): Promise<void> {
-    if (!planDateOpen || planDateTarget === null || planDateSubmitting) {
+    const target = planDateTarget;
+    if (!planDateOpen || target === null || planDateSubmitting) {
       return;
     }
     planDateSubmitting = true;
     planDateError = null;
     try {
-      workspace.applySnapshot(await planWorkItem(planDateTarget.id, workDate));
-      planDateOpen = false;
-      planDateTarget = null;
-    } catch (cause: unknown) {
-      planDateError = toWorkspaceFailure(cause);
+      const result = await workspace.runCommand(() => planWorkItem(target.id, workDate));
+      if (result.ok) {
+        planDateOpen = false;
+        planDateTarget = null;
+      } else {
+        planDateError = result.failure;
+      }
     } finally {
       planDateSubmitting = false;
     }

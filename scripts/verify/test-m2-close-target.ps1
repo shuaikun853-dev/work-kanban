@@ -19,9 +19,17 @@
 #
 # 安全与清理：
 # - 只在 D:\WorkManager-test-data\ 下创建本脚本专用的 m2-close-target-* 测试根；
-# - 启动前调用现有原生路径守卫 guard-t1-04-path.ps1 校验专用测试根信任锚；
-# - 清理只删除本次创建的那个测试根（绝对路径前缀 + 记录值一致性校验），绝不删除
-#   测试根本身、其他目录或正式目录；无法确认时保留现场并记 FAIL；
+# - -OutputDir 解析/生成默认值之后、New-Item 创建目录之前，复用现有原生路径守卫
+#   guard-t1-04-path.ps1 校验专用测试根信任锚（test-root）与待创建目录
+#   （uat-root-target）；越界、父级/自身重解析点（Junction / SymbolicLink）、卷身份
+#   不一致、最终路径不符都在任何写入/复制 EXE/启动实例之前 fail-closed（退出码 1，
+#   不创建目录、不复制、不启动）；
+# - 创建目录之后、复制 EXE 之前再次用 uat-root 校验并记录卷序列号/文件 ID/最终路径/
+#   身份摘要；启动实例之前再用 uat-root 复验一次；
+# - 递归清理前再次 uat-root 校验并与创建后记录的身份比较；路径越界、守卫失败或身份
+#   不一致时停止清理（不递归删除任何内容）、保留现场并记 FAIL；
+# - 清理只删除本次创建的那个测试根（绝对路径前缀 + 原生身份记录值一致性校验），绝不
+#   删除测试根本身、其他目录或正式目录；无法确认时保留现场并记 FAIL；
 # - helper 拒绝时绝不代为点击关闭按钮。
 #
 # 退出码：0 = 全部 PASS；1 = 存在 FAIL（含前置条件/清理失败）。
@@ -43,6 +51,7 @@ $script:GuardScript = Join-Path $PSScriptRoot 'guard-t1-04-path.ps1'
 $script:Checks = New-Object System.Collections.ArrayList
 $script:Instances = New-Object System.Collections.ArrayList
 $script:CreatedTestRoot = ''
+$script:CreatedRootIdentity = $null
 $script:CleanupOk = $false
 
 function Write-Check([string]$Name, [bool]$Pass, [string]$Detail = '') {
@@ -78,6 +87,88 @@ function Invoke-PathGuard([string]$Kind, [hashtable]$Arguments) {
         try { $parsed = $trimmed | ConvertFrom-Json } catch { }
     }
     return [pscustomobject]@{ ExitCode = $exitCode; Result = $parsed; Output = $output.Trim() }
+}
+
+function Test-GuardVerified($GuardResult) {
+    return ($null -ne $GuardResult) -and
+        ($GuardResult.ExitCode -eq 0) -and
+        ($null -ne $GuardResult.Result) -and
+        ($GuardResult.Result.ok -eq $true)
+}
+
+function Get-GuardFailureDetail($GuardResult) {
+    if ($null -eq $GuardResult) { return 'guardResult=unavailable' }
+    $code = ''
+    $message = ''
+    if ($null -ne $GuardResult.Result) {
+        $code = [string]$GuardResult.Result.code
+        $message = [string]$GuardResult.Result.message
+    }
+    if ([string]::IsNullOrWhiteSpace($code)) {
+        $match = [regex]::Match([string]$GuardResult.Output, '"code"\s*:\s*"([^"]+)"')
+        if ($match.Success) { $code = $match.Groups[1].Value }
+    }
+    if ([string]::IsNullOrWhiteSpace($message)) {
+        $message = [string]$GuardResult.Output
+    }
+    return ('guardExitCode=' + [string]$GuardResult.ExitCode + ' code=' + $code + ' output=' + $message.Trim())
+}
+
+# 从守卫 JSON 身份中提取并保存原生身份字段（卷序列号/文件 ID/最终路径/身份摘要）；
+# 任一字段缺失都视为身份无法确认，返回 $null（调用方必须 fail-closed）。
+function Get-GuardIdentityRecord($GuardResult) {
+    if (-not (Test-GuardVerified $GuardResult)) { return $null }
+    $identity = $GuardResult.Result.identity
+    if ($null -eq $identity) { return $null }
+    $record = [pscustomobject]@{
+        path               = [string]$identity.path
+        finalPath          = [string]$identity.finalPath
+        volumeSerialNumber = [string]$identity.volumeSerialNumber
+        fileIdHex          = [string]$identity.fileIdHex
+        identityDigest     = [string]$identity.identityDigest
+    }
+    if ([string]::IsNullOrWhiteSpace($record.finalPath) -or
+        [string]::IsNullOrWhiteSpace($record.volumeSerialNumber) -or
+        [string]::IsNullOrWhiteSpace($record.fileIdHex) -or
+        [string]::IsNullOrWhiteSpace($record.identityDigest)) {
+        return $null
+    }
+    return $record
+}
+
+function Test-IdentityRecordEquals($Expected, $Actual) {
+    if ($null -eq $Expected -or $null -eq $Actual) { return $false }
+    $same = ($Expected.volumeSerialNumber -eq $Actual.volumeSerialNumber) -and
+        ($Expected.fileIdHex -eq $Actual.fileIdHex) -and
+        ($Expected.finalPath -eq $Actual.finalPath) -and
+        ($Expected.identityDigest -eq $Actual.identityDigest)
+    return [bool]$same
+}
+
+# 用 uat-root 原生守卫复验本次创建目录的身份，并与创建后记录的身份比较（卷序列号/
+# 文件 ID/最终路径/身份摘要）。守卫失败或身份不一致时返回 $false，调用方必须 fail-closed。
+function Test-CreatedRootIdentityUnchanged([string]$CheckName, [string]$Stage) {
+    $guardResult = Invoke-PathGuard -Kind 'uat-root' -Arguments @{ Path = $script:CreatedTestRoot }
+    $identity = Get-GuardIdentityRecord $guardResult
+    $ok = Test-IdentityRecordEquals $script:CreatedRootIdentity $identity
+    if ($ok) {
+        Write-Check $CheckName $true ('stage=' + $Stage + ' identityDigest=' + $identity.identityDigest + ' finalPath=' + $identity.finalPath)
+    }
+    elseif ($null -eq $identity) {
+        Write-Check $CheckName $false ('stage=' + $Stage + ' ' + (Get-GuardFailureDetail $guardResult))
+    }
+    elseif ($null -eq $script:CreatedRootIdentity) {
+        Write-Check $CheckName $false ('stage=' + $Stage + ' recordedIdentity=missing currentIdentityDigest=' + $identity.identityDigest)
+    }
+    else {
+        $mismatch = @()
+        if ($script:CreatedRootIdentity.volumeSerialNumber -ne $identity.volumeSerialNumber) { $mismatch += 'volumeSerialNumber' }
+        if ($script:CreatedRootIdentity.fileIdHex -ne $identity.fileIdHex) { $mismatch += 'fileIdHex' }
+        if ($script:CreatedRootIdentity.finalPath -ne $identity.finalPath) { $mismatch += 'finalPath' }
+        if ($script:CreatedRootIdentity.identityDigest -ne $identity.identityDigest) { $mismatch += 'identityDigest' }
+        Write-Check $CheckName $false ('stage=' + $Stage + ' identityMismatch=' + ($mismatch -join ',') + ' recordedIdentityDigest=' + [string]$script:CreatedRootIdentity.identityDigest + ' currentIdentityDigest=' + $identity.identityDigest)
+    }
+    return [bool]$ok
 }
 
 # ---------------------------------------------------------------------------
@@ -123,33 +214,38 @@ function Invoke-CloseHelper([int]$DebugPort, [string]$DataRoot, [string]$Databas
 }
 
 # ---------------------------------------------------------------------------
-# 启动两个隔离 Debug 实例（各自独立 app/data 目录 + 独立 CDP 端口）
+# 两个隔离 Debug 实例：先建立独立 app/data 目录并复制 EXE，再单独启动进程。
+# 拆成两步是为了在“复制 EXE 之后、启动实例之前”插入 uat-root 身份复验。
 # ---------------------------------------------------------------------------
-function Start-IsolatedInstance([string]$Name, [string]$InstanceRoot, [int]$DebugPort) {
+function New-IsolatedInstanceLayout([string]$Name, [string]$InstanceRoot, [int]$DebugPort) {
     $appDir = Join-Path $InstanceRoot 'app'
     New-Item -ItemType Directory -Force -Path $appDir | Out-Null
     $appExe = Join-Path $appDir 'WorkManager.exe'
     Copy-Item -LiteralPath $ExePath -Destination $appExe -Force
-    $dataRoot = Join-Path $appDir 'data'
-    $env:WORKMANAGER_TEST_PORTABLE_ROOT = $dataRoot
-    $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=' + [string]$DebugPort
+    $instance = [pscustomobject]@{
+        Name         = $Name
+        Process      = $null
+        AppDir       = $appDir
+        AppExe       = $appExe
+        DataRoot     = (Join-Path $appDir 'data')
+        DatabasePath = (Join-Path $appDir 'data\database\work.db')
+        Port         = $DebugPort
+    }
+    [void]$script:Instances.Add($instance)
+    return $instance
+}
+
+function Start-IsolatedInstanceProcess($Instance) {
+    $env:WORKMANAGER_TEST_PORTABLE_ROOT = $Instance.DataRoot
+    $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=' + [string]$Instance.Port
     try {
-        $process = Start-Process -FilePath $appExe -WorkingDirectory $appDir -PassThru
+        $Instance.Process = Start-Process -FilePath $Instance.AppExe -WorkingDirectory $Instance.AppDir -PassThru
     }
     finally {
         Remove-Item Env:WORKMANAGER_TEST_PORTABLE_ROOT -ErrorAction SilentlyContinue
         Remove-Item Env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS -ErrorAction SilentlyContinue
     }
-    $instance = [pscustomobject]@{
-        Name         = $Name
-        Process      = $process
-        AppDir       = $appDir
-        DataRoot     = $dataRoot
-        DatabasePath = (Join-Path $dataRoot 'database\work.db')
-        Port         = $DebugPort
-    }
-    [void]$script:Instances.Add($instance)
-    return $instance
+    return $Instance.Process
 }
 
 function Wait-CdpEndpoint([int]$DebugPort, [int]$TimeoutSeconds) {
@@ -182,6 +278,7 @@ function Wait-InstanceIdentity($Instance, [int]$TimeoutSeconds) {
 }
 
 function Test-ProcessAlive($Instance) {
+    if ($null -eq $Instance -or $null -eq $Instance.Process) { return $false }
     try { $Instance.Process.Refresh() } catch { }
     return (-not $Instance.Process.HasExited)
 }
@@ -233,6 +330,13 @@ function Remove-CreatedTestRoot {
         Write-Host ('CLEANUP_FAIL safe path check: ' + $_.Exception.Message)
         return $false
     }
+    # 递归删除之前：再次用原生 uat-root 守卫复验目录身份，并与创建后记录的身份比较。
+    # 路径越界、守卫失败或身份不一致时停止清理（不递归删除任何内容），保留现场。
+    $identityOk = Test-CreatedRootIdentityUnchanged -CheckName 'cleanup.identityReverifiedBeforeCleanup' -Stage 'before-recursive-cleanup'
+    if (-not $identityOk) {
+        Write-Host ('CLEANUP_FAIL native guard/identity re-verification failed; keep site: ' + $safePath)
+        return $false
+    }
     for ($attempt = 0; $attempt -lt 5; $attempt++) {
         try {
             if (-not (Test-Path -LiteralPath $safePath)) { return $true }
@@ -279,7 +383,7 @@ try {
         Write-Host 'PRECONDITION_FAILED: 前置条件不满足，未启动任何实例'
     }
     else {
-        # 2. 创建本次唯一测试根（必须位于测试根下且不存在；只清理本次创建值）
+        # 2. 解析 OutputDir；在任何写入/复制/启动之前，复用原生守卫做规划期校验（fail-closed）。
         if ([string]::IsNullOrWhiteSpace($OutputDir)) {
             $OutputDir = Join-Path $script:TestRoot ('m2-close-target-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
         }
@@ -291,17 +395,87 @@ try {
         $outputInsideTestRoot = $outputTrimmed.StartsWith($testRootFull + '\', [System.StringComparison]::OrdinalIgnoreCase)
         Write-Check 'setup.outputInsideTestRoot' $outputInsideTestRoot $OutputDir
         Write-Check 'setup.outputDirNew' (-not (Test-Path -LiteralPath $OutputDir)) $OutputDir
-        if ($outputInsideTestRoot -and -not (Test-Path -LiteralPath $OutputDir)) {
+
+        # 2a. 原生守卫规划期校验：专用测试根信任锚（test-root）+ 待创建目录（uat-root-target）。
+        # 越界、父级/自身重解析点、卷身份不一致、最终路径不符都在建目录/复制 EXE/启动实例
+        # 之前 fail-closed（退出码 1，不写入任何内容）。
+        $trustGuard = Invoke-PathGuard -Kind 'test-root' -Arguments @{ Path = $script:TestRoot }
+        $trustOk = Test-GuardVerified $trustGuard
+        if ($trustOk) {
+            Write-Check 'setup.testRootTrustAnchorBeforeCreate' $true ('guardExitCode=0 path=' + $script:TestRoot)
+        }
+        else {
+            Write-Check 'setup.testRootTrustAnchorBeforeCreate' $false ('path=' + $script:TestRoot + ' ' + (Get-GuardFailureDetail $trustGuard))
+            Write-Host ('SETUP_GUARD_REJECTED: test-root 信任锚校验失败，未创建目录、未复制 EXE、未启动实例：' + (Get-GuardFailureDetail $trustGuard))
+        }
+
+        $plannedGuard = Invoke-PathGuard -Kind 'uat-root-target' -Arguments @{ Path = $OutputDir }
+        $plannedOk = Test-GuardVerified $plannedGuard
+        if ($plannedOk) {
+            Write-Check 'setup.outputDirPlannedPathGuard' $true ('planned=' + [string]$plannedGuard.Result.planned + ' targetExists=' + [string]$plannedGuard.Result.targetExists + ' path=' + $OutputDir)
+        }
+        else {
+            Write-Check 'setup.outputDirPlannedPathGuard' $false ('path=' + $OutputDir + ' ' + (Get-GuardFailureDetail $plannedGuard))
+            Write-Host ('SETUP_GUARD_REJECTED: OutputDir 原生路径守卫拒绝，未创建目录、未复制 EXE、未启动实例：' + (Get-GuardFailureDetail $plannedGuard))
+        }
+
+        $setupWritable = $trustOk -and $plannedOk -and $outputInsideTestRoot -and
+            (-not (Test-Path -LiteralPath $OutputDir)) -and
+            ($null -ne $plannedGuard.Result) -and ($plannedGuard.Result.planned -eq $true)
+        if (-not $setupWritable) {
+            Write-Host 'PRECONDITION_FAILED: OutputDir 未通过创建前原生路径守卫（fail-closed，未创建目录、未复制 EXE、未启动实例）'
+        }
+        else {
+            # 2b. 创建本次唯一测试根（必须位于测试根下且不存在；只清理本次创建值）
             New-Item -ItemType Directory -Force -Path $OutputDir | Out-Null
             $script:CreatedTestRoot = $OutputDir
             Write-Check 'setup.createdIsolatedTestRoot' (Test-Path -LiteralPath $OutputDir -PathType Container) $OutputDir
 
-            # 3. 启动 A/B 两个隔离实例
-            $instanceA = Start-IsolatedInstance -Name 'A' -InstanceRoot (Join-Path $OutputDir 'instance-a') -DebugPort $Port
-            $instanceB = Start-IsolatedInstance -Name 'B' -InstanceRoot (Join-Path $OutputDir 'instance-b') -DebugPort $SecondPort
-            Write-Check 'setup.instanceA.started' (-not $instanceA.Process.HasExited) ('pid=' + [string]$instanceA.Process.Id + ' dataRoot=' + $instanceA.DataRoot + ' port=' + [string]$Port)
-            Write-Check 'setup.instanceB.started' (-not $instanceB.Process.HasExited) ('pid=' + [string]$instanceB.Process.Id + ' dataRoot=' + $instanceB.DataRoot + ' port=' + [string]$SecondPort)
+            # 2c. 创建后记录 uat-root 原生身份（卷序列号/文件 ID/最终路径/身份摘要）；
+            # 复制 EXE 之前必须通过校验并记录。
+            $createdGuard = Invoke-PathGuard -Kind 'uat-root' -Arguments @{ Path = $OutputDir }
+            $createdIdentity = Get-GuardIdentityRecord $createdGuard
+            $instanceA = $null
+            $instanceB = $null
+            if ($null -eq $createdIdentity) {
+                Write-Check 'setup.outputDirIdentityGuard' $false ('stage=after-create-before-copy ' + (Get-GuardFailureDetail $createdGuard))
+                Write-Check 'setup.outputDirIdentityRecorded' $false 'identity unavailable; skip EXE copy and instance start'
+                Write-Host ('SETUP_GUARD_REJECTED: 创建后 uat-root 身份校验失败，未复制 EXE、未启动实例：' + (Get-GuardFailureDetail $createdGuard))
+            }
+            else {
+                $script:CreatedRootIdentity = $createdIdentity
+                Write-Check 'setup.outputDirIdentityGuard' $true ('stage=after-create-before-copy finalPath=' + $createdIdentity.finalPath + ' identityDigest=' + $createdIdentity.identityDigest)
+                Write-Check 'setup.outputDirIdentityRecorded' $true ('fields=volumeSerialNumber,fileIdHex,finalPath,identityDigest identityDigest=' + $createdIdentity.identityDigest)
 
+                # 3. 先建立两个隔离实例布局并复制 EXE；启动进程之前再次用 uat-root 复验身份。
+                $instanceA = New-IsolatedInstanceLayout -Name 'A' -InstanceRoot (Join-Path $OutputDir 'instance-a') -DebugPort $Port
+                $instanceB = New-IsolatedInstanceLayout -Name 'B' -InstanceRoot (Join-Path $OutputDir 'instance-b') -DebugPort $SecondPort
+                $preStartIdentityOk = Test-CreatedRootIdentityUnchanged -CheckName 'setup.outputDirIdentityReverifiedBeforeStart' -Stage 'after-copy-before-instance-start'
+                if ($preStartIdentityOk) {
+                    [void](Start-IsolatedInstanceProcess $instanceA)
+                    [void](Start-IsolatedInstanceProcess $instanceB)
+                }
+                else {
+                    Write-Host 'SETUP_GUARD_REJECTED: 启动实例前 uat-root 身份复验失败，未启动任何实例；清理阶段将按身份守卫保留现场'
+                }
+            }
+
+            $startedA = 'not-started'
+            $dataRootA = 'n/a'
+            if ($null -ne $instanceA -and $null -ne $instanceA.Process) {
+                $startedA = 'pid=' + [string]$instanceA.Process.Id
+                $dataRootA = [string]$instanceA.DataRoot
+            }
+            $startedB = 'not-started'
+            $dataRootB = 'n/a'
+            if ($null -ne $instanceB -and $null -ne $instanceB.Process) {
+                $startedB = 'pid=' + [string]$instanceB.Process.Id
+                $dataRootB = [string]$instanceB.DataRoot
+            }
+            Write-Check 'setup.instanceA.started' (Test-ProcessAlive $instanceA) ($startedA + ' dataRoot=' + $dataRootA + ' port=' + [string]$Port)
+            Write-Check 'setup.instanceB.started' (Test-ProcessAlive $instanceB) ($startedB + ' dataRoot=' + $dataRootB + ' port=' + [string]$SecondPort)
+
+            # 4. 等待 CDP / 核对实例身份 / 执行关闭目标场景（实例未启动时相关检查自然 FAIL）
             $cdpA = $false
             $cdpB = $false
             if (Test-ProcessAlive $instanceA) { $cdpA = Wait-CdpEndpoint -DebugPort $Port -TimeoutSeconds 90 }

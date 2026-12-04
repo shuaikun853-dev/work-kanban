@@ -905,25 +905,26 @@
   }
 
   /**
-   * 提交安排日期：成功返回权威快照，用它的 `pendingWorkItems` 刷新待安排列表；
+   * 提交安排日期：成功返回权威快照，随后重新读取当前筛选列表；
    * 失败保留用户已选日期（对话框保持打开）并显示稳定错误码。
    */
   async function submitPlanDate(workDate: string): Promise<void> {
-    if (!planDateOpen || planDateTarget === null || planDateSubmitting) {
+    const target = planDateTarget;
+    if (!planDateOpen || target === null || planDateSubmitting) {
       return;
     }
     planDateSubmitting = true;
     planDateError = null;
     try {
-      const snapshot = await planWorkItem(planDateTarget.id, workDate);
-      workspace.applySnapshot(snapshot);
-      if (pendingView === 'pending') {
-        listedWorkItems = [...snapshot.pendingWorkItems];
+      const result = await workspace.runCommand(() => planWorkItem(target.id, workDate));
+      if (!result.ok) {
+        planDateError = result.failure;
+        return;
       }
       planDateOpen = false;
       planDateTarget = null;
-    } catch (cause: unknown) {
-      planDateError = toFailure(cause);
+      // 待安排列表是页面自己的读取结果，计划成功后按当前筛选重新读取，避免显示旧行。
+      await loadListed(false);
     } finally {
       planDateSubmitting = false;
     }

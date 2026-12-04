@@ -9,7 +9,7 @@
 
 use std::collections::HashSet;
 
-use chrono::{DateTime, Days, Duration, FixedOffset, NaiveDate, SecondsFormat, Utc};
+use chrono::{Days, Duration, FixedOffset, NaiveDate, SecondsFormat, Utc};
 use uuid::Uuid;
 
 use crate::database::Database;
@@ -49,8 +49,9 @@ impl DailyWorkService {
     /// - 同一事项同一日期只允许一条计划，重复返回 `daily-plan-item-duplicate`；
     /// - 计划保存安排当时的标题与项目名快照；
     /// - 待安排事项在同一事务内变为未开始，并追加 `planned` 状态历史；
-    /// - 恢复后重新安排时，计划时间保证晚于最近一次恢复；恢复前安排的旧日期计划行
-    ///   只作历史快照保留，重新安排其中某天时复用并刷新该行（不新增重复行）；
+    /// - 恢复后重新安排时，计划行保存该事项最新 `restored` 历史的实际写入顺序
+    ///   （`restore_watermark`）；恢复前安排的旧日期计划行水位不一致，只作历史快照保留，
+    ///   重新安排其中某天时复用并刷新该行（不新增重复行）；
     /// - 每个日期的顺序独立：新计划追加到当天末尾。
     pub fn plan_work_item(
         database: &mut Database,
@@ -76,14 +77,13 @@ impl DailyWorkService {
                 ));
             }
 
-            // 恢复后重新安排：本次计划必须晚于最近一次恢复，恢复前安排的旧日期快照行
-            // 才会继续隐藏；同一毫秒内恢复与安排时顺延到恢复时间 +1ms。
-            let latest_restored = repository::latest_restored_occurred_at(
+            // 恢复后重新安排：记录本次计划写入时的恢复水位。恢复前安排的旧日期计划行水位
+            // 与最新恢复不一致，继续隐藏；同一毫秒内恢复与安排、或系统时钟回拨都不影响判断。
+            let latest_restored = repository::latest_restored_write_order(
                 transaction,
                 &database_path,
                 &work_item_id,
             )?;
-            let timestamp = plan_timestamp_after_restore(timestamp, latest_restored.as_deref());
 
             let plan_id = match repository::find_plan_id(transaction, &database_path, &work_date)? {
                 Some(plan_id) => plan_id,
@@ -108,9 +108,7 @@ impl DailyWorkService {
             {
                 // 恢复前安排的旧计划行只作历史：重新安排同一天时复用原行并刷新快照；
                 // 待安排事项也可以重新安排同一天；正常活动事项重复安排同一天仍拒绝。
-                let stale_before_restore = latest_restored
-                    .as_deref()
-                    .is_some_and(|restored| existing.updated_at.as_str() <= restored);
+                let stale_before_restore = existing.restore_watermark != latest_restored;
                 if work_item.lifecycle_status != WORK_ITEM_STATUS_PENDING && !stale_before_restore {
                     return Err(DailyWorkError::DuplicatePlanItem);
                 }
@@ -122,6 +120,7 @@ impl DailyWorkService {
                     &work_item.title,
                     project_name.as_deref(),
                     sort_order,
+                    latest_restored,
                     &timestamp,
                 )?;
             } else {
@@ -135,6 +134,7 @@ impl DailyWorkService {
                     &work_item.title,
                     project_name.as_deref(),
                     sort_order,
+                    latest_restored,
                     &timestamp,
                 )?;
             }
@@ -656,28 +656,6 @@ fn now_utc() -> String {
     Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true)
 }
 
-/// 恢复后重新安排时使用的计划时间戳：必须严格晚于最近一次恢复事件。
-///
-/// 恢复与重新安排可能落在同一毫秒，若计划行 `updated_at` 与 `restored.occurred_at`
-/// 相等，活跃条件会把新计划误判为恢复前旧行；此时顺延到恢复时间 +1ms。
-fn plan_timestamp_after_restore(now: String, latest_restored: Option<&str>) -> String {
-    let Some(latest_restored) = latest_restored else {
-        return now;
-    };
-    let (Ok(restored_at), Ok(now_at)) = (
-        DateTime::parse_from_rfc3339(latest_restored),
-        DateTime::parse_from_rfc3339(&now),
-    ) else {
-        return now;
-    };
-    if now_at > restored_at {
-        return now;
-    }
-    (restored_at + Duration::milliseconds(1))
-        .with_timezone(&Utc)
-        .to_rfc3339_opts(SecondsFormat::Millis, true)
-}
-
 impl WorkspaceSnapshot {
     /// 便于测试断言：按业务日期找到未来某天的计划项。
     pub fn plan_items_for_date(&self, date: &str) -> Vec<DailyPlanItem> {
@@ -701,32 +679,5 @@ impl CurrentWork {
     /// 便于测试断言：当前工作是否处于进行中。
     pub fn is_in_progress(&self) -> bool {
         self.lifecycle_status == WORK_ITEM_STATUS_IN_PROGRESS
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::plan_timestamp_after_restore;
-
-    /// 恢复与重新安排同一毫秒（或时钟回拨）时，计划时间必须顺延到恢复时间 +1ms。
-    #[test]
-    fn plan_timestamp_is_strictly_after_latest_restore() {
-        let restored = "2026-12-04T07:31:42.123Z";
-        assert_eq!(
-            plan_timestamp_after_restore(restored.to_string(), Some(restored)),
-            "2026-12-04T07:31:42.124Z"
-        );
-        assert_eq!(
-            plan_timestamp_after_restore("2026-12-04T07:31:42.000Z".to_string(), Some(restored)),
-            "2026-12-04T07:31:42.124Z"
-        );
-
-        // 当前时间已晚于恢复时间时保持当前时间；从未恢复时也保持当前时间。
-        let now = "2026-12-04T07:31:42.200Z".to_string();
-        assert_eq!(
-            plan_timestamp_after_restore(now.clone(), Some(restored)),
-            now
-        );
-        assert_eq!(plan_timestamp_after_restore(now.clone(), None), now);
     }
 }

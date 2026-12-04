@@ -20,8 +20,10 @@ use super::model::{
 
 /// 计划项查询列（含快照回退），必须与 [`map_plan_item_row`] 一致。
 ///
-/// 活跃条件：事项存在时必须是未开始/进行中，且计划行不早于该事项最近一次恢复事件。
-/// 恢复前安排的旧日期只作为历史快照保留（不删除、不改快照），不重新出现在活跃计划。
+/// 活跃条件：事项存在时必须是未开始/进行中，且计划行的 `restore_watermark` 等于该事项
+/// 当前最新一次 `restored` 历史事件的 `write_order`（0 表示从未恢复）。用 SQLite 持久化
+/// 写入顺序而不是系统时钟判断“计划是否在最近一次恢复之后写入”；恢复与重新安排落在同一
+/// 毫秒或系统时钟回拨时也不会把旧计划误判为活跃。
 const PLAN_ITEM_SELECT: &str = "\
     SELECT dpi.id, dpi.work_item_id, \
            CASE WHEN w.id IS NULL THEN dpi.work_title_snapshot ELSE w.title END, \
@@ -35,10 +37,9 @@ const PLAN_ITEM_SELECT: &str = "\
     WHERE dp.work_date = ?1 \
       AND (w.id IS NULL \
            OR (w.lifecycle_status IN ('not_started', 'in_progress') \
-               AND NOT EXISTS (SELECT 1 FROM work_item_history rh \
-                               WHERE rh.work_item_id = w.id \
-                                 AND rh.event_type = 'restored' \
-                                 AND rh.occurred_at >= dpi.updated_at))) \
+               AND dpi.restore_watermark = COALESCE((\
+                   SELECT MAX(rh.write_order) FROM work_item_history rh \
+                   WHERE rh.work_item_id = w.id AND rh.event_type = 'restored'), 0))) \
     ORDER BY dpi.sort_order ASC, dpi.id ASC";
 
 /// 按工作日期读取当天计划项（已按每日顺序排序）。
@@ -131,8 +132,9 @@ pub(crate) fn touch_plan(
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct PlanItemRow {
     pub id: String,
-    /// 该计划行最近一次安排时间；早于最近一次恢复即恢复前旧计划行。
-    pub updated_at: String,
+    /// 写入该计划行时该事项最近一次 `restored` 事件的 `write_order`；0 表示从未恢复。
+    /// 与当前最新恢复事件的写入顺序不一致时，该行只是恢复前旧计划的历史快照。
+    pub restore_watermark: i64,
 }
 
 /// 查找同一事项在该日期的计划项。
@@ -144,13 +146,13 @@ pub(crate) fn find_plan_item(
 ) -> Result<Option<PlanItemRow>, DailyWorkError> {
     transaction
         .query_row(
-            "SELECT id, updated_at FROM daily_plan_items \
+            "SELECT id, restore_watermark FROM daily_plan_items \
              WHERE daily_plan_id = ?1 AND work_item_id = ?2",
             params![plan_id, work_item_id],
             |row| {
                 Ok(PlanItemRow {
                     id: row.get(0)?,
-                    updated_at: row.get(1)?,
+                    restore_watermark: row.get(1)?,
                 })
             },
         )
@@ -158,7 +160,7 @@ pub(crate) fn find_plan_item(
         .map_err(|error| map_error("检查每日计划项", database_path, error))
 }
 
-/// 重新安排一项已存在计划（恢复后重新安排的场景）：刷新快照、追加到当天末尾。
+/// 重新安排一项已存在计划（恢复后重新安排的场景）：刷新快照与恢复水位、追加到当天末尾。
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn update_plan_item_snapshot(
     transaction: &Transaction<'_>,
@@ -168,12 +170,14 @@ pub(crate) fn update_plan_item_snapshot(
     work_title_snapshot: &str,
     project_name_snapshot: Option<&str>,
     sort_order: i64,
+    restore_watermark: i64,
     timestamp: &str,
 ) -> Result<(), DailyWorkError> {
     transaction
         .execute(
             "UPDATE daily_plan_items SET project_id = ?2, work_title_snapshot = ?3, \
-                 project_name_snapshot = ?4, sort_order = ?5, updated_at = ?6 \
+                 project_name_snapshot = ?4, sort_order = ?5, restore_watermark = ?6, \
+                 updated_at = ?7 \
              WHERE id = ?1",
             params![
                 item_id,
@@ -181,6 +185,7 @@ pub(crate) fn update_plan_item_snapshot(
                 work_title_snapshot,
                 project_name_snapshot,
                 sort_order,
+                restore_watermark,
                 timestamp
             ],
         )
@@ -216,14 +221,15 @@ pub(crate) fn insert_plan_item(
     work_title_snapshot: &str,
     project_name_snapshot: Option<&str>,
     sort_order: i64,
+    restore_watermark: i64,
     timestamp: &str,
 ) -> Result<(), DailyWorkError> {
     transaction
         .execute(
             "INSERT INTO daily_plan_items (\
                  id, daily_plan_id, work_item_id, project_id, work_title_snapshot, \
-                 project_name_snapshot, sort_order, created_at, updated_at\
-             ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?8)",
+                 project_name_snapshot, sort_order, restore_watermark, created_at, updated_at\
+             ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?9)",
             params![
                 id,
                 plan_id,
@@ -232,6 +238,7 @@ pub(crate) fn insert_plan_item(
                 work_title_snapshot,
                 project_name_snapshot,
                 sort_order,
+                restore_watermark,
                 timestamp
             ],
         )
@@ -239,7 +246,7 @@ pub(crate) fn insert_plan_item(
     Ok(())
 }
 
-/// 按每日顺序返回“可见”计划项 ID：未开始/进行中且不早于最近一次恢复，或工作事项已缺失的快照行。
+/// 按每日顺序返回“可见”计划项 ID：未开始/进行中且恢复水位等于最新一次恢复，或工作事项已缺失的快照行。
 ///
 /// 已完成/已放弃/恢复后遗留的待安排计划行只作为历史快照保留，不参与每日排序；
 /// 该集合必须与 [`list_plan_items`] 返回的项完全一致。
@@ -256,10 +263,9 @@ pub(crate) fn list_visible_plan_item_ids(
              WHERE dpi.daily_plan_id = ?1 \
                AND (w.id IS NULL \
                     OR (w.lifecycle_status IN ('not_started', 'in_progress') \
-                        AND NOT EXISTS (SELECT 1 FROM work_item_history rh \
-                                        WHERE rh.work_item_id = w.id \
-                                          AND rh.event_type = 'restored' \
-                                          AND rh.occurred_at >= dpi.updated_at))) \
+                        AND dpi.restore_watermark = COALESCE((\
+                            SELECT MAX(rh.write_order) FROM work_item_history rh \
+                            WHERE rh.work_item_id = w.id AND rh.event_type = 'restored'), 0))) \
              ORDER BY dpi.sort_order ASC, dpi.id ASC",
         )
         .map_err(|error| map_error("查询可见每日计划项顺序", database_path, error))?;
@@ -270,24 +276,23 @@ pub(crate) fn list_visible_plan_item_ids(
         .map_err(|error| map_error("解析可见每日计划项顺序", database_path, error))
 }
 
-/// 某工作事项最近一次恢复事件的 `occurred_at`；从未恢复时返回 `None`。
+/// 某工作事项最新一次恢复事件的实际写入顺序（`write_order`）；从未恢复时返回 0。
 ///
-/// 恢复后重新安排时用该时间判断旧计划行是否只作历史，并保证新计划时间晚于恢复。
-pub(crate) fn latest_restored_occurred_at(
+/// 计划行写入时把该值保存为 `restore_watermark`；读回时只有水位仍等于最新恢复写入顺序的
+/// 计划行才活跃。使用 SQLite 持久化写入顺序而不是 `occurred_at`，不依赖系统时钟。
+pub(crate) fn latest_restored_write_order(
     connection: &Connection,
     database_path: &Path,
     work_item_id: &str,
-) -> Result<Option<String>, DailyWorkError> {
+) -> Result<i64, DailyWorkError> {
     connection
         .query_row(
-            "SELECT occurred_at FROM work_item_history \
-             WHERE work_item_id = ?1 AND event_type = 'restored' \
-             ORDER BY occurred_at DESC, write_order DESC LIMIT 1",
+            "SELECT COALESCE(MAX(write_order), 0) FROM work_item_history \
+             WHERE work_item_id = ?1 AND event_type = 'restored'",
             params![work_item_id],
-            |row| row.get::<_, String>(0),
+            |row| row.get::<_, i64>(0),
         )
-        .optional()
-        .map_err(|error| map_error("查询工作事项恢复时间", database_path, error))
+        .map_err(|error| map_error("查询工作事项恢复写入顺序", database_path, error))
 }
 
 /// 更新一个计划项的排序号。

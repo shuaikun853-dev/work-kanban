@@ -316,8 +316,8 @@ fn new_database_runs_all_migrations_and_integrity_checks() {
         LATEST_SCHEMA_VERSION
     );
     assert_eq!(
-        LATEST_SCHEMA_VERSION, 10,
-        "M2 每日工作管理后 schema version 10"
+        LATEST_SCHEMA_VERSION, 11,
+        "M2 每日工作管理与恢复水位后 schema version 11"
     );
     let health = database.health_report().expect("健康检查");
     assert_eq!(health.integrity_check, "ok");
@@ -332,7 +332,7 @@ fn new_database_runs_all_migrations_and_integrity_checks() {
             .iter()
             .map(|migration| migration.version)
             .collect::<Vec<_>>(),
-        vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+        vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
     );
     assert_eq!(health.applied_migrations[1].name, "0002_projects");
     assert_eq!(health.applied_migrations[2].name, "0003_work_items");
@@ -360,6 +360,10 @@ fn new_database_runs_all_migrations_and_integrity_checks() {
     assert_eq!(
         health.applied_migrations[9].name,
         "0010_work_item_history_daily_events"
+    );
+    assert_eq!(
+        health.applied_migrations[10].name,
+        "0011_daily_plan_restore_watermark"
     );
 
     let tables: Vec<String> = database

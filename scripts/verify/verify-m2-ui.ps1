@@ -23,7 +23,7 @@
 #   <UatRoot>\evidence\m2-ui-restart.json            重启轮检查证据（A8）
 #   <UatRoot>\evidence\m2-expected.json              重启轮读取的期望状态
 #   <UatRoot>\evidence\m2-db-pre-upgrade.json        schema 8 升级前只读探针（A10 基线）
-#   <UatRoot>\evidence\m2-db-after-main.json         首轮关闭后 schema 10 只读探针
+#   <UatRoot>\evidence\m2-db-after-main.json         首轮关闭后 schema 11 只读探针
 #   <UatRoot>\evidence\m2-db-after-restart.json      重启轮关闭后只读探针
 #   <UatRoot>\evidence\m2-ui-orchestration.json      编排汇总
 #   <UatRoot>\evidence\run-summary.json              E2E 结束时生成的最新运行汇总
@@ -37,18 +37,20 @@
 # 4. 启动 Debug 实例：WORKMANAGER_TEST_PORTABLE_ROOT=<app>\data +
 #    WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=<port>，等待主窗口与 CDP；
 # 5. 运行 `node scripts\verify\inspect-m2-ui.mjs <port> <UatRoot> --upgrade`：
-#    schema 8→10 升级验证（A10）、A1 多日期计划、A2 置顶、A3 取消置顶/完成清置顶、
+#    schema 8→11 升级验证（A10）、A1 多日期计划、A2 置顶、A3 取消置顶/完成清置顶、
 #    A4 自动排序、A5 开始/切换/跳过、A6 补录与两条进度、A7 四页面、A9 标题栏普通窗口；
+#    修复回归：A13 恢复后只激活本次排期、A14 延迟旧读取/过期跳过、A15 终态补录、
+#    A16 两次恢复同时间/时钟回拨后只显示新安排、A17 跨页旧快照/写结果时序；
 #    脚本最后真实点击最小化按钮（不退出）；
 # 6. 编排脚本用 Win32 IsIconic 断言窗口已最小化并还原；-MinWindow 时调整到 860×640，
 #    运行 inspect-m2-min-window.mjs（最小窗口布局/标题栏/对话框检查，最后真实点击关闭）；
 #    非 -MinWindow 时由编排脚本发送标准关闭消息；
-# 7. 断言首轮进程真实退出码为 0；运行 probe-m2-db.py 只读探针（schema 10、migrations 1～10、
+# 7. 断言首轮进程真实退出码为 0；运行 probe-m2-db.py 只读探针（schema 11、migrations 1～11、
 #    种子数据保留、置顶/focus/每日顺序/work_logs 顺序），读取 m2-expected.json 比对期望状态；
 # 8. 重启同一 UAT 目录运行 `inspect-m2-ui.mjs --restart`（A8 持久化，最后真实点击关闭）；
 # 断言进程退出码 0，再次运行只读探针比对；
 # 9. 输出机器可读汇总 <UatRoot>\evidence\m2-ui-orchestration.json，并在同一目录写出
-#    run-summary.json（exe.path 使用仓库相对路径，保留真实 SHA-256/sizeBytes/mtime 与本轮
+#    run-summary.json（exe.path 使用仓库相对路径或 <external-exe>，保留真实 SHA-256/sizeBytes/mtime 与本轮
 #    实际测试结果；内容以本轮运行数据为准，不预填 PASS）。
 #
 # 关闭顺序（只操作本轮隔离实例）：
@@ -173,16 +175,18 @@ function Get-EvidenceFileList([string]$Directory) {
     return @(Get-ChildItem -LiteralPath $Directory -File | Sort-Object Name | Select-Object -ExpandProperty Name)
 }
 
-# 验收证据不写开发机绝对路径：仓库内路径统一输出为仓库相对路径（正斜杠），
-# 仓库外自定义 EXE 路径保持绝对并原样记录（无法相对化时不伪造位置）。
-function Get-RepoRelativePath([string]$Path, [string]$RepoRoot) {
+# 验收证据不写开发机绝对路径：
+# - 仓库内 EXE 统一输出为仓库相对路径（正斜杠）；
+# - 仓库外自定义 EXE 无法相对化时统一写 <external-exe>，不把机器绝对路径写进证据；
+# - SHA-256 与文件大小始终按本轮实际运行的 EXE 保留，仍可核对被测二进制。
+function Get-EvidenceExePath([string]$Path, [string]$RepoRoot) {
     $full = [System.IO.Path]::GetFullPath($Path)
     $root = [System.IO.Path]::GetFullPath($RepoRoot)
     if (-not $root.EndsWith('\')) { $root = $root + '\' }
     if ($full.StartsWith($root, [System.StringComparison]::OrdinalIgnoreCase)) {
         return $full.Substring($root.Length).Replace('\', '/')
     }
-    return $full
+    return '<external-exe>'
 }
 
 # 读取 git 信息；git 不可用或命令失败时返回 $null，不填写猜测值。
@@ -520,7 +524,7 @@ function Add-ProbeBaseChecks([string]$Prefix, $Probe, [int]$ExpectedSchemaVersio
         }
     }
     Add-DbCheck -Name ($Prefix + '.migrationsContiguous') -Pass $migrationOk -Detail (($versions -join ',') + ' names=' + ($names.Count))
-    if ($ExpectedSchemaVersion -eq 10) {
+    if ($ExpectedSchemaVersion -ge 10) {
         Add-DbCheck -Name ($Prefix + '.m2TablesPresent') -Pass ([bool]$Probe.tables.m2_tables_present -eq $true) -Detail ('m2_tables_present=' + [string]$Probe.tables.m2_tables_present)
     }
 }
@@ -644,6 +648,35 @@ function Add-ProbeM2Checks([string]$Prefix, $Probe, $Expected) {
     }
     Add-DbCheck -Name ($Prefix + '.restorePlanHistory') -Pass $restorePlanOk -Detail $restorePlanDetail
 
+    # 独立复核修复 1：两次恢复同时间/第二次恢复时钟回拨的两组场景。
+    # 旧 A 计划行必须仍保留在原始计划项中且 active=false；只安排的 B 行必须是活跃行。
+    # 活跃判定使用 restore_watermark 与最新 restored write_order 相等，不依赖 occurred_at。
+    $clockOk = $false
+    $clockDetail = 'expected.restoreClockScenarios missing'
+    if ($expectedAvailable) {
+        $clockScenarios = @($Expected.restoreClockScenarios)
+        $clockOk = $clockScenarios.Count -ge 2
+        $clockDetail = ''
+        $allRowsById = @{}
+        foreach ($day in @($m2.daily_plans.days)) {
+            foreach ($item in @($day.items)) { $allRowsById[[string]$item.id] = $item }
+        }
+        foreach ($scenario in $clockScenarios) {
+            $dateARow = $allRowsById[[string]$scenario.dateAPlanItemId]
+            $dateBRow = $allRowsById[[string]$scenario.dateBPlanItemId]
+            $scenarioOk = ($null -ne $dateARow) -and ($null -ne $dateBRow) -and
+                ([bool]$dateARow.active -eq $false) -and
+                ([bool]$dateBRow.active -eq $true) -and
+                ([string]$dateARow.work_item_id -eq [string]$scenario.workItemId) -and
+                ([string]$dateBRow.work_item_id -eq [string]$scenario.workItemId)
+            if (-not $scenarioOk) { $clockOk = $false }
+            $clockDetail = $clockDetail + '[' + [string]$scenario.label + '] aRow=' +
+                $(if ($null -ne $dateARow) { [string]$dateARow.id + ':active=' + [string]$dateARow.active + ':watermark=' + [string]$dateARow.restore_watermark } else { 'missing' }) +
+                ' bRow=' + $(if ($null -ne $dateBRow) { [string]$dateBRow.id + ':active=' + [string]$dateBRow.active + ':watermark=' + [string]$dateBRow.restore_watermark } else { 'missing' }) + '; '
+        }
+    }
+    Add-DbCheck -Name ($Prefix + '.restoreClockScenarios') -Pass $clockOk -Detail $clockDetail
+
     # 审计修复 3：完成/放弃后补录的进度各恰好 1 条；两项当日计划行保留但不活跃。
     # 事项终态本身由首轮 UI/IPC 证据（a15.* getItem lifecycleStatus）校验，探针不输出标题。
     $terminalOk = $false
@@ -687,7 +720,7 @@ function Add-ProbeM2Checks([string]$Prefix, $Probe, $Expected) {
     Add-DbCheck -Name ($Prefix + '.noUnresolvedFollowUps') -Pass ([int]$m2.focus_switch_events.pending_unresolved -eq 0) -Detail ('pending_unresolved=' + [string]$m2.focus_switch_events.pending_unresolved + ' resolved=' + [string]$m2.focus_switch_events.resolved)
 }
 
-# 校验 schema 8 夹具数据在升级到 schema 10 后仍保留（A10）。
+# 校验 schema 8 夹具数据在升级到 schema 11 后仍保留（A10）。
 function Add-FixturePreservedChecks([string]$Prefix, $Probe) {
     if ($null -eq $Probe) { return }
     $historyCounts = $Probe.schema8.work_item_history.event_type_counts
@@ -738,6 +771,7 @@ if ($null -eq $pythonCommand) {
 $inspectScript = Join-Path $repoRoot 'scripts\verify\inspect-m2-ui.mjs'
 $probeScript = Join-Path $repoRoot 'scripts\verify\probe-m2-db.py'
 $seedScript = Join-Path $repoRoot 'scripts\verify\seed-m2-schema8.py'
+$patchRestoreTimeScript = Join-Path $repoRoot 'scripts\verify\patch-m2-restore-time.py'
 $guardScript = Join-Path $repoRoot 'scripts\verify\guard-t1-04-path.ps1'
 $guardModule = Join-Path $repoRoot 'scripts\verify\t1_04_path_guard.py'
 $pathModule = Join-Path $repoRoot 'scripts\verify\T1-04UatPath.ps1'
@@ -748,7 +782,7 @@ if ([string]::IsNullOrWhiteSpace($MinWindowScript)) {
 else {
     $MinWindowScript = [System.IO.Path]::GetFullPath($MinWindowScript)
 }
-$requiredScripts = @($inspectScript, $probeScript, $seedScript, $guardScript, $guardModule, $pathModule, $closeHelperScript)
+$requiredScripts = @($inspectScript, $probeScript, $seedScript, $patchRestoreTimeScript, $guardScript, $guardModule, $pathModule, $closeHelperScript)
 if ($MinWindow) { $requiredScripts += $MinWindowScript }
 foreach ($required in $requiredScripts) {
     if (-not (Test-Path -LiteralPath $required -PathType Leaf)) {
@@ -759,8 +793,8 @@ foreach ($required in $requiredScripts) {
 
 $exeInfo = Get-Item -LiteralPath $ExePath
 $exeSha256 = (Get-FileHash -LiteralPath $ExePath -Algorithm SHA256).Hash.ToLowerInvariant()
-# 证据中不写开发机绝对路径；默认 Debug EXE 输出为 target/debug/workmanager.exe。
-$exeRelativePath = Get-RepoRelativePath -Path $ExePath -RepoRoot $repoRoot
+# 证据中不写机器绝对路径：仓库内 EXE 输出仓库相对路径，仓库外自定义 EXE 输出 <external-exe>。
+$exeEvidencePath = Get-EvidenceExePath -Path $ExePath -RepoRoot $repoRoot
 $runGitBranch = Get-GitCommandOutput -RepoRoot $repoRoot -Arguments @('rev-parse', '--abbrev-ref', 'HEAD')
 $runGitHeadCommit = Get-GitCommandOutput -RepoRoot $repoRoot -Arguments @('rev-parse', 'HEAD')
 
@@ -792,7 +826,7 @@ $dataRoot = Join-Path $appDir 'data'
 $databasePath = Join-Path $dataRoot 'database\work.db'
 $script:EvidenceDir = Join-Path $outputFull 'evidence'
 
-Write-Host "M2 UI verification: exe=$ExePath sha256=$exeSha256 size=$($exeInfo.Length) output=$outputFull port=$Port minWindow=$([bool]$MinWindow)"
+Write-Host "M2 UI verification: exe=$exeEvidencePath sha256=$exeSha256 size=$($exeInfo.Length) output=$outputFull port=$Port minWindow=$([bool]$MinWindow)"
 
 # ---------------------------------------------------------------------------
 # schema 8 种子基线（默认模式：整个 E2E 都基于 seed-m2-schema8.py）
@@ -912,7 +946,7 @@ $dbIdentityAfterMain = Assert-UatDatabasePathStillSafe -Stage 'after first app c
 Assert-SameDatabaseIdentity -Before $dbIdentityAfterSeed -After $dbIdentityAfterMain -Stage 'after first app close'
 $probeAfterMain = Invoke-DbProbe -PythonPath $pythonCommand.Source -ProbeScript $probeScript -Stage 'after-main'
 $expected = Read-JsonFile (Join-Path $script:EvidenceDir 'm2-expected.json')
-Add-ProbeBaseChecks -Prefix 'dbProbe.afterMain' -Probe $probeAfterMain.Probe -ExpectedSchemaVersion 10
+Add-ProbeBaseChecks -Prefix 'dbProbe.afterMain' -Probe $probeAfterMain.Probe -ExpectedSchemaVersion 11
 Add-ProbeSeedPreservationChecks -Prefix 'dbProbe.afterMain' -Probe $probeAfterMain.Probe -PreProbe $preUpgradeBaseline
 Add-ProbeM2Checks -Prefix 'dbProbe.afterMain' -Probe $probeAfterMain.Probe -Expected $expected
 Add-FixturePreservedChecks -Prefix 'dbProbe.afterMain' -Probe $probeAfterMain.Probe
@@ -967,7 +1001,7 @@ else {
         $dbIdentityAfterRestart = Assert-UatDatabasePathStillSafe -Stage 'after restart app close'
         Assert-SameDatabaseIdentity -Before $dbIdentityBeforeRestart -After $dbIdentityAfterRestart -Stage 'after restart app close'
         $probeAfterRestart = Invoke-DbProbe -PythonPath $pythonCommand.Source -ProbeScript $probeScript -Stage 'after-restart'
-        Add-ProbeBaseChecks -Prefix 'dbProbe.afterRestart' -Probe $probeAfterRestart.Probe -ExpectedSchemaVersion 10
+        Add-ProbeBaseChecks -Prefix 'dbProbe.afterRestart' -Probe $probeAfterRestart.Probe -ExpectedSchemaVersion 11
         Add-ProbeSeedPreservationChecks -Prefix 'dbProbe.afterRestart' -Probe $probeAfterRestart.Probe -PreProbe $preUpgradeBaseline
         Add-ProbeM2Checks -Prefix 'dbProbe.afterRestart' -Probe $probeAfterRestart.Probe -Expected $expected
         Add-FixturePreservedChecks -Prefix 'dbProbe.afterRestart' -Probe $probeAfterRestart.Probe
@@ -1006,7 +1040,7 @@ function Get-FailedCount($Evidence) {
 # ---------------------------------------------------------------------------
 # run-summary.json：只由本轮真实运行数据生成（不预填 PASS、不伪造结果）。
 # 字段结构尽量与 docs/testing/reports/M2-assets/ 中既有 run-summary.json 兼容，
-# exe.path 使用仓库相对路径，保留真实 SHA-256 / sizeBytes / mtime。
+# exe.path 使用仓库相对路径（仓库外 EXE 写 <external-exe>），保留真实 SHA-256 / sizeBytes / mtime。
 # ---------------------------------------------------------------------------
 function Get-EvidenceTotals($Evidence) {
     $totals = Get-EvidenceProperty $Evidence 'totals'
@@ -1071,7 +1105,7 @@ function Get-DbProbeConclusion($Probe) {
         creationGroups       = [int]$Probe.schema8.creation_groups.total
         creationGroupMembers = [int]$Probe.schema8.creation_groups.members_total
     }
-    # 只有升级后的 schema 10 探针包含 M2 数据区；升级前 schema 8 探针 m2 为 null。
+    # 只有升级后的 schema 11 探针包含 M2 数据区；升级前 schema 8 探针 m2 为 null。
     $m2 = Get-EvidenceProperty $Probe 'm2'
     if ($null -ne $m2) {
         $conclusion['pinnedRanks'] = @($m2.pinned_ranks | ForEach-Object { [ordered]@{ id = [string]$_.id; pinnedRank = [int]$_.pinned_rank } })
@@ -1122,7 +1156,7 @@ $screenshots = @(Get-EvidenceFileList $outputFull | Where-Object { $_ -like '*.p
 $summary = [ordered]@{
     task                        = 'M2'
     generatedAt                 = (Get-Date).ToUniversalTime().ToString('o')
-    exePath                     = $exeRelativePath
+    exePath                     = $exeEvidencePath
     exeSha256                   = $exeSha256
     exeSizeBytes                = $exeInfo.Length
     outputDir                   = $outputFull
@@ -1178,7 +1212,7 @@ Write-Host "M2 evidence summary: $summaryPath"
 Write-Host $summaryJson
 
 # ---------------------------------------------------------------------------
-# run-summary.json：E2E 结束时按本轮真实数据生成（含仓库相对 exe.path）。
+# run-summary.json：E2E 结束时按本轮真实数据生成（含仓库相对 exe.path 或 <external-exe>）。
 # 内容全部来自本轮实际退出码/证据/探针，不预填 PASS；写入前经证据文件原生守卫。
 # ---------------------------------------------------------------------------
 try {
@@ -1201,7 +1235,7 @@ try {
     $runCommand = 'powershell -NoProfile -ExecutionPolicy Bypass -File scripts\verify\verify-m2-ui.ps1'
     if ($MinWindow) { $runCommand = $runCommand + ' -MinWindow' }
     if (-not [string]::IsNullOrWhiteSpace($script:RequestedOutputDir)) { $runCommand = $runCommand + ' -OutputDir "' + $outputFull + '"' }
-    if (-not [string]::IsNullOrWhiteSpace($script:RequestedExePath)) { $runCommand = $runCommand + ' -ExePath "' + $ExePath + '"' }
+    if (-not [string]::IsNullOrWhiteSpace($script:RequestedExePath)) { $runCommand = $runCommand + ' -ExePath "' + $exeEvidencePath + '"' }
     if ($script:RequestedPort -ne 9360) { $runCommand = $runCommand + ' -Port ' + [string]$Port }
 
     $minWindowEntry = Get-RunSummaryCheckEntry -ExitCode $minExit -Evidence $minWindowEvidence
@@ -1223,7 +1257,7 @@ try {
         exitCode         = [int]$script:Failed
         uatRoot          = $outputFull
         exe              = [ordered]@{
-            path      = $exeRelativePath
+            path      = $exeEvidencePath
             sha256    = $exeSha256
             sizeBytes = $exeInfo.Length
             mtime     = $exeInfo.LastWriteTime.ToString('yyyy-MM-dd HH:mm:ss')
@@ -1256,7 +1290,7 @@ try {
         notes            = @(
             'A1 第二个日期通过今日计划行真实「安排日期」入口 + PlanDateDialog 完成；未使用 IPC 旁路。',
             'A1 合成 dragstart/dragover/drop 在真实 Debug WebView2 中验证重排；真实鼠标拖动仍建议用户验收。',
-            '本文件由 verify-m2-ui.ps1 在本轮 E2E 真实运行结束时生成；exe.path 为仓库相对路径，sha256/sizeBytes/mtime 对应本轮实际运行的 Debug EXE。',
+            '本文件由 verify-m2-ui.ps1 在本轮 E2E 真实运行结束时生成；exe.path 为仓库相对路径或 <external-exe>，sha256/sizeBytes/mtime 对应本轮实际运行的 Debug EXE。',
             'screenshots 实际位于 <UatRoot> 根目录的 .png，入库时归档到 screenshots/ 子目录；evidenceFiles 相对 <UatRoot>。',
             '所有截图/JSON 写入前经 screenshot-file / evidence-file 原生守卫；只使用虚构测试数据。'
         )

@@ -1,11 +1,13 @@
-//! M2 schema 8 → 10 migration 专项测试。
+//! M2 schema 8 → 11 migration 专项测试。
 //!
 //! 重点验证：
-//! - 从已有 schema 8 升级到 10 时，既有工作事项、状态历史、子任务、创建组和批量副本原样保留；
-//! - `user_version` 前进到 10，`schema_migrations` 追加 0009 / 0010；
+//! - 从已有 schema 8 升级到 11 时，既有工作事项、状态历史、子任务、创建组和批量副本原样保留；
+//! - `user_version` 前进到 11，`schema_migrations` 追加 0009 / 0010 / 0011；
 //! - 新增的置顶列、每日计划、当前工作、切换事件和进度记录表为空/默认值，不伪造业务数据；
 //! - 状态历史 event_type CHECK 扩展为 planned/started，旧历史行顺序不变，非法事件仍拒绝；
 //! - 升级后 M2 服务可直接在旧数据上安排日期和置顶；
+//! - schema 10 旧库升级时按旧规则一次性回填计划行恢复水位（restore_watermark），
+//!   升级前后计划可见性不变，重新安排原日期复用旧行；
 //! - 外键与完整性检查通过。
 
 mod support;
@@ -145,8 +147,8 @@ fn upgrades_schema_eight_and_preserves_existing_business_data() {
     let paths = dir.release_paths();
     prepare_schema_eight(&paths);
 
-    let database = Database::initialize(&paths).expect("升级到 schema 10");
-    assert_eq!(LATEST_SCHEMA_VERSION, 10);
+    let database = Database::initialize(&paths).expect("升级到 schema 11");
+    assert_eq!(LATEST_SCHEMA_VERSION, 11);
     assert_eq!(
         database.schema_version().expect("升级后版本"),
         LATEST_SCHEMA_VERSION
@@ -320,9 +322,10 @@ fn upgrades_schema_eight_and_preserves_existing_business_data() {
             .collect::<Result<_, _>>()
             .expect("收集迁移")
     };
-    assert_eq!(names.len(), 10);
+    assert_eq!(names.len(), 11);
     assert_eq!(names[8], "0009_daily_work_management");
     assert_eq!(names[9], "0010_work_item_history_daily_events");
+    assert_eq!(names[10], "0011_daily_plan_restore_watermark");
 }
 
 #[test]
@@ -330,7 +333,7 @@ fn upgraded_history_accepts_new_event_types_and_rejects_unknown_ones() {
     let dir = TestDir::new("daily-work-migration-history-check");
     let paths = dir.release_paths();
     prepare_schema_eight(&paths);
-    let database = Database::initialize(&paths).expect("升级到 schema 10");
+    let database = Database::initialize(&paths).expect("升级到 schema 11");
 
     database
         .connection()
@@ -386,6 +389,253 @@ fn upgraded_history_accepts_new_event_types_and_rejects_unknown_ones() {
             .lifecycle_status,
         "not_started"
     );
+    database.check_foreign_keys().expect("升级后外键");
+    let health = database.health_report().expect("升级后健康检查");
+    assert_eq!(health.integrity_check, "ok");
+    assert_eq!(health.schema_version, LATEST_SCHEMA_VERSION);
+}
+
+// ---------------------------------------------------------------------------
+// schema 10 → 11：计划行恢复水位回填
+// ---------------------------------------------------------------------------
+
+const PLAN_ID_10: &str = "71000000-0000-4000-8000-000000000001";
+const ACTIVE_ITEM_ID: &str = "72000000-0000-4000-8000-000000000001";
+const HIDDEN_ITEM_ID: &str = "72000000-0000-4000-8000-000000000002";
+const TIE_ITEM_ID: &str = "72000000-0000-4000-8000-000000000003";
+const NO_RESTORE_ITEM_ID: &str = "72000000-0000-4000-8000-000000000004";
+const CLOCK_WEIRD_ITEM_ID: &str = "72000000-0000-4000-8000-000000000005";
+const ACTIVE_PLAN_ITEM_ID: &str = "73000000-0000-4000-8000-000000000001";
+const HIDDEN_PLAN_ITEM_ID: &str = "73000000-0000-4000-8000-000000000002";
+const TIE_PLAN_ITEM_ID: &str = "73000000-0000-4000-8000-000000000003";
+const NO_RESTORE_PLAN_ITEM_ID: &str = "73000000-0000-4000-8000-000000000004";
+const CLOCK_WEIRD_PLAN_ITEM_ID: &str = "73000000-0000-4000-8000-000000000005";
+
+/// 构造带计划行的真实 schema 10 数据库：
+/// - 活跃：恢复 occurred_at 早于计划行 updated_at（旧规则可见）；
+/// - 隐藏：恢复 occurred_at 晚于计划行 updated_at（旧规则隐藏）；
+/// - 同时间：恢复 occurred_at 等于计划行 updated_at（旧规则使用 >=，隐藏）；
+/// - 无恢复：从未恢复（旧规则可见）；
+/// - 时钟回拨：后写入的恢复 occurred_at 更早，旧规则仍按“任一恢复 >= updated_at”隐藏。
+fn prepare_schema_ten_with_plan_rows(paths: &workmanager_core::PortablePaths) -> String {
+    let mut connection =
+        Connection::open(paths.database_file()).expect("打开 schema 10 夹具数据库");
+    apply_migrations(
+        &mut connection,
+        paths.database_file(),
+        &MIGRATIONS[..10],
+        10,
+    )
+    .expect("应用 0001～0010 migration");
+    assert_eq!(
+        read_schema_version(&connection, paths.database_file()).expect("schema version"),
+        10
+    );
+    let work_date = DailyWorkService::business_today();
+
+    for (item_id, title) in [
+        (ACTIVE_ITEM_ID, "升级回填虚构活跃"),
+        (HIDDEN_ITEM_ID, "升级回填虚构隐藏"),
+        (TIE_ITEM_ID, "升级回填虚构同时间"),
+        (NO_RESTORE_ITEM_ID, "升级回填虚构无恢复"),
+        (CLOCK_WEIRD_ITEM_ID, "升级回填虚构时钟回拨"),
+    ] {
+        connection
+            .execute(
+                "INSERT INTO work_items (\
+                     id, title, lifecycle_status, created_at, updated_at\
+                 ) VALUES (?1, ?2, 'not_started', '2026-12-01T00:00:00.000Z', \
+                     '2026-12-01T00:00:00.000Z')",
+                params![item_id, title],
+            )
+            .expect("写入升级前计划事项");
+    }
+
+    connection
+        .execute(
+            "INSERT INTO daily_plans (id, work_date, created_at, updated_at) \
+             VALUES (?1, ?2, '2026-12-01T00:00:00.000Z', '2026-12-01T00:00:00.000Z')",
+            params![PLAN_ID_10, work_date],
+        )
+        .expect("写入升级前每日计划");
+    for (sort_order, plan_item_id, item_id, updated_at, title) in [
+        (
+            1,
+            ACTIVE_PLAN_ITEM_ID,
+            ACTIVE_ITEM_ID,
+            "2026-12-02T04:00:00.000Z",
+            "升级回填虚构活跃",
+        ),
+        (
+            2,
+            HIDDEN_PLAN_ITEM_ID,
+            HIDDEN_ITEM_ID,
+            "2026-12-02T02:00:00.000Z",
+            "升级回填虚构隐藏",
+        ),
+        (
+            3,
+            TIE_PLAN_ITEM_ID,
+            TIE_ITEM_ID,
+            "2026-12-02T03:00:00.000Z",
+            "升级回填虚构同时间",
+        ),
+        (
+            4,
+            NO_RESTORE_PLAN_ITEM_ID,
+            NO_RESTORE_ITEM_ID,
+            "2026-12-02T05:00:00.000Z",
+            "升级回填虚构无恢复",
+        ),
+        (
+            5,
+            CLOCK_WEIRD_PLAN_ITEM_ID,
+            CLOCK_WEIRD_ITEM_ID,
+            "2026-12-02T02:30:00.000Z",
+            "升级回填虚构时钟回拨",
+        ),
+    ] {
+        connection
+            .execute(
+                "INSERT INTO daily_plan_items (\
+                     id, daily_plan_id, work_item_id, work_title_snapshot, sort_order, \
+                     created_at, updated_at\
+                 ) VALUES (?1, ?2, ?3, ?4, ?5, '2026-12-01T00:00:00.000Z', ?6)",
+                params![
+                    plan_item_id,
+                    PLAN_ID_10,
+                    item_id,
+                    title,
+                    sort_order,
+                    updated_at
+                ],
+            )
+            .expect("写入升级前每日计划项");
+    }
+
+    for (history_id, item_id, occurred_at) in [
+        ("history-active", ACTIVE_ITEM_ID, "2026-12-02T03:00:00.000Z"),
+        ("history-hidden", HIDDEN_ITEM_ID, "2026-12-02T03:00:00.000Z"),
+        ("history-tie", TIE_ITEM_ID, "2026-12-02T03:00:00.000Z"),
+        (
+            "history-clock-late",
+            CLOCK_WEIRD_ITEM_ID,
+            "2026-12-02T03:00:00.000Z",
+        ),
+        (
+            "history-clock-early",
+            CLOCK_WEIRD_ITEM_ID,
+            "2026-12-02T02:00:00.000Z",
+        ),
+    ] {
+        connection
+            .execute(
+                "INSERT INTO work_item_history \
+                     (id, work_item_id, event_type, old_status, new_status, occurred_at) \
+                 VALUES (?1, ?2, 'restored', 'abandoned', 'pending', ?3)",
+                params![history_id, item_id, occurred_at],
+            )
+            .expect("写入升级前恢复历史");
+    }
+    work_date
+}
+
+fn plan_item_watermark(database: &Database, plan_item_id: &str) -> i64 {
+    database
+        .connection()
+        .query_row(
+            "SELECT restore_watermark FROM daily_plan_items WHERE id = ?1",
+            params![plan_item_id],
+            |row| row.get(0),
+        )
+        .expect("读取回填后的恢复水位")
+}
+
+#[test]
+fn upgrades_schema_ten_and_backfills_restore_watermark_without_changing_visibility() {
+    let dir = TestDir::new("daily-work-migration-watermark");
+    let paths = dir.release_paths();
+    let work_date = prepare_schema_ten_with_plan_rows(&paths);
+
+    let mut database = Database::initialize(&paths).expect("升级到 schema 11");
+    assert_eq!(
+        database.schema_version().expect("升级后版本"),
+        LATEST_SCHEMA_VERSION
+    );
+    assert_eq!(LATEST_SCHEMA_VERSION, 11);
+
+    // 旧规则下可见的行回填为最新恢复写入顺序；旧规则下隐藏的行回填为 0。
+    let active_watermark = plan_item_watermark(&database, ACTIVE_PLAN_ITEM_ID);
+    assert!(
+        active_watermark > 0,
+        "旧规则可见的升级前计划行必须回填最近一次恢复写入顺序"
+    );
+    assert_eq!(plan_item_watermark(&database, HIDDEN_PLAN_ITEM_ID), 0);
+    assert_eq!(plan_item_watermark(&database, TIE_PLAN_ITEM_ID), 0);
+    assert_eq!(plan_item_watermark(&database, NO_RESTORE_PLAN_ITEM_ID), 0);
+    assert_eq!(
+        plan_item_watermark(&database, CLOCK_WEIRD_PLAN_ITEM_ID),
+        0,
+        "时钟回拨的旧数据必须按旧 >= 规则保持隐藏，不能回填成最新 write_order"
+    );
+
+    // 升级前后可见性一致：只看到旧规则可见的两项，另一项仍是进行中/未开始。
+    let snapshot = DailyWorkService::snapshot(&database).expect("升级后读取快照");
+    let visible_titles: Vec<&str> = snapshot
+        .today_plan
+        .iter()
+        .map(|item| item.title.as_str())
+        .collect();
+    assert_eq!(
+        visible_titles,
+        vec!["升级回填虚构活跃", "升级回填虚构无恢复"],
+        "升级前后的计划可见性必须一致：{work_date}"
+    );
+    let plan_item_count: i64 = database
+        .connection()
+        .query_row("SELECT COUNT(*) FROM daily_plan_items", [], |row| {
+            row.get(0)
+        })
+        .expect("统计升级前计划行");
+    assert_eq!(plan_item_count, 5, "升级不得删除旧计划行");
+
+    // 升级后重新安排旧规则下隐藏的原日期：复用旧行、刷新恢复水位，不新增重复行。
+    DailyWorkService::plan_work_item(&mut database, HIDDEN_ITEM_ID, &work_date)
+        .expect("升级后重新安排原日期");
+    let hidden_item_latest_restore: i64 = database
+        .connection()
+        .query_row(
+            "SELECT COALESCE(MAX(write_order), 0) FROM work_item_history \
+             WHERE work_item_id = ?1 AND event_type = 'restored'",
+            params![HIDDEN_ITEM_ID],
+            |row| row.get(0),
+        )
+        .expect("读取隐藏事项最新恢复写入顺序");
+    assert!(
+        hidden_item_latest_restore > 0,
+        "隐藏事项夹具必须包含恢复历史"
+    );
+    assert_eq!(
+        plan_item_watermark(&database, HIDDEN_PLAN_ITEM_ID),
+        hidden_item_latest_restore,
+        "重新安排后计划行水位必须刷新为最新恢复写入顺序"
+    );
+    let after_replan = DailyWorkService::snapshot(&database).expect("重新安排后读取快照");
+    assert!(
+        after_replan
+            .today_plan
+            .iter()
+            .any(|item| item.title == "升级回填虚构隐藏"),
+        "重新安排的原日期必须重新出现在活跃计划"
+    );
+    let plan_item_count_after: i64 = database
+        .connection()
+        .query_row("SELECT COUNT(*) FROM daily_plan_items", [], |row| {
+            row.get(0)
+        })
+        .expect("统计重新安排后计划行");
+    assert_eq!(plan_item_count_after, 5, "重新安排原日期必须复用旧计划行");
+
     database.check_foreign_keys().expect("升级后外键");
     let health = database.health_report().expect("升级后健康检查");
     assert_eq!(health.integrity_check, "ok");

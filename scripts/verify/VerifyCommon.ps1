@@ -23,7 +23,7 @@ $script:WorkManagerFailureTitle = 'WorkManager 启动失败'
 $script:WorkManagerFailureTitlePattern = '*WorkManager 启动失败*'
 $script:VerifyTestDataRoot = 'D:\WorkManager-test-data'
 $script:VerifyFormalReleaseRoot = 'D:\WorkManager'
-$script:VerifyExpectedSchemaVersion = 10
+$script:VerifyExpectedSchemaVersion = 11
 $script:VerifyExpectedMigrationNames = @(
     '0001_initial_foundation',
     '0002_projects',
@@ -34,7 +34,8 @@ $script:VerifyExpectedMigrationNames = @(
     '0007_work_item_status_history',
     '0008_subtasks',
     '0009_daily_work_management',
-    '0010_work_item_history_daily_events'
+    '0010_work_item_history_daily_events',
+    '0011_daily_plan_restore_watermark'
 )
 $script:VerifyExpectedJournalMode = 'wal'
 $script:VerifyExpectedBusyTimeoutMs = 5000

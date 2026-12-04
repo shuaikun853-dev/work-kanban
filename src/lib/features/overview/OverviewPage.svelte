@@ -3,7 +3,6 @@
 
   import {
     appendWorkLog,
-    DailyWorkIpcError,
     setFocusWorkItem,
     skipFocusWorkItem
   } from '../../bridge/dailyWork';
@@ -80,10 +79,12 @@
     switchSubmitting = true;
     switchError = null;
     try {
-      workspace.applySnapshot(await setFocusWorkItem(workItemId));
-      switchOpen = false;
-    } catch (cause: unknown) {
-      switchError = toWorkspaceFailure(cause);
+      const result = await workspace.runCommand(() => setFocusWorkItem(workItemId));
+      if (result.ok) {
+        switchOpen = false;
+      } else {
+        switchError = result.failure;
+      }
     } finally {
       switchSubmitting = false;
     }
@@ -98,12 +99,13 @@
     actionBusy = true;
     actionError = null;
     try {
-      workspace.applySnapshot(await skipFocusWorkItem(target.id));
-    } catch (cause: unknown) {
-      actionError = toWorkspaceFailure(cause);
-      // 当前工作已变化：刷新权威快照，让页面显示真实当前工作。
-      if (cause instanceof DailyWorkIpcError && cause.code === 'focus-work-item-changed') {
-        await workspace.refreshWorkspace();
+      const result = await workspace.runCommand(() => skipFocusWorkItem(target.id));
+      if (!result.ok) {
+        actionError = result.failure;
+        // 当前工作已变化：刷新权威快照，让页面显示真实当前工作。
+        if (result.failure?.code === 'focus-work-item-changed') {
+          await workspace.refreshWorkspace();
+        }
       }
     } finally {
       actionBusy = false;
@@ -117,9 +119,10 @@
     actionBusy = true;
     actionError = null;
     try {
-      workspace.applySnapshot(await setFocusWorkItem(workItemId));
-    } catch (cause: unknown) {
-      actionError = toWorkspaceFailure(cause);
+      const result = await workspace.runCommand(() => setFocusWorkItem(workItemId));
+      if (!result.ok) {
+        actionError = result.failure;
+      }
     } finally {
       actionBusy = false;
     }

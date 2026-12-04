@@ -116,6 +116,70 @@ fn plan_item_row_count(database: &Database) -> i64 {
         .expect("统计每日计划行")
 }
 
+/// 某事项全部 `restored` 历史的 write_order，按实际写入顺序升序。
+fn restored_write_orders(database: &Database, work_item_id: &str) -> Vec<i64> {
+    let mut statement = database
+        .connection()
+        .prepare(
+            "SELECT write_order FROM work_item_history \
+             WHERE work_item_id = ?1 AND event_type = 'restored' ORDER BY write_order ASC",
+        )
+        .expect("准备恢复写入顺序查询");
+    statement
+        .query_map([work_item_id], |row| row.get::<_, i64>(0))
+        .expect("查询恢复写入顺序")
+        .collect::<Result<Vec<_>, _>>()
+        .expect("收集恢复写入顺序")
+}
+
+/// 第 `index` 次恢复历史的 occurred_at（仅用于构造时钟方向测试夹具）。
+fn restore_occurred_at(database: &Database, work_item_id: &str, index: usize) -> String {
+    let order = restored_write_orders(database, work_item_id)[index];
+    database
+        .connection()
+        .query_row(
+            "SELECT occurred_at FROM work_item_history WHERE write_order = ?1",
+            [order],
+            |row| row.get(0),
+        )
+        .expect("读取恢复 occurred_at")
+}
+
+/// 直接修改第 `index` 次恢复历史的 occurred_at，模拟两次恢复同时间或时钟回拨。
+fn set_restore_occurred_at(
+    database: &Database,
+    work_item_id: &str,
+    index: usize,
+    occurred_at: &str,
+) {
+    let order = restored_write_orders(database, work_item_id)[index];
+    let changed = database
+        .connection()
+        .execute(
+            "UPDATE work_item_history SET occurred_at = ?2 WHERE write_order = ?1",
+            rusqlite::params![order, occurred_at],
+        )
+        .expect("修改恢复 occurred_at");
+    assert_eq!(changed, 1, "必须只更新一条恢复历史");
+}
+
+/// 某工作日期的计划行恢复水位（按每日顺序）。
+fn plan_item_watermarks(database: &Database, work_date: &str) -> Vec<i64> {
+    let mut statement = database
+        .connection()
+        .prepare(
+            "SELECT dpi.restore_watermark FROM daily_plan_items dpi \
+             JOIN daily_plans dp ON dp.id = dpi.daily_plan_id \
+             WHERE dp.work_date = ?1 ORDER BY dpi.sort_order ASC, dpi.id ASC",
+        )
+        .expect("准备计划行恢复水位查询");
+    statement
+        .query_map([work_date], |row| row.get::<_, i64>(0))
+        .expect("查询计划行恢复水位")
+        .collect::<Result<Vec<_>, _>>()
+        .expect("收集计划行恢复水位")
+}
+
 fn error_code<T: std::fmt::Debug>(result: Result<T, DailyWorkError>) -> &'static str {
     result.expect_err("预期返回错误").code()
 }
@@ -657,29 +721,25 @@ fn restore_only_activates_dates_planned_after_restore() {
         "旧计划行不删除，今天/明天/后天三条快照全部保留"
     );
 
-    // 恢复后重新安排的计划历史时间必须严格晚于恢复时间，旧行才会保持隐藏。
-    let restored_at: String = database
-        .connection()
-        .query_row(
-            "SELECT occurred_at FROM work_item_history \
-             WHERE work_item_id = ?1 AND event_type = 'restored'",
-            [&item.id],
-            |row| row.get(0),
-        )
-        .expect("读取恢复时间");
-    let planned_after_restore: String = database
-        .connection()
-        .query_row(
-            "SELECT occurred_at FROM work_item_history \
-             WHERE work_item_id = ?1 AND event_type = 'planned' \
-             ORDER BY write_order DESC LIMIT 1",
-            [&item.id],
-            |row| row.get(0),
-        )
-        .expect("读取重新安排时间");
-    assert!(
-        planned_after_restore > restored_at,
-        "重新安排的计划历史必须晚于恢复时间"
+    // 活跃计划行保存恢复水位（最新 restored 写入顺序）：重新安排后的行与最新恢复一致，
+    // 恢复前的旧行保持写入时的旧水位，因此只作历史快照。
+    let restored_orders = restored_write_orders(&database, &item.id);
+    assert_eq!(restored_orders.len(), 1);
+    let latest_restored_order = restored_orders[0];
+    let active_watermarks = plan_item_watermarks(&database, &day_after_tomorrow);
+    assert_eq!(
+        active_watermarks,
+        vec![latest_restored_order],
+        "重新安排后的活跃计划行必须保存最新恢复写入顺序"
+    );
+    let hidden_watermarks = plan_item_watermarks(&database, &date)
+        .into_iter()
+        .chain(plan_item_watermarks(&database, &tomorrow))
+        .collect::<Vec<_>>();
+    assert_eq!(
+        hidden_watermarks,
+        vec![0, 0],
+        "恢复前旧计划行保留写入时的水位（从未恢复时为 0），不重新激活"
     );
 
     // 重新安排恢复前的原日期（明天）：复用旧计划行并刷新，不新增重复行。
@@ -702,6 +762,11 @@ fn restore_only_activates_dates_planned_after_restore() {
         3,
         "重新安排原日期复用旧行，计划行数量不变"
     );
+    assert_eq!(
+        plan_item_watermarks(&database, &tomorrow),
+        vec![latest_restored_order],
+        "复用旧行后必须刷新为最新恢复写入顺序"
+    );
 
     // 只有待安排 → 未开始的真实状态变化追加 planned 历史；重新安排已未开始事项不写历史。
     assert_eq!(
@@ -713,6 +778,140 @@ fn restore_only_activates_dates_planned_after_restore() {
             WORK_ITEM_EVENT_PLANNED
         ]
     );
+}
+
+/// 两项恢复定向验证共用的用户路径：安排原日期 A → 放弃 → 恢复 → 重新安排 A →
+/// 放弃 → 恢复（第二次）→ 只安排 B。两次恢复之间重新安排过原日期，因此第二次恢复后
+/// 旧 A 计划行必须再次隐藏，不能因时间戳相同或时钟回拨而重新出现。
+fn prepare_second_restore_with_replanned_original_date(
+    label: &str,
+) -> (
+    TestDir,
+    workmanager_core::PortablePaths,
+    Database,
+    WorkItem,
+    String,
+    String,
+) {
+    let (dir, paths, mut database) = open(label);
+    let initial = snapshot(&database);
+    let date_a = initial.upcoming_days[0].date.clone();
+    let date_b = initial.upcoming_days[1].date.clone();
+    let item = create_item(&mut database, "两次恢复时钟定向虚构工作");
+
+    plan(&mut database, &item.id, &date_a);
+    let first_plan_item_id = snapshot(&database)
+        .plan_items_for_date(&date_a)
+        .first()
+        .map(|row| row.id.clone())
+        .expect("首次安排 A 的计划行");
+    WorkItemService::transition(&mut database, &item.id, WorkItemAction::Abandon)
+        .expect("第一次放弃");
+    WorkItemService::transition(&mut database, &item.id, WorkItemAction::Restore)
+        .expect("第一次恢复");
+    // 第一次恢复后重新安排原日期 A：复用原计划行。
+    plan(&mut database, &item.id, &date_a);
+    assert_eq!(
+        snapshot(&database)
+            .plan_items_for_date(&date_a)
+            .first()
+            .map(|row| row.id.clone()),
+        Some(first_plan_item_id),
+        "重新安排原日期必须复用原计划行"
+    );
+    WorkItemService::transition(&mut database, &item.id, WorkItemAction::Abandon)
+        .expect("第二次放弃");
+    WorkItemService::transition(&mut database, &item.id, WorkItemAction::Restore)
+        .expect("第二次恢复");
+    (dir, paths, database, item, date_a, date_b)
+}
+
+#[test]
+fn restore_visibility_ignores_clock_when_two_restores_share_timestamp() {
+    let (_dir, paths, mut database, item, date_a, date_b) =
+        prepare_second_restore_with_replanned_original_date("m2-restore-same-clock");
+    let restored_orders = restored_write_orders(&database, &item.id);
+    assert_eq!(restored_orders.len(), 2);
+    let first_restored_at = restore_occurred_at(&database, &item.id, 0);
+    // 模拟两次恢复落在同一时间戳：第二次恢复的 occurred_at 与第一次完全相同。
+    set_restore_occurred_at(&database, &item.id, 1, &first_restored_at);
+
+    // 第二次恢复后、重新安排 B 之前：重新安排过的 A 旧行必须隐藏（旧实现按时间戳会误显示）。
+    let after_second_restore = snapshot(&database);
+    assert!(
+        after_second_restore.plan_items_for_date(&date_a).is_empty(),
+        "同一时间戳的第二次恢复后，重新安排过的 A 旧行必须隐藏"
+    );
+    assert!(
+        plan_item_row_count(&database) == 1,
+        "旧 A 计划行必须保留（不删除），当前只有一条快照行"
+    );
+
+    // 只安排 B：界面/快照只显示 B 为活跃计划，旧 A 行仍保留。
+    plan(&mut database, &item.id, &date_b);
+    let after_plan_b = snapshot(&database);
+    assert!(
+        after_plan_b.plan_items_for_date(&date_a).is_empty(),
+        "旧 A 计划不得重新出现在活跃计划"
+    );
+    assert_eq!(
+        plan_titles(&after_plan_b.plan_items_for_date(&date_b)),
+        vec!["两次恢复时钟定向虚构工作"]
+    );
+    assert_eq!(plan_item_row_count(&database), 2, "旧 A 行保留 + 新 B 行");
+
+    // 重启读回：重新打开数据库后活跃计划仍只有 B，旧 A 行仍保留。
+    drop(database);
+    let database = Database::initialize(&paths).expect("重启读回数据库");
+    let after_reopen = snapshot(&database);
+    assert!(
+        after_reopen.plan_items_for_date(&date_a).is_empty(),
+        "重启后旧 A 计划仍必须隐藏"
+    );
+    assert_eq!(
+        plan_titles(&after_reopen.plan_items_for_date(&date_b)),
+        vec!["两次恢复时钟定向虚构工作"]
+    );
+    assert_eq!(plan_item_row_count(&database), 2);
+}
+
+#[test]
+fn restore_visibility_ignores_clock_when_second_restore_rolls_back() {
+    let (_dir, paths, mut database, item, date_a, date_b) =
+        prepare_second_restore_with_replanned_original_date("m2-restore-rollback-clock");
+    // 模拟第二次恢复时系统时钟回拨：occurred_at 早于第一次恢复和 A 计划行的 updated_at。
+    set_restore_occurred_at(&database, &item.id, 1, "2020-01-01T00:00:00.000Z");
+
+    let after_second_restore = snapshot(&database);
+    assert!(
+        after_second_restore.plan_items_for_date(&date_a).is_empty(),
+        "第二次恢复时钟回拨后，重新安排过的 A 旧行必须隐藏"
+    );
+
+    plan(&mut database, &item.id, &date_b);
+    let after_plan_b = snapshot(&database);
+    assert!(
+        after_plan_b.plan_items_for_date(&date_a).is_empty(),
+        "旧 A 计划不得重新出现在活跃计划"
+    );
+    assert_eq!(
+        plan_titles(&after_plan_b.plan_items_for_date(&date_b)),
+        vec!["两次恢复时钟定向虚构工作"]
+    );
+    assert_eq!(plan_item_row_count(&database), 2, "旧 A 行保留 + 新 B 行");
+
+    drop(database);
+    let database = Database::initialize(&paths).expect("重启读回数据库");
+    let after_reopen = snapshot(&database);
+    assert!(
+        after_reopen.plan_items_for_date(&date_a).is_empty(),
+        "重启后旧 A 计划仍必须隐藏"
+    );
+    assert_eq!(
+        plan_titles(&after_reopen.plan_items_for_date(&date_b)),
+        vec!["两次恢复时钟定向虚构工作"]
+    );
+    assert_eq!(plan_item_row_count(&database), 2);
 }
 
 // ---------------------------------------------------------------------------

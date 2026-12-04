@@ -12,7 +12,7 @@
   import PageHeader from '../../ui/components/PageHeader.svelte';
   import PlanDateDialog from '../daily-work/PlanDateDialog.svelte';
   import PlanDayList from '../daily-work/PlanDayList.svelte';
-  import { toWorkspaceFailure, workspace, type WorkspaceFailure } from '../daily-work/workspace.svelte';
+  import { workspace, type WorkspaceFailure } from '../daily-work/workspace.svelte';
   import WorkItemDetailDialog from '../work-items/WorkItemDetailDialog.svelte';
 
   const snapshot = $derived(workspace.snapshot);
@@ -49,9 +49,10 @@
     actionBusy = true;
     actionError = null;
     try {
-      workspace.applySnapshot(await reorderDailyPlan(day, itemIds));
-    } catch (cause: unknown) {
-      actionError = toWorkspaceFailure(cause);
+      const result = await workspace.runCommand(() => reorderDailyPlan(day, itemIds));
+      if (!result.ok) {
+        actionError = result.failure;
+      }
     } finally {
       actionBusy = false;
     }
@@ -64,9 +65,10 @@
     actionBusy = true;
     actionError = null;
     try {
-      workspace.applySnapshot(await setFocusWorkItem(workItemId));
-    } catch (cause: unknown) {
-      actionError = toWorkspaceFailure(cause);
+      const result = await workspace.runCommand(() => setFocusWorkItem(workItemId));
+      if (!result.ok) {
+        actionError = result.failure;
+      }
     } finally {
       actionBusy = false;
     }
@@ -106,17 +108,20 @@
 
   /** 再次安排日期：成功后用 Rust 返回的新快照刷新未来 7 天。 */
   async function submitPlanDate(workDate: string): Promise<void> {
-    if (!planDateOpen || planDateTarget === null || planDateSubmitting) {
+    const target = planDateTarget;
+    if (!planDateOpen || target === null || planDateSubmitting) {
       return;
     }
     planDateSubmitting = true;
     planDateError = null;
     try {
-      workspace.applySnapshot(await planWorkItem(planDateTarget.id, workDate));
-      planDateOpen = false;
-      planDateTarget = null;
-    } catch (cause: unknown) {
-      planDateError = toWorkspaceFailure(cause);
+      const result = await workspace.runCommand(() => planWorkItem(target.id, workDate));
+      if (result.ok) {
+        planDateOpen = false;
+        planDateTarget = null;
+      } else {
+        planDateError = result.failure;
+      }
     } finally {
       planDateSubmitting = false;
     }

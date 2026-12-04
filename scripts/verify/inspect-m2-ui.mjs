@@ -6,7 +6,7 @@
  *   `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=<port>`；
  * - 首次启动前，`<UatRoot>\app\data` 已由 `seed-m2-schema8.py` 创建真实 schema 8
  *   数据库（2 项目 / 7 事项 / 4 历史 / 2 子任务 / 1 创建组 2 成员），应用启动时执行
- *   0009/0010 migration 升级到 schema 10；
+ *   0009/0010/0011 migration 升级到 schema 11；
  * - `<UatRoot>\evidence\m2-db-pre-upgrade.json` 是启动前的 schema 8 只读探针证据
  *   （`--upgrade` 时据此记录 A10 基线）。
  *
@@ -15,7 +15,7 @@
  *   node scripts/verify/inspect-m2-ui.mjs <port> <existingUatRoot> --restart
  *
  * 第一轮（A1～A7、A13～A15 审计修复回归、A9 普通窗口、A10 升级）：
- * - A10：健康检查 schema 10 / migrations 1～10 名称，真实 UI 打开升级前事项、状态历史、
+ * - A10：健康检查 schema 11 / migrations 1～11 名称，真实 UI 打开升级前事项、状态历史、
  *   子任务、副本；
  * - A1：待安排→今天计划（真实 UI）；同一事项第二个未来日期（当前 UI 无二次安排入口，
  *   用真实 IPC 补足并记录 UI 缺口）；另一事项安排今天；行内上移按钮换序并验证其他日期
@@ -30,7 +30,7 @@
  *   全空，验证读回 null）；断言两条进度按追加顺序；
  * - A7：工作总览 / 今日工作 / 未来 7 天 / 待安排读取同一数据库真实数据，当前工作不在
  *   待完成列表重复出现；
- * - A13～A15（M2 独立审计修复回归，位于 A7 之后、A9 之前）：
+ * - A13～A17（M2 独立复核回归，位于 A7 之后、A9 之前）：
  *   A13 恢复后只激活本次选择的日期：放弃前安排的今天/明天旧计划行只作历史保留（不删除），
  *   恢复后只重新安排后天 → 今天/明天不出现在快照，后天出现；再重新安排明天 → 复用旧行，
  *   历史序列 planned,abandoned,restored,planned 且事项仍 not_started；
@@ -41,6 +41,13 @@
  *   A15 跳过→完成/放弃后仍保留待跟进：完成/放弃事项出现在待跟进、只有「补录进度」没有
  *   「继续处理」，真实 UI 补录后 followUps 清空、状态与历史不变；未跳过就完成的事项补录仍
  *   返回 work-log-status-invalid；最后恢复 copyA 为当前工作、清理待跟进供 A8 重启轮使用。
+ *   A16 恢复排期判定不依赖系统时钟：两组用户路径均为安排 A→放弃→恢复→重新安排 A→放弃→恢复，
+ *   用隔离夹具把第二次恢复的 occurred_at 改成与第一次相同/回拨 1 小时，只安排 B；
+ *   断言第二次恢复后 A 旧行立即隐藏、快照与真实界面只显示 B，旧 A 行由 DB 探针核对保留；
+ *   A17 跨页时序：先用真实 IPC 建立当前工作 A；在请求阶段暂停切到 B 的写请求，切页读取旧值
+ *   并在另一页面真实切换到 C，再释放 B 的晚到请求，界面必须保持 C（晚到旧写结果被丢弃），
+ *   随后用真实 IPC 把数据库当前工作恢复为 C 供重启轮核对；再在请求阶段暂停置顶命令，
+ *   切页读取旧值生效后释放置顶写入，暂停后续读取再次进入全局优先级，界面必须显示已保存的置顶。
  * - A9：标题栏布局/按钮尺寸/图标/标题字号/拖动路径证据；真实点击最大化、还原；
  *   最后真实点击最小化（窗口已最小化由编排脚本用 Win32 IsIconic 断言）。
  *
@@ -79,7 +86,8 @@ const MIGRATION_NAMES = [
   '0007_work_item_status_history',
   '0008_subtasks',
   '0009_daily_work_management',
-  '0010_work_item_history_daily_events'
+  '0010_work_item_history_daily_events',
+  '0011_daily_plan_restore_watermark'
 ];
 
 /** 与 seed-m2-schema8.py 完全一致的稳定虚构 ID / 标题。 */
@@ -118,6 +126,8 @@ const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const guardScript = path.join(scriptDir, 'guard-t1-04-path.ps1');
 const evidenceDir = outputDir === '' ? '' : path.join(outputDir, 'evidence');
 const expectedPath = evidenceDir === '' ? '' : path.join(evidenceDir, 'm2-expected.json');
+const patchRestoreTimeScript = path.join(scriptDir, 'patch-m2-restore-time.py');
+const databasePath = outputDir === '' ? '' : path.join(outputDir, 'app', 'data', 'database', 'work.db');
 
 const SCREENSHOT_NAMES = new Set([
   'upgrade-history.png',
@@ -614,6 +624,593 @@ function clickFollowUpBackfill(workItemId) {
     button.click();
     return true;
   })()`);
+}
+
+// ---------------------------------------------------------------------------
+// 定向测试夹具 / CDP Fetch 时序控制（独立复核修复 1、2 的确定性验证）
+// ---------------------------------------------------------------------------
+
+/**
+ * 调用隔离测试夹具：只修改指定事项最后一次 restored 历史的 occurred_at，
+ * 构造“两次恢复同一时间”或“第二次恢复时钟回拨”的真实数据库状态。
+ * 夹具脚本自身在连接 SQLite 前执行 database 原生路径守卫。
+ */
+function patchRestoreTime(workItemId, mode) {
+  const completed = spawnSync(
+    'python',
+    [
+      '-X',
+      'utf8',
+      patchRestoreTimeScript,
+      databasePath,
+      '--work-item',
+      workItemId,
+      '--mode',
+      mode
+    ],
+    { encoding: 'utf8', windowsHide: true, timeout: 60000 }
+  );
+  const output = `${completed.stdout ?? ''}\n${completed.stderr ?? ''}`;
+  const lines = output
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line.startsWith('{'));
+  let payload = null;
+  for (const line of lines.reverse()) {
+    try {
+      payload = JSON.parse(line);
+      break;
+    } catch {
+      // 继续查找可解析的 JSON。
+    }
+  }
+  return {
+    ok: completed.status === 0 && payload?.ok === true,
+    exitCode: completed.status,
+    payload,
+    detail: output.trim().slice(0, 500)
+  };
+}
+
+/** 单个请求/响应阶段暂停的继续方法。 */
+function fetchContinueMethod(requestStage) {
+  return requestStage === 'Response' ? 'Fetch.continueResponse' : 'Fetch.continueRequest';
+}
+
+/**
+ * 在真实 IPC 传输层暂停匹配的请求/响应，用于确定性地复现“先发出的响应晚到”等时序。
+ *
+ * - `requestStage` 为 `Request` 时后端尚未执行；为 `Response` 时后端已执行、仅响应晚到。
+ * - 默认只暂停第一个匹配请求，其余匹配请求立即放行；`pauseAll` 时暂停全部匹配请求。
+ */
+async function installFetchPause(targetSubstring, requestStage, pauseAll = false) {
+  const state = { captured: false, released: false, pausedRequests: [] };
+  const handler = (message) => {
+    if (message.method !== 'Fetch.requestPaused') {
+      return;
+    }
+    const requestId = message.params?.requestId;
+    const url = message.params?.request?.url ?? '';
+    if (url.includes(targetSubstring) && (pauseAll || !state.captured)) {
+      state.captured = true;
+      state.pausedRequests.push({ requestId, requestStage });
+      return;
+    }
+    // 其余请求（含只暂停第一个时后续同 URL 请求）立即放行，避免阻塞页面操作。
+    void send(fetchContinueMethod(requestStage), { requestId }).catch(() => {});
+  };
+  cdpEventHandlers.add(handler);
+  try {
+    await send('Fetch.enable', {
+      patterns: [{ urlPattern: `*${targetSubstring}*`, requestStage }]
+    });
+  } catch (error) {
+    cdpEventHandlers.delete(handler);
+    return { ok: false, reason: String(error) };
+  }
+  return { ok: true, state, handler, requestStage };
+}
+
+/** 等待第一个暂停请求被抓到。 */
+async function waitForFetchCapture(installed, timeoutMs = 20000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (installed?.state?.captured) {
+      return true;
+    }
+    await sleep(100);
+  }
+  return false;
+}
+
+/** 释放当前抓到的暂停请求/响应。 */
+async function releaseFetchPause(installed) {
+  const { state } = installed;
+  if (!state.captured || state.released || state.pausedRequests.length === 0) {
+    return false;
+  }
+  state.released = true;
+  for (const paused of state.pausedRequests) {
+    await send(fetchContinueMethod(paused.requestStage), {
+      requestId: paused.requestId
+    }).catch(() => {});
+  }
+  return true;
+}
+
+/** 关闭 Fetch 拦截并移除事件处理器；未释放的暂停请求先全部放行。 */
+async function disableFetchPause(installed) {
+  const { state } = installed;
+  if (state.captured && !state.released) {
+    for (const paused of state.pausedRequests) {
+      await send(fetchContinueMethod(paused.requestStage), {
+        requestId: paused.requestId
+      }).catch(() => {});
+    }
+    state.released = true;
+  }
+  try {
+    await send('Fetch.disable');
+  } catch {
+    return false;
+  }
+  cdpEventHandlers.delete(installed.handler);
+  return true;
+}
+
+/**
+ * A16 定向场景（独立复核修复 1）：安排原日期 A → 放弃 → 恢复 → 重新安排 A →
+ * 放弃 → 恢复（第二次）→ 用夹具把第二次恢复的 occurred_at 改成与第一次相同
+ * （`same`）或早于第一次 1 小时（`rollback`）→ 只安排 B。
+ *
+ * 断言第二次恢复后 A 旧行立即隐藏、最终快照/真实界面只显示 B，且 A 计划行仍保留。
+ */
+async function runRestoreClockScenario(label, mode, dateA, dateB) {
+  const created = await ipc('create_work_item', {
+    input: { title: `恢复时钟虚构工作-${label}` }
+  });
+  check(`a16.${label}.create`, created.ok === true, created.ok ? '' : created.error);
+  if (!created.ok) {
+    throw new Error(`A16 ${label} 创建事项失败`);
+  }
+  const item = created.value;
+
+  const planA = await ipc('plan_work_item', {
+    input: { workItemId: item.id, workDate: dateA }
+  });
+  const planARow = planA.ok
+    ? planA.value?.upcomingDays
+        .find((day) => day.date === dateA)
+        ?.items.find((row) => row.workItemId === item.id)
+    : undefined;
+  check(
+    `a16.${label}.planA`,
+    planA.ok === true && planARow !== undefined,
+    planA.ok ? `planItemId=${planARow?.id ?? 'null'}` : planA.error
+  );
+  if (!planA.ok || planARow === undefined) {
+    throw new Error(`A16 ${label} 首次安排 A 失败`);
+  }
+  const planAItemId = planARow.id;
+
+  const abandonOne = await ipc('transition_work_item', {
+    input: { id: item.id, action: 'abandon' }
+  });
+  check(
+    `a16.${label}.abandonFirst`,
+    abandonOne.ok === true && abandonOne.value?.lifecycleStatus === 'abandoned',
+    String(abandonOne.value?.lifecycleStatus ?? abandonOne.error)
+  );
+  const restoreOne = await ipc('transition_work_item', {
+    input: { id: item.id, action: 'restore' }
+  });
+  check(
+    `a16.${label}.restoreFirst`,
+    restoreOne.ok === true && restoreOne.value?.lifecycleStatus === 'pending',
+    String(restoreOne.value?.lifecycleStatus ?? restoreOne.error)
+  );
+
+  // 第一次恢复后重新安排原日期 A：复用原计划行，刷新恢复水位。
+  const replanA = await ipc('plan_work_item', {
+    input: { workItemId: item.id, workDate: dateA }
+  });
+  const replanARow = replanA.ok
+    ? replanA.value?.upcomingDays
+        .find((day) => day.date === dateA)
+        ?.items.find((row) => row.workItemId === item.id)
+    : undefined;
+  check(
+    `a16.${label}.replanAReusesRow`,
+    replanA.ok === true && replanARow?.id === planAItemId,
+    `${replanARow?.id ?? 'null'} vs ${planAItemId}`
+  );
+
+  const abandonTwo = await ipc('transition_work_item', {
+    input: { id: item.id, action: 'abandon' }
+  });
+  check(
+    `a16.${label}.abandonSecond`,
+    abandonTwo.ok === true && abandonTwo.value?.lifecycleStatus === 'abandoned',
+    String(abandonTwo.value?.lifecycleStatus ?? abandonTwo.error)
+  );
+  const restoreTwo = await ipc('transition_work_item', {
+    input: { id: item.id, action: 'restore' }
+  });
+  check(
+    `a16.${label}.restoreSecond`,
+    restoreTwo.ok === true && restoreTwo.value?.lifecycleStatus === 'pending',
+    String(restoreTwo.value?.lifecycleStatus ?? restoreTwo.error)
+  );
+
+  // 夹具只改第二次恢复的 occurred_at（展示时间），不改 write_order。
+  const patched = patchRestoreTime(item.id, mode);
+  check(
+    `a16.${label}.clockFixture`,
+    patched.ok === true,
+    patched.ok
+      ? `mode=${mode} before=${patched.payload?.before ?? 'null'} after=${patched.payload?.after ?? 'null'} writeOrders=${JSON.stringify(patched.payload?.restoreWriteOrders ?? [])}`
+      : `exit=${patched.exitCode} ${patched.detail}`
+  );
+  if (!patched.ok) {
+    throw new Error(`A16 ${label} 时钟夹具失败`);
+  }
+
+  // 第二次恢复后、安排 B 之前：重新安排过的 A 旧行必须立即隐藏。
+  const afterSecondRestore = await readSnapshot();
+  const dateAItemsAfterRestore =
+    afterSecondRestore?.upcomingDays.find((day) => day.date === dateA)?.items ?? [];
+  check(
+    `a16.${label}.afterSecondRestoreAHidden`,
+    !dateAItemsAfterRestore.some((row) => row.workItemId === item.id),
+    JSON.stringify(dateAItemsAfterRestore.map((row) => row.workItemId))
+  );
+
+  // 只安排 B：最终快照只显示 B 为活跃计划，旧 A 行仍保留在数据库（由 DB 探针核对）。
+  const planB = await ipc('plan_work_item', {
+    input: { workItemId: item.id, workDate: dateB }
+  });
+  const planBRow = planB.ok
+    ? planB.value?.upcomingDays
+        .find((day) => day.date === dateB)
+        ?.items.find((row) => row.workItemId === item.id)
+    : undefined;
+  const afterPlanB = planB.ok ? planB.value : await readSnapshot();
+  const dateAItems = afterPlanB?.upcomingDays.find((day) => day.date === dateA)?.items ?? [];
+  const dateBItems = afterPlanB?.upcomingDays.find((day) => day.date === dateB)?.items ?? [];
+  check(
+    `a16.${label}.snapshotOnlyB`,
+    planB.ok === true &&
+      planBRow !== undefined &&
+      !dateAItems.some((row) => row.workItemId === item.id) &&
+      dateBItems.some((row) => row.workItemId === item.id),
+    JSON.stringify({
+      dateA: dateAItems.map((row) => row.workItemId),
+      dateB: dateBItems.map((row) => row.workItemId)
+    })
+  );
+
+  // 真实界面：先离开未来 7 天再进入，确保页面重新读取权威快照；
+  // 只显示 B，恢复前安排的 A 旧行不出现。
+  await goOverview();
+  await goUpcoming();
+  const dateARows = await readPlanRowIds(dateA);
+  const dateBRows = await readPlanRowIds(dateB);
+  check(
+    `a16.${label}.ui.dateBActive`,
+    (dateBRows ?? []).some((row) => row.workItemId === item.id),
+    JSON.stringify(dateBRows?.map((row) => row.workItemId) ?? [])
+  );
+  check(
+    `a16.${label}.ui.dateAHidden`,
+    !(dateARows ?? []).some((row) => row.workItemId === item.id),
+    JSON.stringify(dateARows?.map((row) => row.workItemId) ?? [])
+  );
+
+  return {
+    label,
+    mode,
+    workItemId: item.id,
+    dateA,
+    dateB,
+    dateAPlanItemId: planAItemId,
+    dateBPlanItemId: planBRow?.id ?? ''
+  };
+}
+
+/**
+ * A17 场景一（独立复核修复 2）：先切到 B 的响应晚于切到 C 的响应，界面必须保持 C。
+ *
+ * - 先用真实 IPC 建立当前工作 A，再在 CDP 请求阶段暂停 B 的 set_focus 请求；
+ * - 切到工作总览（另一个页面）读取旧值，再在同一共享 store 的切换对话框真实切换到 C；
+ * - 释放 B 的请求：后端晚执行并返回旧写结果，共享 store 必须丢弃它，界面保持 C。
+ *
+ * 说明：本机 WebView2 自定义协议在响应交付时才执行后端命令（CDP 响应阶段暂停会阻止
+ * 命令执行），因此无法构造“B 先提交、响应后到”；这里用“B 请求先发出、C 后发出但先
+ * 完成”复现共享 store 收到晚到旧写结果的同一时序。断言后用一个真实 IPC 把数据库当前
+ * 工作恢复为 C（与界面一致），供重启轮核对。
+ */
+async function scenarioLateSwitchResponse(currentTodayDate) {
+  const createA = await ipc('create_work_item', { input: { title: '跨页时序虚构工作甲' } });
+  const createB = await ipc('create_work_item', { input: { title: '跨页时序虚构工作乙' } });
+  const createC = await ipc('create_work_item', { input: { title: '跨页时序虚构工作丙' } });
+  check(
+    'a17.lateSwitch.create',
+    createA.ok === true && createB.ok === true && createC.ok === true,
+    createA.ok && createB.ok && createC.ok ? '' : `${createA.error ?? ''} ${createB.error ?? ''} ${createC.error ?? ''}`
+  );
+  if (!createA.ok || !createB.ok || !createC.ok) {
+    throw new Error('A17 跨页时序场景创建事项失败');
+  }
+  const itemA = createA.value;
+  const itemB = createB.value;
+  const itemC = createC.value;
+  let snapshotSetup = null;
+  for (const item of [itemA, itemB, itemC]) {
+    const planned = await ipc('plan_work_item', {
+      input: { workItemId: item.id, workDate: currentTodayDate }
+    });
+    snapshotSetup = planned.ok ? planned.value : null;
+  }
+  check('a17.lateSwitch.planToday', snapshotSetup !== null, 'A/B/C 已安排到今天');
+  if (snapshotSetup === null) {
+    throw new Error('A17 跨页时序场景安排今天失败');
+  }
+  const setFocusA = await ipc('set_focus_work_item', { input: { id: itemA.id } });
+  check(
+    'a17.lateSwitch.setupCurrentA',
+    setFocusA.ok === true && setFocusA.value?.currentWork?.id === itemA.id,
+    String(setFocusA.value?.currentWork?.id ?? setFocusA.error)
+  );
+
+  await goToday();
+  await waitFor(
+    `document.querySelector('[data-plan-date="${currentTodayDate}"] [data-work-item-id="${itemB.id}"]') !== null`,
+    15000,
+    'today plan row B'
+  );
+
+  // 请求阶段暂停：B 的请求已发出但后端尚未执行。
+  const paused = await installFetchPause('set_focus_work_item', 'Request');
+  check(
+    'a17.lateSwitch.requestPauseInstalled',
+    paused.ok === true,
+    paused.ok ? 'requestStage=Request' : String(paused.reason)
+  );
+  if (!paused.ok) {
+    throw new Error('A17 无法安装 set_focus 请求暂停');
+  }
+  const clickedB = await clickPlanRowAction(itemB.id, 'start-work');
+  check('a17.lateSwitch.uiStartB.clicked', clickedB === true);
+  const capturedB = await waitForFetchCapture(paused);
+  check('a17.lateSwitch.bRequestPaused', capturedB === true);
+  if (!capturedB) {
+    await disableFetchPause(paused);
+    throw new Error('A17 未捕获到 B 的暂停请求');
+  }
+  const snapshotWhilePaused = await readSnapshot();
+  check(
+    'a17.lateSwitch.backendNotExecutedWhilePaused',
+    snapshotWhilePaused?.currentWork?.id === itemA.id,
+    `DB current=${snapshotWhilePaused?.currentWork?.id ?? 'null'}（B 尚未执行）`
+  );
+
+  // 切到工作总览：页面读取旧当前工作 A，证明旧读取先于 B/C 的切换生效。
+  await goOverview();
+  await waitFor(
+    `document.querySelector('[data-current-work-id="${itemA.id}"]') !== null`,
+    15000,
+    'overview current A before C switch'
+  );
+  check(
+    'a17.lateSwitch.overviewReadOldCurrentA',
+    (await readCurrentWork())?.id === itemA.id,
+    `overview current=${(await readCurrentWork())?.id ?? 'null'}`
+  );
+
+  // 同一共享 store 的另一个页面真实切换到 C（C 的请求未暂停，正常完成）。
+  const openedSwitch = await evaluate(`(() => {
+    const button = document.querySelector('[data-action="switch-work"]');
+    if (!button || button.disabled) return false;
+    button.click();
+    return true;
+  })()`);
+  check('a17.lateSwitch.switchDialogOpened', openedSwitch === true);
+  await waitFor(
+    `document.querySelector('[data-dialog="switch-work"][open]') !== null`,
+    15000,
+    'switch-work dialog open'
+  );
+  const clickedC = await evaluate(`(() => {
+    const button = document.querySelector('.switch-option[data-switch-work-item-id="${itemC.id}"]');
+    if (!button || button.disabled) return false;
+    button.click();
+    return true;
+  })()`);
+  check('a17.lateSwitch.uiSwitchC.clicked', clickedC === true);
+  await waitFor(
+    `document.querySelector('[data-current-work-id="${itemC.id}"]') !== null`,
+    20000,
+    'DOM current C before releasing B'
+  );
+  check(
+    'a17.lateSwitch.uiCBeforeRelease',
+    (await readCurrentWork())?.id === itemC.id,
+    String((await readCurrentWork())?.id ?? 'null')
+  );
+
+  // 释放先发出但晚到的 B 请求：B 晚执行并返回旧写结果，不得覆盖已应用的 C。
+  const released = await releaseFetchPause(paused);
+  check('a17.lateSwitch.bRequestReleased', released === true);
+  await sleep(1000);
+  const domAfterRelease = await readCurrentWork();
+  check(
+    'a17.lateSwitch.uiKeptC',
+    domAfterRelease?.id === itemC.id,
+    `DOM current=${domAfterRelease?.id ?? 'null'}（B 晚到旧写结果必须被丢弃）`
+  );
+  const snapshotAfterRelease = await readSnapshot();
+  check(
+    'a17.lateSwitch.lateBackendWriteWasB',
+    snapshotAfterRelease?.currentWork?.id === itemB.id,
+    `DB current=${snapshotAfterRelease?.currentWork?.id ?? 'null'}（B 的晚执行已提交，用于构造晚到旧结果）`
+  );
+  const disabled = await disableFetchPause(paused);
+  check('a17.lateSwitch.fetchDisabled', disabled === true);
+  // 与界面保持一致：真实 IPC 把数据库当前工作恢复为 C，供重启轮读取。
+  const resyncC = await ipc('set_focus_work_item', { input: { id: itemC.id } });
+  check(
+    'a17.lateSwitch.resyncedDbToC',
+    resyncC.ok === true && resyncC.value?.currentWork?.id === itemC.id,
+    String(resyncC.value?.currentWork?.id ?? resyncC.error)
+  );
+  await sleep(300);
+  const finalSnapshot = await readSnapshot();
+  const finalCurrentWork = await readCurrentWork();
+  check(
+    'a17.lateSwitch.finalUiAndDbCurrentC',
+    finalSnapshot?.currentWork?.id === itemC.id && finalCurrentWork?.id === itemC.id,
+    `DB current=${finalSnapshot?.currentWork?.id ?? 'null'} DOM current=${finalCurrentWork?.id ?? 'null'}`
+  );
+
+  return {
+    workItemAId: itemA.id,
+    workItemBId: itemB.id,
+    workItemCId: itemC.id,
+    currentWorkId: itemC.id
+  };
+}
+/**
+ * A17 场景二（独立复核修复 2）：切页读取先返回旧值，随后置顶写入成功，
+ * 界面必须显示已保存的置顶。
+ *
+ * - 请求阶段暂停置顶命令（后端尚未执行）；
+ * - 切到工作总览触发读取，读到未置顶旧值并生效；
+ * - 释放置顶命令，真实写入成功后，写结果必须覆盖已生效的旧读取；
+ * - 再次进入全局优先级时暂停读取，列表仍来自已保存的写快照，证明界面显示已保存的置顶。
+ */
+async function scenarioReadThenPinWrite(currentTodayDate) {
+  const created = await ipc('create_work_item', { input: { title: '跨页时序虚构置顶工作' } });
+  check('a17.readThenPin.create', created.ok === true, created.ok ? '' : created.error);
+  if (!created.ok) {
+    throw new Error('A17 切页读取后置顶场景创建事项失败');
+  }
+  const item = created.value;
+  const planned = await ipc('plan_work_item', {
+    input: { workItemId: item.id, workDate: currentTodayDate }
+  });
+  check('a17.readThenPin.planToday', planned.ok === true, planned.ok ? '' : planned.error);
+  if (!planned.ok) {
+    throw new Error('A17 切页读取后置顶场景安排今天失败');
+  }
+
+  await goToday();
+  await openGlobalPriority();
+  await waitFor(
+    `document.querySelector('[data-priority-item-id="${item.id}"]') !== null`,
+    20000,
+    'global priority row for pin scenario'
+  );
+  const beforeRows = await readPriorityRows();
+  check(
+    'a17.readThenPin.initiallyUnpinned',
+    (beforeRows ?? []).some((row) => row.id === item.id && row.pinned === false),
+    JSON.stringify((beforeRows ?? []).filter((row) => row.id === item.id))
+  );
+
+  // 请求阶段暂停：后端尚未执行置顶。
+  const paused = await installFetchPause('pin_work_item', 'Request');
+  check(
+    'a17.readThenPin.requestPauseInstalled',
+    paused.ok === true,
+    paused.ok ? 'requestStage=Request' : String(paused.reason)
+  );
+  if (!paused.ok) {
+    throw new Error('A17 无法安装置顶请求暂停');
+  }
+  const pinClicked = await clickPriorityAction(item.id, 'pin');
+  check('a17.readThenPin.uiPinClicked', pinClicked === true);
+  const captured = await waitForFetchCapture(paused);
+  check('a17.readThenPin.pinRequestPaused', captured === true);
+  if (!captured) {
+    await disableFetchPause(paused);
+    throw new Error('A17 未捕获到暂停的置顶请求');
+  }
+
+  // 切页读取旧值：置顶请求尚未执行，读取返回未置顶状态并应用到共享 store。
+  await goOverview();
+  const oldSnapshot = await readSnapshot();
+  const oldRow = oldSnapshot?.globalPriority.find((row) => row.id === item.id);
+  check(
+    'a17.readThenPin.readOldValueBeforeWrite',
+    oldRow !== undefined && oldRow.isPinned === false,
+    JSON.stringify(oldRow ?? null)
+  );
+
+  // 释放置顶请求：真实写入成功；等待页面收到写结果后，数据库必须已置顶。
+  const released = await releaseFetchPause(paused);
+  check('a17.readThenPin.pinRequestReleased', released === true);
+  await sleep(1000);
+  const pinnedSnapshot = await waitForIpcValue(
+    async () => {
+      const snap = await readSnapshot();
+      const row = snap?.globalPriority.find((candidate) => candidate.id === item.id);
+      return row?.isPinned === true ? snap : null;
+    },
+    20000,
+    'pin persisted in database'
+  );
+  check('a17.readThenPin.writeApplied', pinnedSnapshot !== null);
+
+  // 界面显示已保存的置顶：再次进入全局优先级时暂停 get_workspace_snapshot，
+  // 列表来自 store 中已应用的写快照；若旧读取覆盖了写结果，这里会显示未置顶。
+  const readPause = await installFetchPause('get_workspace_snapshot', 'Request', true);
+  check(
+    'a17.readThenPin.readPauseInstalled',
+    readPause.ok === true,
+    readPause.ok ? 'paused all snapshot reads' : String(readPause.reason)
+  );
+  if (!readPause.ok) {
+    throw new Error('A17 无法安装快照读取暂停');
+  }
+  await ensureTodayPageMounted();
+  await openPendingView();
+  await waitFor(
+    `(() => {
+      const button = document.querySelector('[data-pending-view="global_priority"]');
+      return button !== null && !button.disabled;
+    })()`,
+    15000,
+    'global priority filter enabled while reads paused'
+  );
+  const openedGlobal = await evaluate(`(() => {
+    const button = document.querySelector('[data-pending-view="global_priority"]');
+    if (!button || button.disabled) return false;
+    button.click();
+    return true;
+  })()`);
+  check('a17.readThenPin.globalViewOpened', openedGlobal === true);
+  await waitFor(
+    `document.querySelector('[data-priority-item-id="${item.id}"]') !== null`,
+    20000,
+    'priority row rendered from saved write snapshot while reads paused'
+  );
+  const rowsWhilePaused = await readPriorityRows();
+  check(
+    'a17.readThenPin.uiShowsSavedPin',
+    (rowsWhilePaused ?? []).some((row) => row.id === item.id && row.pinned === true),
+    JSON.stringify((rowsWhilePaused ?? []).filter((row) => row.id === item.id))
+  );
+  const disabled = await disableFetchPause(readPause);
+  check('a17.readThenPin.fetchDisabled', disabled === true);
+  await sleep(1200);
+  const rowsAfterReads = await readPriorityRows();
+  check(
+    'a17.readThenPin.uiStillPinnedAfterReads',
+    (rowsAfterReads ?? []).some((row) => row.id === item.id && row.pinned === true),
+    JSON.stringify((rowsAfterReads ?? []).filter((row) => row.id === item.id))
+  );
+
+  return { workItemId: item.id, pinned: true };
 }
 
 // ---------------------------------------------------------------------------
@@ -1391,19 +1988,19 @@ async function firstRound() {
 
   // ------------------------------ A10：升级基线 ------------------------------
   check('a10.health.runtimeMode', health.runtimeMode === 'debug-test', String(health.runtimeMode));
-  check('a10.health.schemaVersion10', health.database?.schemaVersion === 10, String(health.database?.schemaVersion));
-  check('a10.health.latestSchemaVersion10', health.database?.latestSchemaVersion === 10, String(health.database?.latestSchemaVersion));
+  check('a10.health.schemaVersion11', health.database?.schemaVersion === 11, String(health.database?.schemaVersion));
+  check('a10.health.latestSchemaVersion11', health.database?.latestSchemaVersion === 11, String(health.database?.latestSchemaVersion));
   check('a10.health.journalModeWal', health.database?.journalMode === 'wal', String(health.database?.journalMode));
   check('a10.health.integrityOk', health.database?.integrityCheck === 'ok', String(health.database?.integrityCheck));
   check('a10.health.foreignKeyClean', health.database?.foreignKeyViolations === 0, String(health.database?.foreignKeyViolations));
   const applied = Array.isArray(health.database?.appliedMigrations) ? health.database.appliedMigrations : [];
   const migrationsOk =
-    applied.length === 10 &&
+    applied.length === 11 &&
     applied.every(
       (row, index) => row.version === index + 1 && row.name === MIGRATION_NAMES[index]
     );
   check(
-    'a10.health.migrations1To10',
+    'a10.health.migrations1To11',
     migrationsOk,
     applied.map((row) => `${row.version}:${row.name}`).join(',')
   );
@@ -2750,6 +3347,36 @@ async function firstRound() {
     abandonedWorkItemId: terminalD.id
   };
 
+  // ------------------------------ A16：恢复排期判定不依赖系统时钟（独立复核修复 1） ------------------------------
+  // 两组用户路径相同：安排 A → 放弃 → 恢复 → 重新安排 A → 放弃 → 恢复（第二次）→
+  // 夹具把第二次恢复的 occurred_at 改为与第一次相同 / 回拨 → 只安排 B。
+  // 断言：第二次恢复后 A 旧行立即隐藏；快照与真实界面只显示 B；旧 A 计划行由 DB 探针核对保留。
+  const restoreClockSame = await runRestoreClockScenario(
+    'same',
+    'same',
+    tomorrowDate,
+    dayAfterTomorrowDate
+  );
+  const restoreClockRollback = await runRestoreClockScenario(
+    'rollback',
+    'rollback',
+    tomorrowDate,
+    dayAfterTomorrowDate
+  );
+  const restoreClockScenarios = [restoreClockSame, restoreClockRollback];
+
+  // ------------------------------ A17：跨页时序旧快照不得覆盖新状态（独立复核修复 2） ------------------------------
+  const lateSwitchScenario = await scenarioLateSwitchResponse(businessDate);
+  const readThenPinScenario = await scenarioReadThenPinWrite(businessDate);
+  const crossPageStore = {
+    lateSwitchWorkItemBId: lateSwitchScenario.workItemBId,
+    lateSwitchWorkItemCId: lateSwitchScenario.workItemCId,
+    lateSwitchCurrentWorkId: lateSwitchScenario.currentWorkId,
+    pinnedWorkItemId: readThenPinScenario.workItemId
+  };
+
+
+
   // ------------------------------ A9：标题栏普通窗口 ------------------------------
   const layout = await readTitlebarLayout();
   check('a9.titlebar.present', layout !== null && layout.toolbarRole === 'toolbar', JSON.stringify(layout?.toolbarLabel));
@@ -2870,7 +3497,11 @@ async function firstRound() {
     // 审计修复回归场景：DB 探针据此校验恢复前旧计划行保留且不活跃、终态补录的
     // work_logs 与计划行状态（只输出虚构 ID，不输出标题）。
     restorePlanHistory,
-    terminalBackfill
+    terminalBackfill,
+    // 独立复核修复 1：两次恢复同时间/时钟回拨场景的旧 A 行保留且不活跃、B 行活跃。
+    restoreClockScenarios,
+    // 独立复核修复 2：跨页时序场景的最终当前工作与置顶结果（重启读回）。
+    crossPageStore
   };
   writeGuardedJson('m2-expected.json', expected);
 
@@ -2906,8 +3537,8 @@ async function restartRound() {
 
   const expected = JSON.parse(fs.readFileSync(expectedPath, 'utf8'));
   check(
-    'a8.restart.schema10',
-    health.database?.schemaVersion === 10,
+    'a8.restart.schema11',
+    health.database?.schemaVersion === 11,
     String(health.database?.schemaVersion)
   );
 
@@ -2977,6 +3608,42 @@ async function restartRound() {
   );
   check('a8.restart.overviewNoFollowUps', (await readFollowUps()) === null);
 
+  // A16 重启读回：两次恢复同时间/时钟回拨场景下，未来 7 天只显示 B，旧 A 行不出现。
+  await goUpcoming();
+  for (const scenario of Array.isArray(expected.restoreClockScenarios)
+    ? expected.restoreClockScenarios
+    : []) {
+    const dateARows = await readPlanRowIds(scenario.dateA);
+    const dateBRows = await readPlanRowIds(scenario.dateB);
+    check(
+      `a16.restart.${scenario.label}.dateAHidden`,
+      !(dateARows ?? []).some((row) => row.workItemId === scenario.workItemId),
+      JSON.stringify(dateARows?.map((row) => row.workItemId) ?? [])
+    );
+    check(
+      `a16.restart.${scenario.label}.dateBActive`,
+      (dateBRows ?? []).some((row) => row.workItemId === scenario.workItemId),
+      JSON.stringify(dateBRows?.map((row) => row.workItemId) ?? [])
+    );
+  }
+
+  // A17 重启读回：晚到的旧写结果不得在数据库里留下错误当前工作；置顶写入结果已持久化。
+  // 后续 A14/A15 会正常切换当前工作，因此这里断言“不是 B”和最终置顶仍保存，而不是 C。
+  const crossPageExpected = expected.crossPageStore ?? null;
+  check(
+    'a17.restart.lateWriteNotPersistedAsCurrent',
+    crossPageExpected !== null &&
+      snapshot.currentWork?.id !== crossPageExpected.lateSwitchWorkItemBId,
+    `current=${snapshot.currentWork?.id ?? 'null'} lateWriteItem=${crossPageExpected?.lateSwitchWorkItemBId ?? 'null'}`
+  );
+  const restartPinnedRow = (snapshot.globalPriority ?? []).find(
+    (row) => row.id === crossPageExpected?.pinnedWorkItemId
+  );
+  check(
+    'a17.restart.pinPersisted',
+    crossPageExpected !== null && restartPinnedRow?.isPinned === true,
+    JSON.stringify(restartPinnedRow ?? null)
+  );
   await goToday();
   const todayRows = await readPlanRows(expected.businessDate);
   // 今日工作页的待完成列表不包含当前工作（当前工作在独立区域突出显示）。

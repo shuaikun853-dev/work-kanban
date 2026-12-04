@@ -242,7 +242,7 @@ function Add-ProbeCommonChecks([string]$Prefix, $Probe) {
     Add-DbCheck -Name ($Prefix + '.readable') -Pass ($null -ne $Probe) -Detail 'probe JSON readable'
     if ($null -eq $Probe) { return }
     Add-DbCheck -Name ($Prefix + '.probeStatusOk') -Pass ([string]$Probe.status -eq 'ok' -and [string]$Probe.scope -eq 'uat') -Detail ('status=' + [string]$Probe.status + ' scope=' + [string]$Probe.scope)
-    Add-DbCheck -Name ($Prefix + '.schemaVersion8') -Pass ([int]$Probe.schema_version -eq 10) -Detail ('schema_version=' + [string]$Probe.schema_version)
+    Add-DbCheck -Name ($Prefix + '.schemaVersion11') -Pass ([int]$Probe.schema_version -eq 11) -Detail ('schema_version=' + [string]$Probe.schema_version)
     Add-DbCheck -Name ($Prefix + '.integrityOk') -Pass ([string]$Probe.integrity_check -eq 'ok') -Detail ([string]$Probe.integrity_check)
     Add-DbCheck -Name ($Prefix + '.journalModeWal') -Pass ([string]$Probe.journal_mode -eq 'wal') -Detail ([string]$Probe.journal_mode)
     Add-DbCheck -Name ($Prefix + '.foreignKeysEnabled') -Pass ([bool]$Probe.foreign_keys -eq $true) -Detail ('foreign_keys=' + [string]$Probe.foreign_keys)
@@ -259,17 +259,18 @@ function Add-ProbeCommonChecks([string]$Prefix, $Probe) {
         '0007_work_item_status_history',
         '0008_subtasks',
         '0009_daily_work_management',
-        '0010_work_item_history_daily_events'
+        '0010_work_item_history_daily_events',
+        '0011_daily_plan_restore_watermark'
     )
-    $migrationListOk = ($migrationVersions.Count -eq 10 -and $migrationNames.Count -eq 10)
+    $migrationListOk = ($migrationVersions.Count -eq 11 -and $migrationNames.Count -eq 11)
     if ($migrationListOk) {
-        for ($migrationIndex = 0; $migrationIndex -lt 10; $migrationIndex++) {
+        for ($migrationIndex = 0; $migrationIndex -lt 11; $migrationIndex++) {
             if (([int]$migrationVersions[$migrationIndex] -ne ($migrationIndex + 1)) -or ([string]$migrationNames[$migrationIndex] -ne [string]$expectedMigrationNames[$migrationIndex])) {
                 $migrationListOk = $false
             }
         }
     }
-    Add-DbCheck -Name ($Prefix + '.migrations1To8') -Pass $migrationListOk -Detail (($migrationVersions -join ',') + ' ' + ($migrationNames -join ','))
+    Add-DbCheck -Name ($Prefix + '.migrations1To11') -Pass $migrationListOk -Detail (($migrationVersions -join ',') + ' ' + ($migrationNames -join ','))
     Add-DbCheck -Name ($Prefix + '.foreignKeyViolationsZero') -Pass ([int]$Probe.foreign_key_violations -eq 0) -Detail ('violations=' + [string]$Probe.foreign_key_violations)
     Add-DbCheck -Name ($Prefix + '.allRowsPending') -Pass ([int]$Probe.work_items_pending -eq [int]$Probe.work_items_total -and [int]$Probe.work_items_other_status -eq 0) -Detail ('total=' + [string]$Probe.work_items_total + ' pending=' + [string]$Probe.work_items_pending)
     Add-DbCheck -Name ($Prefix + '.noOrphanMembers') -Pass ([int]$Probe.orphan_creation_group_members -eq 0) -Detail ('orphan=' + [string]$Probe.orphan_creation_group_members)

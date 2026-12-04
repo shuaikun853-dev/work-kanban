@@ -454,7 +454,7 @@ fn schema_six_rows_upgrade_without_invented_history() {
     }
 
     let database = Database::initialize(&paths).expect("升级到最新 schema");
-    assert_eq!(LATEST_SCHEMA_VERSION, 10);
+    assert_eq!(LATEST_SCHEMA_VERSION, 11);
     assert_eq!(
         database.schema_version().expect("升级后版本"),
         LATEST_SCHEMA_VERSION
@@ -523,6 +523,7 @@ fn schema_six_rows_upgrade_without_invented_history() {
             "0008_subtasks".to_string(),
             "0009_daily_work_management".to_string(),
             "0010_work_item_history_daily_events".to_string(),
+            "0011_daily_plan_restore_watermark".to_string(),
         ]
     );
     let rejected = database.connection().execute(
@@ -536,5 +537,5 @@ fn schema_six_rows_upgrade_without_invented_history() {
     database.check_foreign_keys().expect("升级后外键");
     let health = database.health_report().expect("健康检查");
     assert_eq!(health.integrity_check, "ok");
-    assert_eq!(health.schema_version, 10);
+    assert_eq!(health.schema_version, LATEST_SCHEMA_VERSION);
 }
