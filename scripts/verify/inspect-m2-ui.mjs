@@ -1,5 +1,5 @@
 /**
- * M2 每日工作管理 Debug UI/IPC/SQLite 端到端检查（A1～A10）。
+ * M2 每日工作管理 Debug UI/IPC/SQLite 端到端检查（A1～A10、A13～A15）。
  *
  * 前提（由 verify-m2-ui.ps1 准备）：
  * - Debug 进程以 `WORKMANAGER_TEST_PORTABLE_ROOT=<UatRoot>\app\data` 启动，并开启
@@ -14,7 +14,7 @@
  *   node scripts/verify/inspect-m2-ui.mjs <port> <existingUatRoot> [--upgrade]
  *   node scripts/verify/inspect-m2-ui.mjs <port> <existingUatRoot> --restart
  *
- * 第一轮（A1～A7、A9 普通窗口、A10 升级）：
+ * 第一轮（A1～A7、A13～A15 审计修复回归、A9 普通窗口、A10 升级）：
  * - A10：健康检查 schema 10 / migrations 1～10 名称，真实 UI 打开升级前事项、状态历史、
  *   子任务、副本；
  * - A1：待安排→今天计划（真实 UI）；同一事项第二个未来日期（当前 UI 无二次安排入口，
@@ -30,6 +30,17 @@
  *   全空，验证读回 null）；断言两条进度按追加顺序；
  * - A7：工作总览 / 今日工作 / 未来 7 天 / 待安排读取同一数据库真实数据，当前工作不在
  *   待完成列表重复出现；
+ * - A13～A15（M2 独立审计修复回归，位于 A7 之后、A9 之前）：
+ *   A13 恢复后只激活本次选择的日期：放弃前安排的今天/明天旧计划行只作历史保留（不删除），
+ *   恢复后只重新安排后天 → 今天/明天不出现在快照，后天出现；再重新安排明天 → 复用旧行，
+ *   历史序列 planned,abandoned,restored,planned 且事项仍 not_started；
+ *   A14 延迟的旧快照读取不得覆盖之后切换的当前工作：用 CDP Fetch 域暂停一次
+ *   `get_workspace_snapshot` IPC 请求（Tauri 注入的页面 invoke 不可重定义，故在真实传输层暂停），
+ *   页面 load 捕获当前工作=A 后，期间真实 UI 开始 B；释放旧请求后 DOM/快照必须仍是 B；
+ *   再用旧 A 调 skip 返回 focus-work-item-changed、B 仍是当前工作；用 B 跳过成功后补录解决；
+ *   A15 跳过→完成/放弃后仍保留待跟进：完成/放弃事项出现在待跟进、只有「补录进度」没有
+ *   「继续处理」，真实 UI 补录后 followUps 清空、状态与历史不变；未跳过就完成的事项补录仍
+ *   返回 work-log-status-invalid；最后恢复 copyA 为当前工作、清理待跟进供 A8 重启轮使用。
  * - A9：标题栏布局/按钮尺寸/图标/标题字号/拖动路径证据；真实点击最大化、还原；
  *   最后真实点击最小化（窗口已最小化由编排脚本用 Win32 IsIconic 断言）。
  *
@@ -303,11 +314,23 @@ await new Promise((resolve, reject) => {
 
 let nextId = 1;
 const pending = new Map();
+/** CDP 事件（无 id 的消息）处理器集合；A14 用 Fetch 域暂停一次 IPC 请求。 */
+const cdpEventHandlers = new Set();
 socket.addEventListener('message', (event) => {
   let message;
   try {
     message = JSON.parse(event.data);
   } catch {
+    return;
+  }
+  if (message.id === undefined) {
+    for (const handler of cdpEventHandlers) {
+      try {
+        handler(message);
+      } catch {
+        // 事件处理器异常不影响 CDP 主流程。
+      }
+    }
     return;
   }
   const waiter = pending.get(message.id);
@@ -499,6 +522,100 @@ async function listByStatus(status) {
   return result.ok === true ? result.value : null;
 }
 
+/**
+ * 复现「先发出的旧读取晚到」：在 CDP Fetch 域暂停一次 `get_workspace_snapshot` 的
+ * IPC 请求（Tauri 在 WebView2 中把它实现为 `http://ipc.localhost/get_workspace_snapshot`
+ * 请求），直到显式释放后才返回给页面。
+ *
+ * 页面内 `window.__TAURI_INTERNALS__` 与它的 `invoke` 由 Tauri 注入且
+ * `writable:false, configurable:false`，无法在页面上下文包装；因此改在真实 IPC 传输层
+ * 暂停，仍语义等价地复现“旧快照读取晚于后续切换返回”。
+ */
+const DELAYED_SNAPSHOT_URL_PATTERN = '*get_workspace_snapshot*';
+
+async function installDelayedSnapshotRead() {
+  const state = { captured: false, released: false, pausedRequestId: null };
+  const handler = (message) => {
+    if (message.method !== 'Fetch.requestPaused') {
+      return;
+    }
+    const requestId = message.params?.requestId;
+    const url = message.params?.request?.url ?? '';
+    if (url.includes('/get_workspace_snapshot') && !state.captured) {
+      state.captured = true;
+      state.pausedRequestId = requestId;
+      return;
+    }
+    // 其余请求（含释放后的读取）立即放行，避免阻塞页面。
+    void send('Fetch.continueRequest', { requestId }).catch(() => {});
+  };
+  cdpEventHandlers.add(handler);
+  try {
+    await send('Fetch.enable', {
+      patterns: [{ urlPattern: DELAYED_SNAPSHOT_URL_PATTERN, requestStage: 'Request' }]
+    });
+  } catch (error) {
+    cdpEventHandlers.delete(handler);
+    return { ok: false, reason: String(error) };
+  }
+  return { ok: true, state, handler };
+}
+
+/** 等待被暂停的那一次 get_workspace_snapshot 请求出现（页面 load 已发出旧读取）。 */
+async function waitForDelayedSnapshotCapture(installed, timeoutMs = 20000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (installed.state.captured) {
+      return true;
+    }
+    await sleep(100);
+  }
+  return false;
+}
+
+/** 释放被暂停的旧读取请求，让旧快照响应回到页面 store。 */
+async function releaseDelayedSnapshotRead(installed) {
+  const { state } = installed;
+  if (!state.captured || state.released || state.pausedRequestId === null) {
+    return false;
+  }
+  state.released = true;
+  await send('Fetch.continueRequest', { requestId: state.pausedRequestId });
+  return true;
+}
+
+/** 关闭 Fetch 拦截并移除事件处理器；未释放的暂停请求先放行，避免页面 load 悬挂。 */
+async function restoreDelayedSnapshotRead(installed) {
+  const { state } = installed;
+  if (state.captured && !state.released && state.pausedRequestId !== null) {
+    try {
+      await send('Fetch.continueRequest', { requestId: state.pausedRequestId });
+    } catch {
+      // 请求可能已随页面导航结束，无需处理。
+    }
+    state.released = true;
+  }
+  try {
+    await send('Fetch.disable');
+  } catch {
+    return false;
+  }
+  cdpEventHandlers.delete(installed.handler);
+  return true;
+}
+
+/** 在工作总览真实点击一条待跟进的「补录进度」按钮。 */
+function clickFollowUpBackfill(workItemId) {
+  return evaluate(`(() => {
+    const row = document.querySelector('[data-follow-up-item-id="' + ${JSON.stringify(workItemId)} + '"]');
+    if (!row) return false;
+    const button = row.querySelector('[data-action="backfill-progress"]');
+    if (!button || button.disabled) return false;
+    button.click();
+    return true;
+  })()`);
+}
+
 // ---------------------------------------------------------------------------
 // DOM 读取
 // ---------------------------------------------------------------------------
@@ -596,7 +713,10 @@ function readFollowUps() {
     return Array.from(list.querySelectorAll('[data-follow-up-item-id]')).map((row) => ({
       id: row.getAttribute('data-follow-up-item-id'),
       title: ((row.querySelector('.follow-up-title') || {}).textContent || '').trim(),
-      pendingChip: row.querySelector('.pending-chip') !== null
+      status: ((row.querySelector('.status-chip') || {}).textContent || '').trim(),
+      pendingChip: row.querySelector('.pending-chip') !== null,
+      hasBackfill: row.querySelector('[data-action="backfill-progress"]') !== null,
+      hasResume: row.querySelector('[data-action="resume-work"]') !== null
     }));
   })()`);
 }
@@ -2086,6 +2206,550 @@ async function firstRound() {
     `current=${currentWorkDto?.title ?? 'null'} completed=${completedDto?.title ?? 'null'} future=${futureTitle ?? 'null'}`
   );
 
+  // ------------------------------ A13：恢复只激活本次排期（审计修复 1） ------------------------------
+  // 完整用户路径（真实 IPC）：安排今天+明天 → 放弃 → 恢复（回到待安排）→ 只安排后天 →
+  // 再安排恢复前的明天。断言：旧计划行不删除但只作历史，快照只显示恢复后重新安排的日期。
+  const restoreSchedule = await readSnapshot();
+  const tomorrowDate = restoreSchedule.upcomingDays[0]?.date ?? '';
+  const dayAfterTomorrowDate = restoreSchedule.upcomingDays[1]?.date ?? '';
+  check(
+    'a13.dates',
+    /^\d{4}-\d{2}-\d{2}$/.test(tomorrowDate) &&
+      /^\d{4}-\d{2}-\d{2}$/.test(dayAfterTomorrowDate) &&
+      tomorrowDate !== dayAfterTomorrowDate,
+    `businessDate=${businessDate} tomorrow=${tomorrowDate} dayAfter=${dayAfterTomorrowDate}`
+  );
+
+  const createRestoreItem = await ipc('create_work_item', {
+    input: { title: '恢复后只激活虚构工作' }
+  });
+  check('a13.create', createRestoreItem.ok === true, createRestoreItem.ok ? '' : createRestoreItem.error);
+  if (!createRestoreItem.ok) {
+    throw new Error('A13 创建恢复场景工作失败');
+  }
+  const restoreItem = createRestoreItem.value;
+
+  const planRestoreToday = await ipc('plan_work_item', {
+    input: { workItemId: restoreItem.id, workDate: businessDate }
+  });
+  check('a13.plan.today', planRestoreToday.ok === true, planRestoreToday.ok ? '' : planRestoreToday.error);
+  snapshot = planRestoreToday.ok ? planRestoreToday.value : await readSnapshot();
+  const todayRestorePlanItem = snapshot.todayPlan.find((item) => item.workItemId === restoreItem.id);
+  const todayRestorePlanItemId = todayRestorePlanItem?.id ?? '';
+  check(
+    'a13.plan.todayActive',
+    todayRestorePlanItem !== undefined,
+    JSON.stringify(snapshot.todayPlan.map((item) => item.workItemId))
+  );
+
+  const planRestoreTomorrow = await ipc('plan_work_item', {
+    input: { workItemId: restoreItem.id, workDate: tomorrowDate }
+  });
+  snapshot = planRestoreTomorrow.ok ? planRestoreTomorrow.value : await readSnapshot();
+  const tomorrowRestorePlanItem = snapshot.upcomingDays
+    .find((day) => day.date === tomorrowDate)
+    ?.items.find((item) => item.workItemId === restoreItem.id);
+  const tomorrowRestorePlanItemId = tomorrowRestorePlanItem?.id ?? '';
+  check(
+    'a13.plan.tomorrow',
+    planRestoreTomorrow.ok === true && tomorrowRestorePlanItem !== undefined,
+    `planItemId=${tomorrowRestorePlanItemId}`
+  );
+
+  const abandonRestoreItem = await ipc('transition_work_item', {
+    input: { id: restoreItem.id, action: 'abandon' }
+  });
+  check(
+    'a13.transition.abandon',
+    abandonRestoreItem.ok === true && abandonRestoreItem.value?.lifecycleStatus === 'abandoned',
+    String(abandonRestoreItem.value?.lifecycleStatus)
+  );
+  const restoreAbandonedItem = await ipc('transition_work_item', {
+    input: { id: restoreItem.id, action: 'restore' }
+  });
+  check(
+    'a13.transition.restore',
+    restoreAbandonedItem.ok === true && restoreAbandonedItem.value?.lifecycleStatus === 'pending',
+    String(restoreAbandonedItem.value?.lifecycleStatus)
+  );
+
+  // 恢复后只安排后天：放弃前安排的今天/明天旧计划行只作历史，不重新出现在活跃计划。
+  const planRestoreDayAfter = await ipc('plan_work_item', {
+    input: { workItemId: restoreItem.id, workDate: dayAfterTomorrowDate }
+  });
+  check('a13.replan.dayAfter', planRestoreDayAfter.ok === true, planRestoreDayAfter.ok ? '' : planRestoreDayAfter.error);
+  snapshot = planRestoreDayAfter.ok ? planRestoreDayAfter.value : await readSnapshot();
+  const dayAfterRestoreItems =
+    snapshot.upcomingDays.find((day) => day.date === dayAfterTomorrowDate)?.items ?? [];
+  const dayAfterRestorePlanItem = dayAfterRestoreItems.find((item) => item.workItemId === restoreItem.id);
+  const dayAfterRestorePlanItemId = dayAfterRestorePlanItem?.id ?? '';
+  check(
+    'a13.replan.dayAfter.active',
+    dayAfterRestorePlanItem !== undefined,
+    `planItemId=${dayAfterRestorePlanItemId}`
+  );
+  check(
+    'a13.replan.todayHidden',
+    !snapshot.todayPlan.some((item) => item.workItemId === restoreItem.id),
+    JSON.stringify(snapshot.todayPlan.map((item) => item.workItemId))
+  );
+  check(
+    'a13.replan.tomorrowHidden',
+    !(snapshot.upcomingDays.find((day) => day.date === tomorrowDate)?.items ?? []).some(
+      (item) => item.workItemId === restoreItem.id
+    ),
+    JSON.stringify(
+      snapshot.upcomingDays.find((day) => day.date === tomorrowDate)?.items.map((item) => item.workItemId) ?? []
+    )
+  );
+
+  // 重新安排恢复前的原日期（明天）：复用旧计划行并刷新，不新增重复行。
+  const replanRestoreTomorrow = await ipc('plan_work_item', {
+    input: { workItemId: restoreItem.id, workDate: tomorrowDate }
+  });
+  check('a13.replan.tomorrow', replanRestoreTomorrow.ok === true, replanRestoreTomorrow.ok ? '' : replanRestoreTomorrow.error);
+  snapshot = replanRestoreTomorrow.ok ? replanRestoreTomorrow.value : await readSnapshot();
+  const tomorrowAfterReplan = snapshot.upcomingDays
+    .find((day) => day.date === tomorrowDate)
+    ?.items.find((item) => item.workItemId === restoreItem.id);
+  check('a13.replan.tomorrowActive', tomorrowAfterReplan !== undefined, `planItemId=${tomorrowAfterReplan?.id ?? 'null'}`);
+  check(
+    'a13.replan.tomorrowReusedRow',
+    tomorrowAfterReplan?.id === tomorrowRestorePlanItemId,
+    `${tomorrowAfterReplan?.id ?? 'null'} vs ${tomorrowRestorePlanItemId}`
+  );
+  check(
+    'a13.replan.todayStillHidden',
+    !snapshot.todayPlan.some((item) => item.workItemId === restoreItem.id),
+    JSON.stringify(snapshot.todayPlan.map((item) => item.workItemId))
+  );
+  check(
+    'a13.replan.dayAfterStillActive',
+    (snapshot.upcomingDays.find((day) => day.date === dayAfterTomorrowDate)?.items ?? []).some(
+      (item) => item.workItemId === restoreItem.id
+    ),
+    JSON.stringify(
+      snapshot.upcomingDays.find((day) => day.date === dayAfterTomorrowDate)?.items.map((item) => item.workItemId) ?? []
+    )
+  );
+  const restoreHistory = await getHistory(restoreItem.id);
+  const restoreEventTypes = (restoreHistory ?? []).map((row) => row.eventType);
+  check(
+    'a13.history.sequence',
+    restoreEventTypes.join(',') === 'planned,abandoned,restored,planned',
+    restoreEventTypes.join(',')
+  );
+  check(
+    'a13.history.plannedCount',
+    restoreEventTypes.filter((type) => type === 'planned').length === 2,
+    `planned=${restoreEventTypes.filter((type) => type === 'planned').length}`
+  );
+  const restoreItemAfterReplan = await getItem(restoreItem.id);
+  check(
+    'a13.lifecycle.notStarted',
+    restoreItemAfterReplan?.lifecycleStatus === 'not_started',
+    String(restoreItemAfterReplan?.lifecycleStatus)
+  );
+  const restorePlanHistory = {
+    workItemId: restoreItem.id,
+    todayPlanItemId: todayRestorePlanItemId,
+    tomorrowPlanItemId: tomorrowRestorePlanItemId,
+    dayAfterPlanItemId: dayAfterRestorePlanItemId
+  };
+
+  // ------------------------------ A14：延迟旧读取不覆盖当前工作 + 过期跳过被拒（审计修复 2） ------------------------------
+  const createFocusA = await ipc('create_work_item', { input: { title: '异步读取虚构工作甲' } });
+  const createFocusB = await ipc('create_work_item', { input: { title: '异步读取虚构工作乙' } });
+  check(
+    'a14.create',
+    createFocusA.ok === true && createFocusB.ok === true,
+    createFocusA.ok && createFocusB.ok ? '' : `${createFocusA.error ?? ''} ${createFocusB.error ?? ''}`
+  );
+  if (!createFocusA.ok || !createFocusB.ok) {
+    throw new Error('A14 创建异步读取场景工作失败');
+  }
+  const focusA = createFocusA.value;
+  const focusB = createFocusB.value;
+  const planFocusA = await ipc('plan_work_item', {
+    input: { workItemId: focusA.id, workDate: businessDate }
+  });
+  const planFocusB = await ipc('plan_work_item', {
+    input: { workItemId: focusB.id, workDate: businessDate }
+  });
+  check(
+    'a14.planToday',
+    planFocusA.ok === true && planFocusB.ok === true,
+    planFocusA.ok && planFocusB.ok ? '' : `${planFocusA.error ?? ''} ${planFocusB.error ?? ''}`
+  );
+  const setFocusA = await ipc('set_focus_work_item', { input: { id: focusA.id } });
+  check(
+    'a14.setFocusA',
+    setFocusA.ok === true && setFocusA.value?.currentWork?.id === focusA.id,
+    String(setFocusA.value?.currentWork?.id ?? setFocusA.error)
+  );
+  snapshot = setFocusA.ok ? setFocusA.value : await readSnapshot();
+  check('a14.snapshot.currentA', snapshot.currentWork?.id === focusA.id, String(snapshot.currentWork?.id ?? 'null'));
+
+  // 进入工作总览，让 UI 真实显示当前工作 A，作为延迟旧读取的基线快照。
+  await goOverview();
+  await waitFor(
+    `document.querySelector('[data-current-work-id="${focusA.id}"]') !== null`,
+    15000,
+    'overview current work A'
+  );
+  const overviewCurrentA = await readCurrentWork();
+  check('a14.overview.currentA', overviewCurrentA?.id === focusA.id, String(overviewCurrentA?.id ?? 'null'));
+
+  // CDP Fetch 域暂停今日工作页 mount 发出的 get_workspace_snapshot（捕获当前工作=A 的旧快照）。
+  const delayedInstalled = await installDelayedSnapshotRead();
+  check(
+    'a14.delayedRead.installed',
+    delayedInstalled?.ok === true,
+    delayedInstalled?.ok === true ? `urlPattern=${DELAYED_SNAPSHOT_URL_PATTERN}` : JSON.stringify(delayedInstalled)
+  );
+  if (delayedInstalled?.ok !== true) {
+    throw new Error('A14 无法安装 CDP 延迟读取拦截');
+  }
+  await goToday();
+  const delayedCaptured = await waitForDelayedSnapshotCapture(delayedInstalled);
+  check(
+    'a14.delayedRead.captured',
+    delayedCaptured === true,
+    'CDP Fetch 已暂停今日工作页 mount 的 get_workspace_snapshot 请求（旧快照=当前工作 A，尚未返回页面）'
+  );
+  if (!delayedCaptured) {
+    await restoreDelayedSnapshotRead(delayedInstalled);
+    throw new Error('A14 未捕获到被暂停的 get_workspace_snapshot 请求');
+  }
+
+  // 旧读取仍在等待返回时，用真实 UI 在今日计划行开始 B（applySnapshot(B)）。
+  await waitFor(
+    `document.querySelector('[data-plan-date] [data-work-item-id="${focusB.id}"]') !== null`,
+    15000,
+    'today plan row B'
+  );
+  const uiStartB = await clickPlanRowAction(focusB.id, 'start-work');
+  check('a14.uiStartB.clicked', uiStartB === true);
+  await waitFor(
+    `document.querySelector('[data-current-work-id="${focusB.id}"]') !== null`,
+    20000,
+    'DOM current work B after UI start'
+  );
+  let domCurrentWork = await readCurrentWork();
+  check('a14.uiStartB.currentB', domCurrentWork?.id === focusB.id, String(domCurrentWork?.id ?? 'null'));
+
+  // 释放「当前工作=A」的旧读取请求：序号保护必须丢弃它，DOM/快照保持 B。
+  const delayedReleased = await releaseDelayedSnapshotRead(delayedInstalled);
+  check('a14.delayedRead.released', delayedReleased === true);
+  await sleep(800);
+  domCurrentWork = await readCurrentWork();
+  check(
+    'a14.staleRead.domKeptB',
+    domCurrentWork?.id === focusB.id,
+    `DOM current=${domCurrentWork?.id ?? 'null'}；旧读取返回 A=${focusA.id} 不得覆盖`
+  );
+  const snapshotAfterStaleRead = await readSnapshot();
+  check(
+    'a14.staleRead.snapshotKeptB',
+    snapshotAfterStaleRead?.currentWork?.id === focusB.id,
+    String(snapshotAfterStaleRead?.currentWork?.id ?? 'null')
+  );
+  const fetchDisabled = await restoreDelayedSnapshotRead(delayedInstalled);
+  check('a14.delayedRead.fetchDisabled', fetchDisabled === true);
+
+  // 用点击时看到的旧当前工作 A 调 skip：事务内核对失败，返回 focus-work-item-changed，
+  // 不误跳 B、不生成 A 的待跟进。
+  const staleSkip = await directIpc('skip_focus_work_item', { input: { workItemId: focusA.id } });
+  check(
+    'a14.staleSkip.rejected',
+    staleSkip.ok === false && ipcErrorCode(staleSkip) === 'focus-work-item-changed',
+    staleSkip.ok === true ? '预期失败但成功' : String(ipcErrorCode(staleSkip))
+  );
+  snapshot = await readSnapshot();
+  check(
+    'a14.staleSkip.currentStillB',
+    snapshot.currentWork?.id === focusB.id,
+    String(snapshot.currentWork?.id ?? 'null')
+  );
+  check(
+    'a14.staleSkip.noFollowUpA',
+    !snapshot.followUps.some((item) => item.workItemId === focusA.id),
+    JSON.stringify(snapshot.followUps.map((item) => item.workItemId))
+  );
+
+  // 用真实当前工作 B 跳过：成功清空当前工作进入待跟进；补录后解决。
+  const skipFocusB = await ipc('skip_focus_work_item', { input: { workItemId: focusB.id } });
+  check(
+    'a14.skipB.success',
+    skipFocusB.ok === true && skipFocusB.value?.currentWork === null,
+    skipFocusB.ok ? `current=${skipFocusB.value?.currentWork?.id ?? 'null'}` : skipFocusB.error
+  );
+  snapshot = skipFocusB.ok ? skipFocusB.value : await readSnapshot();
+  check(
+    'a14.skipB.followUpB',
+    snapshot.followUps.some((item) => item.workItemId === focusB.id && item.pendingEventCount >= 1),
+    JSON.stringify(snapshot.followUps.map((item) => `${item.workItemId}:${item.pendingEventCount}`))
+  );
+  const resolveFocusB = await ipc('append_work_log', {
+    input: { workItemId: focusB.id, whatDone: 'M2 虚构补录：异步读取场景跳过前的工作结果' }
+  });
+  check('a14.skipB.logAppended', resolveFocusB.ok === true, resolveFocusB.ok ? '' : resolveFocusB.error);
+  snapshot = await waitForSnapshot((value) => value.followUps.length === 0, 15000, 'B follow-up resolved');
+  check(
+    'a14.skipB.followUpResolved',
+    snapshot.followUps.length === 0,
+    JSON.stringify(snapshot.followUps.map((item) => item.workItemId))
+  );
+  check('a14.skipB.currentStillEmpty', snapshot.currentWork === null, String(snapshot.currentWork?.id ?? 'null'));
+
+  // ------------------------------ A15：完成/放弃后从待跟进补录（审计修复 3） ------------------------------
+  /** 真实 UI 从工作总览待跟进行点击「补录进度」，填写“做了什么”并提交。 */
+  async function backfillTerminalViaUi(workItemId, whatDone, label) {
+    const clicked = await clickFollowUpBackfill(workItemId);
+    check(`a15.${label}.backfillClicked`, clicked === true);
+    if (clicked !== true) {
+      throw new Error(`A15 ${label} 待跟进补录按钮不可用`);
+    }
+    await waitFor(
+      `document.querySelector('[data-dialog="work-log"][open]') !== null`,
+      15000,
+      `work log dialog open (${label})`
+    );
+    check(`a15.${label}.whatDoneSet`, (await setDialogField('what-done', whatDone)) === true);
+    await waitFor(
+      `(() => {
+        const button = document.querySelector('[data-action="submit-work-log"]');
+        return button !== null && !button.disabled;
+      })()`,
+      10000,
+      `work log submit enabled (${label})`
+    );
+    check(`a15.${label}.submitted`, (await clickDialogAction('submit-work-log')) === true);
+    await waitFor(
+      `document.querySelector('[data-dialog="work-log"][open]') === null`,
+      15000,
+      `work log dialog closed (${label})`
+    );
+  }
+
+  const createTerminalC = await ipc('create_work_item', { input: { title: '终态补录虚构工作丙' } });
+  const createTerminalD = await ipc('create_work_item', { input: { title: '终态补录虚构工作丁' } });
+  const createTerminalE = await ipc('create_work_item', { input: { title: '未跳过完成虚构工作戊' } });
+  check(
+    'a15.create',
+    createTerminalC.ok === true && createTerminalD.ok === true && createTerminalE.ok === true,
+    [createTerminalC, createTerminalD, createTerminalE].map((result) => result.error ?? 'ok').join('|')
+  );
+  if (!createTerminalC.ok || !createTerminalD.ok || !createTerminalE.ok) {
+    throw new Error('A15 创建终态补录场景工作失败');
+  }
+  const terminalC = createTerminalC.value;
+  const terminalD = createTerminalD.value;
+  const terminalE = createTerminalE.value;
+  const planTerminalC = await ipc('plan_work_item', {
+    input: { workItemId: terminalC.id, workDate: businessDate }
+  });
+  const planTerminalD = await ipc('plan_work_item', {
+    input: { workItemId: terminalD.id, workDate: businessDate }
+  });
+  check(
+    'a15.planToday',
+    planTerminalC.ok === true && planTerminalD.ok === true,
+    `${planTerminalC.error ?? 'ok'}|${planTerminalD.error ?? 'ok'}`
+  );
+
+  const focusTerminalC = await ipc('set_focus_work_item', { input: { id: terminalC.id } });
+  check(
+    'a15.C.started',
+    focusTerminalC.ok === true && focusTerminalC.value?.currentWork?.id === terminalC.id,
+    String(focusTerminalC.value?.currentWork?.id ?? focusTerminalC.error)
+  );
+  const skipTerminalC = await ipc('skip_focus_work_item', { input: { workItemId: terminalC.id } });
+  check(
+    'a15.C.skipped',
+    skipTerminalC.ok === true && skipTerminalC.value?.currentWork === null,
+    skipTerminalC.ok ? `current=${skipTerminalC.value?.currentWork?.id ?? 'null'}` : skipTerminalC.error
+  );
+  const completeTerminalC = await ipc('transition_work_item', {
+    input: { id: terminalC.id, action: 'complete' }
+  });
+  check(
+    'a15.C.completed',
+    completeTerminalC.ok === true && completeTerminalC.value?.lifecycleStatus === 'completed',
+    String(completeTerminalC.value?.lifecycleStatus)
+  );
+
+  const focusTerminalD = await ipc('set_focus_work_item', { input: { id: terminalD.id } });
+  check(
+    'a15.D.started',
+    focusTerminalD.ok === true && focusTerminalD.value?.currentWork?.id === terminalD.id,
+    String(focusTerminalD.value?.currentWork?.id ?? focusTerminalD.error)
+  );
+  const skipTerminalD = await ipc('skip_focus_work_item', { input: { workItemId: terminalD.id } });
+  check(
+    'a15.D.skipped',
+    skipTerminalD.ok === true && skipTerminalD.value?.currentWork === null,
+    skipTerminalD.ok ? `current=${skipTerminalD.value?.currentWork?.id ?? 'null'}` : skipTerminalD.error
+  );
+  const abandonTerminalD = await ipc('transition_work_item', {
+    input: { id: terminalD.id, action: 'abandon' }
+  });
+  check(
+    'a15.D.abandoned',
+    abandonTerminalD.ok === true && abandonTerminalD.value?.lifecycleStatus === 'abandoned',
+    String(abandonTerminalD.value?.lifecycleStatus)
+  );
+
+  // 完成/放弃不再清除待补充事件：两项仍留在待跟进，且携带真实终态。
+  snapshot = await readSnapshot();
+  const followUpTerminalC = snapshot.followUps.find((item) => item.workItemId === terminalC.id);
+  const followUpTerminalD = snapshot.followUps.find((item) => item.workItemId === terminalD.id);
+  check(
+    'a15.snapshot.followUpsPreserved',
+    followUpTerminalC?.lifecycleStatus === 'completed' &&
+      followUpTerminalC.pendingEventCount >= 1 &&
+      followUpTerminalD?.lifecycleStatus === 'abandoned' &&
+      followUpTerminalD.pendingEventCount >= 1,
+    JSON.stringify(
+      snapshot.followUps.map((item) => `${item.workItemId}:${item.lifecycleStatus}:${item.pendingEventCount}`)
+    )
+  );
+
+  // 工作总览待跟进：两行都在、都有「补录进度」、终态不再显示「继续处理」。
+  await goOverview();
+  await waitFor(
+    `document.querySelector('[data-follow-up-item-id="${terminalC.id}"]') !== null &&
+     document.querySelector('[data-follow-up-item-id="${terminalD.id}"]') !== null`,
+    15000,
+    'terminal follow-up rows on overview'
+  );
+  const terminalFollowUpRows = await readFollowUps();
+  const terminalRowC = (terminalFollowUpRows ?? []).find((row) => row.id === terminalC.id);
+  const terminalRowD = (terminalFollowUpRows ?? []).find((row) => row.id === terminalD.id);
+  check(
+    'a15.ui.rows',
+    terminalRowC !== undefined && terminalRowD !== undefined,
+    JSON.stringify((terminalFollowUpRows ?? []).map((row) => row.id))
+  );
+  check(
+    'a15.ui.statusLabels',
+    terminalRowC?.status === '已完成' && terminalRowD?.status === '已放弃',
+    `${terminalRowC?.status ?? 'null'}/${terminalRowD?.status ?? 'null'}`
+  );
+  check(
+    'a15.ui.backfillButtons',
+    terminalRowC?.hasBackfill === true && terminalRowD?.hasBackfill === true,
+    JSON.stringify({ C: terminalRowC?.hasBackfill ?? null, D: terminalRowD?.hasBackfill ?? null })
+  );
+  check(
+    'a15.ui.noResumeButtons',
+    terminalRowC?.hasResume === false && terminalRowD?.hasResume === false,
+    `C继续处理=${terminalRowC?.hasResume ?? null} D继续处理=${terminalRowD?.hasResume ?? null}`
+  );
+
+  await backfillTerminalViaUi(terminalC.id, 'M2 虚构补录：完成后补记的工作结果', 'C');
+  snapshot = await waitForSnapshot(
+    (value) => !value.followUps.some((item) => item.workItemId === terminalC.id),
+    15000,
+    'C follow-up resolved'
+  );
+  check(
+    'a15.C.followUpResolved',
+    !snapshot.followUps.some((item) => item.workItemId === terminalC.id),
+    JSON.stringify(snapshot.followUps.map((item) => item.workItemId))
+  );
+  await waitFor(
+    `document.querySelector('[data-follow-up-item-id="${terminalD.id}"]') !== null`,
+    15000,
+    'D follow-up row after C resolved'
+  );
+  await backfillTerminalViaUi(terminalD.id, 'M2 虚构补录：放弃后补记的工作结果', 'D');
+  snapshot = await waitForSnapshot(
+    (value) => !value.followUps.some((item) => item.workItemId === terminalD.id),
+    15000,
+    'D follow-up resolved'
+  );
+  check(
+    'a15.D.followUpResolved',
+    !snapshot.followUps.some((item) => item.workItemId === terminalD.id),
+    JSON.stringify(snapshot.followUps.map((item) => item.workItemId))
+  );
+
+  // 补录不改变终态；进度记录各 1 条；历史仍是原始流转（skip 只写 focus_switch_events）。
+  const terminalCAfter = await getItem(terminalC.id);
+  const terminalDAfter = await getItem(terminalD.id);
+  check(
+    'a15.C.stillCompleted',
+    terminalCAfter?.lifecycleStatus === 'completed',
+    String(terminalCAfter?.lifecycleStatus)
+  );
+  check(
+    'a15.D.stillAbandoned',
+    terminalDAfter?.lifecycleStatus === 'abandoned',
+    String(terminalDAfter?.lifecycleStatus)
+  );
+  const terminalLogsC = await listLogs(terminalC.id);
+  const terminalLogsD = await listLogs(terminalD.id);
+  check(
+    'a15.C.logCount',
+    (terminalLogsC ?? []).length === 1 && terminalLogsC[0]?.whatDone === 'M2 虚构补录：完成后补记的工作结果',
+    JSON.stringify((terminalLogsC ?? []).map((log) => log.whatDone))
+  );
+  check(
+    'a15.D.logCount',
+    (terminalLogsD ?? []).length === 1 && terminalLogsD[0]?.whatDone === 'M2 虚构补录：放弃后补记的工作结果',
+    JSON.stringify((terminalLogsD ?? []).map((log) => log.whatDone))
+  );
+  const terminalHistoryC = await getHistory(terminalC.id);
+  const terminalHistoryD = await getHistory(terminalD.id);
+  check(
+    'a15.C.history',
+    (terminalHistoryC ?? []).map((row) => row.eventType).join(',') === 'planned,started,completed',
+    (terminalHistoryC ?? []).map((row) => row.eventType).join(',')
+  );
+  check(
+    'a15.D.history',
+    (terminalHistoryD ?? []).map((row) => row.eventType).join(',') === 'planned,started,abandoned',
+    (terminalHistoryD ?? []).map((row) => row.eventType).join(',')
+  );
+
+  // 原边界保留：未跳过就完成的事项仍不允许补录进度。
+  const completeTerminalE = await ipc('transition_work_item', {
+    input: { id: terminalE.id, action: 'complete' }
+  });
+  check(
+    'a15.E.completedWithoutSkip',
+    completeTerminalE.ok === true && completeTerminalE.value?.lifecycleStatus === 'completed',
+    String(completeTerminalE.value?.lifecycleStatus)
+  );
+  const logTerminalE = await directIpc('append_work_log', {
+    input: { workItemId: terminalE.id, whatDone: 'M2 虚构补录：未跳过完成不得补录' }
+  });
+  check(
+    'a15.E.logRejected',
+    logTerminalE.ok === false && ipcErrorCode(logTerminalE) === 'work-log-status-invalid',
+    logTerminalE.ok === true ? '预期失败但成功' : String(ipcErrorCode(logTerminalE))
+  );
+
+  // 恢复既有期望状态：copyA 为当前工作、无待跟进（A8 重启轮要求）。
+  const restoreExpectedFocus = await ipc('set_focus_work_item', { input: { id: SEED.copyA.id } });
+  check('a15.restoreFocus.success', restoreExpectedFocus.ok === true, restoreExpectedFocus.ok ? '' : restoreExpectedFocus.error);
+  snapshot = restoreExpectedFocus.ok ? restoreExpectedFocus.value : await readSnapshot();
+  check(
+    'a15.restoreFocus.currentCopyA',
+    snapshot.currentWork?.id === SEED.copyA.id,
+    String(snapshot.currentWork?.id ?? 'null')
+  );
+  check(
+    'a15.restoreFocus.followUpsEmpty',
+    snapshot.followUps.length === 0,
+    JSON.stringify(snapshot.followUps.map((item) => item.workItemId))
+  );
+  const terminalBackfill = {
+    completedWorkItemId: terminalC.id,
+    abandonedWorkItemId: terminalD.id
+  };
+
   // ------------------------------ A9：标题栏普通窗口 ------------------------------
   const layout = await readTitlebarLayout();
   check('a9.titlebar.present', layout !== null && layout.toolbarRole === 'toolbar', JSON.stringify(layout?.toolbarLabel));
@@ -2202,7 +2866,11 @@ async function firstRound() {
     notStartedItemId: SEED.notStartedItem.id,
     subtaskTitles: SEED.notStartedItem.subtaskTitles,
     pendingItemId: SEED.pendingItem.id,
-    copyAId: SEED.copyA.id
+    copyAId: SEED.copyA.id,
+    // 审计修复回归场景：DB 探针据此校验恢复前旧计划行保留且不活跃、终态补录的
+    // work_logs 与计划行状态（只输出虚构 ID，不输出标题）。
+    restorePlanHistory,
+    terminalBackfill
   };
   writeGuardedJson('m2-expected.json', expected);
 

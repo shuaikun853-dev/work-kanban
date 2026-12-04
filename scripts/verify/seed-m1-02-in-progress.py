@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """M1-02 隔离测试数据：向已初始化的 UAT 数据库插入一条进行中的虚构工作事项。
 
-只在专用测试根目录 `D:\\WorkManager-test-data` 下、schema 版本为 8 的既有数据库上写入。
+只在专用测试根目录 `D:\\WorkManager-test-data` 下、schema 版本为 10（当前分支迁移版本）的既有数据库上写入。
 该脚本属于测试夹具：真实用户界面没有把工作事项放进「进行中」的入口（每日安排/当前
 工作属于 M2），所以第一条真实操作路径用这里准备的进行中事项，后续放弃、恢复和完成
 全部通过真实界面完成。
@@ -29,7 +29,7 @@ if str(SCRIPT_DIR) not in sys.path:
 
 from t1_04_path_guard import PathGuardError, assert_guarded_path  # noqa: E402
 
-EXPECTED_SCHEMA_VERSION = 8
+EXPECTED_SCHEMA_VERSION = 10
 DEFAULT_TITLE = "虚构进行中事项"
 
 

@@ -26,6 +26,7 @@
 #   <UatRoot>\evidence\m2-db-after-main.json         首轮关闭后 schema 10 只读探针
 #   <UatRoot>\evidence\m2-db-after-restart.json      重启轮关闭后只读探针
 #   <UatRoot>\evidence\m2-ui-orchestration.json      编排汇总
+#   <UatRoot>\evidence\run-summary.json              E2E 结束时生成的最新运行汇总
 #   <UatRoot>\*.png                                  截图（overview/today/upcoming/...）
 #
 # 步骤（默认模式 = schema 8 种子基线 + A10 升级合并验证）：
@@ -46,7 +47,16 @@
 #    种子数据保留、置顶/focus/每日顺序/work_logs 顺序），读取 m2-expected.json 比对期望状态；
 # 8. 重启同一 UAT 目录运行 `inspect-m2-ui.mjs --restart`（A8 持久化，最后真实点击关闭）；
 # 断言进程退出码 0，再次运行只读探针比对；
-# 9. 输出机器可读汇总 <UatRoot>\evidence\m2-ui-orchestration.json。
+# 9. 输出机器可读汇总 <UatRoot>\evidence\m2-ui-orchestration.json，并在同一目录写出
+#    run-summary.json（exe.path 使用仓库相对路径，保留真实 SHA-256/sizeBytes/mtime 与本轮
+#    实际测试结果；内容以本轮运行数据为准，不预填 PASS）。
+#
+# 关闭顺序（只操作本轮隔离实例）：
+# 1. 首选本轮 System.Diagnostics.Process 与已验证主窗口句柄发送关闭请求；
+# 2. 仍不退出时才走 CDP 兜底：close-m2-window.mjs 先从页面内核对
+#    runtimeMode==='debug-test' 且 dataRoot/databasePath 与本轮 UAT 完全一致，身份不匹配
+#    返回非 0（3）且绝不点击关闭按钮；
+# 3. 任何路径都不把 Kill 结果当作正常退出（Kill 只用于失败后的隔离实例清理，退出码记为 null/FAIL）。
 #
 # 安全约束（复用 T1-03/T1-04 已验证设施）：
 # - 测试根信任锚与 Windows 原生句柄重解析点/最终路径/卷身份校验；输出目录、数据库文件
@@ -75,6 +85,11 @@ $script:Failed = $false
 $script:DbChecks = New-Object System.Collections.ArrayList
 $script:EvidenceDir = $null
 $script:MinWindowResizeOk = $null
+# run-summary.json 只记录本轮真实运行信息：开始时间与调用参数在默认值填充前保存。
+$script:RunStartedLocal = (Get-Date).ToString('yyyy-MM-ddTHH:mm:sszzz')
+$script:RequestedExePath = $ExePath
+$script:RequestedOutputDir = $OutputDir
+$script:RequestedPort = $Port
 
 # T1-04 路径安全模块：复用 T1-03 原生句柄校验 + T1-04 数据库/证据边界。
 . (Join-Path $PSScriptRoot 'T1-04UatPath.ps1')
@@ -156,6 +171,32 @@ function Read-JsonFile([string]$Path) {
 function Get-EvidenceFileList([string]$Directory) {
     if (-not (Test-Path -LiteralPath $Directory)) { return @() }
     return @(Get-ChildItem -LiteralPath $Directory -File | Sort-Object Name | Select-Object -ExpandProperty Name)
+}
+
+# 验收证据不写开发机绝对路径：仓库内路径统一输出为仓库相对路径（正斜杠），
+# 仓库外自定义 EXE 路径保持绝对并原样记录（无法相对化时不伪造位置）。
+function Get-RepoRelativePath([string]$Path, [string]$RepoRoot) {
+    $full = [System.IO.Path]::GetFullPath($Path)
+    $root = [System.IO.Path]::GetFullPath($RepoRoot)
+    if (-not $root.EndsWith('\')) { $root = $root + '\' }
+    if ($full.StartsWith($root, [System.StringComparison]::OrdinalIgnoreCase)) {
+        return $full.Substring($root.Length).Replace('\', '/')
+    }
+    return $full
+}
+
+# 读取 git 信息；git 不可用或命令失败时返回 $null，不填写猜测值。
+function Get-GitCommandOutput([string]$RepoRoot, [string[]]$Arguments) {
+    try {
+        $output = & git -C $RepoRoot @Arguments 2>$null
+        if ($LASTEXITCODE -ne 0) { return $null }
+        $text = ($output | Out-String).Trim()
+        if ([string]::IsNullOrWhiteSpace($text)) { return $null }
+        return $text
+    }
+    catch {
+        return $null
+    }
 }
 
 function Add-DbCheck([string]$Name, [bool]$Pass, [string]$Detail) {
@@ -383,11 +424,12 @@ function Restore-MainWindow([IntPtr]$Hwnd) {
     [void](Wait-WindowRestored -Hwnd $Hwnd -TimeoutMs 10000)
 }
 
-function Close-M2App([System.Diagnostics.Process]$Process, [int]$DebugPort = 0, [string]$CloseHelperScript = '', [IntPtr]$Hwnd = [IntPtr]::Zero) {
+function Close-M2App([System.Diagnostics.Process]$Process, [int]$DebugPort = 0, [string]$CloseHelperScript = '', [IntPtr]$Hwnd = [IntPtr]::Zero, [string]$ExpectedDataRoot = '', [string]$ExpectedDatabasePath = '') {
     if (-not $Process.HasExited) {
-        # 首轮检查脚本若未自行点击真实关闭按钮，这里先向真实应用窗口发送 WM_CLOSE；
-        # 两次尝试后仍未退出时，再通过 CDP 真实点击标题栏关闭按钮兜底，
-        # 仍不退出才判失败；绝不用强制结束进程制造“正常退出”。
+        # 关闭顺序：本轮 Process/已验证 Hwnd → 仅在前两者失败后才允许 CDP 兜底。
+        # CDP 兜底必须携带本轮 UAT 身份（dataRoot/databasePath），由 helper 从页面内核对；
+        # 身份不匹配时 helper 返回 3 且不点击关闭按钮，这里记为 FAIL。
+        # 任何路径都不用 Kill 制造“正常退出”：Kill 只清理本轮隔离实例，返回值仍为 $null（FAIL）。
         Initialize-Win32Window
         if ($Hwnd -ne [IntPtr]::Zero) {
             [void][Win32Window]::PostMessage($Hwnd, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero)
@@ -405,12 +447,30 @@ function Close-M2App([System.Diagnostics.Process]$Process, [int]$DebugPort = 0, 
             }
             if (-not $Process.WaitForExit(10000)) {
                 if ($DebugPort -gt 0 -and -not [string]::IsNullOrWhiteSpace($CloseHelperScript) -and (Test-Path -LiteralPath $CloseHelperScript -PathType Leaf)) {
-                    Write-Host ("INFO close fallback via CDP real click (port=" + $DebugPort + ")")
-                    & node $CloseHelperScript $DebugPort | Out-Null
-                    if ($Process.WaitForExit(15000)) {
-                        return $Process.ExitCode
+                    if ([string]::IsNullOrWhiteSpace($ExpectedDataRoot) -or [string]::IsNullOrWhiteSpace($ExpectedDatabasePath)) {
+                        Write-Host 'FAIL closeFallback.expectedIdentityMissing - CDP 兜底缺少本轮 UAT 的 dataRoot/databasePath，拒绝点击关闭按钮'
+                    }
+                    else {
+                        Write-Host ("INFO close fallback via CDP real click (port=" + $DebugPort + ", identity=runtimeMode+dataRoot+databasePath of this round UAT)")
+                        & node $CloseHelperScript $DebugPort --pid $Process.Id --data-root $ExpectedDataRoot --database $ExpectedDatabasePath
+                        $helperExitCode = $LASTEXITCODE
+                        if ($helperExitCode -eq 0) {
+                            Write-Host 'INFO close fallback: identity verified, close button clicked once'
+                        }
+                        elseif ($helperExitCode -eq 3) {
+                            Write-Host 'FAIL closeFallback.identityMismatch - close-m2-window.mjs exit=3：CDP 目标不是本轮隔离实例（未点击关闭按钮）'
+                        }
+                        else {
+                            Write-Host ("FAIL closeFallback.helperUnavailable - close-m2-window.mjs exit=" + [string]$helperExitCode + "：CDP/页面/按钮不可用（未点击关闭按钮）")
+                        }
+                        if (-not $Process.HasExited) { [void]$Process.WaitForExit(15000) }
+                        if ($Process.HasExited) { return $Process.ExitCode }
+                        if ($helperExitCode -eq 0) {
+                            Write-Host 'FAIL closeFallback.processDidNotExit - 身份已核对并点击关闭按钮，但进程未在 15s 内退出'
+                        }
                     }
                 }
+                Write-Host 'INFO closeFallback.cleanupKill - 兜底未确认正常退出，清理本轮隔离进程（不计为正常退出）'
                 try { $Process.Kill() } catch { }
                 try { $Process.WaitForExit(5000) | Out-Null } catch { }
                 return $null
@@ -471,12 +531,15 @@ function Add-ProbeSeedPreservationChecks([string]$Prefix, $Probe, $PreProbe) {
         return
     }
     $pre = $PreProbe.schema8
-    Add-DbCheck -Name ($Prefix + '.workItemsPreserved') -Pass ([int]$Probe.schema8.work_items.total -eq [int]$pre.work_items.total) -Detail ('after=' + [string]$Probe.schema8.work_items.total + ' before=' + [string]$pre.work_items.total)
-    # 种子历史行必须原样保留；M2 会追加 planned/started/switched/completed 事件，因此只比较
-    # 原有事件类型计数不减少，不比较历史总行数（总行数会因新业务事件增加）。
+    # 审计修复回归场景会通过真实 IPC 新增虚构工作事项（恢复/异步读取/终态补录），因此
+    # schema 8 种子事项只要求“不减少且仍 >= 7”，不要求总数精确等于升级前基线；
+    # 种子行本身由 A10 的真实 UI 检查（a10.*）精确校验。
+    Add-DbCheck -Name ($Prefix + '.workItemsPreserved') -Pass ([int]$Probe.schema8.work_items.total -ge 7) -Detail ('after=' + [string]$Probe.schema8.work_items.total + ' before=' + [string]$pre.work_items.total + ' (schema8 fixture expected >= 7; 审计场景只新增虚构事项)')
+    # 种子历史行必须原样保留；M2 会追加 planned/started/completed/abandoned/restored 事件，
+    # 且审计场景会新增完成→放弃→恢复与终态补录事项，因此种子事件类型只比较“不减少”。
     $preHistory = $pre.work_item_history.event_type_counts
     $afterHistory = $Probe.schema8.work_item_history.event_type_counts
-    $historyPreserved = ([int]$afterHistory.completed -ge [int]$preHistory.completed) -and ([int]$afterHistory.abandoned -eq [int]$preHistory.abandoned) -and ([int]$afterHistory.restored -eq [int]$preHistory.restored)
+    $historyPreserved = ([int]$afterHistory.completed -ge [int]$preHistory.completed) -and ([int]$afterHistory.abandoned -ge [int]$preHistory.abandoned) -and ([int]$afterHistory.restored -ge [int]$preHistory.restored)
     Add-DbCheck -Name ($Prefix + '.historyPreserved') -Pass $historyPreserved -Detail ('after=' + ($afterHistory | ConvertTo-Json -Compress) + ' before=' + ($preHistory | ConvertTo-Json -Compress))
     Add-DbCheck -Name ($Prefix + '.projectsPreserved') -Pass ([int]$Probe.schema8.projects.total -eq [int]$pre.projects.total -and [int]$Probe.schema8.projects.archived -eq [int]$pre.projects.archived) -Detail ('after=' + [string]$Probe.schema8.projects.total + ' before=' + [string]$pre.projects.total)
     Add-DbCheck -Name ($Prefix + '.subtasksPreserved') -Pass ([int]$Probe.schema8.subtasks.total -eq [int]$pre.subtasks.total -and [int]$Probe.schema8.subtasks.completed -eq [int]$pre.subtasks.completed) -Detail ('after=' + [string]$Probe.schema8.subtasks.total + '/' + [string]$Probe.schema8.subtasks.completed + ' before=' + [string]$pre.subtasks.total + '/' + [string]$pre.subtasks.completed)
@@ -524,26 +587,98 @@ function Add-ProbeM2Checks([string]$Prefix, $Probe, $Expected) {
     if ($expectedAvailable) {
         $todayPlan = @($m2.daily_plans.days | Where-Object { [string]$_.work_date -eq [string]$Expected.businessDate })
         if ($todayPlan.Count -eq 1) {
-            $todayIds = @($todayPlan[0].items | ForEach-Object { [string]$_.work_item_id })
+            # 只比较 active_item_ids：恢复前旧计划行与完成/放弃事项的计划行保留在 DB 中但
+            # 活跃条件为 false（历史快照），不得重新出现在工作区快照的今日计划里。
+            $todayIds = @($todayPlan[0].active_item_ids | ForEach-Object { [string]$_ })
             $todayPlanOk = ($todayIds -join ',') -eq (@($Expected.todayPlanWorkItemIds) -join ',')
         }
     }
-    Add-DbCheck -Name ($Prefix + '.dailyPlanOrder') -Pass $todayPlanOk -Detail ('today=' + ($todayIds -join ',') + ' expected=' + $(if ($expectedAvailable) { (@($Expected.todayPlanWorkItemIds) -join ',') } else { 'n/a' }))
+    Add-DbCheck -Name ($Prefix + '.dailyPlanOrder') -Pass $todayPlanOk -Detail ('todayActive=' + ($todayIds -join ',') + ' expected=' + $(if ($expectedAvailable) { (@($Expected.todayPlanWorkItemIds) -join ',') } else { 'n/a' }))
 
     $futurePlanOk = $false
     $futureIds = @()
     if ($expectedAvailable) {
         $futurePlan = @($m2.daily_plans.days | Where-Object { [string]$_.work_date -eq [string]$Expected.futureDate })
         if ($futurePlan.Count -eq 1) {
-            $futureIds = @($futurePlan[0].items | ForEach-Object { [string]$_.work_item_id })
+            $futureIds = @($futurePlan[0].active_item_ids | ForEach-Object { [string]$_ })
             $futurePlanOk = ($futureIds.Count -ge 1) -and ($futureIds -contains [string]$Expected.pendingItemId)
         }
     }
-    Add-DbCheck -Name ($Prefix + '.futurePlanExists') -Pass $futurePlanOk -Detail ('future=' + ($futureIds -join ',') + ' date=' + $(if ($expectedAvailable) { [string]$Expected.futureDate } else { 'n/a' }))
-    $logIds = @($m2.work_logs.by_write_order | ForEach-Object { [string]$_.id })
+    Add-DbCheck -Name ($Prefix + '.futurePlanExists') -Pass $futurePlanOk -Detail ('futureActive=' + ($futureIds -join ',') + ' date=' + $(if ($expectedAvailable) { [string]$Expected.futureDate } else { 'n/a' }))
+    # work_logs 现在包含审计场景新增事项（异步读取补录、终态补录）的进度记录；只按
+    # expected.copyAId 过滤出种子当前工作的两条，仍精确校验“只追加、按 write_order 排序”。
     $expectedLogIds = @()
     if ($expectedAvailable) { $expectedLogIds = @($Expected.workLogIds | ForEach-Object { [string]$_ }) }
-    Add-DbCheck -Name ($Prefix + '.workLogOrder') -Pass ($expectedAvailable -and $logIds.Count -eq 2 -and ($logIds -join ',') -eq ($expectedLogIds -join ',')) -Detail ('actual=' + ($logIds -join ',') + ' expected=' + ($expectedLogIds -join ','))
+    $copyALogIds = @()
+    if ($expectedAvailable) {
+        $copyALogIds = @($m2.work_logs.by_write_order | Where-Object { [string]$_.work_item_id -eq [string]$Expected.copyAId } | ForEach-Object { [string]$_.id })
+    }
+    Add-DbCheck -Name ($Prefix + '.workLogOrder') -Pass ($expectedAvailable -and $copyALogIds.Count -eq $expectedLogIds.Count -and ($copyALogIds -join ',') -eq ($expectedLogIds -join ',')) -Detail ('copyAWorkLogIds=' + ($copyALogIds -join ',') + ' expected=' + ($expectedLogIds -join ',') + ' allWorkLogs=' + [string]$m2.work_logs.total)
+
+    # 审计修复 1：恢复前安排的今天/明天旧计划行必须仍保留在原始计划项中，但今天行不活跃；
+    # 恢复后重新安排的后天是活跃行，重新安排的原日期（明天）复用原行后也活跃。
+    $restorePlanOk = $false
+    $restorePlanDetail = 'expected.restorePlanHistory missing'
+    if ($expectedAvailable) {
+        $restore = $Expected.restorePlanHistory
+        if ($null -ne $restore) {
+            $restoreItemId = [string]$restore.workItemId
+            $rowsById = @{}
+            foreach ($day in @($m2.daily_plans.days)) {
+                foreach ($item in @($day.items)) { $rowsById[[string]$item.id] = $item }
+            }
+            $todayRow = $rowsById[[string]$restore.todayPlanItemId]
+            $tomorrowRow = $rowsById[[string]$restore.tomorrowPlanItemId]
+            $dayAfterRow = $rowsById[[string]$restore.dayAfterPlanItemId]
+            $restorePlanOk = ($null -ne $todayRow) -and ($null -ne $tomorrowRow) -and ($null -ne $dayAfterRow) -and
+                ([bool]$todayRow.active -eq $false) -and
+                ([bool]$tomorrowRow.active -eq $true) -and
+                ([bool]$dayAfterRow.active -eq $true) -and
+                ([string]$tomorrowRow.work_item_id -eq $restoreItemId) -and
+                ([string]$dayAfterRow.work_item_id -eq $restoreItemId)
+            $restorePlanDetail = 'rows=today+tomorrow+dayAfter preserved; todayActive=' + [string]$todayRow.active +
+                ' tomorrowActive=' + [string]$tomorrowRow.active +
+                ' dayAfterActive=' + [string]$dayAfterRow.active +
+                ' item=' + $restoreItemId
+        }
+    }
+    Add-DbCheck -Name ($Prefix + '.restorePlanHistory') -Pass $restorePlanOk -Detail $restorePlanDetail
+
+    # 审计修复 3：完成/放弃后补录的进度各恰好 1 条；两项当日计划行保留但不活跃。
+    # 事项终态本身由首轮 UI/IPC 证据（a15.* getItem lifecycleStatus）校验，探针不输出标题。
+    $terminalOk = $false
+    $terminalDetail = 'expected.terminalBackfill missing'
+    if ($expectedAvailable) {
+        $terminal = $Expected.terminalBackfill
+        if ($null -ne $terminal) {
+            $completedId = [string]$terminal.completedWorkItemId
+            $abandonedId = [string]$terminal.abandonedWorkItemId
+            $logsByItem = @{}
+            foreach ($log in @($m2.work_logs.by_write_order)) {
+                $key = [string]$log.work_item_id
+                if (-not $logsByItem.ContainsKey($key)) { $logsByItem[$key] = @() }
+                $logsByItem[$key] += $log
+            }
+            $completedLogs = @($logsByItem[$completedId])
+            $abandonedLogs = @($logsByItem[$abandonedId])
+            $todayDayRows = @($m2.daily_plans.days | Where-Object { [string]$_.work_date -eq [string]$Expected.businessDate })
+            $terminalPlanInactive = ($todayDayRows.Count -eq 1)
+            $terminalPlanDetail = ''
+            if ($terminalPlanInactive) {
+                foreach ($terminalId in @($completedId, $abandonedId)) {
+                    $terminalRows = @($todayDayRows[0].items | Where-Object { [string]$_.work_item_id -eq $terminalId })
+                    $terminalPlanDetail = $terminalPlanDetail + ' planRow(' + $terminalId +
+                        '):rows=' + [string]$terminalRows.Count + ',active=' + $(if ($terminalRows.Count -eq 1) { [string]$terminalRows[0].active } else { 'n/a' })
+                    if ($terminalRows.Count -ne 1 -or [bool]$terminalRows[0].active -ne $false) { $terminalPlanInactive = $false }
+                }
+            }
+            $terminalOk = $terminalPlanInactive -and $completedLogs.Count -eq 1 -and $abandonedLogs.Count -eq 1 -and
+                ([string]$completedLogs[0].work_item_id -eq $completedId) -and ([string]$abandonedLogs[0].work_item_id -eq $abandonedId)
+            $terminalDetail = 'completedLogs=' + [string]$completedLogs.Count + ' abandonedLogs=' + [string]$abandonedLogs.Count +
+                ' todayPlanInactive=' + [string]$terminalPlanInactive + $terminalPlanDetail
+        }
+    }
+    Add-DbCheck -Name ($Prefix + '.terminalBackfill') -Pass $terminalOk -Detail $terminalDetail
 
     Add-DbCheck -Name ($Prefix + '.focusEventsPresent') -Pass ([int]$m2.focus_switch_events.total -ge 4) -Detail ('events=' + [string]$m2.focus_switch_events.total + ' types=' + ($m2.focus_switch_events.event_type_counts | ConvertTo-Json -Compress))
     $eventTypeCounts = $m2.focus_switch_events.event_type_counts
@@ -624,6 +759,10 @@ foreach ($required in $requiredScripts) {
 
 $exeInfo = Get-Item -LiteralPath $ExePath
 $exeSha256 = (Get-FileHash -LiteralPath $ExePath -Algorithm SHA256).Hash.ToLowerInvariant()
+# 证据中不写开发机绝对路径；默认 Debug EXE 输出为 target/debug/workmanager.exe。
+$exeRelativePath = Get-RepoRelativePath -Path $ExePath -RepoRoot $repoRoot
+$runGitBranch = Get-GitCommandOutput -RepoRoot $repoRoot -Arguments @('rev-parse', '--abbrev-ref', 'HEAD')
+$runGitHeadCommit = Get-GitCommandOutput -RepoRoot $repoRoot -Arguments @('rev-parse', 'HEAD')
 
 # ---------------------------------------------------------------------------
 # 输出目录：专用测试根下新目录/空目录；原生路径校验通过后再创建
@@ -739,7 +878,7 @@ if ($cdpOk -and $mainExit -eq 0) {
         else {
             Write-Host 'INFO minWindow.skipped - -MinWindow not requested'
         }
-        $firstExitCode = Close-M2App -Process $first.Process -DebugPort $Port -CloseHelperScript $closeHelperScript -Hwnd $first.Hwnd
+        $firstExitCode = Close-M2App -Process $first.Process -DebugPort $Port -CloseHelperScript $closeHelperScript -Hwnd $first.Hwnd -ExpectedDataRoot $dataRoot -ExpectedDatabasePath $databasePath
         if ($null -eq $firstExitCode) {
             $script:Failed = $true
             Write-Host 'FAIL firstClose.processDidNotExit'
@@ -753,7 +892,7 @@ if ($cdpOk -and $mainExit -eq 0) {
 else {
     if (-not $first.Process.HasExited) {
         if ($first.Hwnd -ne [IntPtr]::Zero) { Restore-MainWindow -Hwnd $first.Hwnd }
-        $firstExitCode = Close-M2App -Process $first.Process -DebugPort $Port -CloseHelperScript $closeHelperScript -Hwnd $first.Hwnd
+        $firstExitCode = Close-M2App -Process $first.Process -DebugPort $Port -CloseHelperScript $closeHelperScript -Hwnd $first.Hwnd -ExpectedDataRoot $dataRoot -ExpectedDatabasePath $databasePath
         if ($null -eq $firstExitCode) {
             $script:Failed = $true
             Write-Host 'FAIL firstClose.processDidNotExit'
@@ -815,7 +954,7 @@ else {
             $restartExit = $LASTEXITCODE
             if ($restartExit -ne 0) { $script:Failed = $true }
         }
-        $secondExitCode = Close-M2App -Process $second.Process -DebugPort $secondPort -CloseHelperScript $closeHelperScript -Hwnd $second.Hwnd
+        $secondExitCode = Close-M2App -Process $second.Process -DebugPort $secondPort -CloseHelperScript $closeHelperScript -Hwnd $second.Hwnd -ExpectedDataRoot $dataRoot -ExpectedDatabasePath $databasePath
         if ($null -eq $secondExitCode) {
             $script:Failed = $true
             Write-Host 'FAIL secondClose.processDidNotExit'
@@ -864,6 +1003,105 @@ function Get-FailedCount($Evidence) {
     return $null
 }
 
+# ---------------------------------------------------------------------------
+# run-summary.json：只由本轮真实运行数据生成（不预填 PASS、不伪造结果）。
+# 字段结构尽量与 docs/testing/reports/M2-assets/ 中既有 run-summary.json 兼容，
+# exe.path 使用仓库相对路径，保留真实 SHA-256 / sizeBytes / mtime。
+# ---------------------------------------------------------------------------
+function Get-EvidenceTotals($Evidence) {
+    $totals = Get-EvidenceProperty $Evidence 'totals'
+    if ($null -eq $totals) { return $null }
+    return [ordered]@{
+        pass  = [int](Get-EvidenceProperty $totals 'pass')
+        fail  = [int](Get-EvidenceProperty $totals 'fail')
+        skip  = [int](Get-EvidenceProperty $totals 'skip')
+        total = [int](Get-EvidenceProperty $totals 'total')
+    }
+}
+
+function Get-RunSummaryCheckEntry($ExitCode, $Evidence) {
+    $entry = [ordered]@{
+        exitCode = $ExitCode
+        pass     = $null
+        fail     = $null
+        skip     = $null
+        total    = $null
+    }
+    $totals = Get-EvidenceTotals $Evidence
+    if ($null -ne $totals) {
+        $entry['pass'] = $totals.pass
+        $entry['fail'] = $totals.fail
+        $entry['skip'] = $totals.skip
+        $entry['total'] = $totals.total
+    }
+    return $entry
+}
+
+function Get-EventTypeCounts($CountsObject) {
+    $counts = [ordered]@{}
+    if ($null -eq $CountsObject) { return $counts }
+    foreach ($property in $CountsObject.PSObject.Properties) {
+        $counts[$property.Name] = [int]$property.Value
+    }
+    return $counts
+}
+
+function Get-DbProbeConclusion($Probe) {
+    if ($null -eq $Probe) { return $null }
+    $migrationVersions = @()
+    foreach ($version in @($Probe.schema_migrations.versions)) { $migrationVersions += [int]$version }
+    $conclusion = [ordered]@{
+        schemaVersion        = [int]$Probe.schema_version
+        migrationVersions    = $migrationVersions
+        integrityCheck       = [string]$Probe.integrity_check
+        journalMode          = [string]$Probe.journal_mode
+        foreignKeyViolations = [int]$Probe.foreign_key_violations
+        m2TablesPresent      = [bool]$Probe.tables.m2_tables_present
+        workItems            = [int]$Probe.schema8.work_items.total
+        lifecycleCounts      = [ordered]@{
+            pending     = [int]$Probe.schema8.work_items.lifecycle_counts.pending
+            not_started = [int]$Probe.schema8.work_items.lifecycle_counts.not_started
+            in_progress = [int]$Probe.schema8.work_items.lifecycle_counts.in_progress
+            completed   = [int]$Probe.schema8.work_items.lifecycle_counts.completed
+            abandoned   = [int]$Probe.schema8.work_items.lifecycle_counts.abandoned
+        }
+        historyTotal         = [int]$Probe.schema8.work_item_history.total
+        historyEventCounts   = Get-EventTypeCounts ($Probe.schema8.work_item_history.event_type_counts)
+        subtasks             = [int]$Probe.schema8.subtasks.total
+        creationGroups       = [int]$Probe.schema8.creation_groups.total
+        creationGroupMembers = [int]$Probe.schema8.creation_groups.members_total
+    }
+    # 只有升级后的 schema 10 探针包含 M2 数据区；升级前 schema 8 探针 m2 为 null。
+    $m2 = Get-EvidenceProperty $Probe 'm2'
+    if ($null -ne $m2) {
+        $conclusion['pinnedRanks'] = @($m2.pinned_ranks | ForEach-Object { [ordered]@{ id = [string]$_.id; pinnedRank = [int]$_.pinned_rank } })
+        $conclusion['focusState'] = [ordered]@{
+            rowCount          = [int]$m2.focus_state.row_count
+            currentWorkItemId = Get-EvidenceProperty $m2.focus_state 'current_work_item_id'
+        }
+        $conclusion['dailyPlanOrder'] = @($m2.daily_plans.days | ForEach-Object {
+            [ordered]@{
+                workDate = [string]$_.work_date
+                items    = @($_.items | ForEach-Object {
+                    [ordered]@{
+                        workItemId = Get-EvidenceProperty $_ 'work_item_id'
+                        sortOrder  = [int]$_.sort_order
+                    }
+                })
+            }
+        })
+        $conclusion['workLogIdsByWriteOrder'] = @($m2.work_logs.by_write_order | ForEach-Object { [string]$_.id })
+        $focusEvents = $m2.focus_switch_events
+        $conclusion['focusEvents'] = [ordered]@{
+            total             = [int]$focusEvents.total
+            eventTypeCounts   = Get-EventTypeCounts ($focusEvents.event_type_counts)
+            pendingUnresolved = [int]$focusEvents.pending_unresolved
+            resolved          = [int]$focusEvents.resolved
+        }
+    }
+    return $conclusion
+}
+
 $mainCheckCount = Get-CheckCount $mainEvidence
 $mainFailedCount = Get-FailedCount $mainEvidence
 $minWindowCheckCount = Get-CheckCount $minWindowEvidence
@@ -884,7 +1122,7 @@ $screenshots = @(Get-EvidenceFileList $outputFull | Where-Object { $_ -like '*.p
 $summary = [ordered]@{
     task                        = 'M2'
     generatedAt                 = (Get-Date).ToUniversalTime().ToString('o')
-    exePath                     = $ExePath
+    exePath                     = $exeRelativePath
     exeSha256                   = $exeSha256
     exeSizeBytes                = $exeInfo.Length
     outputDir                   = $outputFull
@@ -933,9 +1171,116 @@ $summary = [ordered]@{
 $summaryPath = Join-Path $script:EvidenceDir 'm2-ui-orchestration.json'
 Assert-UatEvidenceFileStillSafe -Path $summaryPath -Stage 'before writing orchestration summary'
 $summaryJson = $summary | ConvertTo-Json -Depth 10
-Set-Content -LiteralPath $summaryPath -Value $summaryJson -Encoding UTF8
+# JSON 证据不写 BOM，便于 Node/Python 直接 JSON.parse / json.loads。
+$utf8NoBomSummary = New-Object System.Text.UTF8Encoding($false)
+[System.IO.File]::WriteAllText($summaryPath, $summaryJson, $utf8NoBomSummary)
 Write-Host "M2 evidence summary: $summaryPath"
 Write-Host $summaryJson
+
+# ---------------------------------------------------------------------------
+# run-summary.json：E2E 结束时按本轮真实数据生成（含仓库相对 exe.path）。
+# 内容全部来自本轮实际退出码/证据/探针，不预填 PASS；写入前经证据文件原生守卫。
+# ---------------------------------------------------------------------------
+try {
+    $runSummarySkips = New-Object System.Collections.ArrayList
+    foreach ($skipSource in @(
+            @{ Stage = 'main'; Evidence = $mainEvidence },
+            @{ Stage = 'minWindow'; Evidence = $minWindowEvidence },
+            @{ Stage = 'restart'; Evidence = $restartEvidence }
+        )) {
+        foreach ($skipItem in @(Get-EvidenceProperty $skipSource.Evidence 'skipped')) {
+            if ($null -eq $skipItem) { continue }
+            [void]$runSummarySkips.Add([ordered]@{
+                    stage  = $skipSource.Stage
+                    name   = [string]$skipItem.name
+                    reason = [string]$skipItem.reason
+                })
+        }
+    }
+
+    $runCommand = 'powershell -NoProfile -ExecutionPolicy Bypass -File scripts\verify\verify-m2-ui.ps1'
+    if ($MinWindow) { $runCommand = $runCommand + ' -MinWindow' }
+    if (-not [string]::IsNullOrWhiteSpace($script:RequestedOutputDir)) { $runCommand = $runCommand + ' -OutputDir "' + $outputFull + '"' }
+    if (-not [string]::IsNullOrWhiteSpace($script:RequestedExePath)) { $runCommand = $runCommand + ' -ExePath "' + $ExePath + '"' }
+    if ($script:RequestedPort -ne 9360) { $runCommand = $runCommand + ' -Port ' + [string]$Port }
+
+    $minWindowEntry = Get-RunSummaryCheckEntry -ExitCode $minExit -Evidence $minWindowEvidence
+    $minWindowViewport = Get-EvidenceProperty $minWindowEvidence 'viewport'
+    if ($null -ne $minWindowViewport) {
+        $minWindowEntry['viewport'] = [ordered]@{
+            width  = [int](Get-EvidenceProperty $minWindowViewport 'width')
+            height = [int](Get-EvidenceProperty $minWindowViewport 'height')
+        }
+    }
+
+    $runSummary = [ordered]@{
+        task             = 'M2 阶段联测：schema 8 基线 + Debug UI/IPC/SQLite 端到端 + A8 重启 + A10 升级'
+        runStartedLocal  = $script:RunStartedLocal
+        runFinishedLocal = (Get-Date).ToString('yyyy-MM-ddTHH:mm:sszzz')
+        branch           = $runGitBranch
+        headCommit       = $runGitHeadCommit
+        command          = $runCommand
+        exitCode         = [int]$script:Failed
+        uatRoot          = $outputFull
+        exe              = [ordered]@{
+            path      = $exeRelativePath
+            sha256    = $exeSha256
+            sizeBytes = $exeInfo.Length
+            mtime     = $exeInfo.LastWriteTime.ToString('yyyy-MM-dd HH:mm:ss')
+        }
+        remoteDebugPort  = $Port
+        schema8Fixture   = $true
+        checks           = [ordered]@{
+            mainUi                              = Get-RunSummaryCheckEntry -ExitCode $mainExit -Evidence $mainEvidence
+            minWindow                           = $minWindowEntry
+            restart                             = Get-RunSummaryCheckEntry -ExitCode $restartExit -Evidence $restartEvidence
+            dbProbe                             = [ordered]@{
+                total = @($script:DbChecks).Count
+                fail  = $dbFailedCount
+            }
+            closeExitCodes                      = [ordered]@{
+                firstRound   = $firstExitCode
+                restartRound = $secondExitCode
+            }
+            mainWindowMinimizedByTitlebarClick  = $mainWindowMinimized
+            minWindowResizeOk                   = $script:MinWindowResizeOk
+        }
+        skips            = @($runSummarySkips)
+        dbProbeConclusions = [ordered]@{
+            preUpgrade   = Get-DbProbeConclusion (Get-EvidenceProperty $preUpgradeProbe 'Probe')
+            afterMain    = Get-DbProbeConclusion (Get-EvidenceProperty $probeAfterMain 'Probe')
+            afterRestart = Get-DbProbeConclusion (Get-EvidenceProperty $probeAfterRestart 'Probe')
+        }
+        evidenceFiles    = @(Get-EvidenceFileList $script:EvidenceDir | ForEach-Object { 'evidence/' + $_ })
+        screenshots      = @($screenshots | ForEach-Object { 'screenshots/' + $_ })
+        notes            = @(
+            'A1 第二个日期通过今日计划行真实「安排日期」入口 + PlanDateDialog 完成；未使用 IPC 旁路。',
+            'A1 合成 dragstart/dragover/drop 在真实 Debug WebView2 中验证重排；真实鼠标拖动仍建议用户验收。',
+            '本文件由 verify-m2-ui.ps1 在本轮 E2E 真实运行结束时生成；exe.path 为仓库相对路径，sha256/sizeBytes/mtime 对应本轮实际运行的 Debug EXE。',
+            'screenshots 实际位于 <UatRoot> 根目录的 .png，入库时归档到 screenshots/ 子目录；evidenceFiles 相对 <UatRoot>。',
+            '所有截图/JSON 写入前经 screenshot-file / evidence-file 原生守卫；只使用虚构测试数据。'
+        )
+        limitations      = @(
+            '未运行 Release 构建/便携验证；本轮为 Debug 真实 WebView2 端到端，不能写成 Release 通过。',
+            '合成 DragEvent 已验证拖动路径；真实鼠标手势仍建议用户人工验收。',
+            '关闭兜底的 CDP 分支只在页面内 runtimeMode/dataRoot/databasePath 与本轮 UAT 完全一致时才点击；身份不匹配返回非 0 且不点击。',
+            'TOCTOU 残余窗口按 DEC-029 / Issue #2 仍未消除。',
+            '普通 SQLite 未加密（DEC-028），拥有文件访问权限者可读取数据库内容。'
+        )
+    }
+
+    $runSummaryPath = Join-Path $script:EvidenceDir 'run-summary.json'
+    Assert-UatEvidenceFileStillSafe -Path $runSummaryPath -Stage 'before writing run-summary'
+    $runSummaryJson = $runSummary | ConvertTo-Json -Depth 10
+    # JSON 证据不写 BOM，便于 Node/Python 直接 JSON.parse / json.loads。
+    $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+    [System.IO.File]::WriteAllText($runSummaryPath, $runSummaryJson, $utf8NoBom)
+    Write-Host "M2 run summary: $runSummaryPath"
+}
+catch {
+    Write-Host ("FAIL runSummary.generationFailed - " + $_.Exception.Message)
+    $script:Failed = $true
+}
 
 if ($script:Failed) { exit 1 }
 Write-Host 'M2_DEBUG_UI_E2E=PASS'

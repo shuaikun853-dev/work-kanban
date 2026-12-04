@@ -8,6 +8,9 @@ JSON 供阶段联测与 A10 升级验证使用：
 - work_items 数量、生命周期分布、评分/截止日期/工作链接计数；
 - pinned_rank（只输出事项 ID 与 rank，不输出标题）；
 - daily_plans / daily_plan_items 每日期顺序（只输出 ID 与 sort_order，不输出标题快照）；
+  每条计划行额外输出 `active`（与 Rust `PLAN_ITEM_SELECT` 规则一致：工作事项缺失（快照行）
+  或事项未开始/进行中且不存在 occurred_at >= 该计划行 updated_at 的 restored 历史时活跃），
+  每天输出 `active_item_ids`（按每日顺序的活跃事项 ID，供与工作区快照交叉核对）；
 - focus_state 固定单行与 current_work_item_id 是否存在；
 - focus_switch_events 事件类型、待补充/已解决计数与 write_order 顺序；
 - work_logs 按 write_order 的 ID 顺序（不输出进度正文）；
@@ -216,6 +219,28 @@ def build_m2_section(connection: sqlite3.Connection) -> dict:
         ).fetchall()
     ]
 
+    # 活跃条件必须与 crates/workmanager-core/src/daily_work/repository.rs 的
+    # PLAN_ITEM_SELECT 一致：事项缺失时保留快照行；事项必须未开始/进行中，且该计划行
+    # 不早于该事项最近一次 restored 历史。恢复前安排的旧行只作历史快照保留。
+    plan_item_select = (
+        "SELECT dpi.id, dpi.work_item_id, dpi.sort_order, "
+        "  CASE "
+        "    WHEN dpi.work_item_id IS NULL THEN 1 "
+        "    WHEN w.id IS NULL THEN 1 "
+        "    WHEN w.lifecycle_status NOT IN ('not_started', 'in_progress') THEN 0 "
+        "    WHEN EXISTS ("
+        "      SELECT 1 FROM work_item_history rh "
+        "      WHERE rh.work_item_id = dpi.work_item_id "
+        "        AND rh.event_type = 'restored' "
+        "        AND rh.occurred_at >= dpi.updated_at"
+        "    ) THEN 0 "
+        "    ELSE 1 "
+        "  END AS active "
+        "FROM daily_plan_items dpi "
+        "LEFT JOIN work_items w ON w.id = dpi.work_item_id "
+        "WHERE dpi.daily_plan_id = ?1 "
+        "ORDER BY dpi.sort_order ASC, dpi.id ASC"
+    )
     daily_plans = []
     for plan_id, work_date in connection.execute(
         "SELECT id, work_date FROM daily_plans ORDER BY work_date ASC, id ASC"
@@ -225,12 +250,9 @@ def build_m2_section(connection: sqlite3.Connection) -> dict:
                 "id": str(row[0]),
                 "work_item_id": None if row[1] is None else str(row[1]),
                 "sort_order": int(row[2]),
+                "active": bool(row[3]),
             }
-            for row in connection.execute(
-                "SELECT id, work_item_id, sort_order FROM daily_plan_items "
-                "WHERE daily_plan_id = ?1 ORDER BY sort_order ASC, id ASC",
-                (plan_id,),
-            ).fetchall()
+            for row in connection.execute(plan_item_select, (plan_id,)).fetchall()
         ]
         sort_orders = [item["sort_order"] for item in items]
         daily_plans.append(
@@ -238,6 +260,11 @@ def build_m2_section(connection: sqlite3.Connection) -> dict:
                 "work_date": str(work_date),
                 "item_count": len(items),
                 "sort_orders_unique": len(sort_orders) == len(set(sort_orders)),
+                "active_item_ids": [
+                    item["work_item_id"]
+                    for item in items
+                    if item["active"] and item["work_item_id"] is not None
+                ],
                 "items": items,
             }
         )
