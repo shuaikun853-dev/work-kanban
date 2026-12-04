@@ -130,7 +130,19 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\verify\verify-m2-ui.
 
 本分支为 M0-04 整合分支（T1-03 `dde939e` + T1-04 `ed414cb`）。以下先记录整合分支自身的验证结果，再保留 T1-04 第五轮和 T1-03 第六轮的历史记录。历史记录描述的是各自分支当时的 Release 产物，不是整合分支的产物；该历史批次的 schema 版本期望为 **4**，当前脚本期望为 **10**（0001 foundation ～ 0010 work_item_history_daily_events）。
 
-### M2 每日工作管理 Debug 联测（2026-12-04）
+### M2 独立审计修复联测（2026-12-04）
+
+审计基线 `5f8e91c`；修复产品代码 `ed29cf6`、验证脚本与 E2E `08885ee`。新 Debug EXE `target\debug\workmanager.exe`，16,771,072 字节、SHA-256 `FA33D9000AA0A6E0DB959DB23B892C59425D39AD9EDC696529B81600B59610FC`。
+
+| 命令 | 退出码 | 结果 |
+|---|---|---|
+| `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\verify\verify-m2-ui.ps1 -MinWindow` | 0 | `M2_DEBUG_UI_E2E=PASS`：首轮 **266 PASS / 0 FAIL / 1 SKIP**（新增 A13 恢复排期 19 项、A14 旧读取/过期跳过 21 项、A15 终态补录 32 项）；最小窗口 37 PASS / 1 SKIP；重启轮 41 PASS；DB 探针 **75 PASS / 0 FAIL**；关闭退出码 0/0 |
+| `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\verify\test-m2-close-target.ps1` | 0 | **29 PASS / 0 FAIL**：正确端口+错误身份 → helper 3 且实例存活；正确身份 → helper 0 且真实退出码 0 |
+| `python -X utf8 scripts/verify/test-m1-02-seed-guard.py` | 0 | 11 PASS / 1 SKIP（符号链接场景无权限，不计 PASS） |
+
+证据：[run-summary.json](../../docs/testing/reports/M2-assets/e2e-20261204-080622/run-summary.json)、[m2-ui.json](../../docs/testing/reports/M2-assets/e2e-20261204-080622/evidence/m2-ui.json)、[m2-ui-restart.json](../../docs/testing/reports/M2-assets/e2e-20261204-080622/evidence/m2-ui-restart.json)、[m2-min-window.json](../../docs/testing/reports/M2-assets/e2e-20261204-080622/evidence/m2-min-window.json)、[m2-ui-orchestration.json](../../docs/testing/reports/M2-assets/e2e-20261204-080622/evidence/m2-ui-orchestration.json)、[截图目录](../../docs/testing/reports/M2-assets/e2e-20261204-080622/screenshots/)。两份汇总证据的 exe 路径均为仓库相对 `target/debug/workmanager.exe`；本轮为 Debug 端到端，未运行 Release。
+
+### M2 每日工作管理 Debug 联测（开发自测基线 929d3ea，2026-12-04）
 
 分支 `task/M2-daily-work-management`，HEAD `929d3ea`，Debug EXE 16,734,720 字节、SHA-256 `487F654A6032764C0B12B74BF2239037542E44ED6C95A69E62E4D9ADBDFB3FA2`。命令 `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\verify\verify-m2-ui.ps1 -MinWindow`，退出码 **0**。
 

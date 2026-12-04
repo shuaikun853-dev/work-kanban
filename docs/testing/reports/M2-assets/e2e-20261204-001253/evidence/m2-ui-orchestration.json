@@ -1,7 +1,7 @@
-﻿{
+{
     "task":  "M2",
     "generatedAt":  "2026-12-03T16:14:17.5545050Z",
-    "exePath":  "D:\\工作事项看板\\target\\debug\\workmanager.exe",
+    "exePath":  "target/debug/workmanager.exe",
     "exeSha256":  "487f654a6032764c0b12b74bf2239037542e44ed6c95a69e62e4d9adbdfb3fa2",
     "exeSizeBytes":  16734720,
     "outputDir":  "D:\\WorkManager-test-data\\m2-ui-20261204-001253",

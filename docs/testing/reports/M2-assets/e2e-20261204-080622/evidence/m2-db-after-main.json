@@ -1,0 +1,371 @@
+{
+  "task": "M2",
+  "status": "ok",
+  "scope": "uat",
+  "schema_version": 10,
+  "schema_stage": "schema10",
+  "integrity_check": "ok",
+  "journal_mode": "wal",
+  "foreign_keys": true,
+  "foreign_key_violations": 0,
+  "schema_migrations": {
+    "versions": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10
+    ],
+    "names": [
+      "0001_initial_foundation",
+      "0002_projects",
+      "0003_work_items",
+      "0004_work_item_creation_groups",
+      "0005_work_item_work_link",
+      "0006_creation_group_source_project",
+      "0007_work_item_status_history",
+      "0008_subtasks",
+      "0009_daily_work_management",
+      "0010_work_item_history_daily_events"
+    ]
+  },
+  "tables": {
+    "schema8_required_present": true,
+    "m2_tables_present": true
+  },
+  "schema8": {
+    "work_items": {
+      "total": 13,
+      "lifecycle_counts": {
+        "pending": 2,
+        "not_started": 2,
+        "in_progress": 4,
+        "completed": 4,
+        "abandoned": 1
+      },
+      "with_importance": 4,
+      "with_urgency": 4,
+      "with_due_date": 4,
+      "with_work_link": 4
+    },
+    "work_item_history": {
+      "total": 24,
+      "event_type_counts": {
+        "abandoned": 3,
+        "completed": 5,
+        "planned": 8,
+        "restored": 2,
+        "started": 6
+      }
+    },
+    "projects": {
+      "total": 2,
+      "archived": 0
+    },
+    "subtasks": {
+      "total": 2,
+      "completed": 1,
+      "by_work_item": [
+        {
+          "work_item_id": "a2000000-0000-4000-8000-000000000012",
+          "subtasks": 2,
+          "completed": 1
+        }
+      ]
+    },
+    "creation_groups": {
+      "total": 1,
+      "members_total": 2,
+      "size_histogram": {
+        "2": 1
+      },
+      "groups_without_members": 0,
+      "orphan_members": 0,
+      "work_items_in_multiple_groups": 0
+    }
+  },
+  "m2": {
+    "pinned_rank_available": true,
+    "pinned_ranks": [
+      {
+        "id": "a2000000-0000-4000-8000-000000000011",
+        "pinned_rank": 1
+      },
+      {
+        "id": "a2000000-0000-4000-8000-000000000016",
+        "pinned_rank": 2
+      }
+    ],
+    "daily_plans": {
+      "total": 3,
+      "items_total": 10,
+      "days": [
+        {
+          "work_date": "2026-12-04",
+          "item_count": 7,
+          "sort_orders_unique": true,
+          "active_item_ids": [
+            "a2000000-0000-4000-8000-000000000011",
+            "a2000000-0000-4000-8000-000000000016",
+            "0bd21d7c-8f2a-43ad-83f4-3355ce3ae08a",
+            "769e2d7b-4cd8-4a0a-8388-2c69656182fd"
+          ],
+          "items": [
+            {
+              "id": "57d69d6e-c1b5-4186-b5c1-29eef32ad91f",
+              "work_item_id": "a2000000-0000-4000-8000-000000000011",
+              "sort_order": 1,
+              "active": true
+            },
+            {
+              "id": "fa0032f5-6b02-405c-a1d4-446c9e4fa75d",
+              "work_item_id": "a2000000-0000-4000-8000-000000000016",
+              "sort_order": 2,
+              "active": true
+            },
+            {
+              "id": "d2df3462-6028-41f6-93f4-6a75acc4f306",
+              "work_item_id": "3a16f1d3-9055-41cc-8555-376ce85c2259",
+              "sort_order": 3,
+              "active": false
+            },
+            {
+              "id": "24d0156c-1a17-4edd-a15b-1fa36e6183dc",
+              "work_item_id": "0bd21d7c-8f2a-43ad-83f4-3355ce3ae08a",
+              "sort_order": 4,
+              "active": true
+            },
+            {
+              "id": "266bc2b8-5955-49ad-92e2-5be2fdb45357",
+              "work_item_id": "769e2d7b-4cd8-4a0a-8388-2c69656182fd",
+              "sort_order": 5,
+              "active": true
+            },
+            {
+              "id": "ad51eedb-9139-4dab-af0d-1b6b6d67624d",
+              "work_item_id": "786785d3-fe0a-4f67-a364-2206959f3431",
+              "sort_order": 6,
+              "active": false
+            },
+            {
+              "id": "f2da0347-80ca-4608-9e0a-c676d652bda6",
+              "work_item_id": "3aabff54-de11-4ee3-bc83-5b89053fd773",
+              "sort_order": 7,
+              "active": false
+            }
+          ]
+        },
+        {
+          "work_date": "2026-12-05",
+          "item_count": 2,
+          "sort_orders_unique": true,
+          "active_item_ids": [
+            "a2000000-0000-4000-8000-000000000011",
+            "3a16f1d3-9055-41cc-8555-376ce85c2259"
+          ],
+          "items": [
+            {
+              "id": "5f2fd533-d46b-4737-930a-67febc4c4a8f",
+              "work_item_id": "a2000000-0000-4000-8000-000000000011",
+              "sort_order": 1,
+              "active": true
+            },
+            {
+              "id": "ca66f2eb-c924-4466-933c-ff2c3c69f810",
+              "work_item_id": "3a16f1d3-9055-41cc-8555-376ce85c2259",
+              "sort_order": 3,
+              "active": true
+            }
+          ]
+        },
+        {
+          "work_date": "2026-12-06",
+          "item_count": 1,
+          "sort_orders_unique": true,
+          "active_item_ids": [
+            "3a16f1d3-9055-41cc-8555-376ce85c2259"
+          ],
+          "items": [
+            {
+              "id": "5ba1b1c5-767d-4b43-ad8b-dfb3054dbfbf",
+              "work_item_id": "3a16f1d3-9055-41cc-8555-376ce85c2259",
+              "sort_order": 1,
+              "active": true
+            }
+          ]
+        }
+      ]
+    },
+    "focus_state": {
+      "row_count": 1,
+      "singleton_ids": [
+        1
+      ],
+      "current_work_item_present": true,
+      "current_work_item_id": "a2000000-0000-4000-8000-000000000016"
+    },
+    "focus_switch_events": {
+      "total": 12,
+      "event_type_counts": {
+        "started": 5,
+        "switched": 3,
+        "skipped": 4,
+        "ended": 0
+      },
+      "pending_follow_up_total": 4,
+      "pending_unresolved": 0,
+      "resolved": 4,
+      "resolved_by_work_log": 0,
+      "by_write_order": [
+        {
+          "write_order": 1,
+          "id": "10620861-5edb-4579-be37-fd9cae58303b",
+          "event_type": "started",
+          "from_work_item_id": null,
+          "to_work_item_id": "a2000000-0000-4000-8000-000000000011",
+          "pending_follow_up": 0,
+          "resolved": false
+        },
+        {
+          "write_order": 2,
+          "id": "fab84358-3538-4981-a76a-a024ff4b2532",
+          "event_type": "switched",
+          "from_work_item_id": "a2000000-0000-4000-8000-000000000011",
+          "to_work_item_id": "a2000000-0000-4000-8000-000000000016",
+          "pending_follow_up": 0,
+          "resolved": false
+        },
+        {
+          "write_order": 3,
+          "id": "36244cc2-1691-4d9c-917f-8bef180a73ca",
+          "event_type": "skipped",
+          "from_work_item_id": "a2000000-0000-4000-8000-000000000016",
+          "to_work_item_id": null,
+          "pending_follow_up": 1,
+          "resolved": true
+        },
+        {
+          "write_order": 4,
+          "id": "b15cf5de-dea3-4ea3-a9b6-66eb9a3fc152",
+          "event_type": "started",
+          "from_work_item_id": null,
+          "to_work_item_id": "a2000000-0000-4000-8000-000000000016",
+          "pending_follow_up": 0,
+          "resolved": false
+        },
+        {
+          "write_order": 5,
+          "id": "c9560a62-9502-474c-bac3-03c052a6b80d",
+          "event_type": "switched",
+          "from_work_item_id": "a2000000-0000-4000-8000-000000000016",
+          "to_work_item_id": "0bd21d7c-8f2a-43ad-83f4-3355ce3ae08a",
+          "pending_follow_up": 0,
+          "resolved": false
+        },
+        {
+          "write_order": 6,
+          "id": "bd1ab1ea-84b5-455d-894d-a35fac9cc7c9",
+          "event_type": "switched",
+          "from_work_item_id": "0bd21d7c-8f2a-43ad-83f4-3355ce3ae08a",
+          "to_work_item_id": "769e2d7b-4cd8-4a0a-8388-2c69656182fd",
+          "pending_follow_up": 0,
+          "resolved": false
+        },
+        {
+          "write_order": 7,
+          "id": "23a20aa9-2468-4f74-bdb8-9371a9cf4de7",
+          "event_type": "skipped",
+          "from_work_item_id": "769e2d7b-4cd8-4a0a-8388-2c69656182fd",
+          "to_work_item_id": null,
+          "pending_follow_up": 1,
+          "resolved": true
+        },
+        {
+          "write_order": 8,
+          "id": "c473d73c-1a9c-47a3-9f84-9c71c83b13ba",
+          "event_type": "started",
+          "from_work_item_id": null,
+          "to_work_item_id": "786785d3-fe0a-4f67-a364-2206959f3431",
+          "pending_follow_up": 0,
+          "resolved": false
+        },
+        {
+          "write_order": 9,
+          "id": "faab9f96-706b-4d7c-9f9e-52615408238d",
+          "event_type": "skipped",
+          "from_work_item_id": "786785d3-fe0a-4f67-a364-2206959f3431",
+          "to_work_item_id": null,
+          "pending_follow_up": 1,
+          "resolved": true
+        },
+        {
+          "write_order": 10,
+          "id": "e2232a79-86f1-4112-bd8b-5656b27ceec4",
+          "event_type": "started",
+          "from_work_item_id": null,
+          "to_work_item_id": "3aabff54-de11-4ee3-bc83-5b89053fd773",
+          "pending_follow_up": 0,
+          "resolved": false
+        },
+        {
+          "write_order": 11,
+          "id": "a3eea4e4-755e-4348-9128-6b78503dca7e",
+          "event_type": "skipped",
+          "from_work_item_id": "3aabff54-de11-4ee3-bc83-5b89053fd773",
+          "to_work_item_id": null,
+          "pending_follow_up": 1,
+          "resolved": true
+        },
+        {
+          "write_order": 12,
+          "id": "ff2963f7-522d-4083-9b24-33c0b46fe586",
+          "event_type": "started",
+          "from_work_item_id": null,
+          "to_work_item_id": "a2000000-0000-4000-8000-000000000016",
+          "pending_follow_up": 0,
+          "resolved": false
+        }
+      ]
+    },
+    "work_logs": {
+      "total": 5,
+      "by_write_order": [
+        {
+          "write_order": 1,
+          "id": "133967ab-b327-439e-a0f0-dc530b19c906",
+          "work_item_id": "a2000000-0000-4000-8000-000000000016",
+          "work_date": "2026-12-04"
+        },
+        {
+          "write_order": 2,
+          "id": "758fb881-7d09-4ba6-8cbd-a40886740892",
+          "work_item_id": "a2000000-0000-4000-8000-000000000016",
+          "work_date": "2026-12-04"
+        },
+        {
+          "write_order": 3,
+          "id": "226892ff-ca30-404b-a562-551603f73d1f",
+          "work_item_id": "769e2d7b-4cd8-4a0a-8388-2c69656182fd",
+          "work_date": "2026-12-04"
+        },
+        {
+          "write_order": 4,
+          "id": "66e7f614-6498-4dd0-a8e3-b86676cb5ba5",
+          "work_item_id": "786785d3-fe0a-4f67-a364-2206959f3431",
+          "work_date": "2026-12-04"
+        },
+        {
+          "write_order": 5,
+          "id": "3c4228a4-aafc-4bdd-ac97-1f5766a12c7a",
+          "work_item_id": "3aabff54-de11-4ee3-bc83-5b89053fd773",
+          "work_date": "2026-12-04"
+        }
+      ]
+    }
+  }
+}

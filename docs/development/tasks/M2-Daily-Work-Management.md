@@ -48,14 +48,15 @@
 3. **每日计划**：同一工作可安排到多个日期；`daily_plan_items.sort_order` 在每个日期独立保存；调整某天顺序不改全局顺序、其他日期顺序和事项状态字段之外的数据。计划保存 `work_title_snapshot`、`project_name_snapshot` 快照；读回时事项仍在则展示当前标题/项目，事项缺失时回退快照。
 4. **安排日期**：从待安排列表选择日期（今天或以后）；把 `pending` 事项安排到日期时在同一事务内变为 `not_started` 并追加 `planned` 历史。同一事项同一天重复安排返回稳定错误，不做静默去重。过去日期拒绝。
 5. **当前工作**：`focus_state` 固定单行，最多一个当前工作。设置当前工作时在同一事务内更新指针、必要时把事项变为 `in_progress`（追加 `started` 历史）、追加切换事件；原当前事项保持原状态。开始当前工作本身产生的状态变化写入 `work_item_history` 新事件类型。
-6. **切换与跳过**：从 A 开始 B 时追加 `switched` 事件（A 保持 `in_progress`，不自动进入待跟进）。暂时跳过时清空当前工作指针，原事项保持 `in_progress`，追加 `skipped` 事件并标记待补充进度；待跟进由未解决的 `skipped` 事件派生，不新增生命周期状态。完成/放弃当前工作时清空指针并追加 `ended` 事件。
-7. **待跟进与补录**：同一事项多次跳过保留多条事件；待跟进列表按事项去重展示。对事项追加任意进度记录后，在同一事务内解决该事项全部待补充事件。
+6. **切换与跳过**：从 A 开始 B 时追加 `switched` 事件（A 保持 `in_progress`，不自动进入待跟进）。暂时跳过时清空当前工作指针，原事项保持 `in_progress`，追加 `skipped` 事件并标记待补充进度；待跟进由未解决的 `skipped` 事件派生，不新增生命周期状态。完成/放弃当前工作时清空指针并追加 `ended` 事件；**完成/放弃不清除该事项尚未补录的待跟进事件**（见审计修复 3）。跳过的 IPC 请求必须携带用户点击时看到的当前工作 ID，Rust 在同一事务内核对后才执行跳过；期间当前工作已变化时返回 `focus-work-item-changed`，不误跳其他工作（见审计修复 2）。
+7. **待跟进与补录**：同一事项多次跳过保留多条事件；待跟进列表按事项去重展示。对事项追加任意进度记录后，在同一事务内解决该事项全部待补充事件。已完成/已放弃事项仅在仍有未解决待补充事件时允许补录（进度入库与解决事件同事务）；无待补充事件的结束事项仍拒绝追加进度。
 8. **进度记录**：只追加、不覆盖，字段为做了什么、当前进度、遇到的问题、解决方案、下一步；仅“做了什么”必填。记录进度不改变生命周期状态。
-9. **今日已完成口径**：当前状态为 `completed` 且今日（Asia/Shanghai）存在 `completed` 历史事件。今日待完成 = 今日计划中的未开始/进行中事项，排除当前工作；当前工作不得在待完成列表重复出现。快照的 `todayPlan` / `upcomingDays` 只返回未开始/进行中事项（服务端过滤已完成/已放弃/恢复后遗留的待安排计划行），UI 无需再按状态过滤。
+9. **今日已完成口径**：当前状态为 `completed` 且今日（Asia/Shanghai）存在 `completed` 历史事件。今日待完成 = 今日计划中的未开始/进行中事项，排除当前工作；当前工作不得在待完成列表重复出现。快照的 `todayPlan` / `upcomingDays` 只返回未开始/进行中事项（服务端过滤已完成/已放弃/恢复后遗留的待安排计划行），UI 无需再按状态过滤。**恢复后重新安排只激活本次选择的日期**：放弃前安排过的旧日期计划行保留为历史快照，恢复为待安排时不参与活跃计划；重新安排某个原日期时复用该计划行并刷新快照，其余旧行仍隐藏（见审计修复 1）。
 10. **未来 7 天**：今天之后 7 个自然日（今天 + 1 至今天 + 7），每天独立计划顺序；业务时区固定 `Asia/Shanghai`。
 11. **每日计划与全局顺序分开保存**：全局优先级列表与每日计划顺序互不影响。
 12. **标题栏（用户本轮最新确认，覆盖 DEC-032 的左侧圆点排布）**：最小化、最大化/还原、关闭移到右上角，常显可辨认图标，扩大实际点击区域，调大 WorkManager 标题字号；仍必须调用真实 Tauri 窗口 API，保留拖动、双击最大化、原生缩放、键盘可访问性。新增 DEC-036 记录该变更并同步 UI 规范。
 13. **UI 结构**：保持既有六个一级导航与「待安排」作为今日工作页次级视图的结构（UI 规范 V1.1 不增加截图外一级导航）。M2-05 的四个“真实页面”= 工作总览、今日工作（含待安排次级视图）、未来 7 天，以及待安排视图本身。全局优先级在「待安排」视图内新增「全局优先级」视图选项承载置顶/取消/拖动排序；不新增图表、统计或空卡片。
+14. **共享工作区异步时序（审计修复 2）**：前端共享快照 store 用递增序号做最小保护，只有序号大于已应用序号的读取/写命令结果才能替换快照；先发出但晚返回的旧读取不得覆盖之后已应用的切换/写命令结果。跳过命令携带点击时的当前工作 ID，后端在同一事务内核验。
 
 ## 数据库设计（schema 8 → 10）
 
@@ -84,7 +85,7 @@
 
 ### 稳定错误码（新增）
 
-`daily-work-date-invalid`、`daily-plan-item-duplicate`、`daily-plan-not-found`、`daily-plan-order-invalid`、`focus-no-current`、`focus-item-invalid`、`work-item-pin-status-invalid`、`work-item-pin-order-invalid`、`work-log-empty`、`work-log-status-invalid`；事项不存在沿用 `work-item-not-found`。错误消息不回显标题、项目名或 SQL。
+`daily-work-date-invalid`、`daily-plan-item-duplicate`、`daily-plan-not-found`、`daily-plan-order-invalid`、`focus-no-current`、`focus-work-item-changed`（审计修复 2：跳过携带的当前工作 ID 已不是当前工作）、`focus-item-invalid`、`work-item-pin-status-invalid`、`work-item-pin-order-invalid`、`work-log-empty`、`work-log-status-invalid`；事项不存在沿用 `work-item-not-found`。错误消息不回显标题、项目名或 SQL。
 
 ## IPC / DTO 契约（前后端唯一契约，冻结）
 
@@ -99,7 +100,7 @@
 | `unpin_work_item` | `{ id }` | `WorkspaceSnapshotDto` |
 | `reorder_pinned_work_items` | `{ ids: string[] }` | `WorkspaceSnapshotDto` |
 | `set_focus_work_item` | `{ id }` | `WorkspaceSnapshotDto` |
-| `skip_focus_work_item` | 无 | `WorkspaceSnapshotDto` |
+| `skip_focus_work_item` | `{ workItemId }`（用户点击时看到的当前工作 ID；Rust 同一事务内核对后才跳过） | `WorkspaceSnapshotDto` |
 | `append_work_log` | `{ workItemId, whatDone, currentProgress?, problem?, solution?, nextStep? }` | `WorkLogDto` |
 | `list_work_logs` | `id`（string 参数） | `WorkLogDto[]` |
 
@@ -223,3 +224,18 @@ lib/presentation/businessDate.ts              # 纯展示：日期/星期/相对
 3. **标题栏改动影响既有 UI 验证脚本**：保留 `.window-control--*` 类名和真实窗口 API，旧脚本可继续定位；本轮重新验证最大化/还原/关闭与最小窗口。
 4. **Debug 与 Release 差异**：本轮至少 Debug 真实 WebView2 端到端；是否重跑 Release 依赖时间与稳定性，未跑必须写明，不得写成 Release 通过。
 5. **未决业务规则**：若联测中出现影响真实使用的规则缺口，集中记录并作为 OPEN 交用户确认，不擅自扩展实现。
+
+## M2 独立审计修复（2026-12-04，基线审计 `5f8e91c`）
+
+独立审计基线为 `5f8e91cbe275ee5df44616ab3b2d69d1a0469465`（本分支开发自测 HEAD）。本轮按六项审计问题做定向修复；不新增 migration（schema 保持 10），不新增运行时依赖。
+
+| 编号 | 审计问题 | 修复口径 | 验收项 |
+| --- | --- | --- | --- |
+| F1 | 恢复事项后旧日期重新出现在活跃计划 | 活跃计划行增加“不早于最近一次 `restored` 事件”条件（仅事项存在分支）；恢复后重新安排时间戳保证严格晚于恢复，旧计划行保留为历史快照；重新安排原日期时复用并刷新该行 | F1-A1 安排今天+明天→放弃→恢复→只安排后天：活跃计划仅后天；3 条计划行仍在库；再安排明天后仅明天/后天活跃、今天旧行仍隐藏；历史顺序正确 |
+| F2 | 共享工作区旧读取覆盖当前工作；跳过误跳其他事项 | 前端共享快照 store 递增序号保护（旧响应丢弃）；`skip_focus_work_item` 请求携带点击时当前工作 ID，Rust 同一 `IMMEDIATE` 事务内核对，不一致返回 `focus-work-item-changed` | F2-A1 延迟显示 A 为当前工作的读取响应，切换到 B 后放行旧响应，界面仍为 B；F2-A2 过期 A 跳过返回错误、B 仍为当前工作、无新增 skipped 事件；F2-A3 正确 B 跳过成功并进入待跟进 |
+| F3 | 完成/放弃后无法补录已跳过工作 | `on_work_item_closed` 不再解决待补充事件；已完成/已放弃事项在仍有未解决 skipped 事件时允许补录，进度入库与解决事件同一事务；无待补充事件的终态事项仍拒绝追加进度 | F3-A1 跳过→完成、跳过→放弃两条路径都能从待跟进补录；补录后移出待跟进、事项状态和历史不变、进度可读 |
+| F4 | 现用验证脚本仍断言 schema 8 / 旧迁移清单 | `VerifyCommon.ps1` 期望 schema 10 与 0001～0010 完整迁移名；Release 诊断入口、T1-02、T1-04、M1 现用回归脚本同步；历史升级夹具（schema 3/7/8 起点）保持各自原版本 | F4-A1 现用入口识别当前 schema 10 与完整迁移清单；历史升级夹具仍提供正确升级起点 |
+| F5 | 关闭兜底可能操作非本轮实例 | 首选本轮 Process/已验证窗口句柄；CDP 兜底前核对 Debug 实例与隔离库身份（runtimeMode+dataRoot+databasePath），不匹配返回非 0 且不点击；新增双实例专项验收脚本 | F5-A1 正确身份关闭成功并真实退出；正确端口上的错误身份被拒绝、实例未被关闭 |
+| F6 | 验收证据含开发机绝对路径 | `verify-m2-ui.ps1` 生成 `m2-ui-orchestration.json` 与 `run-summary.json` 的 exe 路径改为仓库相对 `target/debug/workmanager.exe`，保留 SHA-256/大小/原测试结果；旧证据文件按同口径修正 | F6-A1 两份重新生成的证据无 `D:\工作事项看板` 绝对路径，SHA-256 与结果字段保留 |
+
+修复验证命令、退出码和证据见 [M2-REPORT.md](../../testing/reports/M2-REPORT.md) 第 9 节；本轮仍待独立复核，用户验收和合并授权另行记录。

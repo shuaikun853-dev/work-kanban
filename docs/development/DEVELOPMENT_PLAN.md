@@ -119,7 +119,7 @@ T1-01～T1-04 保留为历史实现和审计编号。后续新业务开发统一
 |---|---|---|---|
 | M0 | 现有代码收口 | T1-03、T1-04 整合与既有数据库只读核验 | 已完成，见 [STATUS.md](../STATUS.md) |
 | M1 | 完整工作事项管理 | 工作字段与编辑、状态流转与历史、恢复已放弃事项、轻量子任务 | 已完成。[PR #18](https://github.com/shuaikun853-dev/work-kanban/pull/18)、[PR #19](https://github.com/shuaikun853-dev/work-kanban/pull/19)、[PR #20](https://github.com/shuaikun853-dev/work-kanban/pull/20) 已合入 main |
-| M2 | 每日工作管理 | 全局优先级与置顶、每日计划、当前工作、进度记录、四个真实页面 | 开发自测完成，**待独立审计**（[PR #22](https://github.com/shuaikun853-dev/work-kanban/pull/22)，分支 `task/M2-daily-work-management`） |
+| M2 | 每日工作管理 | 全局优先级与置顶、每日计划、当前工作、进度记录、四个真实页面 | 开发自测完成，独立审计六项修复自测完成，**待独立复核**（[PR #22](https://github.com/shuaikun853-dev/work-kanban/pull/22)，分支 `task/M2-daily-work-management`） |
 | M3 | 每日复盘与提醒 | 工作日历、到岗记录、逐项复盘、提醒、托盘后台与开机启动 | 未开始 |
 | M4 | 历史查询与报表 | 四种维度查询、日报、周报、月报和统计口径 | 未开始 |
 | M5 | 附件、清理与备份 | 附件路径、保留期清理、用户确认后的备份恢复 | 未开始 |
@@ -506,3 +506,9 @@ M0-06-SUP-01 是独立补充修复，不是 M0-06 本身。M0-06 仍保持只读
 - 交付 M2-01～M2-05 完整闭环：schema 10（`pinned_rank`、每日计划与标题/项目快照、当前工作单行指针、切换/跳过/结束事件、追加式进度记录、历史 planned/started）；全局优先级与多个手动置顶/拖动顺序/完成清置顶、多日期计划与独立顺序、唯一当前工作/切换/暂时跳过/待跟进、追加式进度记录；工作总览、今日工作、未来 7 天、待安排四个真实数据页面；标题栏按 DEC-036 移到右上角并调大标题。
 - 验证：`cargo test --workspace` 237 passed / 0 failed / 2 ignored；`npm run check`、`npm run build`、`cargo fmt --all -- --check`、`git diff --check` 退出码 0。Debug 真实 WebView2 阶段联测（schema 8 隔离基线）：首轮 190 PASS、最小窗口 37 PASS、重启轮 41 PASS、数据库只读探针 71 PASS，两次真实关闭退出码 0，2 个 SKIP 已如实记录。详见 [M2-REPORT.md](../testing/reports/M2-REPORT.md) 与 `docs/testing/reports/M2-assets/e2e-20261204-001253/`。
 - 未重跑 Release 便携验证、Release 故障路径和 T1-02/T1-04 Release UI 端到端；真实鼠标拖动建议用户验收确认；最小窗口进度对话框需滚动观察项已记录。状态为**待独立审计**；用户验收未做；M2 PR 未合并；M3 不开始。
+
+### 2026-12-04：M2 独立审计六项修复自测完成，待独立复核
+
+- 审计基线 `5f8e91cbe275ee5df44616ab3b2d69d1a0469465`。六项修复：恢复后只激活本次选择的日期；共享工作区旧读取时序保护 + 跳过携带当前事项 ID 且事务内核验；完成/放弃后仍可从待跟进补录（进度与解决事件同事务）；现用验证脚本同步 schema 10 与完整迁移清单（历史升级夹具保持原版本）；关闭兜底只操作本轮隔离实例（CDP 前核对 Debug 与隔离库身份）；验收证据 exe 路径改仓库相对并修正生成代码。
+- 修复产品代码 `ed29cf6`，验证脚本与 E2E `08885ee`；未新增 migration（schema 保持 10），未新增运行时依赖。验证：`cargo test --workspace` 243 passed / 0 failed / 2 ignored；`npm run check`、`npm run build`、`cargo fmt --all -- --check`、`git diff --check` 退出码 0；Debug 真实 WebView2 E2E 首轮 266 PASS、最小窗口 37 PASS、重启轮 41 PASS、数据库探针 75 PASS，关闭退出码 0/0；关闭隔离专项 29/29 PASS。证据 `docs/testing/reports/M2-assets/e2e-20261204-080622/`，详见 [M2-REPORT.md](../testing/reports/M2-REPORT.md) 第 9 节。
+- 状态：**待独立复核**；用户验收未做；M2 PR 未合并；M3 不开始。Release 仍未验证。

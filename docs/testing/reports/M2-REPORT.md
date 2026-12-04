@@ -1,10 +1,11 @@
 # M2 每日工作管理测试报告（M2-01 ～ M2-05）
 
-**状态：** 开发自测通过，**待独立审计**。用户验收与合并授权另行记录。**PR：** [#22](https://github.com/shuaikun853-dev/work-kanban/pull/22)（未合并）。\
+**状态：** 开发自测通过（基线 `5f8e91c`）；M2 独立审计六项修复已完成修复自测（产品代码 `ed29cf6`、验证脚本 `08885ee`），**待独立复核**。用户验收与合并授权另行记录。**PR：** [#22](https://github.com/shuaikun853-dev/work-kanban/pull/22)（未合并）。\
 **分支：** `task/M2-daily-work-management`\
 **基线：** main `18512936fcb1cc817c96d54662b7c22bb788b0c3`（schema 8）\
 **任务说明：** [M2-Daily-Work-Management.md](../../development/tasks/M2-Daily-Work-Management.md)\
-**产品代码实测提交：** `929d3ead847c94f4826440071e1b1af0802078e9`（前端 `0313429`、后端 `3d4bddc`、迁移 `4c320ab`、验证工具 `929d3ea`；本报告与证据提交在其后，不改变产品代码）\
+**开发自测实测提交（第 1～8 节）：** `929d3ead847c94f4826440071e1b1af0802078e9`（前端 `0313429`、后端 `3d4bddc`、迁移 `4c320ab`、验证工具 `929d3ea`；第 1～8 节报告与证据提交在其后，不改变产品代码）\
+**审计修复实测提交（第 9 节）：** 产品代码 `ed29cf6`、验证脚本与 E2E `08885ee`；新证据 `M2-assets/e2e-20261204-080622/`；审计基线为 `5f8e91c`\
 **业务时区：** Asia/Shanghai
 
 ## 1. 环境
@@ -46,7 +47,9 @@
 - 共享只读工作区快照 store（Rust 权威）；编辑对话框新增 planned/started 历史标签与只读「工作进度记录」。
 - 标题栏按 DEC-036：标题在左（19px），右上角常显图标按钮（最小化/最大化还原/关闭），42×30 点击区，真实 Tauri 窗口 API，保留拖动/双击最大化/键盘访问与原生缩放。
 
-## 4. 自动化测试结果
+## 4. 自动化测试结果（开发自测基线 929d3ea）
+
+> 本节保留开发自测基线结果；独立审计修复后的最终门禁命令、退出码与结果见第 9 节。
 
 | 命令 | 退出码 | 结果 |
 | --- | --- | --- |
@@ -57,7 +60,9 @@
 | `npm run tauri -- build --debug --no-bundle` | 0 | 生成 Debug EXE（SHA-256 见第 1 节） |
 | `git diff --check` | 0 | 无空白错误 |
 
-## 5. 逐项验收结果
+## 5. 逐项验收结果（开发自测基线 929d3ea，对应提交前的验收设计 A1～A12）
+
+> 以下 A1～A12 是开发自测证据，不因审计修复改写；审计修复新增的验收映射与结果见第 9 节。
 
 | 编号 | 验收内容 | 结果 | 证据 |
 | --- | --- | --- | --- |
@@ -114,9 +119,60 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\verify\verify-m2-ui.
 5. **TOCTOU 残余风险：** DEC-029 / Issue #2 未消除，本轮不宣称彻底关闭。
 6. **P2-01 服务端历史风险：** 沿用用户 2026-11-30 决定，仍未清理，不再是当前合并阻断条件；本任务未处理。
 7. **真实物理中文输入法：** M2 未新增 IME 相关交互，本轮未重复验证 M1 的组字场景。
-8. **独立审计未进行：** 本报告是开发自测证据，不构成独立审计；用户验收与合并授权另行记录。
+8. **独立审计：** 独立审计已在开发自测基线 `5f8e91c` 上进行并发现六项问题；六项修复的自测证据见第 9 节，仍待独立复核。用户验收与合并授权另行记录。
 
 ## 8. 下一步
 
-- 本任务状态：**待独立审计**；创建 M2 PR 供独立审计与用户验收。
-- 独立审计通过后交用户验收；合并须用户明确授权，AI 不合并 PR。
+- 开发自测与审计修复自测均已完成；当前状态：**待独立复核**（第 9 节）。
+- 独立复核通过后交用户验收；合并须用户明确授权，AI 不合并 PR。
+
+## 9. M2 独立审计六项修复（2026-12-04）
+
+### 9.1 基线与提交
+
+- 审计基线：`5f8e91cbe275ee5df44616ab3b2d69d1a0469465`（开发自测 HEAD）。
+- 修复产品代码提交：`ed29cf6`（`fix(M2): 审计修复 1-3 ...`，含 Rust Core、typed IPC、前端共享快照 store 与两个工作页）。
+- 验证脚本与 E2E 提交：`08885ee`（`test(M2): 审计修复 4-6 ...`，含 schema 断言、关闭隔离兜底、证据相对路径与 E2E 新场景）。
+- 本轮证据 `run-summary.headCommit = 08885ee`，产品代码即其父提交 `ed29cf6` 的树；E2E 使用的 Debug EXE 由该代码构建，SHA-256 `fa33d9000aa0a6e0db959db23b892c59425d39ad9edc696529b81600b59610fc`（16,771,072 字节，mtime 2026-12-04 07:48:25）。
+- 未新增 migration，schema 保持 10；未新增运行时依赖。
+
+### 9.2 六项修复与验收结果
+
+| 编号 | 修复内容 | 验收结果 | 证据 |
+| --- | --- | --- | --- |
+| F1 | 恢复后只激活本次选择的日期：活跃计划行加 `restored` 事件水位，旧计划行保留为历史快照；恢复后重新安排时间戳严格晚于恢复，可复用原日期计划行 | **通过**（F1-A1）：安排今天+明天→放弃→恢复→只安排后天，活跃计划仅后天，3 条计划行仍在库；再安排明天后今天旧行仍隐藏、明天/后天活跃且复用原行；历史 `planned,abandoned,restored,planned` | Core `restore_only_activates_dates_planned_after_restore`；E2E `a13.*` 19/19；DB 探针 `restorePlanHistory`（afterMain/afterRestart） |
+| F2 | 共享工作区旧读取不覆盖当前工作：store 递增序号保护；`skip_focus_work_item` 携带点击时当前工作 ID，Rust 同一事务内核验 | **通过**（F2-A1/A2/A3）：CDP 暂停旧 `get_workspace_snapshot` 响应，期间真实 UI 切换到 B 后释放，DOM/快照仍为 B；过期 A 跳过返回 `focus-work-item-changed`，B 仍当前工作、无新增待跟进；正确 B 跳过成功并补录解决 | E2E `a14.*` 21/21；Core `skip_rejects_stale_work_item_after_focus_switch`；IPC serde/错误码测试 |
+| F3 | 完成/放弃后仍可从待跟进补录：关闭不清待补充事件；终态事项仅在有未解决 skipped 事件时允许补录，进度入库与解决同事务 | **通过**（F3-A1）：跳过→完成、跳过→放弃两条路径都从待跟进真实 UI 补录；补录后移出待跟进、状态与历史不变、进度各 1 条；未跳过就完成的事项补录仍返回 `work-log-status-invalid` | E2E `a15.*` 32/32；Core `completed_item_stays_in_follow_up_until_supplemented`、`abandoned_item_stays_in_follow_up_until_supplemented`；DB 探针 `terminalBackfill` |
+| F4 | 现用验证脚本同步 schema 10 与完整迁移清单；历史升级夹具保持原版本 | **通过**（F4-A1）：`VerifyCommon.ps1` 期望 schema 10 + 0001～0010 完整迁移名；Release 诊断、T1-02、T1-04 与 M1 现用回归脚本同步；历史夹具 schema 3/7/8 起点不变；M1-02 种子夹具与守卫测试同步 schema 10 | 见 `scripts/verify/README.md` 结果段；本轮 E2E 健康检查 `a10.health.schemaVersion10`、`migrations1To10` PASS；`test-m1-02-seed-guard.py` 11 PASS / 1 SKIP / exit 0 |
+| F5 | 关闭兜底只操作本轮隔离实例：优先 Process/已验证窗口句柄，CDP 前核对 Debug 实例与隔离库身份，不匹配拒绝且不点击 | **通过**（F5-A1）：两个虚构隔离 Debug 实例上，正确端口+错误身份 → helper 退出 3、实例仍存活且未收到关闭；正确身份 → helper 退出 0、实例真实退出码 0 | `test-m2-close-target.ps1`：`M2_CLOSE_TARGET_TOTAL=29 PASS=29 FAIL=0`、`M2_CLOSE_TARGET=PASS`、exit 0 |
+| F6 | 验收证据 exe 路径改仓库相对并修正生成代码；保留 SHA-256 与原测试结果 | **通过**（F6-A1）：新证据 `m2-ui-orchestration.json` 的 `exePath` 与 `run-summary.json` 的 `exe.path` 均为 `target/debug/workmanager.exe`；旧证据两文件按同口径修正且 SHA/结果字段不变；M2-assets 全目录检索无 `D:\工作事项看板` 绝对路径；两份 JSON 可直接 `JSON.parse`（无 BOM） | 新证据 [e2e-20261204-080622](M2-assets/e2e-20261204-080622/run-summary.json)、[旧证据 run-summary](M2-assets/e2e-20261204-001253/run-summary.json)、[旧证据 orchestration](M2-assets/e2e-20261204-001253/evidence/m2-ui-orchestration.json) |
+
+### 9.3 本轮实际命令与退出码
+
+| 命令 | 退出码 | 结果 |
+| --- | --- | --- |
+| `cargo test --workspace` | 0 | **243 passed / 0 failed / 2 ignored**（ignored 为既有符号链接权限场景，不计 PASS；新增 4 个 Core 集成测试与 2 个单元测试） |
+| `cargo fmt --all -- --check` | 0 | 无格式差异 |
+| `npm run check` | 0 | svelte-check 0 errors / 0 warnings；Bridge 56 + 1 + 24 pass；Design Token 检查 `files=34 violations=0`；design-token 正反向测试 49 pass |
+| `npm run build` | 0 | Vite 构建成功（196 modules，JS 218.19 kB / CSS 72.69 kB） |
+| `npm run tauri -- build --debug --no-bundle` | 0 | 新 Debug EXE SHA-256 `fa33d900…b59610fc`（16,771,072 B） |
+| `python -X utf8 scripts/verify/test-m1-02-seed-guard.py` | 0 | 11 PASS / 1 SKIP（本机无法创建目录符号链接，不伪造 PASS） |
+| `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\verify\verify-m2-ui.ps1 -MinWindow` | 0 | `M2_DEBUG_UI_E2E=PASS`：首轮 **266 PASS / 0 FAIL / 1 SKIP**、最小窗口 **37 / 0 / 1 SKIP**、重启轮 **41 / 0 / 0**、DB 探针 **75 PASS / 0 FAIL**、两次真实关闭退出码 **0 / 0**、`IsIconic=True` |
+| `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\verify\test-m2-close-target.ps1` | 0 | **29 PASS / 0 FAIL**、`M2_CLOSE_TARGET=PASS` |
+| `git diff --check` | 0 | 无空白错误 |
+
+联测证据（仓库内，全部为虚构数据）：
+
+- [run-summary.json](M2-assets/e2e-20261204-080622/run-summary.json)（`headCommit=08885ee`、`exitCode=0`、`exe.path=target/debug/workmanager.exe`、`checks` 266/37/41/75、关闭 0/0）
+- [m2-ui.json](M2-assets/e2e-20261204-080622/evidence/m2-ui.json)（A13/A14/A15 全部 PASS）、[m2-ui-restart.json](M2-assets/e2e-20261204-080622/evidence/m2-ui-restart.json)、[m2-min-window.json](M2-assets/e2e-20261204-080622/evidence/m2-min-window.json)
+- [m2-ui-orchestration.json](M2-assets/e2e-20261204-080622/evidence/m2-ui-orchestration.json)（`exePath=target/debug/workmanager.exe`、`pass=true`）
+- DB 探针：[升级前](M2-assets/e2e-20261204-080622/evidence/m2-db-pre-upgrade.json)、[首轮后](M2-assets/e2e-20261204-080622/evidence/m2-db-after-main.json)、[重启后](M2-assets/e2e-20261204-080622/evidence/m2-db-after-restart.json)；[m2-expected.json](M2-assets/e2e-20261204-080622/evidence/m2-expected.json)（含 `restorePlanHistory` 与 `terminalBackfill`）
+- 截图：[screenshots/](M2-assets/e2e-20261204-080622/screenshots/)（10 张）
+
+### 9.4 未验证项与限制（审计修复轮）
+
+1. **Release 未验证：** 本轮仍只构建并运行 Debug 真实 WebView2 端到端；未重跑 Release 便携验证、Release 故障路径和 T1-02/T1-04 Release UI 端到端，不能写成 Release 通过。
+2. **真实鼠标拖动**仍为合成 DragEvent 路径，建议用户人工验收手感。
+3. **2 个 SKIP：** 页面内无法可靠断言最小化状态（由编排脚本 Win32 `IsIconic=True` 覆盖）；860×640 下 WorkLogDialog 提交按钮初始需滚动（滚动后可点，记为 UX 观察项）。均未计为 PASS。
+4. **独立复核：** 第 9 节是修复自测证据，不构成独立审计复查结论；用户验收与合并授权另行记录。
+5. **既有风险不变：** 普通 SQLite 未加密（DEC-028）；TOCTOU 残余（DEC-029 / Issue #2）；P2-01 服务端历史风险沿用用户 2026-11-30 决定，未清理。
