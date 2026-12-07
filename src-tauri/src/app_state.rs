@@ -12,12 +12,15 @@
 
 use std::sync::{Arc, Mutex};
 
+use chrono::{DateTime, NaiveDate, Utc};
 use serde::Serialize;
 use workmanager_core::{
-    CreatedWorkItemCopies, DailyWorkError, DailyWorkService, Database, DatabaseError,
-    DatabaseHealth, PendingWorkItem, PortablePaths, Project, ProjectError, ProjectService, Subtask,
-    WorkItem, WorkItemAction, WorkItemError, WorkItemHistory, WorkItemService, WorkItemUpdate,
-    WorkLog, WorkLogDraft, WorkspaceSnapshot,
+    AppSettings, CalendarDay, CalendarMonth, CreatedWorkItemCopies, DailyReviewService,
+    DailyWorkError, DailyWorkService, Database, DatabaseError, DatabaseHealth, PendingWorkItem,
+    PortablePaths, Project, ProjectError, ProjectService, ReminderMode, ReminderTick, ReviewError,
+    ReviewSnapshot, SettingsError, SettingsService, Subtask, WorkItem, WorkItemAction,
+    WorkItemError, WorkItemHistory, WorkItemService, WorkItemUpdate, WorkLog, WorkLogDraft,
+    WorkspaceSnapshot,
 };
 
 use crate::APP_NAME;
@@ -76,6 +79,13 @@ impl AppState {
     /// 创建可移动到 `spawn_blocking` 任务中的每日工作管理命令上下文。
     pub fn daily_work_context(&self) -> DailyWorkContext {
         DailyWorkContext {
+            database: Arc::clone(&self.database),
+        }
+    }
+
+    /// 创建可移动到 `spawn_blocking` 任务或后台提醒线程中的 M3 上下文。
+    pub fn review_context(&self) -> ReviewContext {
+        ReviewContext {
             database: Arc::clone(&self.database),
         }
     }
@@ -519,6 +529,232 @@ fn daily_work_database_error(context: &'static str, detail: &str) -> DailyWorkEr
     DailyWorkError::Database(DatabaseError::Sqlite {
         context,
         detail: detail.to_string(),
+    })
+}
+
+/// M3 复盘、到岗、工作日历与提醒的命令/后台线程上下文。
+///
+/// 与 M2 共用同一把数据库锁，保证所有命令与提醒线程串行访问同一个 SQLite 连接。
+#[derive(Clone)]
+pub struct ReviewContext {
+    database: Arc<Mutex<Option<Database>>>,
+}
+
+impl ReviewContext {
+    /// 工作总览/复盘页快照。
+    pub fn snapshot(&self) -> Result<ReviewSnapshot, ReviewError> {
+        let guard = self.lock_database()?;
+        let database = guard
+            .as_ref()
+            .ok_or_else(|| review_database_closed_error("读取复盘快照"))?;
+        DailyReviewService::snapshot(database)
+    }
+
+    /// 按指定业务日期读取快照（仅测试/调度注入使用）。
+    #[allow(dead_code)]
+    pub fn snapshot_as_of(&self, today: NaiveDate) -> Result<ReviewSnapshot, ReviewError> {
+        let guard = self.lock_database()?;
+        let database = guard
+            .as_ref()
+            .ok_or_else(|| review_database_closed_error("读取复盘快照"))?;
+        DailyReviewService::snapshot_as_of(database, today)
+    }
+
+    /// 启动/提醒线程：自动创建上个工作日待复盘。
+    #[allow(dead_code)]
+    pub fn ensure_due_review(&self) -> Result<bool, ReviewError> {
+        let mut guard = self.lock_database()?;
+        let database = guard
+            .as_mut()
+            .ok_or_else(|| review_database_closed_error("创建待复盘"))?;
+        DailyReviewService::ensure_due_review(database)
+    }
+
+    /// 开始或继续复盘。
+    pub fn start_review(&self, work_date: &str) -> Result<ReviewSnapshot, ReviewError> {
+        let mut guard = self.lock_database()?;
+        let database = guard
+            .as_mut()
+            .ok_or_else(|| review_database_closed_error("开始复盘"))?;
+        DailyReviewService::start_review(database, work_date)
+    }
+
+    /// 保存逐项结果。
+    pub fn confirm_item(
+        &self,
+        review_item_id: &str,
+        result: &str,
+    ) -> Result<ReviewSnapshot, ReviewError> {
+        let mut guard = self.lock_database()?;
+        let database = guard
+            .as_mut()
+            .ok_or_else(|| review_database_closed_error("保存复盘结果"))?;
+        DailyReviewService::confirm_item(database, review_item_id, result)
+    }
+
+    /// 补录计划外工作。
+    pub fn add_unplanned_item(
+        &self,
+        work_date: &str,
+        title: &str,
+        project_id: Option<&str>,
+        what_done: &str,
+        result: &str,
+    ) -> Result<ReviewSnapshot, ReviewError> {
+        let mut guard = self.lock_database()?;
+        let database = guard
+            .as_mut()
+            .ok_or_else(|| review_database_closed_error("补录计划外工作"))?;
+        DailyReviewService::add_unplanned_item(
+            database, work_date, title, project_id, what_done, result,
+        )
+    }
+
+    /// 完成复盘。
+    pub fn complete_review(&self, work_date: &str) -> Result<ReviewSnapshot, ReviewError> {
+        let mut guard = self.lock_database()?;
+        let database = guard
+            .as_mut()
+            .ok_or_else(|| review_database_closed_error("完成复盘"))?;
+        DailyReviewService::complete_review(database, work_date)
+    }
+
+    /// 昨天没有工作。
+    pub fn confirm_no_work(&self, work_date: &str) -> Result<ReviewSnapshot, ReviewError> {
+        let mut guard = self.lock_database()?;
+        let database = guard
+            .as_mut()
+            .ok_or_else(|| review_database_closed_error("确认昨天没有工作"))?;
+        DailyReviewService::confirm_no_work(database, work_date)
+    }
+
+    /// 整日跳过复盘。
+    pub fn skip_review(&self, work_date: &str) -> Result<ReviewSnapshot, ReviewError> {
+        let mut guard = self.lock_database()?;
+        let database = guard
+            .as_mut()
+            .ok_or_else(|| review_database_closed_error("跳过复盘"))?;
+        DailyReviewService::skip_review(database, work_date)
+    }
+
+    /// 我已到工位。
+    pub fn record_arrival(&self) -> Result<ReviewSnapshot, ReviewError> {
+        let mut guard = self.lock_database()?;
+        let database = guard
+            .as_mut()
+            .ok_or_else(|| review_database_closed_error("记录到岗"))?;
+        DailyReviewService::record_arrival(database)
+    }
+
+    /// 后台提醒检查。
+    pub fn reminder_tick(
+        &self,
+        now: DateTime<Utc>,
+        mode: ReminderMode,
+    ) -> Result<ReminderTick, ReviewError> {
+        let mut guard = self.lock_database()?;
+        let database = guard
+            .as_mut()
+            .ok_or_else(|| review_database_closed_error("提醒检查"))?;
+        DailyReviewService::reminder_tick(database, now, mode)
+    }
+
+    /// 读取业务设置。
+    pub fn settings(&self) -> Result<AppSettings, SettingsError> {
+        let guard = self.lock_database_settings()?;
+        let database = guard.as_ref().ok_or_else(|| {
+            SettingsError::Database(DatabaseError::Sqlite {
+                context: "读取应用设置",
+                detail: "数据库连接已关闭（应用正在退出）".to_string(),
+            })
+        })?;
+        SettingsService::load(database)
+    }
+
+    /// 保存/清除上班时间。
+    pub fn set_work_start_time(&self, time: Option<&str>) -> Result<AppSettings, SettingsError> {
+        let mut guard = self.lock_database_settings()?;
+        let database = guard.as_mut().ok_or_else(|| {
+            SettingsError::Database(DatabaseError::Sqlite {
+                context: "保存上班时间",
+                detail: "数据库连接已关闭（应用正在退出）".to_string(),
+            })
+        })?;
+        SettingsService::set_work_start_time(database, time)
+    }
+
+    /// 保存 Toast 授权状态。
+    pub fn set_toast_enabled(&self, enabled: bool) -> Result<AppSettings, SettingsError> {
+        let mut guard = self.lock_database_settings()?;
+        let database = guard.as_mut().ok_or_else(|| {
+            SettingsError::Database(DatabaseError::Sqlite {
+                context: "保存 Toast 设置",
+                detail: "数据库连接已关闭（应用正在退出）".to_string(),
+            })
+        })?;
+        SettingsService::set_toast_enabled(database, enabled)
+    }
+
+    /// 读取月度工作日历。
+    pub fn calendar_month(&self, year: i32, month: u32) -> Result<CalendarMonth, ReviewError> {
+        let guard = self.lock_database()?;
+        let database = guard
+            .as_ref()
+            .ok_or_else(|| review_database_closed_error("读取工作日历"))?;
+        workmanager_core::CalendarService::month(database, year, month).map_err(ReviewError::from)
+    }
+
+    /// 保存手动覆盖。
+    pub fn set_calendar_override(
+        &self,
+        date: &str,
+        day_type: &str,
+        note: Option<&str>,
+    ) -> Result<CalendarDay, ReviewError> {
+        let mut guard = self.lock_database()?;
+        let database = guard
+            .as_mut()
+            .ok_or_else(|| review_database_closed_error("保存工作日历覆盖"))?;
+        workmanager_core::CalendarService::set_override(database, date, day_type, note)
+            .map_err(ReviewError::from)
+    }
+
+    /// 清除手动覆盖。
+    pub fn clear_calendar_override(&self, date: &str) -> Result<CalendarDay, ReviewError> {
+        let mut guard = self.lock_database()?;
+        let database = guard
+            .as_mut()
+            .ok_or_else(|| review_database_closed_error("清除工作日历覆盖"))?;
+        workmanager_core::CalendarService::clear_override(database, date).map_err(ReviewError::from)
+    }
+
+    fn lock_database(&self) -> Result<std::sync::MutexGuard<'_, Option<Database>>, ReviewError> {
+        self.database.lock().map_err(|_| {
+            ReviewError::Database(DatabaseError::Sqlite {
+                context: "数据库连接互斥锁",
+                detail: "数据库连接锁已中毒（前一次操作发生 panic），请重启 WorkManager"
+                    .to_string(),
+            })
+        })
+    }
+
+    fn lock_database_settings(
+        &self,
+    ) -> Result<std::sync::MutexGuard<'_, Option<Database>>, SettingsError> {
+        self.database.lock().map_err(|_| {
+            SettingsError::Database(DatabaseError::Sqlite {
+                context: "数据库连接互斥锁",
+                detail: "数据库连接锁已中毒（前一次操作发生 panic），请重启 WorkManager"
+                    .to_string(),
+            })
+        })
+    }
+}
+
+fn review_database_closed_error(context: &'static str) -> ReviewError {
+    ReviewError::Database(DatabaseError::Sqlite {
+        context,
+        detail: "数据库连接已关闭（应用正在退出），无法处理复盘请求".to_string(),
     })
 }
 

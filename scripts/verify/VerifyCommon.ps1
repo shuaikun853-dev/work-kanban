@@ -1,4 +1,4 @@
-﻿# =============================================================================
+# =============================================================================
 # WorkManager T1-01 Release 运行时验证：公共函数库
 #
 # 用途：
@@ -23,7 +23,7 @@ $script:WorkManagerFailureTitle = 'WorkManager 启动失败'
 $script:WorkManagerFailureTitlePattern = '*WorkManager 启动失败*'
 $script:VerifyTestDataRoot = 'D:\WorkManager-test-data'
 $script:VerifyFormalReleaseRoot = 'D:\WorkManager'
-$script:VerifyExpectedSchemaVersion = 11
+$script:VerifyExpectedSchemaVersion = 12
 $script:VerifyExpectedMigrationNames = @(
     '0001_initial_foundation',
     '0002_projects',
@@ -35,7 +35,8 @@ $script:VerifyExpectedMigrationNames = @(
     '0008_subtasks',
     '0009_daily_work_management',
     '0010_work_item_history_daily_events',
-    '0011_daily_plan_restore_watermark'
+    '0011_daily_plan_restore_watermark',
+    '0012_daily_review_and_calendar'
 )
 $script:VerifyExpectedJournalMode = 'wal'
 $script:VerifyExpectedBusyTimeoutMs = 5000

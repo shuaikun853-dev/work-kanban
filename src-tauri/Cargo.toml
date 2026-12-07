@@ -14,8 +14,11 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build = { workspace = true, features = [] }
 
 [dependencies]
+chrono.workspace = true
 serde.workspace = true
-tauri.workspace = true
+tauri = { workspace = true, features = ["tray-icon"] }
+windows.workspace = true
+windows-sys.workspace = true
 workmanager-core.workspace = true
 
 [dev-dependencies]

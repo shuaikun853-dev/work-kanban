@@ -316,8 +316,8 @@ fn new_database_runs_all_migrations_and_integrity_checks() {
         LATEST_SCHEMA_VERSION
     );
     assert_eq!(
-        LATEST_SCHEMA_VERSION, 11,
-        "M2 每日工作管理与恢复水位后 schema version 11"
+        LATEST_SCHEMA_VERSION, 12,
+        "M3 复盘与工作日历后 schema version 12"
     );
     let health = database.health_report().expect("健康检查");
     assert_eq!(health.integrity_check, "ok");
@@ -332,7 +332,7 @@ fn new_database_runs_all_migrations_and_integrity_checks() {
             .iter()
             .map(|migration| migration.version)
             .collect::<Vec<_>>(),
-        vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+        vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
     );
     assert_eq!(health.applied_migrations[1].name, "0002_projects");
     assert_eq!(health.applied_migrations[2].name, "0003_work_items");
@@ -365,6 +365,10 @@ fn new_database_runs_all_migrations_and_integrity_checks() {
         health.applied_migrations[10].name,
         "0011_daily_plan_restore_watermark"
     );
+    assert_eq!(
+        health.applied_migrations[11].name,
+        "0012_daily_review_and_calendar"
+    );
 
     let tables: Vec<String> = database
         .connection()
@@ -377,11 +381,16 @@ fn new_database_runs_all_migrations_and_integrity_checks() {
     assert_eq!(
         tables,
         vec![
+            "attendance_records".to_string(),
+            "calendar_days".to_string(),
             "daily_plan_items".to_string(),
             "daily_plans".to_string(),
+            "daily_review_items".to_string(),
+            "daily_reviews".to_string(),
             "focus_state".to_string(),
             "focus_switch_events".to_string(),
             "projects".to_string(),
+            "reminder_state".to_string(),
             "schema_migrations".to_string(),
             "settings".to_string(),
             "subtasks".to_string(),
@@ -391,7 +400,7 @@ fn new_database_runs_all_migrations_and_integrity_checks() {
             "work_items".to_string(),
             "work_logs".to_string()
         ],
-        "当前 schema 包含 M1/M2 已实现业务表，不得提前创建其余业务表"
+        "当前 schema 包含 M1～M3 已实现业务表，不得提前创建其余业务表"
     );
     assert!(
         paths.database_file.is_file(),

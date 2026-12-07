@@ -2,7 +2,8 @@
  * 工作事项状态和历史事件的展示文字。
  *
  * 只做 Asia/Shanghai 界面上的中文标签。状态码仍以 Rust Core 返回的值为准。
- * M2 起状态历史新增 `planned`（安排日期）与 `started`（开始处理）事件。
+ * M2 起状态历史新增 `planned`（安排日期）与 `started`（开始处理）事件；
+ * M3 起新增 `progressed`（复盘确认有推进）。
  */
 
 const STATUS_LABELS: Record<string, string> = {
@@ -16,6 +17,7 @@ const STATUS_LABELS: Record<string, string> = {
 const EVENT_LABELS: Record<string, string> = {
   planned: '安排日期',
   started: '开始处理',
+  progressed: '复盘确认有推进',
   completed: '确认完成',
   abandoned: '放弃',
   restored: '恢复'
