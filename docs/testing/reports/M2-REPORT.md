@@ -1,6 +1,6 @@
 # M2 每日工作管理测试报告（M2-01 ～ M2-05）
 
-**状态：** 开发自测通过（基线 `5f8e91c`）；M2 独立审计六项修复已完成修复自测（产品代码 `ed29cf6`、验证脚本 `08885ee`），**待独立复核**。用户验收与合并授权另行记录。**PR：** [#22](https://github.com/shuaikun853-dev/work-kanban/pull/22)（未合并）。\
+**状态：** 开发自测通过（基线 `5f8e91c`）；独立审计六项修复自测完成（产品代码 `ed29cf6`、验证脚本 `08885ee`）；独立复核四项补正自测完成（`22ecf77`）；独立复核（基线 `2d69e608`）R1/R3/R4 通过、**R2 发现阻塞 B1**，修复提交 `ddaaede` 自测完成，**待独立复核受影响的 R2/R4 用例**（第 11 节）。用户验收与合并授权另行记录。**PR：** [#22](https://github.com/shuaikun853-dev/work-kanban/pull/22)（未合并）。\
 **分支：** `task/M2-daily-work-management`\
 **基线：** main `18512936fcb1cc817c96d54662b7c22bb788b0c3`（schema 8）\
 **任务说明：** [M2-Daily-Work-Management.md](../../development/tasks/M2-Daily-Work-Management.md)\
@@ -184,7 +184,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\verify\verify-m2-ui.
 - 独立复核基线：`c6e12c9d39c3b46410781872da8c5a617830eede`（PR #22 原 HEAD）。
 - 固定修复提交：`22ecf77f84621ade38bb31aae180c16834e9fd7c`（`fix(M2): 独立复核修复 1-4 恢复水位/跨页时序/关闭目录守卫/证据脱敏`），同时包含产品代码、Core/Bridge 测试、验证脚本与任务文档。
 - 本轮新增 migration `0011_daily_plan_restore_watermark`（schema 10 → 11），未新增运行时依赖。
-- 被测 Debug EXE 由该提交构建：`target/debug/workmanager.exe`，16,754,176 字节，SHA-256 `568af3e1032fa8bc8db26549408153ec938f4e33065556dd30586c83a8abbbf8`，mtime 2026-12-04 12:09:14。三次 E2E 的 `run-summary.json#headCommit` 均为 `22ecf77`。
+- 被测 Debug EXE 由该提交构建：`target/debug/workmanager.exe`，16,754,176 字节，SHA-256 `568af3e1032fa8bc8db26549408153ec938f4e33065556dd30586c83a8abbbf8`，mtime 2026-12-04 12:09:14。本轮入库的两次 E2E（仓库内、仓库外 EXE）`run-summary.json#headCommit` 均为 `22ecf77`。
 - 本轮最终 HEAD 为证据与报告提交（推送后与 PR #22 `headRefOid` 一致）；固定被测代码提交为 `22ecf77`，见 10.6。
 
 ### 10.2 四项修复与验收结果
@@ -195,6 +195,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\verify\verify-m2-ui.
 | R2 | 跨页操作旧快照覆盖新状态：共享 workspace store 统一处理读写结果；写结果按发出序号只采纳更新的一个；写结果生效推进写代际，写生效前发出的读取即使更晚到达也丢弃；页面统一经 `runCommand` 应用写结果。 | **通过**（R2-A1～A3）：先切 B、后切 C 时 B 的晚到写快照未覆盖 C，最终 DOM 与 DB 均为 C；切页读取先返回旧值、随后置顶写入成功，界面显示已保存的置顶且后续读取不再回退；原有延迟旧读取回归保留（旧读取返回后 DOM/快照仍为 B），过期跳过请求返回 `focus-work-item-changed` 且未写入跳过事件/待跟进。 | E2E `a17.*` 31/31（lateSwitch 17 + readThenPin 14，含重启 `a17.restart.*` 2/2）；`a14.*` 21/21（含 `a14.staleRead.*`、`a14.staleSkip.*`）；store 调用点经 `svelte-check` 0 errors/0 warnings |
 | R3 | 关闭专项未守卫 `-OutputDir`：创建目录、复制 EXE、启动实例前复用原生 `test-root` + `uat-root-target` 守卫；创建后记录卷序列号/文件 ID/最终路径/身份摘要，启动前与递归清理前复验；越界或父级重解析点在任何写入/启动前 fail-closed。 | **通过**（R3-A1/A2）：获准隔离目录下正常双实例关闭仍通过（35/35）；自定义输出目录父级为真实 Junction 时，子脚本在创建目录前退出码 1，`FAIL setup.outputDirPlannedPathGuard` + `SETUP_GUARD_REJECTED`，OutputDir 与 Junction 真实目标无写入、无 instance 目录、无沙箱进程（25/25）。R3-A3“身份不一致时停止清理”由代码路径与正常/拒绝两组运行覆盖创建后、启动前、清理前复验；未单独注入身份替换故障（见 10.5）。 | `test-m2-close-target.ps1`：35 PASS / 0 FAIL，exit 0；`test-m2-close-target-guard.ps1`：25 PASS / 0 FAIL，exit 0；证据 [m2-close-20261204-1218](M2-assets/m2-close-20261204-1218/summary.json) |
 | R4 | 自定义 EXE 路径进入证据：`verify-m2-ui.ps1` 对仓库内 EXE 写仓库相对路径，对仓库外 EXE 写 `<external-exe>`；`m2-ui-orchestration.json#exePath`、`run-summary.json#exe.path` 与 `#command` 同步脱敏，保留 SHA-256 与文件大小。 | **通过**（R4-A1）：仓库内、仓库外两次真实 E2E 均 exit 0；两份 JSON 可直接 `JSON.parse`；`exePath` / `exe.path` 分别为 `target/debug/workmanager.exe` 与 `<external-exe>`，`command` 的 `-ExePath` 同样为相对路径或 `<external-exe>`，无仓库绝对路径或外部 EXE 绝对路径；两次 SHA-256 均为 `568af3e…bbbf8`、大小 16,754,176 字节。 | 仓库内 [run-summary](M2-assets/e2e-20261204-1215/run-summary.json) / [orchestration](M2-assets/e2e-20261204-1215/evidence/m2-ui-orchestration.json)；仓库外 [run-summary](M2-assets/e2e-ext-20261204-1210/run-summary.json) / [orchestration](M2-assets/e2e-ext-20261204-1210/evidence/m2-ui-orchestration.json) |
+
+> **R2 复核注记（2026-12-07）：** 独立复核发现该轮 A17 `a17.lateSwitch.lateBackendWriteWasB` 实际记录 DB=B、DOM=C，随后用测试专用 IPC `resyncC` 把数据库写回 C 才使 `finalUiAndDbCurrentC` 通过；因此该轮 R2 结果不作为最终证据。修复提交 `ddaaede` 重写 A17 并取消测试回写，见第 11 节。
 
 ### 10.3 本轮实际命令与退出码
 
@@ -215,18 +217,62 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\verify\verify-m2-ui.
 
 - 仓库内 E2E：[run-summary.json](M2-assets/e2e-20261204-1215/run-summary.json)（`headCommit=22ecf77`、`exitCode=0`、`exe.path=target/debug/workmanager.exe`、报告内 339/37/48、DB 77、关闭 0/0）、[m2-ui.json](M2-assets/e2e-20261204-1215/evidence/m2-ui.json)（A16 24/24、A17 31/31）、[m2-ui-restart.json](M2-assets/e2e-20261204-1215/evidence/m2-ui-restart.json)（A16/A17 重启读回 6/6）、[m2-min-window.json](M2-assets/e2e-20261204-1215/evidence/m2-min-window.json)、[m2-ui-orchestration.json](M2-assets/e2e-20261204-1215/evidence/m2-ui-orchestration.json)、[DB 探针目录](M2-assets/e2e-20261204-1215/evidence/)、[截图](M2-assets/e2e-20261204-1215/screenshots/)。
 - 仓库外 EXE E2E：[run-summary.json](M2-assets/e2e-ext-20261204-1210/run-summary.json)（`exe.path=<external-exe>`、`command` 中 `-ExePath "<external-exe>"`）、[m2-ui-orchestration.json](M2-assets/e2e-ext-20261204-1210/evidence/m2-ui-orchestration.json)（`exePath=<external-exe>`）、[截图](M2-assets/e2e-ext-20261204-1210/screenshots/)。
-- 关闭专项：[summary.json](M2-assets/m2-close-20261204-1218/summary.json)、[正常双实例关闭日志](M2-assets/m2-close-20261204-1218/close-target.log)、[Junction 父级拒绝日志](M2-assets/m2-close-20261204-1218/close-guard-junction.log)（日志中的仓库根、UAT 根与沙箱路径已替换为 `<repo>` / `<test-root>` / `<uat-root>` / `<sandbox>`）。
+- 关闭专项：[summary.json](M2-assets/m2-close-20261204-1218/summary.json)。原始关闭日志被 `.gitignore` 的 `*.log` 规则排除，未入库；本轮复核以 `summary.json`、脚本源码和第 11 节修复后的 E2E 关闭结果为证据，**不宣称日志已脱敏入库**。
 
 ### 10.5 未验证项与限制（独立复核修复轮）
 
 1. **R3 身份不一致未做故障注入：** “递归清理前身份不一致则停止删除”由代码路径与正常/拒绝两组运行覆盖创建后、启动前、清理前复验；本轮没有在两个实例运行期间替换 UAT 目录制造身份变化，因此该分支没有单独的真实故障注入证据。
-2. **仅 Debug 端到端：** 本轮三次 E2E 均为 Debug 真实 WebView2，未重跑 Release 便携验证、Release 故障路径和 T1-02/T1-04 Release UI 端到端，不能写成 Release 通过。
+2. **仅 Debug 端到端：** 本轮两次 E2E 均为 Debug 真实 WebView2，未重跑 Release 便携验证、Release 故障路径和 T1-02/T1-04 Release UI 端到端，不能写成 Release 通过。
 3. **未受影响的联测沿用旧证据：** `VerifyCommon.ps1`、`inspect-release-ui.mjs`、`inspect-t1-02-ui.mjs`、`verify-t1-04-ui.ps1` 只做了 schema 10 → 11 的机械同步，本轮未执行；T1-02/T1-04/Release 的最近通过证据仍是 `08885ee`（schema 10），本报告不把新断言写成已通过。
 4. **2 个 SKIP 不变：** 页面内无法可靠断言最小化状态（由编排脚本 Win32 `IsIconic=True` 覆盖）；860×640 下 WorkLogDialog 提交按钮初始需滚动（滚动后可点）。均未计为 PASS。
 5. **migration 0011 尚未发布：** 旧库升级由真实 schema 8 夹具 E2E 与 schema 10 专项 Rust 测试覆盖；正式发布前仍需按发布流程复核升级路径。
-6. **独立复核结论：** 第 10 节是修复自测证据，不构成独立复核通过；用户验收与合并授权另行记录。
+6. **独立复核：** 第 10 节是修复自测证据，不构成独立复核通过；独立复核已在基线 `2d69e608` 上完成：R1/R3/R4 通过，R2 发现阻塞 B1（A17 依赖测试回写数据库），修复见第 11 节。用户验收与合并授权另行记录。
 
 ### 10.6 状态
 
 - 固定代码提交：`22ecf77f84621ade38bb31aae180c16834e9fd7c`。本轮最终 HEAD 为证据与报告提交（推送后与 PR #22 `headRefOid` 一致）。
-- PR [#22](https://github.com/shuaikun853-dev/work-kanban/pull/22) 保持 **OPEN**，状态「**待独立复核**」；未合并、未进行用户验收。
+- 独立复核已在 `2d69e608` 上完成：R1、R3、R4 通过；R2 发现阻塞 B1（晚执行写导致 UI 与 DB 不一致，A17 依赖测试专用 IPC 回写数据库）。修复与复测见第 11 节。
+- PR [#22](https://github.com/shuaikun853-dev/work-kanban/pull/22) 保持 **OPEN**，状态「**R2 阻塞已修复，待独立复核受影响用例**」；未合并、未进行用户验收。
+
+## 11. 独立复核阻塞 B1 修复（2026-12-07）
+
+### 11.1 复核发现
+
+- 独立复核基线：`2d69e608cf5465db0aa5c79870314d2a07b3bf2b`（产品代码 `22ecf77`）；复核结论：R1、R3、R4 通过，R2 不通过。
+- B1：`inspect-m2-ui.mjs` 的 A17 在释放 B 后先断言 `a17.lateSwitch.lateBackendWriteWasB`（DB 当前工作=B），而 DOM 保持 C；随后用测试专用 IPC `resyncC` 把数据库写回 C，才使 `finalUiAndDbCurrentC` 通过。该测法不能证明产品自身“界面最终与数据库一致”：若不执行 `resyncC`，重启会读回 B。
+- 同轮复核观察：a14 延迟读取在 Request 阶段暂停，释放后实际读到 B 而非旧负载 A；R3 报告链接的两份关闭日志未入库且本地编码损坏；报告“本轮三次 E2E”与入库证据（两次）不一致。本报告已一并更正。
+
+### 11.2 修复
+
+- `src/lib/features/daily-work/workspace.svelte.ts`：写命令增加全局串行链。后发出的写命令等前一个写命令结束后才调用 IPC，保证数据库提交顺序等于用户操作顺序；已有的写序号、已应用写序号与写代际规则保留，用于读取乱序和写结果乱序。
+- `scripts/verify/inspect-m2-ui.mjs` A17：点击 C 后断言 C 尚未发送（DB/DOM 仍为 A、切换对话框保持打开）；释放 B 后断言 B 先提交、C 随后提交，最终 DB 与 DOM 均为 C；删除 `resyncC` 和 `lateBackendWriteWasB`。
+- 未修改 Rust Core、DTO、IPC 或 migration；未新增依赖。R1/R3 逻辑未受影响。
+
+### 11.3 修复后实测
+
+- 修复提交：`ddaaede90c7e9aebcf3eb54b6b4e6aa917af5e80`（`fix(M2): 串行化跨页写命令…`）。
+- Debug EXE：`target/debug/workmanager.exe`，16,754,176 字节，SHA-256 `5d39beaaa619d64ecddf29c5c5b32a5ee1e3b07ceb131b713c5b157f0d4277ef`，mtime 2026-12-07 13:24:54。
+- `cargo test --workspace`：退出码 0，**245 passed / 0 failed / 2 ignored**（ignored 仍为既有符号链接权限场景）。
+- `npm run check`：退出码 0，svelte-check 0 errors / 0 warnings；Bridge 56 + 交叉契约 1 + 每日工作 Bridge 24；Design Token `files=34 violations=0`、正反向测试 49 通过。
+- `npm run build`：退出码 0（196 modules，JS 218.44 kB / CSS 72.69 kB）。
+- `npm run tauri -- build --debug --no-bundle`：退出码 0，生成上述 Debug EXE。
+- 仓库内 EXE E2E（`-MinWindow`）：退出码 0，`M2_DEBUG_UI_E2E=PASS`；首轮 **338 PASS / 0 FAIL / 1 SKIP**、最小窗口 **37 / 0 / 1 SKIP**、重启轮 **48 / 0 / 0**、DB 探针 **77 PASS / 0 FAIL**、两次真实关闭退出码 **0 / 0**、`IsIconic=True`。
+- 仓库外 EXE E2E：同上计数与退出码；`run-summary#exe.path` 与 `m2-ui-orchestration#exePath` 均为 `<external-exe>`，`command` 的 `-ExePath` 为 `<external-exe>`，SHA-256 与大小保留。
+- A17 新断言：`a17.lateSwitch.cQueuedBehindB`、`uiStillAWhileCQueued`、`switchDialogStillOpen`、`uiAndDbCurrentC` 均 PASS；不再存在 `resyncC` 或 `lateBackendWriteWasB`。
+- R3 关闭专项脚本本轮未改动；`test-m2-close-target.ps1` 35/35 与 `test-m2-close-target-guard.ps1` 25/25 沿用 `22ecf77` 证据（`m2-close-20261204-1218/summary.json`），新 EXE 的 E2E 也验证了两次真实关闭退出码 0/0。原始日志未入库的原因见 10.4。
+- `git diff --check`：退出码 0。
+
+证据（仓库内，全部为虚构数据）：
+
+- 仓库内 EXE：[run-summary.json](M2-assets/e2e-20261207-r2fix/run-summary.json)（`headCommit=ddaaede`）、[m2-ui.json](M2-assets/e2e-20261207-r2fix/evidence/m2-ui.json)、[m2-ui-restart.json](M2-assets/e2e-20261207-r2fix/evidence/m2-ui-restart.json)、[DB 探针目录](M2-assets/e2e-20261207-r2fix/evidence/)、[截图](M2-assets/e2e-20261207-r2fix/screenshots/)。
+- 仓库外 EXE：[run-summary.json](M2-assets/e2e-ext-20261207-r2fix/run-summary.json)（`exe.path="<external-exe>"`）、[m2-ui-orchestration.json](M2-assets/e2e-ext-20261207-r2fix/evidence/m2-ui-orchestration.json)（`exePath="<external-exe>"`）、[截图](M2-assets/e2e-ext-20261207-r2fix/screenshots/)。
+
+### 11.4 未验证项与限制
+
+1. **纯“B 先提交、响应后到”分支仍无法在本机构造：** WebView2 自定义协议在响应交付时执行后端命令；修复用写命令串行化保证写提交顺序等于发出顺序，从根上消除并发写倒置。A17 现在是“B 在途、C 排队，释放 B 后 C 才发送”的真实用户时序，不再依赖测试回写；但“后端已提交、响应被延迟”的传输层故障仍未单独注入。
+2. **a14 旧读取负载：** 延迟读取在 Request 阶段暂停，释放后实际读到 B；`writeGeneration` 丢弃旧负载分支仍只有静态核对与既有回归，没有真实旧负载证据。
+3. **R3 身份替换故障注入：** 仍未在两个实例运行期间替换 UAT 目录制造身份变化；由代码路径与正常/Junction 拒绝两组运行覆盖。
+4. **Release 未验证：** 本轮仍只运行 Debug 真实 WebView2；Release 便携验证、Release 故障路径和 T1-02/T1-04 Release UI 端到端未重跑。
+5. **关闭日志：** 原始日志未入库；报告不再链接或宣称其已脱敏。`summary.json` 与脚本源码是本轮可复核的 R3 证据。
+6. **2 个 SKIP 不变：** 页面内最小化状态由 Win32 `IsIconic=True` 覆盖；最小窗口 WorkLogDialog 提交按钮初始需滚动。均未计为 PASS。
+7. **独立复核状态：** 本节是修复自测，不构成复核通过；需独立复核 R2 新证据、R4 新 EXE 脱敏与 R3 证据更正。
