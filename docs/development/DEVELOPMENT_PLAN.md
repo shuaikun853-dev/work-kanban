@@ -119,8 +119,8 @@ T1-01～T1-04 保留为历史实现和审计编号。后续新业务开发统一
 |---|---|---|---|
 | M0 | 现有代码收口 | T1-03、T1-04 整合与既有数据库只读核验 | 已完成，见 [STATUS.md](../STATUS.md) |
 | M1 | 完整工作事项管理 | 工作字段与编辑、状态流转与历史、恢复已放弃事项、轻量子任务 | 已完成。[PR #18](https://github.com/shuaikun853-dev/work-kanban/pull/18)、[PR #19](https://github.com/shuaikun853-dev/work-kanban/pull/19)、[PR #20](https://github.com/shuaikun853-dev/work-kanban/pull/20) 已合入 main |
-| M2 | 每日工作管理 | 全局优先级与置顶、每日计划、当前工作、进度记录、四个真实页面 | 开发自测完成，独立审计六项修复自测完成，**待独立复核**（[PR #22](https://github.com/shuaikun853-dev/work-kanban/pull/22)，分支 `task/M2-daily-work-management`） |
-| M3 | 每日复盘与提醒 | 工作日历、到岗记录、逐项复盘、提醒、托盘后台与开机启动 | 未开始 |
+| M2 | 每日工作管理 | 全局优先级与置顶、每日计划、当前工作、进度记录、四个真实页面 | **已验收、已合并。** 复核基线 `2d69e608`，R2 修复 `ddaaede`，复核实测 `ad8725d`，用户验收 2026-12-07 通过；[PR #22](https://github.com/shuaikun853-dev/work-kanban/pull/22) 合入 main `4ac65db`；schema 8 → 11 |
+| M3 | 每日复盘与提醒 | 工作日历、到岗记录、逐项复盘、提醒、托盘后台与开机启动 | **待启动**（需用户另行启动；未开始业务代码） |
 | M4 | 历史查询与报表 | 四种维度查询、日报、周报、月报和统计口径 | 未开始 |
 | M5 | 附件、清理与备份 | 附件路径、保留期清理、用户确认后的备份恢复 | 未开始 |
 | M6 | 发布与最终验收 | 便携包、断网、D 盘审计、Windows 实机验收 | 未开始 |
@@ -215,7 +215,7 @@ M0-06-SUP-01 是独立补充修复，不是 M0-06 本身。M0-06 仍保持只读
 | M2-04 | 工作进度记录 | 追加保存做了什么、当前进度、遇到的问题、解决方案、下一步准备做什么；旧记录不被覆盖；切换或跳过工作后可补录 |
 | M2-05 | 四个真实业务页面 | 实现工作总览、今日工作、未来 7 天、待安排四个真实业务页面，使用真实数据；沿用已确认的紧凑 UI 原型。标题栏窗口控制移到右上角，常显最小化、最大化／还原和关闭图标，扩大点击区域及 WorkManager 标题字号 |
 
-**M2-01～M2-05 实现范围（2026-12-04）：** 分支 `task/M2-daily-work-management`，开工基线 main `18512936fcb1cc817c96d54662b7c22bb788b0c3`（schema 8），实测产品代码 HEAD `929d3ea`。追加 migration `0009_daily_work_management` 与 `0010_work_item_history_daily_events`（schema 8 → 10）；新增 Rust Core `daily_work` 领域（全局优先级/多个手动置顶/置顶顺序、多日期每日计划与独立顺序、标题/项目快照、唯一当前工作/切换/暂时跳过、追加式进度记录），完成/放弃在同一事务清置顶、清当前工作并记结束事件、解决待补充事件，恢复按 OPEN-012 回待安排；新增 10 个 typed IPC 与前端严格 Bridge；交付工作总览、今日工作、未来 7 天、待安排四个真实数据页面与右上角图标标题栏（DEC-036）。开发自测：`cargo test --workspace` 237 passed / 0 failed / 2 ignored，`npm run check`、`npm run build`、`cargo fmt --check`、`git diff --check` 退出码 0；Debug 真实 WebView2 阶段联测首轮 190 PASS、最小窗口 37 PASS、重启轮 41 PASS、数据库探针 71 PASS，2 个 SKIP 如实记录。**状态：开发自测通过，待独立审计；用户验收未做；[PR #22](https://github.com/shuaikun853-dev/work-kanban/pull/22) 未合并；Release 未验证。** 详见 [M2-REPORT.md](../testing/reports/M2-REPORT.md)。
+**M2-01～M2-05 实现范围（2026-12-04）：** 分支 `task/M2-daily-work-management`，开工基线 main `18512936fcb1cc817c96d54662b7c22bb788b0c3`（schema 8），实测产品代码 HEAD `929d3ea`。追加 migration `0009_daily_work_management` 与 `0010_work_item_history_daily_events`（schema 8 → 10）；新增 Rust Core `daily_work` 领域（全局优先级/多个手动置顶/置顶顺序、多日期每日计划与独立顺序、标题/项目快照、唯一当前工作/切换/暂时跳过、追加式进度记录），完成/放弃在同一事务清置顶、清当前工作并记结束事件、解决待补充事件，恢复按 OPEN-012 回待安排；新增 10 个 typed IPC 与前端严格 Bridge；交付工作总览、今日工作、未来 7 天、待安排四个真实数据页面与右上角图标标题栏（DEC-036）。开发自测：`cargo test --workspace` 237 passed / 0 failed / 2 ignored，`npm run check`、`npm run build`、`cargo fmt --check`、`git diff --check` 退出码 0；Debug 真实 WebView2 阶段联测首轮 190 PASS、最小窗口 37 PASS、重启轮 41 PASS、数据库探针 71 PASS，2 个 SKIP 如实记录。**当时状态：开发自测通过，待独立审计；最终复核、验收与合并见 2026-12-07 变更记录。** 详见 [M2-REPORT.md](../testing/reports/M2-REPORT.md)。
 
 阶段验收：
 
@@ -512,3 +512,12 @@ M0-06-SUP-01 是独立补充修复，不是 M0-06 本身。M0-06 仍保持只读
 - 审计基线 `5f8e91cbe275ee5df44616ab3b2d69d1a0469465`。六项修复：恢复后只激活本次选择的日期；共享工作区旧读取时序保护 + 跳过携带当前事项 ID 且事务内核验；完成/放弃后仍可从待跟进补录（进度与解决事件同事务）；现用验证脚本同步 schema 10 与完整迁移清单（历史升级夹具保持原版本）；关闭兜底只操作本轮隔离实例（CDP 前核对 Debug 与隔离库身份）；验收证据 exe 路径改仓库相对并修正生成代码。
 - 修复产品代码 `ed29cf6`，验证脚本与 E2E `08885ee`；未新增 migration（schema 保持 10），未新增运行时依赖。验证：`cargo test --workspace` 243 passed / 0 failed / 2 ignored；`npm run check`、`npm run build`、`cargo fmt --all -- --check`、`git diff --check` 退出码 0；Debug 真实 WebView2 E2E 首轮 266 PASS、最小窗口 37 PASS、重启轮 41 PASS、数据库探针 75 PASS，关闭退出码 0/0；关闭隔离专项 29/29 PASS。证据 `docs/testing/reports/M2-assets/e2e-20261204-080622/`，详见 [M2-REPORT.md](../testing/reports/M2-REPORT.md) 第 9 节。
 - 状态：**待独立复核**；用户验收未做；M2 PR 未合并；M3 不开始。Release 仍未验证。
+
+### 2026-12-07：M2 独立复核、用户验收与合并收口
+
+- 独立复核在 `2d69e608cf5465db0aa5c79870314d2a07b3bf2b` 上完成：R1、R3、R4 通过；R2 发现阻塞 B1——先发出的写请求若晚执行，界面保留后发操作而数据库被旧操作改写，A17 曾用测试专用 IPC 回写数据库后才断言一致。
+- 修复提交 `ddaaede90c7e9aebcf3eb54b6b4e6aa917af5e80`：共享 workspace store 的写命令串行化，后发命令等前一个写命令结束后才调用 IPC，保证提交顺序等于用户操作顺序；A17 改为“B 在途、C 排队，释放 B 后 C 才发送”的真实时序，取消测试回写。未修改 Rust Core、DTO、IPC 或 migration，未新增依赖。
+- 复核提交 `ad8725da19b11cde625899b89370a02ee5dbe549` 上 R1～R4 全部通过。修复后实测：`cargo test --workspace` 245 passed / 0 failed / 2 ignored；`npm run check` 0/0；`npm run build` 退出码 0；Debug 真实 WebView2 E2E 首轮 **338 PASS**（A17 30/30）、最小窗口 37、重启轮 48、DB 探针 77、关闭 0/0；新 EXE 下关闭专项 35/35、Junction 守卫 25/25。被测 EXE 16,754,176 字节，SHA-256 `5d39beaaa619d64ecddf29c5c5b32a5ee1e3b07ceb131b713c5b157f0d4277ef`。证据 `docs/testing/reports/M2-assets/e2e-20261207-r2fix/`、`e2e-ext-20261207-r2fix/`。
+- 用户 2026-12-07 实机验收通过（验收版本 `ad8725d`）；用户明确授权合并 PR #22 与状态同步文档 PR。[PR #22](https://github.com/shuaikun853-dev/work-kanban/pull/22) 合并提交 `4ac65db2f769976a76492408aab0e567d5566dbb`，main 已验证包含 M2、migration `0011_daily_plan_restore_watermark` 与 `LATEST_SCHEMA_VERSION = 11`。
+- 遗留：Release 未验证；写命令串行链无超时；R2“后端已提交、响应晚到”传输层分支未单独构造；R3 身份替换故障注入未做；真实鼠标拖动建议后续使用确认；最小窗口进度对话框提交按钮需滚动；R3 原始关闭日志未入库。详见 [M2-REPORT.md](../testing/reports/M2-REPORT.md) 第 11.4、12.4 节。
+- **M3 每日复盘与提醒登记为待启动**，需用户另行明确启动；M2 已合并，不自动开始 M3 业务代码。
