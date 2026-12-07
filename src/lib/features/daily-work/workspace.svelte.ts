@@ -17,6 +17,9 @@
  *   不会覆盖之后已应用的 C。
  * - 每次写结果生效都会推进写代际；早于该写结果发出的读取可能在写事务提交前读到旧值，
  *   其响应到达时写代际已变化，必须丢弃，不能再用“读取序号更大”覆盖已保存的写结果。
+ * - 写命令按发出顺序串行执行：后发出的写命令等前一个写命令结束后才调用 IPC，保证数据库
+ *   提交顺序与用户操作顺序一致；否则先发出的写请求若晚执行，会把数据库改回旧操作的值，
+ *   而界面仍保留后一次操作，造成界面与数据库不一致。
  * - 读取之间仍按发出序号取新；任何页面都必须通过这些方法处理读写结果，不得直接套用响应。
  */
 
@@ -68,6 +71,8 @@ export function createWorkspaceStore() {
   let appliedWriteSequence = 0;
   /** 写代际：每次写结果生效加一；用于丢弃写生效前发出的旧读取响应。 */
   let writeGeneration = 0;
+  /** 写命令串行链：后发命令等前一个写命令结束后才调用 IPC，保证提交顺序等于发出顺序。 */
+  let writeChain: Promise<void> = Promise.resolve();
 
   function beginRequest(): number {
     requestSequence += 1;
@@ -118,6 +123,8 @@ export function createWorkspaceStore() {
    *
    * - 序号在命令发出时领取，返回时只在序号大于已应用写结果时替换快照；
    *   先发出但晚返回的旧写结果不会覆盖之后已应用的写结果。
+   * - 写命令严格按发出顺序串行执行：后发命令在前一个写命令结束后才调用 IPC，
+   *   避免先发出的写请求晚执行后把数据库改回旧操作，导致界面与数据库不一致。
    * - 快照被采纳时推进写代际并清除上一次错误提示。
    * - 失败不修改快照，由调用方决定展示位置（`runMutation` 会写入页面级 `commandFailure`）。
    */
@@ -126,8 +133,13 @@ export function createWorkspaceStore() {
   ): Promise<WorkspaceCommandResult> {
     const sequence = beginRequest();
     commandFailure = null;
+    const execution = writeChain.then(() => action());
+    writeChain = execution.then(
+      () => undefined,
+      () => undefined
+    );
     try {
-      const next = await action();
+      const next = await execution;
       if (sequence <= appliedWriteSequence) {
         return { ok: true, applied: false, failure: null };
       }

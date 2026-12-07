@@ -918,16 +918,17 @@ async function runRestoreClockScenario(label, mode, dateA, dateB) {
 }
 
 /**
- * A17 场景一（独立复核修复 2）：先切到 B 的响应晚于切到 C 的响应，界面必须保持 C。
+ * A17 场景一（独立复核修复 2）：先发出的写命令必须按发出顺序执行，界面与数据库最终一致。
  *
  * - 先用真实 IPC 建立当前工作 A，再在 CDP 请求阶段暂停 B 的 set_focus 请求；
- * - 切到工作总览（另一个页面）读取旧值，再在同一共享 store 的切换对话框真实切换到 C；
- * - 释放 B 的请求：后端晚执行并返回旧写结果，共享 store 必须丢弃它，界面保持 C。
+ * - 切到工作总览，在切换对话框真实点击 C；共享 store 的写链必须让 C 等待 B，
+ *   此时数据库仍是 A，C 尚未发送；
+ * - 释放 B：B 提交并生效，随后 C 才发送并提交；最终 DOM 与数据库都必须是 C。
  *
  * 说明：本机 WebView2 自定义协议在响应交付时才执行后端命令（CDP 响应阶段暂停会阻止
- * 命令执行），因此无法构造“B 先提交、响应后到”；这里用“B 请求先发出、C 后发出但先
- * 完成”复现共享 store 收到晚到旧写结果的同一时序。断言后用一个真实 IPC 把数据库当前
- * 工作恢复为 C（与界面一致），供重启轮核对。
+ * 命令执行），因此无法构造“B 先提交、响应后到”；这里用“B 请求先发出、C 后发出但等 B
+ * 结束才发送”覆盖同一用户时序，并由 store 的写命令串行链保证提交顺序等于发出顺序。
+ * 断言结束不再用测试专用 IPC 改写数据库。
  */
 async function scenarioLateSwitchResponse(currentTodayDate) {
   const createA = await ipc('create_work_item', { input: { title: '跨页时序虚构工作甲' } });
@@ -1007,7 +1008,7 @@ async function scenarioLateSwitchResponse(currentTodayDate) {
     `overview current=${(await readCurrentWork())?.id ?? 'null'}`
   );
 
-  // 同一共享 store 的另一个页面真实切换到 C（C 的请求未暂停，正常完成）。
+  // 同一共享 store 的另一个页面真实点击 C：C 的写命令必须排在仍在途的 B 之后，尚未发送。
   const openedSwitch = await evaluate(`(() => {
     const button = document.querySelector('[data-action="switch-work"]');
     if (!button || button.disabled) return false;
@@ -1027,47 +1028,39 @@ async function scenarioLateSwitchResponse(currentTodayDate) {
     return true;
   })()`);
   check('a17.lateSwitch.uiSwitchC.clicked', clickedC === true);
+  await sleep(800);
+  const snapshotBeforeRelease = await readSnapshot();
+  check(
+    'a17.lateSwitch.cQueuedBehindB',
+    snapshotBeforeRelease?.currentWork?.id === itemA.id,
+    `DB current=${snapshotBeforeRelease?.currentWork?.id ?? 'null'}（B 尚未执行，C 必须等待 B）`
+  );
+  check(
+    'a17.lateSwitch.uiStillAWhileCQueued',
+    (await readCurrentWork())?.id === itemA.id,
+    String((await readCurrentWork())?.id ?? 'null')
+  );
+  check(
+    'a17.lateSwitch.switchDialogStillOpen',
+    (await evaluate(`document.querySelector('[data-dialog="switch-work"][open]') !== null`)) === true,
+    'C 的写命令等待 B 时，切换对话框应保持打开'
+  );
+
+  // 释放 B：B 先提交并生效，写链随后才发送 C；最终 DOM 与数据库都必须是 C。
+  const released = await releaseFetchPause(paused);
+  check('a17.lateSwitch.bRequestReleased', released === true);
   await waitFor(
     `document.querySelector('[data-current-work-id="${itemC.id}"]') !== null`,
     20000,
-    'DOM current C before releasing B'
-  );
-  check(
-    'a17.lateSwitch.uiCBeforeRelease',
-    (await readCurrentWork())?.id === itemC.id,
-    String((await readCurrentWork())?.id ?? 'null')
-  );
-
-  // 释放先发出但晚到的 B 请求：B 晚执行并返回旧写结果，不得覆盖已应用的 C。
-  const released = await releaseFetchPause(paused);
-  check('a17.lateSwitch.bRequestReleased', released === true);
-  await sleep(1000);
-  const domAfterRelease = await readCurrentWork();
-  check(
-    'a17.lateSwitch.uiKeptC',
-    domAfterRelease?.id === itemC.id,
-    `DOM current=${domAfterRelease?.id ?? 'null'}（B 晚到旧写结果必须被丢弃）`
-  );
-  const snapshotAfterRelease = await readSnapshot();
-  check(
-    'a17.lateSwitch.lateBackendWriteWasB',
-    snapshotAfterRelease?.currentWork?.id === itemB.id,
-    `DB current=${snapshotAfterRelease?.currentWork?.id ?? 'null'}（B 的晚执行已提交，用于构造晚到旧结果）`
+    'DOM current C after B then C execute in order'
   );
   const disabled = await disableFetchPause(paused);
   check('a17.lateSwitch.fetchDisabled', disabled === true);
-  // 与界面保持一致：真实 IPC 把数据库当前工作恢复为 C，供重启轮读取。
-  const resyncC = await ipc('set_focus_work_item', { input: { id: itemC.id } });
-  check(
-    'a17.lateSwitch.resyncedDbToC',
-    resyncC.ok === true && resyncC.value?.currentWork?.id === itemC.id,
-    String(resyncC.value?.currentWork?.id ?? resyncC.error)
-  );
-  await sleep(300);
+  await sleep(500);
   const finalSnapshot = await readSnapshot();
   const finalCurrentWork = await readCurrentWork();
   check(
-    'a17.lateSwitch.finalUiAndDbCurrentC',
+    'a17.lateSwitch.uiAndDbCurrentC',
     finalSnapshot?.currentWork?.id === itemC.id && finalCurrentWork?.id === itemC.id,
     `DB current=${finalSnapshot?.currentWork?.id ?? 'null'} DOM current=${finalCurrentWork?.id ?? 'null'}`
   );
