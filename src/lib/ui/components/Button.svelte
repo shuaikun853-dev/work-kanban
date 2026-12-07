@@ -10,6 +10,8 @@
     ariaLabel?: string;
     /** 状态动作按钮的稳定标记。其他按钮不传。 */
     statusAction?: 'complete' | 'abandon' | 'restore';
+    /** M2 页面操作的稳定 E2E 标记，渲染为 `data-action`。 */
+    actionName?: string;
     onclick?: (event: MouseEvent) => void;
     children: Snippet;
   }
@@ -22,6 +24,7 @@
     loading = false,
     ariaLabel,
     statusAction,
+    actionName,
     onclick,
     children
   }: Props = $props();
@@ -34,6 +37,7 @@
   aria-busy={loading}
   aria-label={ariaLabel}
   data-status-action={statusAction}
+  data-action={actionName}
   {onclick}
 >
   {#if loading}

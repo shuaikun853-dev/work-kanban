@@ -586,6 +586,35 @@ test('状态历史只接受六字段、三种事件，且必须属于所查询�
   expectContractViolation(() => parseWorkItemHistoryList([missing], workItemId));
 });
 
+test('M2 状态历史接受 planned 与 started 事件（migration 0010 新增事件类型）', () => {
+  const workItemId = '9d1c0f6a-5f5e-4a41-9f4b-0f2fc7d1a002';
+  const planned = {
+    id: '9d1c0f6a-5f5e-4a41-9f4b-0f2fc7d1a092',
+    workItemId,
+    eventType: 'planned',
+    oldStatus: 'pending',
+    newStatus: 'not_started',
+    occurredAt: '2026-12-03T00:30:00.000Z'
+  };
+  const started = {
+    id: '9d1c0f6a-5f5e-4a41-9f4b-0f2fc7d1a093',
+    workItemId,
+    eventType: 'started',
+    oldStatus: 'not_started',
+    newStatus: 'in_progress',
+    occurredAt: '2026-12-03T01:00:00.000Z'
+  };
+  const parsed = parseWorkItemHistoryList([planned, started], workItemId);
+  assert.equal(parsed.length, 2);
+  assert.equal(parsed[0].eventType, 'planned');
+  assert.equal(parsed[1].eventType, 'started');
+  assert.equal(parsed[1].newStatus, 'in_progress');
+  // 未知事件类型仍然被拒绝，不能因为放行 M2 事件而接受任意字符串。
+  expectContractViolation(() =>
+    parseWorkItemHistoryList([{ ...planned, eventType: 'switched' }], workItemId)
+  );
+});
+
 test('批量创建响应中任一副本缺字段/多字段被拒绝', () => {
   const missing = rustSerializedCreatedCopies([PROJECT_A, PROJECT_B]);
   delete missing.workItems[1].description;

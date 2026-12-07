@@ -3,6 +3,15 @@
 
   import { ProjectIpcError, listProjects } from '../../bridge/projects';
   import {
+    DailyWorkIpcError,
+    listWorkLogs,
+    pinWorkItem,
+    planWorkItem,
+    reorderPinnedWorkItems,
+    setFocusWorkItem,
+    unpinWorkItem
+  } from '../../bridge/dailyWork';
+  import {
     WorkItemIpcError,
     createSubtask,
     createWorkItem,
@@ -17,6 +26,7 @@
     transitionWorkItem,
     updateWorkItem
   } from '../../bridge/workItems';
+  import type { WorkLogDto, WorkspaceSnapshotDto } from '../../contracts/dailyWork';
   import type { ProjectDto } from '../../contracts/projects';
   import { normalizeWorkItemTitle } from '../../contracts/workItemTitle';
   import {
@@ -31,19 +41,40 @@
     WorkItemHistoryDto,
     WorkItemLifecycleStatus
   } from '../../contracts/workItems';
+  import { todayBusinessDate } from '../../presentation/businessDate';
   import {
     workItemStatusLabel
   } from '../../presentation/workItemLifecycle';
   import Button from '../../ui/components/Button.svelte';
   import EmptyState from '../../ui/components/EmptyState.svelte';
+  import { workspace } from '../daily-work/workspace.svelte';
+  import PlanDateDialog from '../daily-work/PlanDateDialog.svelte';
   import EditWorkItemDialog from './EditWorkItemDialog.svelte';
+  import GlobalPriorityList from './GlobalPriorityList.svelte';
   import PendingWorkItemList from './PendingWorkItemList.svelte';
   import QuickCreateWorkItemDialog from './QuickCreateWorkItemDialog.svelte';
+
+  interface Props {
+    /** 今天（Asia/Shanghai 业务日期），用于安排日期对话框的默认值与最早日期。 */
+    businessDate?: string;
+    /** 今日工作页点击「新增工作」进入待安排视图时直接打开创建对话框。 */
+    openCreateOnMount?: boolean;
+  }
+
+  let { businessDate = todayBusinessDate(), openCreateOnMount = false }: Props = $props();
 
   interface ViewFailure {
     readonly code: string;
     readonly message: string;
   }
+
+  /** 当前视图：待安排、全局优先级，或某个生命周期状态筛选。 */
+  type PendingView = WorkItemLifecycleStatus | 'global_priority';
+
+  /** 状态筛选视图（待安排与全局优先级单独渲染，不重复列出）。 */
+  const STATUS_VIEWS: readonly WorkItemLifecycleStatus[] = WORK_ITEM_LIFECYCLE_STATUSES.filter(
+    (status) => status !== 'pending'
+  );
 
   /**
    * 一次逻辑批量创建操作的请求标识绑定。
@@ -65,13 +96,15 @@
     readonly text: string;
   };
 
-  /** 当前筛选的生命周期状态。默认待安排；离开待安排的工作仍可在这里找到并查看历史。 */
-  let statusFilter = $state<WorkItemLifecycleStatus>('pending');
-  /** 当前筛选状态的工作事项（`null` = 尚未成功加载）。 */
+  /** 当前视图。默认待安排；离开待安排的工作仍可在这里找到并查看历史。 */
+  let pendingView = $state<PendingView>('pending');
+  /** 当前视图的工作事项（`null` = 尚未成功加载；全局优先级视图改用共享快照）。 */
   let listedWorkItems = $state<PendingWorkItemDto[] | null>(null);
   let loading = $state(true);
   let refreshing = $state(false);
   let failure = $state<ViewFailure | null>(null);
+  /** 全局优先级写命令（置顶/取消/排序/开始）进行中。 */
+  let globalCommandBusy = $state(false);
 
   /** 快速创建对话框状态。 */
   let createOpen = $state(false);
@@ -109,6 +142,17 @@
   let editProjects = $state<ProjectDto[]>([]);
   let editProjectsLoading = $state(false);
   let editProjectsError = $state<string | null>(null);
+  /** 只读工作进度记录（M2）；读取失败只影响该区域。 */
+  let editWorkLogs = $state<WorkLogDto[]>([]);
+  let editWorkLogsLoading = $state(false);
+  let editWorkLogsLoaded = $state(false);
+  let editWorkLogsError = $state<ViewFailure | null>(null);
+
+  /** 安排日期对话框状态。 */
+  let planDateOpen = $state(false);
+  let planDateTarget = $state<{ readonly id: string; readonly title: string } | null>(null);
+  let planDateSubmitting = $state(false);
+  let planDateError = $state<ViewFailure | null>(null);
 
   const editProjectOptions = $derived(
     editProjects.filter(
@@ -116,12 +160,20 @@
     )
   );
 
-  const statusLabel = $derived(workItemStatusLabel(statusFilter));
-  const listName = $derived(`${statusLabel}列表`);
+  const isGlobalView = $derived(pendingView === 'global_priority');
+  const statusLabel = $derived(isGlobalView ? '全局优先级' : workItemStatusLabel(pendingView));
+  const listName = $derived(isGlobalView ? '全局优先级列表' : `${statusLabel}列表`);
+  const globalPriorityItems = $derived(workspace.snapshot?.globalPriority ?? []);
   const countLabel = $derived(
-    listedWorkItems === null ? '正在读取' : `共 ${listedWorkItems.length} 项`
+    isGlobalView
+      ? workspace.snapshot === null
+        ? '正在读取'
+        : `共 ${globalPriorityItems.length} 项`
+      : listedWorkItems === null
+        ? '正在读取'
+        : `共 ${listedWorkItems.length} 项`
   );
-  const isPendingFilter = $derived(statusFilter === 'pending');
+  const isPendingFilter = $derived(pendingView === 'pending');
 
   function sameProjectIds(left: readonly string[], right: readonly string[]): boolean {
     return left.length === right.length && left.every((id, index) => id === right[index]);
@@ -173,6 +225,9 @@
     if (cause instanceof WorkItemIpcError) {
       return { code: cause.code, message: cause.message };
     }
+    if (cause instanceof DailyWorkIpcError) {
+      return { code: cause.code, message: cause.message };
+    }
     if (cause instanceof Error && cause.message.trim().length > 0) {
       return { code: 'frontend-unexpected-error', message: cause.message };
     }
@@ -183,25 +238,36 @@
   }
 
   /**
-   * 权威读取：当前筛选状态的列表只来自 SQLite，前端不自行插入临时对象。
+   * 权威读取当前视图：
+   * - 待安排/状态筛选：读取对应工作事项列表；
+   * - 全局优先级：刷新共享的只读工作区快照（Rust Core 返回的全局顺序）。
    *
-   * 返回 true 表示读取成功；false 表示失败（具体错误写入 `failure`）。
-   * 该返回值用于区分“创建成功 + 列表刷新成功”与“创建成功 + 列表刷新失败”，
+   * 返回 true 表示读取成功；false 表示失败（具体错误写入 `failure` 或共享 store）。
+   * 该返回值用于区分“写命令成功 + 列表刷新成功”与“写命令成功 + 列表刷新失败”，
    * 调用方不得在失败时显示“列表已更新”。
    */
   async function loadListed(showLoading: boolean): Promise<boolean> {
+    failure = null;
+
+    if (pendingView === 'global_priority') {
+      const refreshed = await workspace.refresh();
+      if (!refreshed) {
+        failure = workspace.failure;
+      }
+      return refreshed;
+    }
+
     if (showLoading) {
       loading = true;
     } else {
       refreshing = true;
     }
-    failure = null;
 
     try {
       listedWorkItems =
-        statusFilter === 'pending'
+        pendingView === 'pending'
           ? await listPendingWorkItems()
-          : await listWorkItemsByStatus(statusFilter);
+          : await listWorkItemsByStatus(pendingView);
       return true;
     } catch (cause: unknown) {
       failure = toFailure(cause);
@@ -212,12 +278,13 @@
     }
   }
 
-  /** 切换状态筛选：先清空旧列表再读取，避免把上一个状态的行短暂显示成当前状态。 */
-  async function selectStatus(status: WorkItemLifecycleStatus): Promise<void> {
+  /** 切换视图：先清空旧列表再读取，避免把上一个视图的行短暂显示成当前视图。 */
+  async function selectView(view: PendingView): Promise<void> {
     if (
-      status === statusFilter ||
+      view === pendingView ||
       loading ||
       refreshing ||
+      globalCommandBusy ||
       creating ||
       createOpen ||
       editOpen ||
@@ -226,10 +293,18 @@
     ) {
       return;
     }
-    statusFilter = status;
+    pendingView = view;
     listedWorkItems = null;
+    failure = null;
     createOutcome = null;
     editOutcome = null;
+    if (view === 'global_priority') {
+      await workspace.load(workspace.snapshot === null);
+      if (workspace.failure !== null) {
+        failure = workspace.failure;
+      }
+      return;
+    }
     await loadListed(true);
   }
 
@@ -287,10 +362,14 @@
     editSubtasks = [];
     editSubtasksError = null;
     editSubtasksLoaded = false;
+    editWorkLogs = [];
+    editWorkLogsError = null;
+    editWorkLogsLoaded = false;
     editOpen = true;
     editLoading = true;
     editHistoryLoading = true;
     editSubtasksLoading = true;
+    editWorkLogsLoading = true;
     const projectsPromise = loadEditProjects();
 
     // 子任务读取失败只影响子任务区域：字段和状态历史仍应可查看。
@@ -299,12 +378,19 @@
       subtaskFailure = toFailure(cause);
       return [] as SubtaskDto[];
     });
+    // 进度记录是只读区域，读取失败同样不阻塞事项字段与状态操作。
+    let workLogFailure: ViewFailure | null = null;
+    const workLogsPromise = listWorkLogs(workItemId).catch((cause: unknown) => {
+      workLogFailure = toFailure(cause);
+      return [] as WorkLogDto[];
+    });
 
     try {
-      const [item, history, subtasks] = await Promise.all([
+      const [item, history, subtasks, workLogs] = await Promise.all([
         getWorkItem(workItemId),
         listWorkItemHistory(workItemId),
-        subtasksPromise
+        subtasksPromise,
+        workLogsPromise
       ]);
       await projectsPromise;
       if (request !== editRequest || !editOpen) {
@@ -315,6 +401,9 @@
       editSubtasks = subtasks;
       editSubtasksError = subtaskFailure;
       editSubtasksLoaded = subtaskFailure === null;
+      editWorkLogs = workLogs;
+      editWorkLogsError = workLogFailure;
+      editWorkLogsLoaded = workLogFailure === null;
     } catch (cause: unknown) {
       await projectsPromise;
       if (request !== editRequest || !editOpen) {
@@ -326,6 +415,7 @@
         editLoading = false;
         editHistoryLoading = false;
         editSubtasksLoading = false;
+        editWorkLogsLoading = false;
       }
     }
   }
@@ -343,9 +433,13 @@
     editSubtasks = [];
     editSubtasksError = null;
     editSubtasksLoaded = false;
+    editWorkLogs = [];
+    editWorkLogsError = null;
+    editWorkLogsLoaded = false;
     editLoading = false;
     editHistoryLoading = false;
     editSubtasksLoading = false;
+    editWorkLogsLoading = false;
     subtaskBusy = false;
   }
 
@@ -441,6 +535,8 @@
       await updateWorkItem(input);
       editOpen = false;
       editingItem = null;
+      // 标题/项目/评分会影响其他页面展示，刷新共享快照（Rust 权威数据）。
+      void workspace.refresh();
       editOutcome = {
         kind: 'success',
         text: '已保存这项工作，正在从数据库刷新待安排列表…'
@@ -633,6 +729,8 @@
       editHistory = [];
       editHistoryError = null;
       editHistoryLoading = true;
+      // 完成/放弃会清当前工作、清置顶并解决待跟进事件：刷新共享快照保持各页面一致。
+      void workspace.refresh();
       editOutcome = {
         kind: 'success',
         text: `${actionText}，正在从数据库刷新${listName}…`
@@ -704,6 +802,134 @@
     }
   }
 
+  /** 只重读只读工作进度记录；不重新读取事项、不刷新列表，也不改变任何状态。 */
+  async function reloadWorkLogs(): Promise<void> {
+    if (!editOpen || editingItem === null || editWorkLogsLoading) {
+      return;
+    }
+    const request = editRequest;
+    const id = editingItem.id;
+    editWorkLogsLoading = true;
+    editWorkLogsError = null;
+    try {
+      const logs = await listWorkLogs(id);
+      if (request !== editRequest || !editOpen) {
+        return;
+      }
+      editWorkLogs = logs;
+      editWorkLogsLoaded = true;
+    } catch (cause: unknown) {
+      if (request !== editRequest || !editOpen) {
+        return;
+      }
+      editWorkLogs = [];
+      editWorkLogsLoaded = false;
+      editWorkLogsError = toFailure(cause);
+    } finally {
+      if (request === editRequest) {
+        editWorkLogsLoading = false;
+      }
+    }
+  }
+
+  /**
+   * 执行返回快照的每日工作写命令：成功后直接用 Rust 返回的快照刷新共享缓存；
+   * 失败保留旧快照和稳定错误码，不前端伪造业务状态。
+   */
+  async function runGlobalMutation(
+    action: () => Promise<WorkspaceSnapshotDto>
+  ): Promise<boolean> {
+    if (globalCommandBusy) {
+      return false;
+    }
+    globalCommandBusy = true;
+    createOutcome = null;
+    editOutcome = null;
+    try {
+      return await workspace.runMutation(action);
+    } finally {
+      globalCommandBusy = false;
+    }
+  }
+
+  function pinPriorityItem(id: string): void {
+    void runGlobalMutation(() => pinWorkItem(id));
+  }
+
+  function unpinPriorityItem(id: string): void {
+    void runGlobalMutation(() => unpinWorkItem(id));
+  }
+
+  function startPriorityItem(id: string): void {
+    void runGlobalMutation(() => setFocusWorkItem(id));
+  }
+
+  function reorderPinnedPriority(ids: string[]): void {
+    void runGlobalMutation(() => reorderPinnedWorkItems(ids));
+  }
+
+  /**
+   * 打开「安排日期」对话框。
+   *
+   * 待安排事项可以安排到某一天；全局优先级中的未开始/进行中事项也可以再次安排到
+   * 其他日期（同一工作允许出现在多个日期，Rust Core 校验日期与重复安排）。
+   */
+  function openPlanDate(workItemId: string): void {
+    if (planDateSubmitting || creating || editOpen || statusBusy) {
+      return;
+    }
+    const pendingTarget = listedWorkItems?.find((item) => item.id === workItemId) ?? null;
+    if (pendingTarget !== null && pendingTarget.lifecycleStatus !== 'pending') {
+      return;
+    }
+    const priorityTarget =
+      pendingTarget === null
+        ? (globalPriorityItems.find((item) => item.id === workItemId) ?? null)
+        : null;
+    const target = pendingTarget ?? priorityTarget;
+    if (target === null) {
+      return;
+    }
+    planDateError = null;
+    planDateTarget = { id: target.id, title: target.title };
+    planDateOpen = true;
+  }
+
+  function closePlanDateDialog(): void {
+    if (planDateSubmitting) {
+      return;
+    }
+    planDateOpen = false;
+    planDateTarget = null;
+    planDateError = null;
+  }
+
+  /**
+   * 提交安排日期：成功返回权威快照，随后重新读取当前筛选列表；
+   * 失败保留用户已选日期（对话框保持打开）并显示稳定错误码。
+   */
+  async function submitPlanDate(workDate: string): Promise<void> {
+    const target = planDateTarget;
+    if (!planDateOpen || target === null || planDateSubmitting) {
+      return;
+    }
+    planDateSubmitting = true;
+    planDateError = null;
+    try {
+      const result = await workspace.runCommand(() => planWorkItem(target.id, workDate));
+      if (!result.ok) {
+        planDateError = result.failure;
+        return;
+      }
+      planDateOpen = false;
+      planDateTarget = null;
+      // 待安排列表是页面自己的读取结果，计划成功后按当前筛选重新读取，避免显示旧行。
+      await loadListed(false);
+    } finally {
+      planDateSubmitting = false;
+    }
+  }
+
   /** 重新读取当前筛选列表；若此前是“创建成功但刷新失败”，成功后更新状态提示。 */
   async function retryLoad(): Promise<void> {
     const refreshed = await loadListed(listedWorkItems === null);
@@ -738,10 +964,17 @@
 
   onMount(() => {
     void loadListed(true);
+    if (openCreateOnMount) {
+      openCreateDialog();
+    }
   });
 </script>
 
-<section class="pending-view" aria-labelledby="pending-work-title">
+<section
+  class="pending-view"
+  aria-labelledby="pending-work-title"
+  data-workspace-page="pending"
+>
   <div class="pending-toolbar">
     <div class="pending-heading">
       <h2 id="pending-work-title">{statusLabel}</h2>
@@ -752,15 +985,37 @@
     {/if}
   </div>
 
-  <div class="status-filter" role="group" aria-label="按状态筛选工作" data-status-filter-group>
-    {#each WORK_ITEM_LIFECYCLE_STATUSES as status (status)}
+  <div class="status-filter" role="group" aria-label="工作视图" data-pending-view-group>
+    <button
+      type="button"
+      class="status-filter__option"
+      data-pending-view="pending"
+      data-status-filter="pending"
+      aria-pressed={pendingView === 'pending'}
+      disabled={loading || refreshing || globalCommandBusy}
+      onclick={() => void selectView('pending')}
+    >
+      待安排
+    </button>
+    <button
+      type="button"
+      class="status-filter__option"
+      data-pending-view="global_priority"
+      aria-pressed={isGlobalView}
+      disabled={loading || refreshing || globalCommandBusy}
+      onclick={() => void selectView('global_priority')}
+    >
+      全局优先级
+    </button>
+    {#each STATUS_VIEWS as status (status)}
       <button
         type="button"
         class="status-filter__option"
+        data-pending-view={status}
         data-status-filter={status}
-        aria-pressed={statusFilter === status}
-        disabled={loading || refreshing}
-        onclick={() => void selectStatus(status)}
+        aria-pressed={pendingView === status}
+        disabled={loading || refreshing || globalCommandBusy}
+        onclick={() => void selectView(status)}
       >
         {workItemStatusLabel(status)}
       </button>
@@ -789,7 +1044,58 @@
     </p>
   {/if}
 
-  {#if failure !== null}
+  {#if isGlobalView}
+    {#if workspace.commandFailure !== null}
+      <div class="error-panel error-panel--compact" role="alert" data-global-command-error>
+        <div class="error-body">
+          <p class="error-title">全局优先级操作失败</p>
+          <p class="error-message">{workspace.commandFailure.message}</p>
+          <p class="error-code">错误码：{workspace.commandFailure.code}</p>
+        </div>
+      </div>
+    {/if}
+
+    {#if failure !== null && workspace.snapshot === null}
+      <div class="error-panel" role="alert">
+        <div class="error-body">
+          <p class="error-title">全局优先级加载失败</p>
+          <p class="error-message">{failure.message}</p>
+          <p class="error-code">错误码：{failure.code}</p>
+        </div>
+        <Button
+          variant="secondary"
+          onclick={() => void retryLoad()}
+          disabled={loading || refreshing || workspace.loading}
+          loading={loading || refreshing || workspace.loading}
+        >
+          重新加载
+        </Button>
+      </div>
+    {:else if workspace.loading && workspace.snapshot === null}
+      <div class="loading-panel" role="status" aria-live="polite">
+        <span class="spinner" aria-hidden="true"></span>
+        <span>正在读取全局优先级…</span>
+      </div>
+    {:else if workspace.snapshot !== null}
+      <GlobalPriorityList
+        items={globalPriorityItems}
+        currentWorkId={workspace.snapshot?.currentWork?.id ?? null}
+        busy={globalCommandBusy || workspace.loading}
+        onPin={pinPriorityItem}
+        onUnpin={unpinPriorityItem}
+        onStart={startPriorityItem}
+        onPlanDate={(workItemId) => openPlanDate(workItemId)}
+        onOpen={(workItemId) => void openEdit(workItemId)}
+        onReorderPinned={reorderPinnedPriority}
+      />
+      <p class="refresh-hint" role="note">
+        置顶事项按手动顺序排列，其余按重要程度 + 紧急程度自动排序；调整某天计划顺序不会改变这里。
+      </p>
+      {#if workspace.loading}
+        <p class="refresh-hint" role="status">正在同步全局优先级…</p>
+      {/if}
+    {/if}
+  {:else if failure !== null}
     <div class="error-panel" role="alert">
       <div class="error-body">
         <p class="error-title">{statusLabel}工作加载失败</p>
@@ -830,8 +1136,14 @@
     <PendingWorkItemList
       workItems={listedWorkItems}
       label={`${statusLabel}工作列表`}
-      busy={refreshing || creating || editLoading || editSubmitting || statusBusy}
+      busy={refreshing ||
+        creating ||
+        editLoading ||
+        editSubmitting ||
+        statusBusy ||
+        planDateSubmitting}
       onEdit={(workItemId) => void openEdit(workItemId)}
+      onPlanDate={isPendingFilter ? (workItemId) => openPlanDate(workItemId) : undefined}
     />
     {#if refreshing}
       <p class="refresh-hint" role="status">正在同步{listName}…</p>
@@ -867,6 +1179,10 @@
   subtasksLoaded={editSubtasksLoaded}
   subtasksBusy={subtaskBusy}
   subtasksError={editSubtasksError}
+  workLogs={editWorkLogs}
+  workLogsLoading={editWorkLogsLoading}
+  workLogsLoaded={editWorkLogsLoaded}
+  workLogsError={editWorkLogsError}
   error={editError}
   onSubmit={(input) => void submitEdit(input)}
   onStatusAction={(action) => void submitStatus(action)}
@@ -875,7 +1191,19 @@
   onToggleSubtask={(id, completed) => void toggleSubtask(id, completed)}
   onDeleteSubtask={(id) => void removeSubtask(id)}
   onReloadSubtasks={() => void reloadSubtasks()}
+  onReloadWorkLogs={() => void reloadWorkLogs()}
   onCancel={closeEditDialog}
+/>
+
+<PlanDateDialog
+  open={planDateOpen}
+  workItemId={planDateTarget?.id ?? null}
+  workItemTitle={planDateTarget?.title ?? ''}
+  {businessDate}
+  submitting={planDateSubmitting}
+  error={planDateError}
+  onSubmit={(workDate) => void submitPlanDate(workDate)}
+  onCancel={closePlanDateDialog}
 />
 
 <style>
@@ -1003,6 +1331,10 @@
     border: 1px solid var(--color-danger-border);
     border-radius: var(--radius-lg);
     background-color: var(--color-danger-bg);
+  }
+
+  .error-panel--compact {
+    margin-bottom: var(--space-3);
   }
 
   .error-body {

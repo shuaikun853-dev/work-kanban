@@ -1,0 +1,282 @@
+{
+    "task":  "M2 阶段联测（task-3）：schema 8 基线 + Debug UI/IPC/SQLite 端到端 + A8 重启 + A10 升级",
+    "runStartedLocal":  "2026-12-04T00:12:53+08:00",
+    "runFinishedLocal":  "2026-12-04T00:14:17+08:00",
+    "branch":  "task/M2-daily-work-management",
+    "headCommit":  "929d3ead847c94f4826440071e1b1af0802078e9",
+    "command":  "powershell -NoProfile -ExecutionPolicy Bypass -File scripts\\verify\\verify-m2-ui.ps1 -MinWindow",
+    "exitCode":  0,
+    "uatRoot":  "D:\\WorkManager-test-data\\m2-ui-20261204-001253",
+    "exe":  {
+                "path":  "target/debug/workmanager.exe",
+                "sha256":  "487f654a6032764c0b12b74bf2239037542e44ed6c95a69e62e4d9adbdfb3fa2",
+                "sizeBytes":  16734720,
+                "mtime":  "2026-12-03 23:50:41"
+            },
+    "remoteDebugPort":  9360,
+    "schema8Fixture":  true,
+    "checks":  {
+                   "mainUi":  {
+                                  "exitCode":  0,
+                                  "pass":  190,
+                                  "fail":  0,
+                                  "skip":  1,
+                                  "total":  190
+                              },
+                   "minWindow":  {
+                                     "exitCode":  0,
+                                     "pass":  37,
+                                     "fail":  0,
+                                     "skip":  1,
+                                     "total":  37,
+                                     "viewport":  {
+                                                      "width":  844,
+                                                      "height":  632
+                                                  }
+                                 },
+                   "restart":  {
+                                   "exitCode":  0,
+                                   "pass":  41,
+                                   "fail":  0,
+                                   "skip":  0,
+                                   "total":  41
+                               },
+                   "dbProbe":  {
+                                   "total":  71,
+                                   "fail":  0
+                               },
+                   "closeExitCodes":  {
+                                          "firstRound":  0,
+                                          "restartRound":  0
+                                      },
+                   "mainWindowMinimizedByTitlebarClick":  true,
+                   "minWindowResizeOk":  true
+               },
+    "skips":  [
+                  {
+                      "stage":  "main",
+                      "name":  "a9.minimize.iconicAssertion",
+                      "reason":  "最小化实际状态由编排脚本 Win32 IsIconic 断言（ui.mainWindow.minimizedByTitlebarClick=True），页面内不伪造 PASS"
+                  },
+                  {
+                      "stage":  "minWindow",
+                      "name":  "minWindow.dialog.submitInitiallyVisible",
+                      "reason":  "860×640 下 WorkLogDialog 内容 723px 高于 90vh（568.8px），提交按钮初始位于对话框滚动区下方；滚动 134px 后完整可见且 elementFromPoint 命中可点。建议前端评估固定 footer/限制正文高度，不判定为失败。"
+                  }
+              ],
+    "dbProbeConclusions":  {
+                               "preUpgrade":  {
+                                                  "schemaVersion":  8,
+                                                  "m2TablesPresent":  false,
+                                                  "workItems":  7,
+                                                  "history":  4,
+                                                  "subtasks":  2,
+                                                  "creationGroups":  1,
+                                                  "creationGroupMembers":  2
+                                              },
+                               "afterMain":  {
+                                                 "schemaVersion":  10,
+                                                 "migrationVersions":  [
+                                                                           1,
+                                                                           2,
+                                                                           3,
+                                                                           4,
+                                                                           5,
+                                                                           6,
+                                                                           7,
+                                                                           8,
+                                                                           9,
+                                                                           10
+                                                                       ],
+                                                 "integrityCheck":  "ok",
+                                                 "journalMode":  "wal",
+                                                 "foreignKeyViolations":  0,
+                                                 "workItems":  7,
+                                                 "lifecycleCounts":  {
+                                                                         "pending":  2,
+                                                                         "not_started":  1,
+                                                                         "in_progress":  2,
+                                                                         "completed":  2,
+                                                                         "abandoned":  0
+                                                                     },
+                                                 "historyTotal":  9,
+                                                 "historyEventCounts":  {
+                                                                            "abandoned":  1,
+                                                                            "completed":  3,
+                                                                            "planned":  2,
+                                                                            "restored":  1,
+                                                                            "started":  2
+                                                                        },
+                                                 "subtasks":  2,
+                                                 "creationGroups":  1,
+                                                 "creationGroupMembers":  2,
+                                                 "pinnedRanks":  [
+                                                                     {
+                                                                         "id":  "a2000000-0000-4000-8000-000000000011",
+                                                                         "pinnedRank":  1
+                                                                     },
+                                                                     {
+                                                                         "id":  "a2000000-0000-4000-8000-000000000016",
+                                                                         "pinnedRank":  2
+                                                                     }
+                                                                 ],
+                                                 "focusState":  {
+                                                                    "rowCount":  1,
+                                                                    "currentWorkItemId":  "a2000000-0000-4000-8000-000000000016"
+                                                                },
+                                                 "dailyPlanOrder":  [
+                                                                        {
+                                                                            "workDate":  "2026-12-04",
+                                                                            "items":  [
+                                                                                          {
+                                                                                              "workItemId":  "a2000000-0000-4000-8000-000000000011",
+                                                                                              "sortOrder":  1
+                                                                                          },
+                                                                                          {
+                                                                                              "workItemId":  "a2000000-0000-4000-8000-000000000016",
+                                                                                              "sortOrder":  2
+                                                                                          }
+                                                                                      ]
+                                                                        },
+                                                                        {
+                                                                            "workDate":  "2026-12-05",
+                                                                            "items":  [
+                                                                                          {
+                                                                                              "workItemId":  "a2000000-0000-4000-8000-000000000011",
+                                                                                              "sortOrder":  1
+                                                                                          }
+                                                                                      ]
+                                                                        }
+                                                                    ],
+                                                 "workLogIdsByWriteOrder":  [
+                                                                                "4f7f0230-84f9-476e-80c7-567e0dd0030e",
+                                                                                "06474fd0-85ec-4870-8d8b-5027de83a552"
+                                                                            ],
+                                                 "focusEvents":  {
+                                                                     "total":  4,
+                                                                     "eventTypeCounts":  {
+                                                                                             "started":  2,
+                                                                                             "switched":  1,
+                                                                                             "skipped":  1,
+                                                                                             "ended":  0
+                                                                                         },
+                                                                     "pendingUnresolved":  0,
+                                                                     "resolved":  1
+                                                                 }
+                                             },
+                               "afterRestart":  {
+                                                    "schemaVersion":  10,
+                                                    "migrationVersions":  [
+                                                                              1,
+                                                                              2,
+                                                                              3,
+                                                                              4,
+                                                                              5,
+                                                                              6,
+                                                                              7,
+                                                                              8,
+                                                                              9,
+                                                                              10
+                                                                          ],
+                                                    "integrityCheck":  "ok",
+                                                    "journalMode":  "wal",
+                                                    "foreignKeyViolations":  0,
+                                                    "lifecycleCounts":  {
+                                                                            "pending":  2,
+                                                                            "not_started":  1,
+                                                                            "in_progress":  2,
+                                                                            "completed":  2,
+                                                                            "abandoned":  0
+                                                                        },
+                                                    "pinnedRanks":  [
+                                                                        {
+                                                                            "id":  "a2000000-0000-4000-8000-000000000011",
+                                                                            "pinnedRank":  1
+                                                                        },
+                                                                        {
+                                                                            "id":  "a2000000-0000-4000-8000-000000000016",
+                                                                            "pinnedRank":  2
+                                                                        }
+                                                                    ],
+                                                    "focusState":  {
+                                                                       "rowCount":  1,
+                                                                       "currentWorkItemId":  "a2000000-0000-4000-8000-000000000016"
+                                                                   },
+                                                    "dailyPlanOrder":  [
+                                                                           {
+                                                                               "workDate":  "2026-12-04",
+                                                                               "items":  [
+                                                                                             {
+                                                                                                 "workItemId":  "a2000000-0000-4000-8000-000000000011",
+                                                                                                 "sortOrder":  1
+                                                                                             },
+                                                                                             {
+                                                                                                 "workItemId":  "a2000000-0000-4000-8000-000000000016",
+                                                                                                 "sortOrder":  2
+                                                                                             }
+                                                                                         ]
+                                                                           },
+                                                                           {
+                                                                               "workDate":  "2026-12-05",
+                                                                               "items":  [
+                                                                                             {
+                                                                                                 "workItemId":  "a2000000-0000-4000-8000-000000000011",
+                                                                                                 "sortOrder":  1
+                                                                                             }
+                                                                                         ]
+                                                                           }
+                                                                       ],
+                                                    "workLogIdsByWriteOrder":  [
+                                                                                   "4f7f0230-84f9-476e-80c7-567e0dd0030e",
+                                                                                   "06474fd0-85ec-4870-8d8b-5027de83a552"
+                                                                               ],
+                                                    "focusEvents":  {
+                                                                        "total":  4,
+                                                                        "eventTypeCounts":  {
+                                                                                                "started":  2,
+                                                                                                "switched":  1,
+                                                                                                "skipped":  1,
+                                                                                                "ended":  0
+                                                                                            },
+                                                                        "pendingUnresolved":  0,
+                                                                        "resolved":  1
+                                                                    }
+                                                }
+                           },
+    "evidenceFiles":  [
+                          "evidence/m2-db-after-main.json",
+                          "evidence/m2-db-after-restart.json",
+                          "evidence/m2-db-pre-upgrade.json",
+                          "evidence/m2-expected.json",
+                          "evidence/m2-min-window.json",
+                          "evidence/m2-ui-orchestration.json",
+                          "evidence/m2-ui-restart.json",
+                          "evidence/m2-ui.json"
+                      ],
+    "screenshots":  [
+                        "screenshots/follow-up.png",
+                        "screenshots/min-window-page.png",
+                        "screenshots/min-window-titlebar.png",
+                        "screenshots/overview.png",
+                        "screenshots/pending-global-priority.png",
+                        "screenshots/restart.png",
+                        "screenshots/today-plan.png",
+                        "screenshots/upcoming-days.png",
+                        "screenshots/upgrade-history.png",
+                        "screenshots/work-log-dialog.png"
+                    ],
+    "notes":  [
+                  "A1 第二个日期通过今日计划行真实「安排日期」入口 + PlanDateDialog 完成（futureDate=2026-12-05），未使用 IPC 旁路；未来 7 天/全局优先级行入口也通过真实点击打开对话框并取消验证。",
+                  "A1 合成 dragstart/dragover/drop 在真实 Debug WebView2 中生效并完成重排（a1.dragReorder=PASS）；真实鼠标拖动仍建议用户验收。",
+                  "A9 最大化：innerWidth 1100→1920、aria-label=还原窗口；还原 1100；最小化点击后 Win32 IsIconic=True。",
+                  "所有截图均为 CDP 真实页面截图，写入前经 screenshot-file 原生守卫独占创建；所有 JSON 写入前经 evidence-file 守卫。",
+                  "本轮 E2E 期间修正了验证脚本自身问题（evidence-dir 守卫参数、待安排页导航、A5 switched 校验位置、StrictMode 下证据字段读取、Debug 控制台窗口误认主窗口、最小化/还原时序、最小窗口下 WorkLogDialog 初始滚动观察项）；产品代码未修改。"
+              ],
+    "limitations":  [
+                        "未运行 Release 构建/便携验证；本轮为 Debug 真实 WebView2 端到端，不能写成 Release 通过。",
+                        "合成 DragEvent 已验证拖动路径；真实鼠标手势仍建议用户人工验收。",
+                        "待跟进解决后的 pending_unresolved=0 与 resolved=1 已由探针确认；A5 的 switched 事件由 focus_switch_events 探针校验（work_item_history 中对应 started 状态变化）。",
+                        "TOCTOU 残余窗口按 DEC-029 / Issue #2 仍未消除。",
+                        "普通 SQLite 未加密（DEC-028），拥有文件访问权限者可读取数据库内容。"
+                    ]
+}

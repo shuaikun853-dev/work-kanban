@@ -6,9 +6,11 @@
     workItem: PendingWorkItemDto;
     busy?: boolean;
     onEdit: (workItemId: string) => void;
+    /** 「安排日期」只在待安排视图提供；其他状态调用方不传。 */
+    onPlanDate?: (workItemId: string) => void;
   }
 
-  let { workItem, busy = false, onEdit }: Props = $props();
+  let { workItem, busy = false, onEdit, onPlanDate }: Props = $props();
 
   const projectLabel = $derived(
     workItem.projectId === null ? '未归属项目' : (workItem.projectName ?? '未归属项目')
@@ -30,15 +32,29 @@
       {/if}
     </p>
   </div>
-  <Button
-    variant="secondary"
-    size="sm"
-    disabled={busy}
-    ariaLabel={`查看或编辑 ${workItem.title}`}
-    onclick={() => onEdit(workItem.id)}
-  >
-    查看 / 编辑
-  </Button>
+  <div class="work-item-actions">
+    {#if onPlanDate}
+      <Button
+        variant="secondary"
+        size="sm"
+        disabled={busy}
+        actionName="plan-date"
+        ariaLabel={`安排日期：${workItem.title}`}
+        onclick={() => onPlanDate(workItem.id)}
+      >
+        安排日期
+      </Button>
+    {/if}
+    <Button
+      variant="secondary"
+      size="sm"
+      disabled={busy}
+      ariaLabel={`查看或编辑 ${workItem.title}`}
+      onclick={() => onEdit(workItem.id)}
+    >
+      查看 / 编辑
+    </Button>
+  </div>
 </article>
 
 <style>
@@ -98,5 +114,12 @@
     font-size: var(--font-size-caption);
     font-weight: 600;
     white-space: nowrap;
+  }
+
+  .work-item-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
   }
 </style>

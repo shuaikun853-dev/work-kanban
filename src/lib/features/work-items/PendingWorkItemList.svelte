@@ -7,15 +7,17 @@
     label?: string;
     busy?: boolean;
     onEdit: (workItemId: string) => void;
+    /** 待安排视图提供；其他状态不传时不显示「安排日期」。 */
+    onPlanDate?: (workItemId: string) => void;
   }
 
-  let { workItems, label = '待安排工作列表', busy = false, onEdit }: Props = $props();
+  let { workItems, label = '待安排工作列表', busy = false, onEdit, onPlanDate }: Props = $props();
 </script>
 
 <ul class="work-item-list" aria-label={label} data-pending-list>
   {#each workItems as workItem (workItem.id)}
     <li class="work-item-list__item">
-      <PendingWorkItemRow {workItem} {busy} {onEdit} />
+      <PendingWorkItemRow {workItem} {busy} {onEdit} {onPlanDate} />
     </li>
   {/each}
 </ul>

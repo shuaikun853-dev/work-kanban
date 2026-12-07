@@ -1,0 +1,104 @@
+{
+  "generatedAt": "2026-12-07T05:30:08.601Z",
+  "businessDate": "2026-12-07",
+  "futureDate": "2026-12-08",
+  "todayPlanWorkItemIds": [
+    "a2000000-0000-4000-8000-000000000011",
+    "a2000000-0000-4000-8000-000000000016",
+    "88d88a79-f3ff-4e1f-a85c-4afc915d7f94",
+    "592a1e00-c344-4a39-b72d-f8d6bc43e1b4",
+    "a4446062-3354-4204-b90a-2d5e713663da",
+    "6dfd36b3-ea27-4edd-8675-b8a6c3a56dd1",
+    "1b3c41a6-f6ad-4919-a852-77d4ccb5e9be",
+    "06511354-36f5-46e8-ab91-3b17913b7b97"
+  ],
+  "todayPlanItemIds": [
+    "0f588f3e-81ee-40bf-b470-73dcad6c0245",
+    "6d7cc3f8-ee53-4c91-bb2d-54b707ae3d9d",
+    "dce55873-86a5-47ae-afd0-da0a4750c2b1",
+    "9a78182b-3c01-43f4-9638-36c9aad5d704",
+    "43ea156b-f9f7-4b77-8d79-1ecac0943546",
+    "5b63d28f-3d41-4da7-8e79-186f0d30ceb0",
+    "523108ef-3b76-443f-bf53-05d620299bd0",
+    "290c0483-359e-41fb-9ce1-38fdeab808c6"
+  ],
+  "pinned": [
+    {
+      "id": "a2000000-0000-4000-8000-000000000011",
+      "rank": 1
+    },
+    {
+      "id": "a2000000-0000-4000-8000-000000000016",
+      "rank": 2
+    },
+    {
+      "id": "06511354-36f5-46e8-ab91-3b17913b7b97",
+      "rank": 3
+    }
+  ],
+  "currentWorkId": "1b3c41a6-f6ad-4919-a852-77d4ccb5e9be",
+  "completedTodayId": "a2000000-0000-4000-8000-000000000013",
+  "completedTodayIds": [
+    "bb5d2bb8-d289-425d-b3dc-c380ac0a98c2",
+    "cebdd832-3fd9-46e8-8a03-1d3be3081df3",
+    "a2000000-0000-4000-8000-000000000013"
+  ],
+  "workLogIds": [
+    "ff521b4c-f21e-4e11-9dac-4569318b8141",
+    "0acce774-16bb-42be-8408-dc2199b38ef3"
+  ],
+  "workLogFirstId": "ff521b4c-f21e-4e11-9dac-4569318b8141",
+  "workLogSecondId": "0acce774-16bb-42be-8408-dc2199b38ef3",
+  "lifecycleCounts": {
+    "pending": 2,
+    "not_started": 5,
+    "in_progress": 7,
+    "completed": 4,
+    "abandoned": 1
+  },
+  "historyItemId": "a2000000-0000-4000-8000-000000000014",
+  "historyOrder": "completed,abandoned,restored",
+  "notStartedItemId": "a2000000-0000-4000-8000-000000000012",
+  "subtaskTitles": [
+    "虚构子任务甲",
+    "虚构子任务乙"
+  ],
+  "pendingItemId": "a2000000-0000-4000-8000-000000000011",
+  "copyAId": "a2000000-0000-4000-8000-000000000016",
+  "restorePlanHistory": {
+    "workItemId": "eb02a019-cc2d-4218-aeed-6c5509246354",
+    "todayPlanItemId": "0b28a888-8080-4053-b7ec-177d8b6858b7",
+    "tomorrowPlanItemId": "f7e8a546-bb88-4151-be0e-da8e39d3ed28",
+    "dayAfterPlanItemId": "a4575049-2173-4492-8287-27d30d3f102c"
+  },
+  "terminalBackfill": {
+    "completedWorkItemId": "cebdd832-3fd9-46e8-8a03-1d3be3081df3",
+    "abandonedWorkItemId": "b72b821f-4616-483c-b56e-3da00d830bd2"
+  },
+  "restoreClockScenarios": [
+    {
+      "label": "same",
+      "mode": "same",
+      "workItemId": "e3da5b5c-b1cc-476b-9909-44e43821add2",
+      "dateA": "2026-12-08",
+      "dateB": "2026-12-09",
+      "dateAPlanItemId": "6960d5f0-99dc-47d1-a586-a4756531acca",
+      "dateBPlanItemId": "b0e13d83-688a-4f3a-98fb-e26b001da357"
+    },
+    {
+      "label": "rollback",
+      "mode": "rollback",
+      "workItemId": "c2c83b69-daaf-4755-b374-9da6c251d0ff",
+      "dateA": "2026-12-08",
+      "dateB": "2026-12-09",
+      "dateAPlanItemId": "1caf155e-3efa-47ef-96d7-26cab95d2644",
+      "dateBPlanItemId": "66277398-8e49-41a5-8041-75939c01d9ed"
+    }
+  ],
+  "crossPageStore": {
+    "lateSwitchWorkItemBId": "6dfd36b3-ea27-4edd-8675-b8a6c3a56dd1",
+    "lateSwitchWorkItemCId": "1b3c41a6-f6ad-4919-a852-77d4ccb5e9be",
+    "lateSwitchCurrentWorkId": "1b3c41a6-f6ad-4919-a852-77d4ccb5e9be",
+    "pinnedWorkItemId": "06511354-36f5-46e8-ab91-3b17913b7b97"
+  }
+}

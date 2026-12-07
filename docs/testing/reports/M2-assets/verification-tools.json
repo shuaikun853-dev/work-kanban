@@ -1,0 +1,280 @@
+{
+  "task": "M2 联测前置：schema 8 种子、数据库探针、编排骨架（task-5）",
+  "phase": "M2 阶段联测前置（本轮不构建 Tauri、不实跑 UI E2E）",
+  "generatedAt": "2026-12-03T15:32:00Z",
+  "localTime": "2026-12-03T23:32:00+08:00",
+  "branch": "task/M2-daily-work-management",
+  "headCommit": "3d4bddcf524f6e140ea89d54b804376b6c5f1ef8",
+  "owner": "verifier",
+  "workingTreeNote": "本轮只新增 scripts/verify 下 3 个验证工具和本证据文件；未执行 git add/commit/checkout/push，未修改 src/、crates/、src-tauri/，未构建 Tauri。",
+  "environment": {
+    "os": "Windows 10 家庭中文版 10.0.19045",
+    "powershell": "5.1.19041.6456",
+    "python": "Python 3.14.5",
+    "node": "v22.20.0",
+    "testRoot": "D:\\WorkManager-test-data",
+    "formalRoot": "D:\\WorkManager"
+  },
+  "deliverables": [
+    {
+      "path": "scripts/verify/seed-m2-schema8.py",
+      "purpose": "在专用测试根下新建隔离数据根目录，执行仓库真实 migration 0001～0008 创建 schema 8 数据库，写入 2 个项目、7 条虚构工作事项（含完成-放弃-恢复历史与多项目批量副本）、2 条子任务、1 个创建组；创建/连接前后复用原生路径守卫，目标已存在拒绝覆盖。",
+      "sizeBytes": 17099,
+      "sha256": "e38151e611e46695f932af991a2ea129dc36c1e101c6574af60cf5259afbb549"
+    },
+    {
+      "path": "scripts/verify/probe-m2-db.py",
+      "purpose": "只读 SQLite 探针（mode=ro）：user_version、integrity_check、journal_mode、schema_migrations（8 或 10）、work_items 数量/生命周期分布、pinned_rank（仅 ID+rank）、daily_plans/daily_plan_items 每日顺序、focus_state 单行与 current_work_item_id、focus_switch_events 事件与待补充/解决计数、work_logs write_order 顺序、subtasks/创建组计数、foreign_key_check；不输出标题/项目名/描述/正文/绝对路径。",
+      "sizeBytes": 17478,
+      "sha256": "cefdcc4bc82aeef2417506bdada95228e60d84a0f0bd207872f7f30cceb21cfa"
+    },
+    {
+      "path": "scripts/verify/verify-m2-ui.ps1",
+      "purpose": "Debug 实例 M2 UI/数据库端到端编排骨架：输出目录安全校验、复制 EXE 到 UAT app 目录、WORKMANAGER_TEST_PORTABLE_ROOT + WebView2 CDP 端口、等待主窗口/CDP、运行 inspect-m2-ui.mjs 首轮与 --restart、可选最小窗口标题栏检查（-MinWindow）、关闭后进程退出码验证（优先发送标准窗口关闭消息，20 秒未退出判失败）、运行 probe-m2-db.py、汇总 JSON；退出码 0/1/2。UTF-8 with BOM。",
+      "sizeBytes": 34044,
+      "sha256": "74d603239b106583ee141b2e7fa7b701527283cea54fa7b4a52765217986d577"
+    }
+  ],
+  "fixture": {
+    "kind": "schema8-upgrade-fixture",
+    "dataRoot": "D:\\WorkManager-test-data\\m2-seed-validation-20261203-232848",
+    "databasePath": "D:\\WorkManager-test-data\\m2-seed-validation-20261203-232848\\database\\work.db",
+    "databaseSizeBytes": 106496,
+    "databaseSha256": "b24e3924259a15835c94646f85a7b63042e8c62d337a6b5720d7a48ef5bd1b51",
+    "schemaVersion": 8,
+    "migrationNames": [
+      "0001_initial_foundation",
+      "0002_projects",
+      "0003_work_items",
+      "0004_work_item_creation_groups",
+      "0005_work_item_work_link",
+      "0006_creation_group_source_project",
+      "0007_work_item_status_history",
+      "0008_subtasks"
+    ],
+    "tableRowCounts": {
+      "schema_migrations": 8,
+      "settings": 0,
+      "projects": 2,
+      "work_items": 7,
+      "work_item_history": 4,
+      "work_item_creation_groups": 1,
+      "work_item_creation_group_members": 2,
+      "subtasks": 2
+    },
+    "dataSummary": "2 个虚构项目；7 条工作事项覆盖待安排、未开始（重要 5/紧急 2）、进行中（3/4）、带 completed->abandoned->restored 三条历史的事项、一条已完成事项、同标题多项目批量副本 2 条；2 条子任务（1 条已勾选）；1 个创建组 2 条成员关系。全部为虚构中文标题。",
+    "note": "本地隔离夹具，不进入仓库。A10 轮由 verify-m2-ui.ps1 -Schema8Fixture 生成同构夹具并由真实 Debug 应用执行 0009/0010 升级。"
+  },
+  "commands": [
+    {
+      "id": "pyCompile",
+      "command": "python -m py_compile scripts\\verify\\seed-m2-schema8.py scripts\\verify\\probe-m2-db.py",
+      "exitCode": 0,
+      "summary": "两个 Python 脚本编译通过。"
+    },
+    {
+      "id": "seedCreate",
+      "command": "python -X utf8 scripts\\verify\\seed-m2-schema8.py D:\\WorkManager-test-data\\m2-seed-validation-20261203-232848",
+      "exitCode": 0,
+      "summary": "ok=true；schemaVersion=8；tableRowCounts={schema_migrations:8, settings:0, projects:2, work_items:7, work_item_history:4, work_item_creation_groups:1, work_item_creation_group_members:2, subtasks:2}；输出 12 个稳定虚构 ID。创建目录与连接 SQLite 前后均通过原生路径守卫。"
+    },
+    {
+      "id": "seedRejectExistingTarget",
+      "command": "python -X utf8 scripts\\verify\\seed-m2-schema8.py D:\\WorkManager-test-data\\m2-seed-validation-20261203-232848（第二次运行）",
+      "exitCode": 2,
+      "summary": "ok=false，\"目标数据根目录已存在，拒绝覆盖\"；数据库 SHA-256 运行前后一致（b24e3924...），未写入。"
+    },
+    {
+      "id": "seedRejectOutsideTestRoot",
+      "command": "python -X utf8 scripts\\verify\\seed-m2-schema8.py D:\\m2-seed-outside-20261203232916",
+      "exitCode": 2,
+      "summary": "原生 uat-root-target 守卫在创建前拒绝（不在专用测试根内）；目标目录运行后仍不存在。"
+    },
+    {
+      "id": "seedRejectMissingArgument",
+      "command": "python -X utf8 scripts\\verify\\seed-m2-schema8.py",
+      "exitCode": 2,
+      "summary": "输出用法提示，未创建任何目录/文件。"
+    },
+    {
+      "id": "seedRejectRelativePath",
+      "command": "python -X utf8 scripts\\verify\\seed-m2-schema8.py m2-relative-target",
+      "exitCode": 2,
+      "summary": "拒绝相对路径；工作目录下未创建目标。"
+    },
+    {
+      "id": "seedRejectFormalRoot",
+      "command": "python -X utf8 scripts\\verify\\seed-m2-schema8.py D:\\WorkManager\\m2-seed-forbidden",
+      "exitCode": 2,
+      "summary": "原生守卫在创建前拒绝正式目录路径；D:\\WorkManager\\m2-seed-forbidden 运行后不存在。"
+    },
+    {
+      "id": "probeSchema8Fixture",
+      "command": "python -X utf8 scripts\\verify\\probe-m2-db.py D:\\WorkManager-test-data\\m2-seed-validation-20261203-232848\\database\\work.db",
+      "exitCode": 0,
+      "summary": {
+        "status": "ok",
+        "scope": "uat",
+        "schema_version": 8,
+        "schema_stage": "schema8",
+        "integrity_check": "ok",
+        "journal_mode": "delete",
+        "foreign_key_violations": 0,
+        "migration_versions": [1, 2, 3, 4, 5, 6, 7, 8],
+        "m2_tables_present": false,
+        "work_items_total": 7,
+        "lifecycle_counts": {
+          "pending": 4,
+          "not_started": 1,
+          "in_progress": 1,
+          "completed": 1,
+          "abandoned": 0
+        },
+        "with_importance": 4,
+        "with_urgency": 4,
+        "with_due_date": 3,
+        "with_work_link": 4,
+        "work_item_history_total": 4,
+        "work_item_history_event_type_counts": {
+          "abandoned": 1,
+          "completed": 2,
+          "restored": 1
+        },
+        "subtasks_total": 2,
+        "subtasks_completed": 1,
+        "creation_groups_total": 1,
+        "creation_group_members_total": 2,
+        "forbiddenContentScan": "输出不含标题、项目名、描述、进度正文和绝对路径（逐项扫描全部 false）。"
+      }
+    },
+    {
+      "id": "probeSchema8EvidenceOutput",
+      "command": "python -X utf8 scripts\\verify\\probe-m2-db.py <fixture work.db> --output <fixture>\\evidence\\m2-db-test.json --evidence-dir <fixture>\\evidence",
+      "exitCode": 0,
+      "summary": "evidence 守卫通过；UTF-8 JSON 证据写入证据目录，schema_version=8、status=ok。"
+    },
+    {
+      "id": "probeSyntheticSchema10Path",
+      "command": "python -X utf8 scripts\\verify\\probe-m2-db.py D:\\WorkManager-test-data\\m2-synth-schema10-20261203232943\\database\\work.db",
+      "exitCode": 0,
+      "summary": {
+        "status": "ok",
+        "schema_version": 10,
+        "schema_stage": "schema10",
+        "integrity_check": "ok",
+        "foreign_key_violations": 0,
+        "migration_versions": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+        "m2_tables_present": true,
+        "pinned_ranks": [
+          { "id": "a2000000-0000-4000-8000-000000000013", "pinned_rank": 1 },
+          { "id": "a2000000-0000-4000-8000-000000000012", "pinned_rank": 2 }
+        ],
+        "daily_plans_total": 1,
+        "daily_plan_items_total": 2,
+        "daily_plans": [
+          { "work_date": "2026-12-04", "item_count": 2, "sort_orders_unique": true, "sort_orders": [1, 2] }
+        ],
+        "focus_state": {
+          "row_count": 1,
+          "singleton_ids": [1],
+          "current_work_item_present": true
+        },
+        "focus_switch_events": {
+          "total": 2,
+          "event_type_counts": { "started": 1, "switched": 0, "skipped": 1, "ended": 0 },
+          "pending_follow_up_total": 1,
+          "pending_unresolved": 1,
+          "resolved": 0
+        },
+        "work_logs_write_order_ids": [
+          "b2000000-0000-4000-8000-000000000031",
+          "b2000000-0000-4000-8000-000000000032"
+        ],
+        "forbiddenContentScan": "输出不含标题快照正文、日志正文和绝对路径。"
+      },
+      "caveat": "该库是仅在隔离测试根内、经原生守卫后由“真实 0009/0010 migration SQL + 少量合成 M2 行”构造的探针路径测试库，只用于验证 probe-m2-db.py 的 schema 10 读取分支。它不是 A10 升级通过证据；A10 必须由真实 Debug 应用在 schema 8 夹具上启动升级后验证。"
+    },
+    {
+      "id": "probeRejectOutsideTestRoot",
+      "command": "python -X utf8 scripts\\verify\\probe-m2-db.py D:\\m2-probe-outside-20261203233057\\work.db",
+      "exitCode": 3,
+      "summary": "原生 database 守卫在 sqlite3.connect 前 fail-closed；目录运行后不存在。"
+    },
+    {
+      "id": "probeRejectMissingDatabase",
+      "command": "python -X utf8 scripts\\verify\\probe-m2-db.py D:\\WorkManager-test-data\\m2-probe-missing-20261203233057\\database\\work.db",
+      "exitCode": 3,
+      "summary": "原生 database 守卫拒绝缺失数据库；未创建目录/数据库（不会自动创建空库）。"
+    },
+    {
+      "id": "probeRejectOutputWithoutEvidenceDir",
+      "command": "python -X utf8 scripts\\verify\\probe-m2-db.py <fixture work.db> --output <fixture>\\evidence\\m2-db-test2.json",
+      "exitCode": 3,
+      "summary": "缺少 --evidence-dir 时拒绝写入；输出文件未创建。"
+    },
+    {
+      "id": "probeRejectOutputOutsideEvidence",
+      "command": "python -X utf8 scripts\\verify\\probe-m2-db.py <fixture work.db> --output <fixture>\\m2-db-bad.json --evidence-dir <fixture>\\evidence",
+      "exitCode": 3,
+      "summary": "原生 evidence-file 守卫拒绝 evidence 目录之外的文件写入；目标未创建。"
+    },
+    {
+      "id": "orchestratorLayoutInteropSmoke",
+      "command": "python -X utf8 scripts\\verify\\seed-m2-schema8.py D:\\WorkManager-test-data\\m2-orch-layout-20261203233110\\app\\data；随后 probe-m2-db.py <同上>\\database\\work.db --output <uat>\\evidence\\m2-db-pre-upgrade.json --evidence-dir <uat>\\evidence",
+      "exitCode": 0,
+      "summary": "验证 verify-m2-ui.ps1 约定的嵌套布局可用：<UatRoot>\\app\\data 作为 WORKMANAGER_TEST_PORTABLE_ROOT；seed 与 probe 各自完成原生守卫，probe 输出 schema_version=8、m2_tables_present=false、work_items=7。"
+    },
+    {
+      "id": "ps51BomAndParse",
+      "command": "powershell.exe -NoProfile -Command \"[scriptblock]::Create((Get-Content -Raw -LiteralPath <verify-m2-ui.ps1>))\"",
+      "exitCode": 0,
+      "summary": "verify-m2-ui.ps1 为 UTF-8 with BOM（EF BB BF）；PowerShell 5.1 语法解析成功（PARSE_OK）。本轮未执行完整编排。"
+    },
+    {
+      "id": "ps1PreconditionMissingInspectScript",
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\\verify\\verify-m2-ui.ps1 -OutputDir D:\\WorkManager-test-data\\m2-ui-skeleton-precondition-20261203233055",
+      "exitCode": 2,
+      "summary": "inspect-m2-ui.mjs 未就绪，脚本在创建任何目录前以 PRECONDITION_FAILED 退出；目标目录运行后不存在（零写入）。"
+    },
+    {
+      "id": "ps1RejectOutputOutsideTestRoot",
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\\verify\\verify-m2-ui.ps1 -OutputDir D:\\m2-ui-invalid-20261203233057",
+      "exitCode": 2,
+      "summary": "输出目录安全校验在创建前拒绝测试根外路径；目标未创建。"
+    },
+    {
+      "id": "ps1RejectFormalRoot",
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\\verify\\verify-m2-ui.ps1 -OutputDir D:\\WorkManager\\m2-ui-forbidden",
+      "exitCode": 2,
+      "summary": "输出目录安全校验拒绝正式应用目录 D:\\WorkManager。"
+    },
+    {
+      "id": "ps1RejectMissingDebugExe",
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\\verify\\verify-m2-ui.ps1 -ExePath D:\\WorkManager-test-data\\no-such-debug-exe\\workmanager.exe -OutputDir D:\\WorkManager-test-data\\m2-ui-skeleton-exe-20261203233057",
+      "exitCode": 2,
+      "summary": "Debug EXE 缺失时以 PRECONDITION_FAILED 退出 2，未创建输出目录。"
+    }
+  ],
+  "notVerified": [
+    "verify-m2-ui.ps1 未端到端执行：inspect-m2-ui.mjs 与最小窗口/标题栏检查脚本尚未就绪；本轮不构建 Tauri。",
+    "A10（schema 8 -> 10 真实升级、旧事项/历史/子任务/创建组原样保留）未验证。probe 的 schema 10 分支只用一个隔离合成库验证读取，不能作为 A10 证据。",
+    "M2 真实 UI 的 A1～A9 未验证，等待 lead 通知 UI 就绪与 Debug 构建安排。",
+    "最终 DB 探针未在真实 M2 应用产生的数据库上执行（focus_switch_events / work_logs 真实写入链路待 E2E）。",
+    "Release 构建、便携验证、既有 T1/M1 Release 脚本回归本轮均未运行，不能写成 Release 通过。",
+    "本轮未修改 scripts/verify/README.md；工具说明与命令入口待联测轮补充或由 lead 统一处理。"
+  ],
+  "risksAndLimitations": [
+    "Debug EXE 现状：target\\debug\\workmanager.exe 为 2026-12-03 22:11 的旧产物，早于本轮 M2 前后端最新改动；E2E 轮必须先重新构建 Debug，不能把旧产物当作 M2 产物。",
+    "seed-m2-schema8.py 要求目标数据根目录不存在并拒绝已存在目标；若联测需要复用既有空目录，需另行调整（当前设计为“新目录”）。",
+    "路径检查与后续 sqlite3.connect/文件写入之间仍存在 TOCTOU 残余窗口，按 DEC-029 / Issue #2 延期，守卫不宣称消除该风险。",
+    "原生路径守卫只允许在 D:\\WorkManager-test-data 下创建/连接测试数据库与证据；本证据 JSON 属于仓库文档，由 verifier 直接写入仓库 docs（仓库在 D 盘），不经过 UAT 证据守卫。本轮没有向仓库写入任何数据库、真实数据或附件。",
+    "probe 的 schema 10 合成库保留在 D:\\WorkManager-test-data\\m2-synth-schema10-20261203232943 与布局冒烟目录 m2-orch-layout-20261203233110，均为本地一次性夹具，不进入仓库。",
+    "verify-m2-ui.ps1 的 inspect 证据文件约定为 <UatRoot>\\m2-ui.json / m2-ui-restart.json / m2-min-window.json；inspect-m2-ui.mjs 编写时必须遵循该约定，否则编排汇总的检查项计数会判定缺失。"
+  ],
+  "nextRound": [
+    "编写 scripts/verify/inspect-m2-ui.mjs（首轮 + --restart），按 M2 任务说明的 data-* 稳定选择器执行 A1～A9，并写截图/JSON 证据。",
+    "按 lead 说明补齐最小窗口 860x640 标题栏检查脚本，接入 verify-m2-ui.ps1 -MinWindow。",
+    "lead 重新构建 Debug 后：先跑默认模式（全新数据库）收集 A1～A9；再跑 -Schema8Fixture 收集 A10（升级前后 probe 对比）。",
+    "联测结束后把工具说明与命令补进 scripts/verify/README.md，并把逐项证据写入 docs/testing/reports/M2-REPORT.md（由测试证据 owner 汇总）。"
+  ]
+}

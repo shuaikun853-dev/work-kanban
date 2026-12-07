@@ -1,0 +1,453 @@
+{
+    "task":  "M2",
+    "generatedAt":  "2026-12-04T04:15:50.8903863Z",
+    "exePath":  "target/debug/workmanager.exe",
+    "exeSha256":  "568af3e1032fa8bc8db26549408153ec938f4e33065556dd30586c83a8abbbf8",
+    "exeSizeBytes":  16754176,
+    "outputDir":  "D:\\WorkManager-test-data\\m2-ui-20261204-1215",
+    "appDir":  "D:\\WorkManager-test-data\\m2-ui-20261204-1215\\app",
+    "dataRoot":  "D:\\WorkManager-test-data\\m2-ui-20261204-1215\\app\\data",
+    "databasePath":  "D:\\WorkManager-test-data\\m2-ui-20261204-1215\\app\\data\\database\\work.db",
+    "remoteDebugPort":  9360,
+    "schema8Fixture":  true,
+    "minWindowRequested":  true,
+    "minWindowResizeOk":  true,
+    "mainUiCheckExitCode":  0,
+    "mainUiCheckCount":  339,
+    "mainUiFailedCheckCount":  0,
+    "mainWindowMinimizedByClick":  true,
+    "minWindowCheckExit":  0,
+    "minWindowCheckCount":  37,
+    "minWindowFailedCheckCount":  0,
+    "firstCloseExitCode":  0,
+    "restartCheckExitCode":  0,
+    "restartCheckCount":  48,
+    "restartFailedCheckCount":  0,
+    "secondCloseExitCode":  0,
+    "dbCheckCount":  77,
+    "dbFailedCheckCount":  0,
+    "dbChecks":  [
+                     {
+                         "name":  "dbProbe.preUpgrade.readable",
+                         "pass":  true,
+                         "detail":  "probe JSON readable"
+                     },
+                     {
+                         "name":  "dbProbe.preUpgrade.statusOk",
+                         "pass":  true,
+                         "detail":  "status=ok scope=uat"
+                     },
+                     {
+                         "name":  "dbProbe.preUpgrade.schemaVersion",
+                         "pass":  true,
+                         "detail":  "schema_version=8 expected=8"
+                     },
+                     {
+                         "name":  "dbProbe.preUpgrade.integrityOk",
+                         "pass":  true,
+                         "detail":  "ok"
+                     },
+                     {
+                         "name":  "dbProbe.preUpgrade.journalModePresent",
+                         "pass":  true,
+                         "detail":  "journal_mode=delete"
+                     },
+                     {
+                         "name":  "dbProbe.preUpgrade.foreignKeyViolationsZero",
+                         "pass":  true,
+                         "detail":  "violations=0"
+                     },
+                     {
+                         "name":  "dbProbe.preUpgrade.migrationsContiguous",
+                         "pass":  true,
+                         "detail":  "1,2,3,4,5,6,7,8 names=8"
+                     },
+                     {
+                         "name":  "dbProbe.preUpgrade.noM2Tables",
+                         "pass":  true,
+                         "detail":  "m2_tables_present=False"
+                     },
+                     {
+                         "name":  "dbProbe.preUpgrade.seedRows",
+                         "pass":  true,
+                         "detail":  "seed=2 projects / 7 work items / 4 history / 2 subtasks / 1 group 2 members"
+                     },
+                     {
+                         "name":  "ui.mainWindow.minimizedByTitlebarClick",
+                         "pass":  true,
+                         "detail":  "IsIconic=True"
+                     },
+                     {
+                         "name":  "ui.minWindow.resizedTo860x640",
+                         "pass":  true,
+                         "detail":  "resizeOk=True"
+                     },
+                     {
+                         "name":  "dbProbe.afterMain.readable",
+                         "pass":  true,
+                         "detail":  "probe JSON readable"
+                     },
+                     {
+                         "name":  "dbProbe.afterMain.statusOk",
+                         "pass":  true,
+                         "detail":  "status=ok scope=uat"
+                     },
+                     {
+                         "name":  "dbProbe.afterMain.schemaVersion",
+                         "pass":  true,
+                         "detail":  "schema_version=11 expected=11"
+                     },
+                     {
+                         "name":  "dbProbe.afterMain.integrityOk",
+                         "pass":  true,
+                         "detail":  "ok"
+                     },
+                     {
+                         "name":  "dbProbe.afterMain.journalModeWal",
+                         "pass":  true,
+                         "detail":  "journal_mode=wal"
+                     },
+                     {
+                         "name":  "dbProbe.afterMain.foreignKeyViolationsZero",
+                         "pass":  true,
+                         "detail":  "violations=0"
+                     },
+                     {
+                         "name":  "dbProbe.afterMain.migrationsContiguous",
+                         "pass":  true,
+                         "detail":  "1,2,3,4,5,6,7,8,9,10,11 names=11"
+                     },
+                     {
+                         "name":  "dbProbe.afterMain.m2TablesPresent",
+                         "pass":  true,
+                         "detail":  "m2_tables_present=True"
+                     },
+                     {
+                         "name":  "dbProbe.afterMain.workItemsPreserved",
+                         "pass":  true,
+                         "detail":  "after=19 before=7 (schema8 fixture expected \u003e= 7; 审计场景只新增虚构事项)"
+                     },
+                     {
+                         "name":  "dbProbe.afterMain.historyPreserved",
+                         "pass":  true,
+                         "detail":  "after={\"abandoned\":7,\"completed\":5,\"planned\":18,\"restored\":6,\"started\":9} before={\"abandoned\":1,\"completed\":2,\"restored\":1}"
+                     },
+                     {
+                         "name":  "dbProbe.afterMain.projectsPreserved",
+                         "pass":  true,
+                         "detail":  "after=2 before=2"
+                     },
+                     {
+                         "name":  "dbProbe.afterMain.subtasksPreserved",
+                         "pass":  true,
+                         "detail":  "after=2/1 before=2/1"
+                     },
+                     {
+                         "name":  "dbProbe.afterMain.creationGroupsPreserved",
+                         "pass":  true,
+                         "detail":  "after=1/2 before=1/2"
+                     },
+                     {
+                         "name":  "dbProbe.afterMain.scoredFieldsPreserved",
+                         "pass":  true,
+                         "detail":  "importance=4 due=4 link=4 before importance/due/link=4/3/4"
+                     },
+                     {
+                         "name":  "dbProbe.afterMain.expectedAvailable",
+                         "pass":  true,
+                         "detail":  "m2-expected.json readable"
+                     },
+                     {
+                         "name":  "dbProbe.afterMain.lifecycleCounts",
+                         "pass":  true,
+                         "detail":  "{\"pending\":2,\"not_started\":5,\"in_progress\":7,\"completed\":4,\"abandoned\":1}"
+                     },
+                     {
+                         "name":  "dbProbe.afterMain.pinnedRanks",
+                         "pass":  true,
+                         "detail":  "actual=a2000000-0000-4000-8000-000000000011:1,a2000000-0000-4000-8000-000000000016:2,bc4e530e-1c0e-47c0-9ead-0217d687f4e9:3 expected=a2000000-0000-4000-8000-000000000011:1,a2000000-0000-4000-8000-000000000016:2,bc4e530e-1c0e-47c0-9ead-0217d687f4e9:3"
+                     },
+                     {
+                         "name":  "dbProbe.afterMain.focusState",
+                         "pass":  true,
+                         "detail":  "row_count=1 current=ba41eb68-7fec-49cc-863e-4ad2a308c356 expected=ba41eb68-7fec-49cc-863e-4ad2a308c356"
+                     },
+                     {
+                         "name":  "dbProbe.afterMain.dailyPlanOrder",
+                         "pass":  true,
+                         "detail":  "todayActive=a2000000-0000-4000-8000-000000000011,a2000000-0000-4000-8000-000000000016,1ad0a11c-609f-409d-9d92-b5776f0dc448,8b46dce8-359b-4160-bd2c-b7b805811317,c7dbc2db-db06-4555-a63a-090c1a662f51,f2c0fbec-09c2-48fe-ab7a-9349ddf781e6,ba41eb68-7fec-49cc-863e-4ad2a308c356,bc4e530e-1c0e-47c0-9ead-0217d687f4e9 expected=a2000000-0000-4000-8000-000000000011,a2000000-0000-4000-8000-000000000016,1ad0a11c-609f-409d-9d92-b5776f0dc448,8b46dce8-359b-4160-bd2c-b7b805811317,c7dbc2db-db06-4555-a63a-090c1a662f51,f2c0fbec-09c2-48fe-ab7a-9349ddf781e6,ba41eb68-7fec-49cc-863e-4ad2a308c356,bc4e530e-1c0e-47c0-9ead-0217d687f4e9"
+                     },
+                     {
+                         "name":  "dbProbe.afterMain.futurePlanExists",
+                         "pass":  true,
+                         "detail":  "futureActive=a2000000-0000-4000-8000-000000000011,6db748ce-ae26-453c-8f46-e76f35438bb6 date=2026-12-05"
+                     },
+                     {
+                         "name":  "dbProbe.afterMain.workLogOrder",
+                         "pass":  true,
+                         "detail":  "copyAWorkLogIds=62d703d3-47a1-44e2-b1c8-23b48435cbdd,c2914478-d640-4c77-83c5-613690397f44 expected=62d703d3-47a1-44e2-b1c8-23b48435cbdd,c2914478-d640-4c77-83c5-613690397f44 allWorkLogs=5"
+                     },
+                     {
+                         "name":  "dbProbe.afterMain.restorePlanHistory",
+                         "pass":  true,
+                         "detail":  "rows=today+tomorrow+dayAfter preserved; todayActive=False tomorrowActive=True dayAfterActive=True item=6db748ce-ae26-453c-8f46-e76f35438bb6"
+                     },
+                     {
+                         "name":  "dbProbe.afterMain.restoreClockScenarios",
+                         "pass":  true,
+                         "detail":  "[same] aRow=0078a6a3-01e3-420b-85e4-dc7f967ec4da:active=False:watermark=27 bRow=7acf5b31-f395-4eac-a648-7a3aeb389a3a:active=True:watermark=30; [rollback] aRow=a227d77d-5274-4379-bd41-67964054e802:active=False:watermark=34 bRow=2b5bd66a-32fc-4f60-9546-53452cc3c9b4:active=True:watermark=37; "
+                     },
+                     {
+                         "name":  "dbProbe.afterMain.terminalBackfill",
+                         "pass":  true,
+                         "detail":  "completedLogs=1 abandonedLogs=1 todayPlanInactive=True planRow(c947d565-4cf9-46b7-9d09-c0ebe5c0be1a):rows=1,active=False planRow(314d5959-cc8a-427e-a824-eae074af0069):rows=1,active=False"
+                     },
+                     {
+                         "name":  "dbProbe.afterMain.focusEventsPresent",
+                         "pass":  true,
+                         "detail":  "events=16 types={\"started\":5,\"switched\":7,\"skipped\":4,\"ended\":0}"
+                     },
+                     {
+                         "name":  "dbProbe.afterMain.focusEventTypes",
+                         "pass":  true,
+                         "detail":  "started=5 switched=7 skipped=4 ended=0"
+                     },
+                     {
+                         "name":  "dbProbe.afterMain.noUnresolvedFollowUps",
+                         "pass":  true,
+                         "detail":  "pending_unresolved=0 resolved=4"
+                     },
+                     {
+                         "name":  "dbProbe.afterMain.workItemsPreserved",
+                         "pass":  true,
+                         "detail":  "work_items=19 (schema8 fixture expected \u003e= 7)"
+                     },
+                     {
+                         "name":  "dbProbe.afterMain.lifecyclePreserved",
+                         "pass":  true,
+                         "detail":  "lifecycle={\"pending\":2,\"not_started\":5,\"in_progress\":7,\"completed\":4,\"abandoned\":1}"
+                     },
+                     {
+                         "name":  "dbProbe.afterMain.historyPreserved",
+                         "pass":  true,
+                         "detail":  "history={\"abandoned\":7,\"completed\":5,\"planned\":18,\"restored\":6,\"started\":9}"
+                     },
+                     {
+                         "name":  "dbProbe.afterMain.subtasksPreserved",
+                         "pass":  true,
+                         "detail":  "subtasks=2"
+                     },
+                     {
+                         "name":  "dbProbe.afterMain.creationGroupPreserved",
+                         "pass":  true,
+                         "detail":  "groups=1 members=2"
+                     },
+                     {
+                         "name":  "dbProbe.afterMain.scoredFieldsPreserved",
+                         "pass":  true,
+                         "detail":  "importance=4 due=4 link=4"
+                     },
+                     {
+                         "name":  "dbProbe.afterRestart.readable",
+                         "pass":  true,
+                         "detail":  "probe JSON readable"
+                     },
+                     {
+                         "name":  "dbProbe.afterRestart.statusOk",
+                         "pass":  true,
+                         "detail":  "status=ok scope=uat"
+                     },
+                     {
+                         "name":  "dbProbe.afterRestart.schemaVersion",
+                         "pass":  true,
+                         "detail":  "schema_version=11 expected=11"
+                     },
+                     {
+                         "name":  "dbProbe.afterRestart.integrityOk",
+                         "pass":  true,
+                         "detail":  "ok"
+                     },
+                     {
+                         "name":  "dbProbe.afterRestart.journalModeWal",
+                         "pass":  true,
+                         "detail":  "journal_mode=wal"
+                     },
+                     {
+                         "name":  "dbProbe.afterRestart.foreignKeyViolationsZero",
+                         "pass":  true,
+                         "detail":  "violations=0"
+                     },
+                     {
+                         "name":  "dbProbe.afterRestart.migrationsContiguous",
+                         "pass":  true,
+                         "detail":  "1,2,3,4,5,6,7,8,9,10,11 names=11"
+                     },
+                     {
+                         "name":  "dbProbe.afterRestart.m2TablesPresent",
+                         "pass":  true,
+                         "detail":  "m2_tables_present=True"
+                     },
+                     {
+                         "name":  "dbProbe.afterRestart.workItemsPreserved",
+                         "pass":  true,
+                         "detail":  "after=19 before=7 (schema8 fixture expected \u003e= 7; 审计场景只新增虚构事项)"
+                     },
+                     {
+                         "name":  "dbProbe.afterRestart.historyPreserved",
+                         "pass":  true,
+                         "detail":  "after={\"abandoned\":7,\"completed\":5,\"planned\":18,\"restored\":6,\"started\":9} before={\"abandoned\":1,\"completed\":2,\"restored\":1}"
+                     },
+                     {
+                         "name":  "dbProbe.afterRestart.projectsPreserved",
+                         "pass":  true,
+                         "detail":  "after=2 before=2"
+                     },
+                     {
+                         "name":  "dbProbe.afterRestart.subtasksPreserved",
+                         "pass":  true,
+                         "detail":  "after=2/1 before=2/1"
+                     },
+                     {
+                         "name":  "dbProbe.afterRestart.creationGroupsPreserved",
+                         "pass":  true,
+                         "detail":  "after=1/2 before=1/2"
+                     },
+                     {
+                         "name":  "dbProbe.afterRestart.scoredFieldsPreserved",
+                         "pass":  true,
+                         "detail":  "importance=4 due=4 link=4 before importance/due/link=4/3/4"
+                     },
+                     {
+                         "name":  "dbProbe.afterRestart.expectedAvailable",
+                         "pass":  true,
+                         "detail":  "m2-expected.json readable"
+                     },
+                     {
+                         "name":  "dbProbe.afterRestart.lifecycleCounts",
+                         "pass":  true,
+                         "detail":  "{\"pending\":2,\"not_started\":5,\"in_progress\":7,\"completed\":4,\"abandoned\":1}"
+                     },
+                     {
+                         "name":  "dbProbe.afterRestart.pinnedRanks",
+                         "pass":  true,
+                         "detail":  "actual=a2000000-0000-4000-8000-000000000011:1,a2000000-0000-4000-8000-000000000016:2,bc4e530e-1c0e-47c0-9ead-0217d687f4e9:3 expected=a2000000-0000-4000-8000-000000000011:1,a2000000-0000-4000-8000-000000000016:2,bc4e530e-1c0e-47c0-9ead-0217d687f4e9:3"
+                     },
+                     {
+                         "name":  "dbProbe.afterRestart.focusState",
+                         "pass":  true,
+                         "detail":  "row_count=1 current=ba41eb68-7fec-49cc-863e-4ad2a308c356 expected=ba41eb68-7fec-49cc-863e-4ad2a308c356"
+                     },
+                     {
+                         "name":  "dbProbe.afterRestart.dailyPlanOrder",
+                         "pass":  true,
+                         "detail":  "todayActive=a2000000-0000-4000-8000-000000000011,a2000000-0000-4000-8000-000000000016,1ad0a11c-609f-409d-9d92-b5776f0dc448,8b46dce8-359b-4160-bd2c-b7b805811317,c7dbc2db-db06-4555-a63a-090c1a662f51,f2c0fbec-09c2-48fe-ab7a-9349ddf781e6,ba41eb68-7fec-49cc-863e-4ad2a308c356,bc4e530e-1c0e-47c0-9ead-0217d687f4e9 expected=a2000000-0000-4000-8000-000000000011,a2000000-0000-4000-8000-000000000016,1ad0a11c-609f-409d-9d92-b5776f0dc448,8b46dce8-359b-4160-bd2c-b7b805811317,c7dbc2db-db06-4555-a63a-090c1a662f51,f2c0fbec-09c2-48fe-ab7a-9349ddf781e6,ba41eb68-7fec-49cc-863e-4ad2a308c356,bc4e530e-1c0e-47c0-9ead-0217d687f4e9"
+                     },
+                     {
+                         "name":  "dbProbe.afterRestart.futurePlanExists",
+                         "pass":  true,
+                         "detail":  "futureActive=a2000000-0000-4000-8000-000000000011,6db748ce-ae26-453c-8f46-e76f35438bb6 date=2026-12-05"
+                     },
+                     {
+                         "name":  "dbProbe.afterRestart.workLogOrder",
+                         "pass":  true,
+                         "detail":  "copyAWorkLogIds=62d703d3-47a1-44e2-b1c8-23b48435cbdd,c2914478-d640-4c77-83c5-613690397f44 expected=62d703d3-47a1-44e2-b1c8-23b48435cbdd,c2914478-d640-4c77-83c5-613690397f44 allWorkLogs=5"
+                     },
+                     {
+                         "name":  "dbProbe.afterRestart.restorePlanHistory",
+                         "pass":  true,
+                         "detail":  "rows=today+tomorrow+dayAfter preserved; todayActive=False tomorrowActive=True dayAfterActive=True item=6db748ce-ae26-453c-8f46-e76f35438bb6"
+                     },
+                     {
+                         "name":  "dbProbe.afterRestart.restoreClockScenarios",
+                         "pass":  true,
+                         "detail":  "[same] aRow=0078a6a3-01e3-420b-85e4-dc7f967ec4da:active=False:watermark=27 bRow=7acf5b31-f395-4eac-a648-7a3aeb389a3a:active=True:watermark=30; [rollback] aRow=a227d77d-5274-4379-bd41-67964054e802:active=False:watermark=34 bRow=2b5bd66a-32fc-4f60-9546-53452cc3c9b4:active=True:watermark=37; "
+                     },
+                     {
+                         "name":  "dbProbe.afterRestart.terminalBackfill",
+                         "pass":  true,
+                         "detail":  "completedLogs=1 abandonedLogs=1 todayPlanInactive=True planRow(c947d565-4cf9-46b7-9d09-c0ebe5c0be1a):rows=1,active=False planRow(314d5959-cc8a-427e-a824-eae074af0069):rows=1,active=False"
+                     },
+                     {
+                         "name":  "dbProbe.afterRestart.focusEventsPresent",
+                         "pass":  true,
+                         "detail":  "events=16 types={\"started\":5,\"switched\":7,\"skipped\":4,\"ended\":0}"
+                     },
+                     {
+                         "name":  "dbProbe.afterRestart.focusEventTypes",
+                         "pass":  true,
+                         "detail":  "started=5 switched=7 skipped=4 ended=0"
+                     },
+                     {
+                         "name":  "dbProbe.afterRestart.noUnresolvedFollowUps",
+                         "pass":  true,
+                         "detail":  "pending_unresolved=0 resolved=4"
+                     },
+                     {
+                         "name":  "dbProbe.afterRestart.workItemsPreserved",
+                         "pass":  true,
+                         "detail":  "work_items=19 (schema8 fixture expected \u003e= 7)"
+                     },
+                     {
+                         "name":  "dbProbe.afterRestart.lifecyclePreserved",
+                         "pass":  true,
+                         "detail":  "lifecycle={\"pending\":2,\"not_started\":5,\"in_progress\":7,\"completed\":4,\"abandoned\":1}"
+                     },
+                     {
+                         "name":  "dbProbe.afterRestart.historyPreserved",
+                         "pass":  true,
+                         "detail":  "history={\"abandoned\":7,\"completed\":5,\"planned\":18,\"restored\":6,\"started\":9}"
+                     },
+                     {
+                         "name":  "dbProbe.afterRestart.subtasksPreserved",
+                         "pass":  true,
+                         "detail":  "subtasks=2"
+                     },
+                     {
+                         "name":  "dbProbe.afterRestart.creationGroupPreserved",
+                         "pass":  true,
+                         "detail":  "groups=1 members=2"
+                     },
+                     {
+                         "name":  "dbProbe.afterRestart.scoredFieldsPreserved",
+                         "pass":  true,
+                         "detail":  "importance=4 due=4 link=4"
+                     }
+                 ],
+    "evidenceDir":  "D:\\WorkManager-test-data\\m2-ui-20261204-1215\\evidence",
+    "expectedPath":  "D:\\WorkManager-test-data\\m2-ui-20261204-1215\\evidence\\m2-expected.json",
+    "pathGuard":  {
+                      "trustAnchorVerified":  true,
+                      "outputDirectoryVerified":  true,
+                      "databasePathAndAncestorsVerified":  true,
+                      "databaseFileReparsePointRejected":  true,
+                      "evidenceDirectoryBoundaryVerified":  true,
+                      "evidenceFileBoundaryVerified":  true,
+                      "volumeIdentityVerified":  true,
+                      "concurrentReplacementRisk":  "DEC-029 / Issue #2 remains deferred and unresolved"
+                  },
+    "dbProbePreUpgrade":  "D:\\WorkManager-test-data\\m2-ui-20261204-1215\\evidence\\m2-db-pre-upgrade.json",
+    "dbProbeAfterMain":  "D:\\WorkManager-test-data\\m2-ui-20261204-1215\\evidence\\m2-db-after-main.json",
+    "dbProbeAfterRestart":  "D:\\WorkManager-test-data\\m2-ui-20261204-1215\\evidence\\m2-db-after-restart.json",
+    "evidenceFiles":  [
+                          "m2-db-after-main.json",
+                          "m2-db-after-restart.json",
+                          "m2-db-pre-upgrade.json",
+                          "m2-expected.json",
+                          "m2-min-window.json",
+                          "m2-ui.json",
+                          "m2-ui-restart.json"
+                      ],
+    "screenshots":  [
+                        "follow-up.png",
+                        "min-window-page.png",
+                        "min-window-titlebar.png",
+                        "overview.png",
+                        "pending-global-priority.png",
+                        "restart.png",
+                        "today-plan.png",
+                        "upcoming-days.png",
+                        "upgrade-history.png",
+                        "work-log-dialog.png"
+                    ],
+    "pass":  true
+}
