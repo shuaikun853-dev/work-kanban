@@ -1,9 +1,9 @@
 # WorkManager 开发状态
 
-**更新日期** 2026-12-04（M2 独立审计六项修复与独立复核四项修复自测完成）\
+**更新日期** 2026-12-07（M2 独立复核、用户验收与合并收口）\
 **开发计划：** [DEVELOPMENT_PLAN.md V3.1](development/DEVELOPMENT_PLAN.md)\
-**当前里程碑** M2 已完成开发自测、独立审计六项修复与独立复核四项修复自测，待独立复核\
-**总体状态** M1 已完成并合入 main。M2-01～M2-05 已在独立分支 `task/M2-daily-work-management` 完成实现与开发自测（schema 8 → 11），并完成独立审计六项修复（产品代码 `ed29cf6`、验证脚本 `08885ee`）与独立复核四项修复（`22ecf77`）；修复后 Debug E2E 339+37+48 项 PASS、DB 探针 77 项 PASS、正常关闭隔离专项 35 项 PASS、Junction 输出目录守卫专项 25 项 PASS，证据见 [M2-REPORT.md](testing/reports/M2-REPORT.md) 第 9、10 节。M2 [PR #22](https://github.com/shuaikun853-dev/work-kanban/pull/22) 待独立复核，未合并，未进行用户验收。
+**当前里程碑** M2 已完成独立复核、用户验收，并合入 main `4ac65db`；M3 待启动。\
+**总体状态** M1、M2 已完成并合入 main。M2-01～M2-05 在 `task/M2-daily-work-management` 完成实现、开发自测、独立审计六项修复与独立复核四项补正（schema 8 → 11）。独立复核基线 `2d69e608`：R1、R3、R4 通过，R2 发现阻塞 B1（晚执行写导致界面与数据库不一致）；修复 `ddaaede` 后，复核提交 `ad8725d` 上 R1～R4 全部通过。用户于 2026-12-07 实机验收通过；[PR #22](https://github.com/shuaikun853-dev/work-kanban/pull/22) 合并为 `4ac65db2f769976a76492408aab0e567d5566dbb`，main 已含 migration `0011` 与 `LATEST_SCHEMA_VERSION = 11`。最终 Debug E2E 338+37+48 项 PASS、DB 探针 77 项 PASS、关闭专项 35/35、Junction 守卫 25/25。M3 未启动。
 
 ---
 
@@ -18,7 +18,7 @@
 | 开发理念/计划文档 | `docs/ai-development-principles` | PR #9 已合并进 main `9171fe35`。后续计划文字修订随具体任务分支提交 |
 | M1-02 | 验收基线 `4f5aa8aaad291edb1d49483b2c206ad885a4c9f4` | 独立复核和 78 项 Debug 实机辅助验收通过。用户确认 M1 收口。[PR #19](https://github.com/shuaikun853-dev/work-kanban/pull/19) 已合入 `9d4835cb9bfba584fc99e7b0a019b33f86ee3eaa` |
 | M1-03 | 验收基线 `ff8ad383cfa32bee503fe41159bb3dd033905181`，整合复测 `dfd406f` | 独立复核与用户验收通过。[PR #20](https://github.com/shuaikun853-dev/work-kanban/pull/20) 已合入 `c6ff0d8e378b9b69389276c16dac8fe9c90fac11` |
-| M2 | 分支 `task/M2-daily-work-management`，基线 main `18512936`，开发自测实测 `929d3ea`，审计修复产品代码 `ed29cf6`、验证脚本 `08885ee`，独立复核修复 `22ecf77` | **开发自测通过；独立审计六项修复与独立复核四项修复自测通过，待独立复核。** M2-01～M2-05 实现 + schema 11；审计修复 1-6：恢复只激活本次排期、旧读取/过期跳过时序保护、终态待跟进补录、验证脚本 schema 10、关闭隔离兜底、证据 exe 路径仓库相对；独立复核修复 1-4：恢复水位替代系统时钟、store 读写时序、关闭专项 OutputDir 原生守卫、外部 EXE 证据脱敏。修复后 Debug E2E **339 + 37 + 48** 项 PASS、DB 探针 **77** 项 PASS、关闭隔离专项 **35/35** PASS、Junction 目录守卫专项 **25/25** PASS、`cargo test --workspace` 245 passed / 2 ignored；详见 [M2-REPORT.md](testing/reports/M2-REPORT.md) 第 9、10 节与证据 `M2-assets/e2e-20261204-1215/`、`M2-assets/e2e-ext-20261204-1210/`。[PR #22](https://github.com/shuaikun853-dev/work-kanban/pull/22) 未合并、未用户验收 |
+| M2 | main `4ac65db`（PR #22 合并提交）；复核基线 `2d69e608`、R2 修复 `ddaaede`、复核实测 `ad8725d`；验收版本 `ad8725d`，Debug EXE SHA-256 `5d39bea…` | **独立复核通过；用户验收通过；已合并 main。** M2-01～M2-05 实现 + schema 8 → 11；独立审计六项修复（`ed29cf6`/`08885ee`）；独立复核四项补正（`22ecf77`）；R2 阻塞 B1 修复（`ddaaede`：写命令串行化、A17 真实时序、取消测试回写）。最终 Debug E2E **338 + 37 + 48** 项 PASS、DB 探针 **77** 项 PASS、关闭隔离专项 **35/35**、Junction 守卫 **25/25**、`cargo test --workspace` 245 passed / 2 ignored；证据 `M2-assets/e2e-20261207-r2fix/`、`e2e-ext-20261207-r2fix/`，详见 [M2-REPORT.md](testing/reports/M2-REPORT.md) 第 10、11、12 节。遗留：Release 未验证、写链无超时、R2 传输层响应晚到分支未构造、R3 身份替换未做故障注入 |
 | PR #10 / #11 / #12 | `docs/m0-closeout-sync` / `docs/t1-04-acceptance-status-20261130` / `docs/p2-01-risk-acceptance` | 均 OPEN、CONFLICTING。用户要求保持 OPEN；本任务不关闭、不合并、不修改它们 |
 
 ### P2-01（2026-11-30 用户决定）
@@ -100,14 +100,17 @@
 
 ---
 
-### M2：每日工作管理（本分支）
+### M2：每日工作管理
 
-- 分支 `task/M2-daily-work-management`，开工基线 main `18512936fcb1cc817c96d54662b7c22bb788b0c3`（schema 8），开发自测产品代码 `929d3ea`；独立审计基线 `5f8e91c`，审计修复产品代码 `ed29cf6`、验证脚本与 E2E `08885ee`；独立复核基线 `c6e12c9`，独立复核修复 `22ecf77`。
+- 分支 `task/M2-daily-work-management`，开工基线 main `18512936fcb1cc817c96d54662b7c22bb788b0c3`（schema 8），开发自测产品代码 `929d3ea`；独立审计基线 `5f8e91c`，审计修复产品代码 `ed29cf6`、验证脚本与 E2E `08885ee`；独立复核基线 `c6e12c9`，独立复核四项补正 `22ecf77`；第二轮独立复核基线 `2d69e608`，R2 阻塞修复 `ddaaede`，复核实测 `ad8725d`。
 - 已实现：schema 11（`pinned_rank`、每日计划与标题/项目快照、计划行 `restore_watermark` 恢复水位、当前工作单行指针、切换/跳过/结束事件、追加式进度记录、历史新增 planned/started）；Rust Core 全局优先级/多日期独立顺序/唯一当前工作/切换/跳过/补录事务；10 个 typed IPC 与前端严格 Bridge；工作总览、今日工作、未来 7 天、待安排四个真实数据页面；标题栏右上角图标按钮（DEC-036）。
 - 开发自测实测：`cargo test --workspace` 237 passed / 0 failed / 2 ignored；Debug 真实 WebView2 E2E 首轮 190 PASS、最小窗口 37 PASS、重启轮 41 PASS、DB 探针 71 PASS；证据 `docs/testing/reports/M2-assets/e2e-20261204-001253/`。
 - 独立审计六项修复后实测：`cargo test --workspace` 243 passed / 0 failed / 2 ignored；`npm run check`、`npm run build`、`cargo fmt --check`、`git diff --check` 退出码 0；Debug E2E 首轮 266 PASS、最小窗口 37 PASS、重启轮 41 PASS、DB 探针 75 PASS，关闭退出码 0/0；关闭隔离专项 29/29 PASS。证据 `docs/testing/reports/M2-assets/e2e-20261204-080622/`，详见报告第 9 节。
-- 独立复核四项修复后实测（`22ecf77`）：`cargo test --workspace` 245 passed / 0 failed / 2 ignored；`npm run check`（svelte-check 0/0，Bridge 56 + 交叉契约 1 + 每日工作 Bridge 24 + Design Token 49）、`npm run build`、`cargo fmt --all -- --check`、`git diff --check` 退出码 0；Debug E2E 首轮 339 PASS（A16 24/24、A17 31/31）、最小窗口 37 PASS、重启轮 48 PASS（A16/A17 重启读回 6/6）、DB 探针 77 PASS，关闭退出码 0/0；正常关闭隔离专项 35/35，Junction 父级输出目录在写入/启动前被拒绝 25/25；仓库内与仓库外 EXE 各跑一次 E2E，证据 `docs/testing/reports/M2-assets/e2e-20261204-1215/`、`docs/testing/reports/M2-assets/e2e-ext-20261204-1210/`，详见报告第 10 节。
-- 状态：**待独立复核**；[PR #22](https://github.com/shuaikun853-dev/work-kanban/pull/22) 未合并；用户验收未做。Release 未验证、真实鼠标拖动建议用户验收时确认、最小窗口进度对话框需滚动观察项、R3 身份不一致未做故障注入等限制见报告第 7、9.4、10.5 节。
+- 独立复核四项补正自测（`22ecf77`）：`cargo test --workspace` 245 passed / 0 failed / 2 ignored；Debug E2E 首轮 339 PASS、最小窗口 37 PASS、重启轮 48 PASS、DB 探针 77 PASS、关闭 0/0；正常关闭 35/35，Junction 守卫 25/25。证据 `M2-assets/e2e-20261204-1215/`、`e2e-ext-20261204-1210/`，详见报告第 10 节。
+- 第二轮独立复核与 R2 阻塞修复（`ddaaede`）：复核在 `2d69e608` 上确认 R1、R3、R4 通过，R2 的 A17 曾依赖测试专用 IPC 回写数据库；修复为共享 store 写命令串行化，A17 改为“B 在途、C 排队，释放 B 后 C 才发送”的真实时序并取消测试回写。修复后复核实测 `ad8725d`：R1～R4 全部通过；`cargo test --workspace` 245 passed / 2 ignored，`npm run check` 0/0，`npm run build` 退出码 0；Debug E2E 首轮 **338 PASS**（A17 30/30）、最小窗口 37、重启轮 48、DB 77、关闭 0/0；新 EXE 下关闭专项 35/35、Junction 守卫 25/25。证据 `M2-assets/e2e-20261207-r2fix/`、`e2e-ext-20261207-r2fix/`，详见报告第 11 节。
+- 用户验收：**通过**（2026-12-07，验收版本 `ad8725da19b11cde625899b89370a02ee5dbe549`，Debug EXE SHA-256 `5d39beaaa619d64ecddf29c5c5b32a5ee1e3b07ceb131b713c5b157f0d4277ef`）。用户明确授权合并 PR #22 与状态同步文档 PR。
+- 合并：PR [#22](https://github.com/shuaikun853-dev/work-kanban/pull/22) 合并提交 `4ac65db2f769976a76492408aab0e567d5566dbb`；已验证 main 含 M2 代码、migration `0011_daily_plan_restore_watermark` 与 `LATEST_SCHEMA_VERSION = 11`。
+- 遗留：Release 未验证；写命令串行链无超时；R2“后端已提交、响应晚到”传输层分支未单独构造；R3 身份替换故障注入未做；真实鼠标拖动建议后续使用确认；最小窗口进度对话框提交按钮需滚动；R3 原始关闭日志未入库，报告已不宣称其脱敏。详见 [M2-REPORT.md](testing/reports/M2-REPORT.md) 第 7、9.4、10.5、11.4、12.4 节。
 
 ---
 
@@ -125,8 +128,8 @@
 | M1-01 | 工作事项查看与编辑 | **已验收、已合并。** 复审与验收基线 `e4f8d758`。[PR #18](https://github.com/shuaikun853-dev/work-kanban/pull/18) 合入 `f9c852aa` |
 | M1-02 | 生命周期状态与状态变化历史 | **已验收、已合并。** `4f5aa8a` 通过独立复核与实机辅助验收。[PR #19](https://github.com/shuaikun853-dev/work-kanban/pull/19) |
 | M1-03 | 轻量子任务 | **已验收、已合并。** `ff8ad38` 通过独立复核及用户验收。[PR #20](https://github.com/shuaikun853-dev/work-kanban/pull/20) |
-| M2 | 每日工作管理 | **开发自测 + 独立审计六项修复 + 独立复核四项修复自测通过，待独立复核。** 分支 `task/M2-daily-work-management`；全局优先级/置顶、多日期计划、当前工作/切换/跳过、进度记录、四页面与右上角标题栏；schema 8 → 11。证据见 [M2-REPORT.md](testing/reports/M2-REPORT.md) 第 1～10 节 |
-| M3 | 每日复盘与提醒 | 未开始 |
+| M2 | 每日工作管理 | **已验收、已合并。** 复核基线 `2d69e608`，R2 修复 `ddaaede`，复核实测 `ad8725d`，用户验收 2026-12-07 通过；[PR #22](https://github.com/shuaikun853-dev/work-kanban/pull/22) 合入 `4ac65db`；schema 8 → 11，含 migration 0011。证据见 [M2-REPORT.md](testing/reports/M2-REPORT.md) 第 1～12 节 |
+| M3 | 每日复盘与提醒 | **待启动**（需用户另行启动；未开始业务代码） |
 | M4 | 历史查询与报表 | 未开始 |
 | M5 | 附件、清理与备份 | 未开始 |
 | M6 | 发布与最终验收 | 未开始 |
@@ -149,13 +152,16 @@
 12. **M1-03 子任务读取失败路径未做 UI 故障注入：** 代码已禁止在读取失败时新增并提供「重读子任务」，但本轮没有在 CDP 层注入 `list_subtasks` 失败；该路径只有代码审查与类型检查证据。
 13. **M1-03 migration 0008 尚未合并或发布：** 正式用户从 schema 7 升级保留既有事项、状态历史和批量副本；已执行本轮 0008 的数据库按同一表结构保留，不要求重建。
 14. **M1-03 A3 组字验证使用合成事件：** `KeyboardEvent.isComposing` 分支已由真实 WebView2 合成事件验证，但未调用真实物理中文输入法的候选窗口；不能写成真实输入法人工验收已通过。
-15. **M2 只完成 Debug 端到端：** M2 阶段联测、审计修复联测与独立复核修复联测均在 Debug 真实 WebView2 上完成（开发自测 190+37+41 项 PASS、DB 探针 71 项 PASS；审计修复后 266+37+41 项 PASS、DB 探针 75 项 PASS；独立复核修复后 339+37+48 项 PASS、DB 探针 77 项 PASS）；未重跑 Release 便携验证、Release 故障路径和 T1-02/T1-04 Release UI 端到端，不能写成 Release 已通过。
-16. **M2 真实鼠标拖动未人工验收：** 自动化已用真实 CDP dragstart/dragover/drop 事件完成排序并断言；物理鼠标拖动建议用户验收时确认。
+15. **M2 只完成 Debug 端到端：** 开发自测 190+37+41 项 PASS、DB 探针 71 项；审计修复后 266+37+41、DB 75；复核四项补正后 339+37+48、DB 77；R2 阻塞修复后最终 338+37+48、DB 77。未重跑 Release 便携验证、Release 故障路径和 T1-02/T1-04 Release UI 端到端，不能写成 Release 已通过。
+16. **M2 真实鼠标拖动：** 自动化已用真实 CDP dragstart/dragover/drop 事件完成排序并断言；用户 2026-12-07 整体验收通过、未按项报告异常，物理鼠标手感仍建议后续使用中确认。
 17. **M2 最小窗口进度对话框观察项：** 860×640 下 WorkLogDialog 内容高于 90vh，提交按钮需在对话框内滚动后可见（滚动后完整可点）；记为 SKIP，不阻塞功能验收，建议后续评估固定 footer/正文高度。
-18. **M2 新增 migration 0009/0010/0011 尚未发布：** 已在真实 schema 8 夹具上升级并保留既有事项、状态历史、子任务、创建组与批量副本；schema 10 → 11 的计划行恢复水位回填由 Rust 专项测试覆盖，正式用户从 schema 8 升级路径由 E2E 覆盖，Release 升级仍需在发布阶段复核。
+18. **M2 新增 migration 0009/0010/0011 已进入 main 但尚未发布：** 已在真实 schema 8 夹具上升级并保留既有事项、状态历史、子任务、创建组与批量副本；schema 10 → 11 的计划行恢复水位回填由 Rust 专项测试覆盖，正式用户从 schema 8 升级路径由 E2E 覆盖，Release 升级仍需在发布阶段复核。
 19. **M2 审计修复轮 2 个 SKIP：** 页面内最小化状态由编排脚本 Win32 `IsIconic=True` 覆盖（页面内无法可靠断言）；最小窗口 WorkLogDialog 提交按钮初始需滚动（滚动后可点）。均未计为 PASS。
-20. **M2 独立复核修复 R3 身份不一致未做故障注入：** 递归清理前的身份复验由代码路径与正常/Junction 拒绝两组运行覆盖创建后、启动前、清理前阶段；本轮没有在两个实例运行期间替换 UAT 目录制造身份变化，因此“身份不一致则停止删除”分支没有单独的真实故障注入证据。
+20. **M2 独立复核 R3 身份不一致未做故障注入：** 递归清理前的身份复验由代码路径与正常/Junction 拒绝两组运行覆盖创建后、启动前、清理前阶段；没有在两个实例运行期间替换 UAT 目录制造身份变化，因此“身份不一致则停止删除”分支没有单独的真实故障注入证据。
 21. **T1-02/T1-04/Release 验证脚本只做 schema 11 机械同步：** `VerifyCommon.ps1`、`inspect-release-ui.mjs`、`inspect-t1-02-ui.mjs`、`verify-t1-04-ui.ps1` 的本轮改动未执行；其最近一次通过证据仍是 `08885ee` 的 schema 10 运行，不能把新断言写成已通过。
+22. **M2 写命令串行链无超时：** 后发写命令会等前一个写命令结束；若某个 IPC 永不 settle，后续所有页面的写命令会排队等待（读取仍可用）。本轮未观察到该情况，后续使用中如出现持续无响应需记录并处理。
+23. **M2 R2 传输层“后端已提交、响应晚到”分支未单独构造：** WebView2 自定义协议在响应交付时执行后端命令；修复用写命令串行化保证提交顺序等于发出顺序，A17 覆盖“B 在途、C 排队，释放后 C 才发送”的真实时序；纯响应延迟分支仍只有静态核对。
+24. **M2 R3 原始关闭日志未入库：** `.gitignore` 的 `*.log` 排除原始日志，报告已不链接或宣称其脱敏；R3 以 `summary.json`、脚本源码和新 EXE 下 35/25 复跑结果为证据。
 
 ### 待用户确认事项
 
@@ -175,12 +181,12 @@
 
 ## 6. 下一步执行顺序
 
-1. M2 已完成开发自测、独立审计六项修复、独立复核四项修复与修复自测，状态为「待独立复核」；复核通过后再交用户验收，合并须用户明确授权。M1-01 [PR #18](https://github.com/shuaikun853-dev/work-kanban/pull/18)，M1-02 [PR #19](https://github.com/shuaikun853-dev/work-kanban/pull/19)（`9d4835c`），M1-03 [PR #20](https://github.com/shuaikun853-dev/work-kanban/pull/20)（`c6ff0d8`）均已合入。
-2. M2 独立审计在 `5f8e91c` 发现六项问题；修复产品代码 `ed29cf6`、验证脚本 `08885ee`，修复后自测证据见 [M2-REPORT.md](testing/reports/M2-REPORT.md) 第 9 节。独立复核在 `c6e12c9` 提出四项问题；修复提交 `22ecf77`，自测证据见第 10 节。等待一次独立复核。
-3. M3 待 M2 复核、用户验收与合并状态明确后由用户另行启动；M2 PR 未合并前不开始 M3 业务代码。
+1. M2 已完成独立复核、用户验收与合并收口，状态为「验收完成」；[PR #22](https://github.com/shuaikun853-dev/work-kanban/pull/22) 合入 main `4ac65db2f769976a76492408aab0e567d5566dbb`，main 已包含 M2 代码、migration `0011` 与 schema 11。M1-01 [PR #18](https://github.com/shuaikun853-dev/work-kanban/pull/18)，M1-02 [PR #19](https://github.com/shuaikun853-dev/work-kanban/pull/19)（`9d4835c`），M1-03 [PR #20](https://github.com/shuaikun853-dev/work-kanban/pull/20)（`c6ff0d8`）均已合入。
+2. M2 复核与验收记录：独立复核基线 `2d69e608`；R2 阻塞修复 `ddaaede`；复核实测 `ad8725d`（R1～R4 全部通过）；用户验收 2026-12-07 通过。详见 [M2-REPORT.md](testing/reports/M2-REPORT.md) 第 11、12 节。
+3. M3 每日复盘与提醒**待启动**，需用户另行明确启动；M2 已合并后可由用户决定开始 M3，不由 AI 自动开始。
 4. M0-06-SUP-01 是否补做独立审计由用户决定；在补做并记录 PASS 之前保持待审计 / 待核实。
-5. M2-05 标题栏验收包括右上角最小化、最大化／还原、关闭图标按钮、扩大点击区域和调大 WorkManager 标题字号（DEC-036），已由 Debug 实机与最小窗口检查覆盖。
-6. 阶段用户验收和合并授权分别记录；AI 不合并 PR。
+5. M2-05 标题栏验收包括右上角最小化、最大化／还原、关闭图标按钮、扩大点击区域和调大 WorkManager 标题字号（DEC-036），已由 Debug 实机、最小窗口检查与用户验收覆盖。
+6. 后续任务仍按阶段取得独立复核、用户验收和合并授权；AI 不擅自合并 PR。
 
 ---
 
@@ -196,4 +202,4 @@
 - 未取得用户决定的方案只能标记为建议或待确认。
 - 所有状态变化必须同步更新 DEVELOPMENT_PLAN.md 和 STATUS.md，并保留历史证据。
 
-**当前结论** M1 已完成并合入 main。M2-01～M2-05 已在 `task/M2-daily-work-management` 完成实现、开发自测、Debug 实机阶段联测（schema 8 → 11）、独立审计六项修复与独立复核四项修复自测，状态为**待独立复核**；M2 [PR #22](https://github.com/shuaikun853-dev/work-kanban/pull/22) 未合并、未用户验收。M3 待 M2 流程明确后另行启动。
+**当前结论** M1、M2 已完成并合入 main。M2-01～M2-05 已完成实现、开发自测、独立审计六项修复、独立复核四项补正与 R2 阻塞修复；独立复核在 `ad8725d` 上全部通过，用户 2026-12-07 验收通过，[PR #22](https://github.com/shuaikun853-dev/work-kanban/pull/22) 合入 main `4ac65db2f769976a76492408aab0e567d5566dbb`，main 已含 migration `0011` 与 schema 11。M3 每日复盘与提醒**待启动**。
