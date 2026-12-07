@@ -4,7 +4,7 @@
 **分支：** `task/M3-daily-review-reminders`\
 **开工基线：** main `e30998149227759c477fd65a473bc46b4a21c2b9`（schema 11）\
 **验证代码：** 实现提交 `f812dd2` 之后的最终自测代码；E2E 使用 `target\debug\workmanager.exe`（Debug 构建，2026-12-07 重编译）\
-**状态：** 开发自测与阶段联测完成，**待独立审计**；用户验收与合并未开始\
+**状态：** 开发自测与阶段联测完成，**待独立审计**；[PR #24](https://github.com/shuaikun853-dev/work-kanban/pull/24) 已创建；用户验收与合并未开始\
 **报告日期：** 2026-12-07
 
 ---
