@@ -94,6 +94,10 @@ pub struct ReviewSnapshot {
     pub today_attendance: Option<Attendance>,
     pub active_review: Option<Review>,
     pub pending_review_count: usize,
+    /// 当前是否处于有效提醒时段且存在待复盘（用于启动/刷新时恢复提醒横幅）。
+    pub reminder_active: bool,
+    /// 最近一次实际发送提醒的 UTC 时间；用于前端区分“已关闭的旧提醒”和新的提醒。
+    pub reminder_last_sent_at: Option<String>,
 }
 
 /// 提醒检查模式。

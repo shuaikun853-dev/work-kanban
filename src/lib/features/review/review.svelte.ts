@@ -44,6 +44,20 @@ export function createReviewStore() {
   let reminderVisible = $state(false);
   let reminderCount = $state(0);
   let openRequested = $state(false);
+  /** 用户关闭横幅时对应的最后提醒时间；同一提醒不在刷新后重复弹出。 */
+  let dismissedReminderAt: string | null = null;
+
+  function applyReminderState(next: ReviewSnapshotDto): void {
+    if (next.pendingReviewCount === 0) {
+      reminderVisible = false;
+      dismissedReminderAt = null;
+      return;
+    }
+    if (next.reminderActive && next.reminderLastSentAt !== dismissedReminderAt) {
+      reminderCount = next.pendingReviewCount;
+      reminderVisible = true;
+    }
+  }
 
   let requestSequence = 0;
   let appliedReadSequence = 0;
@@ -71,9 +85,7 @@ export function createReviewStore() {
       appliedReadSequence = sequence;
       snapshot = next;
       commandFailure = null;
-      if (next.pendingReviewCount === 0) {
-        reminderVisible = false;
-      }
+      applyReminderState(next);
       return true;
     } catch (cause: unknown) {
       failure = toReviewFailure(cause);
@@ -106,9 +118,7 @@ export function createReviewStore() {
       writeGeneration += 1;
       snapshot = next;
       failure = null;
-      if (next.pendingReviewCount === 0) {
-        reminderVisible = false;
-      }
+      applyReminderState(next);
       return { ok: true, applied: true, failure: null };
     } catch (cause: unknown) {
       return { ok: false, applied: false, failure: toReviewFailure(cause) };
@@ -131,6 +141,7 @@ export function createReviewStore() {
 
   function dismissReminder(): void {
     reminderVisible = false;
+    dismissedReminderAt = snapshot?.reminderLastSentAt ?? null;
   }
 
   function requestOpenReview(): void {

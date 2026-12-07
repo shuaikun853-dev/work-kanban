@@ -91,6 +91,49 @@
 - 已完成列表使用完成图标和弱化文字，不再显示“开始”“设为当前工作”等无关操作。
 - 当前工作在顶部单独展示，不在待完成列表中重复出现。
 
+### 2.3 M3 复盘、到岗与工作日历
+
+M3 不新增一级导航，沿用左栏六个入口。复盘从工作总览进入，工作日历是设置页内的二级页面。
+
+**工作总览的复盘区域（次级区域，位于今天已完成之后、待跟进之前）**
+
+- 标题“上个工作日复盘”，旁边展示上个工作日日期（`12月4日 星期五`）和状态徽标（`待复盘` / `继续复盘 · 已确认 1 / 2 项`）；存在多条未完成复盘时，用一行小字说明“还有 N 个工作日未复盘，优先处理最早的”。
+- 到岗行：展示计划上班时间和实际到岗时间；未设置上班时间时显示“未设置（复盘提醒未启用）”和“去设置”；未到岗时提供「我已到工位」。
+- 有活动复盘时提供「开始复盘 / 继续复盘」；没有活动复盘且今天是工作日时显示轻量“上个工作日没有需要复盘的计划”；今天是休息日时显示“今天是休息日，不生成复盘，也不发送复盘提醒”。
+- 不显示图表、完成率或装饰卡片。
+
+**复盘对话框（原生 `<dialog>`，与 M2 对话框一致）**
+
+- 标题“逐项复盘”，副标题为日期 + `已确认 X / Y 项`；顶部说明“每项结果会立即保存；关闭后再次打开会从第一个未确认项继续”。
+- 每个计划项一行：标题、项目名/“计划外补录”标记、三个分段按钮「已完成」「有推进，未完成」「没做」；当前结果用强调色实底显示。打开时滚动到第一个未确认项。
+- 底部次级操作：补录计划外工作、昨天没有工作、整日跳过；主操作：关闭、完成复盘（全部计划项确认后启用）。
+- 补录表单内联展开：工作标题、可选项目、做了什么、结果（有推进/已完成），不叠加第二个模态框。
+- 显示稳定错误码，不隐藏失败；关闭对话框不丢失已保存结果。
+
+**提醒横幅**：固定右下角小卡片，文案固定为“有一项上一工作日复盘待处理”与通用说明，提供「去复盘」和关闭；不显示工作标题、项目、客户或数量明细。托盘提示最多显示待复盘数量。
+
+**设置页**
+
+- 「复盘与提醒」组：上班时间（`HH:mm`，无默认值，可保存/清除；未设置时明确提示提醒不启动）、提醒状态、Windows 系统通知（Toast）默认关闭；开启前内联披露将创建的开始菜单快捷方式完整路径与用途，确认后才创建，已开启时提供“关闭并清理快捷方式”。
+- 「Windows 集成」组：开机启动复选框，显示当前启动项路径；说明只写当前用户启动项、移动目录后自动修复。
+- 「工作日历」组：进入工作日历二级页面。
+- 保留既有项目管理与数据库诊断组。
+
+**工作日历页（设置二级页面）**
+
+- 页头“工作日历”与返回设置；月份切换、周一到周日七列网格。
+- 每天显示日期、工作日/休息日、来源（官方/手动/默认）与节日或备注；今天有轻量标记；手动覆盖用独立视觉提示。
+- 点击一天在下方打开编辑器：日期类型（工作日/休息日）、备注（≤200 字）、保存手动覆盖、恢复默认（仅手动覆盖可用）。
+- 图例说明“默认推断不冒充官方数据；手动覆盖可覆盖官方与默认”；不增加统计图表。
+
+**稳定选择器（供验证脚本使用）**
+
+- 总览：`data-review-panel`、`data-review-status`、`data-review-badge`、`data-attendance`、`data-attendance-actual`、`data-action="record-arrival|start-review|open-settings"`。
+- 复盘对话框：`data-dialog="review"`、`data-review-item-id`、`data-unconfirmed`、`data-result="completed|progressed|not_executed"`、`data-action="cancel-dialog|complete-review|no-work|skip-review|toggle-unplanned|submit-unplanned"`、`data-field="unplanned-title|unplanned-project|unplanned-what-done|unplanned-result"`。
+- 提醒横幅：`data-reminder-banner`、`data-action="open-reminder-review"`。
+- 设置：`data-field="work-start-time|autostart"`、`data-toast-disclosure`、`data-action="save-work-start-time|clear-work-start-time|enable-toast|confirm-toast|cancel-toast|disable-toast|open-calendar"`。
+- 工作日历：`data-calendar-page`、`data-calendar-date`、`data-day-type`、`data-source`、`data-calendar-editor`、`data-field="calendar-day-type|calendar-note"`、`data-action="calendar-prev|calendar-next|set-override|clear-override|calendar-back"`。
+
 ## 3. 信息密度与禁止事项
 
 **默认原则：少显示、先显示最重要的内容，需要时再展开。**

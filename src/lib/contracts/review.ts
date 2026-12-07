@@ -80,6 +80,10 @@ export interface ReviewSnapshotDto {
   readonly todayAttendance: AttendanceDto | null;
   readonly activeReview: ReviewDto | null;
   readonly pendingReviewCount: number;
+  /** 当前是否处于有效提醒时段且存在待复盘；用于页面刷新/启动时恢复提醒横幅。 */
+  readonly reminderActive: boolean;
+  /** 最近一次实际发送提醒的 UTC 时间；用于区分已关闭的旧提醒。 */
+  readonly reminderLastSentAt: string | null;
 }
 
 /** 设置页所需的业务设置与 Windows 集成状态。 */

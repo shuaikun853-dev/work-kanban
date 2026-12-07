@@ -47,7 +47,9 @@ const SNAPSHOT_KEYS = [
   'reminderWindowEnd',
   'todayAttendance',
   'activeReview',
-  'pendingReviewCount'
+  'pendingReviewCount',
+  'reminderActive',
+  'reminderLastSentAt'
 ] as const;
 
 const ATTENDANCE_KEYS = ['workDate', 'plannedStartAt', 'actualArrivalAt'] as const;
@@ -152,6 +154,18 @@ export function parseReviewSnapshot(raw: unknown): ReviewSnapshotDto {
       pendingReviewCount
     );
   }
+  const reminderActive = expectBoolean(record.reminderActive, '复盘快照.reminderActive');
+  if (reminderActive && (pendingReviewCount === 0 || workStartTime === null)) {
+    throw contractViolation(
+      '复盘快照.reminderActive',
+      '存在待复盘且已设置上班时间时为 true',
+      reminderActive
+    );
+  }
+  const reminderLastSentAt = expectNullableTimestamp(
+    record.reminderLastSentAt,
+    '复盘快照.reminderLastSentAt'
+  );
 
   return {
     businessDate,
@@ -161,7 +175,9 @@ export function parseReviewSnapshot(raw: unknown): ReviewSnapshotDto {
     reminderWindowEnd,
     todayAttendance,
     activeReview,
-    pendingReviewCount
+    pendingReviewCount,
+    reminderActive,
+    reminderLastSentAt
   };
 }
 

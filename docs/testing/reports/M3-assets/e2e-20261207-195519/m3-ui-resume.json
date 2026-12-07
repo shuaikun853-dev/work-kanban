@@ -1,0 +1,55 @@
+{
+  "stage": "resume",
+  "generatedAt": "2026-12-07T11:55:43.453Z",
+  "passed": 9,
+  "total": 9,
+  "failed": 0,
+  "skipped": [],
+  "checks": [
+    {
+      "name": "睡眠补发使用通用文案",
+      "pass": true,
+      "detail": "有一项上一工作日复盘待处理 从工作总览进入复盘，逐项确认即可停止提醒。 去复盘 ×"
+    },
+    {
+      "name": "点击开始复盘",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "读取上个工作日真实计划两项",
+      "pass": true,
+      "detail": "items=2"
+    },
+    {
+      "name": "第一项选择有推进",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "第一项结果已保存并回显",
+      "pass": true,
+      "detail": "item=3249414e-f6c2-4ff9-95a5-1d879621a00d"
+    },
+    {
+      "name": "第二项选择已完成",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "补录计划外工作生成复盘条",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "关闭复盘对话框后保留进度",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "总览显示继续复盘与已确认进度",
+      "pass": true,
+      "detail": "继续复盘 · 已确认 2 / 2 项"
+    }
+  ]
+}

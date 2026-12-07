@@ -1,0 +1,241 @@
+{
+    "root":  "<test-root>",
+    "exe":  "target/debug/workmanager.exe",
+    "startedAt":  "2026-12-07T19:55:20.2166555+08:00",
+    "finishedAt":  "2026-12-07T19:56:24.7652034+08:00",
+    "passed":  46,
+    "total":  46,
+    "failed":  0,
+    "checks":  [
+                   {
+                       "name":  "首次启动 CDP 可用",
+                       "pass":  true,
+                       "detail":  ""
+                   },
+                   {
+                       "name":  "首次启动创建数据库",
+                       "pass":  true,
+                       "detail":  "<test-root>\\app\\data\\database\\work.db"
+                   },
+                   {
+                       "name":  "写入虚构计划种子",
+                       "pass":  true,
+                       "detail":  "SEED_M3_OK={\"schemaVersion\": 12, \"workDate\": \"2026-12-04\", \"planItems\": 2, \"workStartTime\": \"09:00\"}"
+                   },
+                   {
+                       "name":  "初始 schema 为 12",
+                       "pass":  true,
+                       "detail":  "12"
+                   },
+                   {
+                       "name":  "初始 migration 含 0012",
+                       "pass":  true,
+                       "detail":  "12"
+                   },
+                   {
+                       "name":  "初始无复盘记录",
+                       "pass":  true,
+                       "detail":  "0"
+                   },
+                   {
+                       "name":  "初始官方日历已导入",
+                       "pass":  true,
+                       "detail":  "106"
+                   },
+                   {
+                       "name":  "首轮 UI 检查（入口/提醒/到岗/5 分钟）",
+                       "pass":  true,
+                       "detail":  "exit=0"
+                   },
+                   {
+                       "name":  "主窗口初始可见",
+                       "pass":  true,
+                       "detail":  "hwnd=8985522"
+                   },
+                   {
+                       "name":  "模拟睡眠挂起/恢复调用成功",
+                       "pass":  true,
+                       "detail":  "suspend=0 resume=0"
+                   },
+                   {
+                       "name":  "睡眠恢复补发与两项逐项保存",
+                       "pass":  true,
+                       "detail":  "exit=0"
+                   },
+                   {
+                       "name":  "点击关闭后进程仍在运行",
+                       "pass":  true,
+                       "detail":  "pid=33396"
+                   },
+                   {
+                       "name":  "点击关闭后主窗口隐藏",
+                       "pass":  true,
+                       "detail":  "hwnd=8985522"
+                   },
+                   {
+                       "name":  "后台提醒重新显示主窗口",
+                       "pass":  true,
+                       "detail":  ""
+                   },
+                   {
+                       "name":  "托盘提醒横幅可见且进度保留",
+                       "pass":  true,
+                       "detail":  "exit=0"
+                   },
+                   {
+                       "name":  "到岗记录恰有一条",
+                       "pass":  true,
+                       "detail":  "1"
+                   },
+                   {
+                       "name":  "计划上班时间与实际到岗分别保存",
+                       "pass":  true,
+                       "detail":  "{\"workDate\":\"2026-12-07\",\"plannedStartAt\":\"2026-12-07T01:00:00.000Z\",\"actualArrivalAt\":\"2026-12-07T01:00:00.000Z\"}"
+                   },
+                   {
+                       "name":  "复盘处于进行中",
+                       "pass":  true,
+                       "detail":  "in_progress"
+                   },
+                   {
+                       "name":  "两项结果已逐项保存",
+                       "pass":  true,
+                       "detail":  "[{\"workDate\":\"2026-12-04\",\"source\":\"planned\",\"result\":\"progressed\",\"sortOrder\":1,\"hasWorkItem\":true},{\"workDate\":\"2026-12-04\",\"source\":\"planned\",\"result\":\"completed\",\"sortOrder\":2,\"hasWorkItem\":true},{\"workDate\":\"2026-12-04\",\"source\":\"unplanned\",\"result\":\"progressed\",\"sortOrder\":3,\"hasWorkItem\":true}]"
+                   },
+                   {
+                       "name":  "补录条目存在且归属实际日期",
+                       "pass":  true,
+                       "detail":  "[{\"workDate\":\"2026-12-04\",\"source\":\"planned\",\"result\":\"progressed\",\"sortOrder\":1,\"hasWorkItem\":true},{\"workDate\":\"2026-12-04\",\"source\":\"planned\",\"result\":\"completed\",\"sortOrder\":2,\"hasWorkItem\":true},{\"workDate\":\"2026-12-04\",\"source\":\"unplanned\",\"result\":\"progressed\",\"sortOrder\":3,\"hasWorkItem\":true}]"
+                   },
+                   {
+                       "name":  "补录进度记录写入实际工作日",
+                       "pass":  true,
+                       "detail":  "{\"workDate\":\"2026-12-04\",\"whatDoneLength\":12}"
+                   },
+                   {
+                       "name":  "已完成项生命周期为 completed",
+                       "pass":  true,
+                       "detail":  "completed"
+                   },
+                   {
+                       "name":  "有推进项生命周期为 in_progress",
+                       "pass":  true,
+                       "detail":  "in_progress"
+                   },
+                   {
+                       "name":  "提醒状态已持久化",
+                       "pass":  true,
+                       "detail":  "2026-12-07T01:12:00.000Z"
+                   },
+                   {
+                       "name":  "重启续接、完成复盘与设置页 UI",
+                       "pass":  true,
+                       "detail":  "exit=0"
+                   },
+                   {
+                       "name":  "复盘已完成且非无工作",
+                       "pass":  true,
+                       "detail":  "{\"workDate\":\"2026-12-04\",\"status\":\"completed\",\"noWorkConfirmed\":false,\"started\":true,\"completed\":true,\"skipped\":false}"
+                   },
+                   {
+                       "name":  "完成后待复盘数量为 0",
+                       "pass":  true,
+                       "detail":  "1"
+                   },
+                   {
+                       "name":  "状态历史包含 progressed 与 completed",
+                       "pass":  true,
+                       "detail":  "progressed,completed,progressed"
+                   },
+                   {
+                       "name":  "上班时间持久化为 09:00",
+                       "pass":  true,
+                       "detail":  "09:00"
+                   },
+                   {
+                       "name":  "Toast 已授权开启",
+                       "pass":  true,
+                       "detail":  "True"
+                   },
+                   {
+                       "name":  "工作日历手动覆盖存在",
+                       "pass":  true,
+                       "detail":  "1"
+                   },
+                   {
+                       "name":  "Toast 快捷方式存在",
+                       "pass":  true,
+                       "detail":  "%APPDATA%/Microsoft/Windows/Start Menu/Programs/WorkManager.lnk"
+                   },
+                   {
+                       "name":  "开机启动注册项指向当前 EXE",
+                       "pass":  true,
+                       "detail":  "\"target/debug/workmanager.exe\""
+                   },
+                   {
+                       "name":  "设置检查后重启实例仍在运行",
+                       "pass":  true,
+                       "detail":  "pid=35304"
+                   },
+                   {
+                       "name":  "启动修复便携移动后的开机启动路径",
+                       "pass":  true,
+                       "detail":  "\"target/debug/workmanager.exe\""
+                   },
+                   {
+                       "name":  "关闭 Toast/开机启动并恢复日历默认",
+                       "pass":  true,
+                       "detail":  "exit=0"
+                   },
+                   {
+                       "name":  "Toast 快捷方式已清理",
+                       "pass":  true,
+                       "detail":  "%APPDATA%/Microsoft/Windows/Start Menu/Programs/WorkManager.lnk"
+                   },
+                   {
+                       "name":  "开机启动注册项已清理",
+                       "pass":  true,
+                       "detail":  ""
+                   },
+                   {
+                       "name":  "Toast 设置已关闭",
+                       "pass":  true,
+                       "detail":  "False"
+                   },
+                   {
+                       "name":  "手动日历覆盖已清除",
+                       "pass":  true,
+                       "detail":  "0"
+                   },
+                   {
+                       "name":  "18:30 用例写入种子",
+                       "pass":  true,
+                       "detail":  ""
+                   },
+                   {
+                       "name":  "18:29 提醒与 18:30 截止",
+                       "pass":  true,
+                       "detail":  "exit=0"
+                   },
+                   {
+                       "name":  "18:30 后未再次提醒（lastSent 停在 18:29）",
+                       "pass":  true,
+                       "detail":  "2026-12-07T10:29:00.000Z"
+                   },
+                   {
+                       "name":  "昨天没有工作完成复盘",
+                       "pass":  true,
+                       "detail":  "{\"workDate\":\"2026-12-04\",\"status\":\"completed\",\"noWorkConfirmed\":true,\"started\":true,\"completed\":true,\"skipped\":false}"
+                   },
+                   {
+                       "name":  "无工作不改变事项生命周期",
+                       "pass":  true,
+                       "detail":  "{\"itemAStatus\":\"not_started\",\"itemBStatus\":\"not_started\",\"itemACount\":1,\"itemBCount\":1}"
+                   },
+                   {
+                       "name":  "无工作不写进度记录",
+                       "pass":  true,
+                       "detail":  "0"
+                   }
+               ]
+}

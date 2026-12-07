@@ -80,6 +80,8 @@ function snapshot(overrides = {}) {
     todayAttendance: null,
     activeReview: review(),
     pendingReviewCount: 1,
+    reminderActive: true,
+    reminderLastSentAt: null,
     ...overrides
   };
 }
@@ -165,6 +167,34 @@ test('snapshot enforces previous workday, attendance date and active review boun
   expectContractError(() =>
     parseReviewSnapshot(snapshot({ activeReview: review(), pendingReviewCount: 0 }))
   );
+  expectContractError(() =>
+    parseReviewSnapshot(
+      snapshot({ activeReview: null, pendingReviewCount: 0, reminderActive: true })
+    )
+  );
+  expectContractError(() =>
+    parseReviewSnapshot(snapshot({ workStartTime: null }))
+  );
+});
+
+test('reminder state fields are strict and nullable', () => {
+  const parsed = parseReviewSnapshot(
+    snapshot({ reminderLastSentAt: '2026-12-07T01:05:00.000Z' })
+  );
+  assert.equal(parsed.reminderActive, true);
+  assert.equal(parsed.reminderLastSentAt, '2026-12-07T01:05:00.000Z');
+  const idle = parseReviewSnapshot(
+    snapshot({
+      activeReview: null,
+      pendingReviewCount: 0,
+      reminderActive: false,
+      reminderLastSentAt: '2026-12-04T01:05:00.000Z'
+    })
+  );
+  assert.equal(idle.reminderActive, false);
+  expectContractError(() =>
+    parseReviewSnapshot(snapshot({ reminderActive: 'yes' }))
+  );
 });
 
 test('review rejects inconsistent counts, duplicate ids and invalid unplanned items', () => {
@@ -212,7 +242,8 @@ test('no-work confirmation is only allowed on completed reviews', () => {
   const parsed = parseReviewSnapshot(
     snapshot({
       activeReview: null,
-      pendingReviewCount: 0
+      pendingReviewCount: 0,
+      reminderActive: false
     })
   );
   assert.equal(parsed.activeReview, null);

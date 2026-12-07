@@ -60,6 +60,16 @@ impl DailyReviewService {
             Some(date) => Some(load_review(connection, database_path, date)?),
             None => None,
         };
+        let pending_review_count = open_dates.len();
+        let now = business_time::now_local();
+        let reminder_active = reminder_active(
+            today_is_workday,
+            settings.work_start_time.as_deref(),
+            pending_review_count,
+            now,
+            today,
+        );
+        let reminder_last_sent_at = repository::reminder_state(connection, database_path)?.0;
 
         Ok(ReviewSnapshot {
             business_date: today_text,
@@ -69,7 +79,9 @@ impl DailyReviewService {
             reminder_window_end: settings.reminder_window_end,
             today_attendance,
             active_review,
-            pending_review_count: open_dates.len(),
+            pending_review_count,
+            reminder_active,
+            reminder_last_sent_at,
         })
     }
 
@@ -697,4 +709,31 @@ fn planned_start_timestamp(
 
 fn parse_required_date(raw: &str) -> Result<chrono::NaiveDate, ReviewError> {
     business_time::parse_date(raw).ok_or(ReviewError::InvalidDate)
+}
+
+/// 当前是否处于“工作日 + 已设置上班时间 + [上班时间, 18:30) + 有待复盘”的有效提醒时段。
+fn reminder_active(
+    today_is_workday: bool,
+    work_start_time: Option<&str>,
+    pending_review_count: usize,
+    now: chrono::DateTime<chrono::FixedOffset>,
+    today: chrono::NaiveDate,
+) -> bool {
+    if !today_is_workday || pending_review_count == 0 {
+        return false;
+    }
+    let Some(work_start_time) = work_start_time else {
+        return false;
+    };
+    if now.date_naive() != today {
+        return false;
+    }
+    let Ok(start_time) = NaiveTime::parse_from_str(work_start_time, "%H:%M") else {
+        return false;
+    };
+    let Ok(window_end) = NaiveTime::parse_from_str(REMINDER_WINDOW_END, "%H:%M") else {
+        return false;
+    };
+    let time = now.time();
+    time >= start_time && time < window_end
 }

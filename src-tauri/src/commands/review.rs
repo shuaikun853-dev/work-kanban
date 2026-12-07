@@ -214,10 +214,12 @@ pub async fn set_toast_enabled(
     let context = app.state::<AppState>().review_context();
     tauri::async_runtime::spawn_blocking(move || {
         if input.enabled {
+            eprintln!("[WorkManager][toast] enable_start");
             let shortcut = toast::ensure_shortcut().map_err(|message| CommandError {
                 code: "system-toast-shortcut-failed".to_string(),
                 message,
             })?;
+            eprintln!("[WorkManager][toast] shortcut_ready");
             if let Err(message) = toast::send_generic(
                 "Windows 系统通知已开启：有一项上一工作日复盘待处理时，将通过系统通知提醒。",
             ) {
@@ -230,11 +232,14 @@ pub async fn set_toast_enabled(
                     ),
                 });
             }
+            eprintln!("[WorkManager][toast] test_sent");
             if let Err(error) = context.set_toast_enabled(true) {
                 let _ = toast::remove_shortcut();
                 return Err(CommandError::from(error));
             }
+            eprintln!("[WorkManager][toast] enabled_saved");
         } else {
+            eprintln!("[WorkManager][toast] disable_start");
             toast::remove_shortcut().map_err(|message| CommandError {
                 code: "system-toast-shortcut-failed".to_string(),
                 message,
@@ -242,6 +247,7 @@ pub async fn set_toast_enabled(
             context
                 .set_toast_enabled(false)
                 .map_err(CommandError::from)?;
+            eprintln!("[WorkManager][toast] disabled_saved");
         }
         app_settings_dto(&context)
     })

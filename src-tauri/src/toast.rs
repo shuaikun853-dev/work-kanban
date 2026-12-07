@@ -6,14 +6,19 @@
 //! 关闭时删除该快捷方式。通知内容固定为通用提示，不包含工作标题、项目或客户信息。
 
 use std::path::{Path, PathBuf};
+use std::sync::mpsc;
+use std::time::Duration;
 
 use windows::Data::Xml::Dom::XmlDocument;
 use windows::UI::Notifications::{ToastNotification, ToastNotificationManager};
 use windows::Win32::Foundation::PROPERTYKEY;
 use windows::Win32::System::Com::StructuredStorage::{
-    PROPVARIANT, PROPVARIANT_0, PROPVARIANT_0_0, PROPVARIANT_0_0_0,
+    PROPVARIANT, PROPVARIANT_0, PROPVARIANT_0_0, PROPVARIANT_0_0_0, PropVariantClear,
 };
-use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance, IPersistFile};
+use windows::Win32::System::Com::{
+    CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx,
+    CoTaskMemAlloc, CoUninitialize, IPersistFile,
+};
 use windows::Win32::System::Variant::VT_LPWSTR;
 use windows::Win32::System::WinRT::{RO_INIT_MULTITHREADED, RoInitialize};
 use windows::Win32::UI::Shell::IShellLinkW;
@@ -44,6 +49,7 @@ const PKEY_APP_USER_MODEL_ID: PROPERTYKEY = PROPERTYKEY {
 /// 创建/更新开始菜单快捷方式，返回快捷方式路径。
 pub fn ensure_shortcut() -> Result<PathBuf, String> {
     let path = toast_shortcut_path()?;
+
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)
             .map_err(|error| format!("创建开始菜单目录失败：{error}"))?;
@@ -51,11 +57,40 @@ pub fn ensure_shortcut() -> Result<PathBuf, String> {
     if path.exists() {
         std::fs::remove_file(&path).map_err(|error| format!("替换旧快捷方式失败：{error}"))?;
     }
-    create_shortcut(&path)?;
+
+    create_shortcut_in_sta_thread(&path)?;
+
     if !path.exists() {
         return Err("快捷方式写入后未找到文件".to_string());
     }
+
     Ok(path)
+}
+
+/// 在独立 STA 线程中创建快捷方式：ShellLink 的属性提交在部分环境会阻塞消息循环，
+/// 独立线程 + 超时避免阻塞命令线程；超时后仍以文件是否存在判断结果。
+fn create_shortcut_in_sta_thread(path: &Path) -> Result<(), String> {
+    let target = path.to_path_buf();
+    let (sender, receiver) = mpsc::channel();
+    std::thread::spawn(move || {
+        unsafe {
+            let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+        }
+        let result = create_shortcut(&target);
+        let _ = sender.send(result);
+        unsafe {
+            CoUninitialize();
+        }
+    });
+    match receiver.recv_timeout(Duration::from_secs(10)) {
+        Ok(result) => result,
+        Err(_) if path.exists() => {
+            // 快捷方式已写入但 COM 提交未返回：保留文件，后续 Toast 发送单独校验。
+            eprintln!("[WorkManager][toast] shortcut_commit_timeout_file_present");
+            Ok(())
+        }
+        Err(_) => Err("创建开始菜单快捷方式超时".to_string()),
+    }
 }
 
 /// 删除开始菜单快捷方式；只删除本程序固定路径下的文件。
@@ -105,10 +140,10 @@ fn create_shortcut(path: &Path) -> Result<(), String> {
     let working_text = HSTRING::from(working_dir.to_string_lossy().as_ref());
     let path_text = HSTRING::from(path.to_string_lossy().as_ref());
 
-    initialize_winrt();
     unsafe {
         let link: IShellLinkW = CoCreateInstance(&CLSID_SHELL_LINK, None, CLSCTX_INPROC_SERVER)
             .map_err(|error| format!("创建快捷方式对象失败：{error}"))?;
+
         link.SetPath(PCWSTR(exe_text.as_ptr()))
             .map_err(|error| format!("设置快捷方式目标失败：{error}"))?;
         link.SetWorkingDirectory(PCWSTR(working_text.as_ptr()))
@@ -118,14 +153,18 @@ fn create_shortcut(path: &Path) -> Result<(), String> {
         link.SetIconLocation(PCWSTR(exe_text.as_ptr()), 0)
             .map_err(|error| format!("设置快捷方式图标失败：{error}"))?;
 
-        let app_id = HSTRING::from(TOAST_APP_ID);
-        let variant = propvariant_string(&app_id);
+        let mut variant = propvariant_string(TOAST_APP_ID)?;
         let store: IPropertyStore = link
             .cast()
             .map_err(|error| format!("获取快捷方式属性存储失败：{error}"))?;
-        store
+
+        let set_result = store
             .SetValue(&PKEY_APP_USER_MODEL_ID, &variant)
-            .map_err(|error| format!("写入 AppUserModelID 失败：{error}"))?;
+            .map_err(|error| format!("写入 AppUserModelID 失败：{error}"));
+        // PROPVARIANT 由 SetValue 复制；调用方必须释放自己持有的 CoTaskMem 字符串。
+        let _ = PropVariantClear(&mut variant);
+        set_result?;
+
         store
             .Commit()
             .map_err(|error| format!("提交快捷方式属性失败：{error}"))?;
@@ -133,23 +172,39 @@ fn create_shortcut(path: &Path) -> Result<(), String> {
         let file: IPersistFile = link
             .cast()
             .map_err(|error| format!("获取快捷方式保存接口失败：{error}"))?;
+
         file.Save(PCWSTR(path_text.as_ptr()), true)
             .map_err(|error| format!("保存快捷方式失败：{error}"))?;
     }
+
     Ok(())
 }
 
-fn propvariant_string(value: &HSTRING) -> PROPVARIANT {
+/// 构造 `VT_LPWSTR` PROPVARIANT：字符串必须用 `CoTaskMemAlloc` 分配，
+/// 由调用方在 `IPropertyStore::SetValue` 之后用 `PropVariantClear` 释放。
+fn propvariant_string(value: &str) -> Result<PROPVARIANT, String> {
+    let units: Vec<u16> = value.encode_utf16().chain(std::iter::once(0)).collect();
+    let bytes = units
+        .len()
+        .checked_mul(std::mem::size_of::<u16>())
+        .ok_or_else(|| "AppUserModelID 过长".to_string())?;
+    let raw = unsafe { CoTaskMemAlloc(bytes) } as *mut u16;
+    if raw.is_null() {
+        return Err("分配 AppUserModelID 内存失败".to_string());
+    }
+    unsafe {
+        std::ptr::copy_nonoverlapping(units.as_ptr(), raw, units.len());
+    }
     let mut variant = PROPVARIANT::default();
     let mut inner = PROPVARIANT_0_0::default();
     inner.vt = VT_LPWSTR;
     inner.Anonymous = PROPVARIANT_0_0_0 {
-        pwszVal: PWSTR(value.as_ptr() as *mut u16),
+        pwszVal: PWSTR(raw),
     };
     variant.Anonymous = PROPVARIANT_0 {
         Anonymous: std::mem::ManuallyDrop::new(inner),
     };
-    variant
+    Ok(variant)
 }
 
 fn initialize_winrt() {

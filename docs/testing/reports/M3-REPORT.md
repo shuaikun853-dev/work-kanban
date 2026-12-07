@@ -1,0 +1,137 @@
+# M3 每日复盘与提醒测试报告（M3-01 ～ M3-05）
+
+**任务：** M3 每日复盘与提醒（工作日历、到岗、逐项复盘与断点续接、复盘提醒、Windows 托盘与后台）\
+**分支：** `task/M3-daily-review-reminders`\
+**开工基线：** main `e30998149227759c477fd65a473bc46b4a21c2b9`（schema 11）\
+**验证代码：** 实现提交 `f812dd2` 之后的最终自测代码；E2E 使用 `target\debug\workmanager.exe`（Debug 构建，2026-12-07 重编译）\
+**状态：** 开发自测与阶段联测完成，**待独立审计**；用户验收与合并未开始\
+**报告日期：** 2026-12-07
+
+---
+
+## 1. 结论
+
+M3-01～M3-05 已完成开发自测与阶段联测：
+
+- `cargo test --workspace`：**270 passed / 0 failed / 2 ignored**。
+- `npm run check`、`npm run build`、`cargo fmt --all -- --check`、`git diff --check` 退出码均为 0。
+- M3 Debug 真实 WebView2 阶段联测：**46/46 PASS**，覆盖“上个工作日有计划 → 到岗 → 提醒 → 部分复盘 + 补录 → 关窗到托盘 → 退出重启续接 → 完成复盘 → 提醒停止 → 设置/Toast/开机启动/工作日历 → 18:30 截止 → 昨天没有工作”。
+- Toast 授权专项：**3/3 PASS**（默认关闭、路径/用途披露、开启创建快捷方式并发送测试通知、关闭清理快捷方式；API 返回成功且进程保持响应）。
+- schema 11 → 12 迁移专项：**2/2 PASS**，既有数据原样保留，新表初始为空，`user_version = 12`。
+
+本报告中的“通过”仅指开发自测证据，不构成独立审计或用户验收结论。
+
+## 2. 交付范围
+
+- Rust Core：`calendar`（官方年度数据导入、周历默认推断、手动覆盖、上一个工作日、月度视图）、`settings`（上班时间、Toast 授权）、`daily_review`（到岗、待复盘队列、逐项三态、补录、无工作、整日跳过、提醒策略）。
+- schema 12：`calendar_days`、`attendance_records`、`daily_reviews`、`daily_review_items`、`reminder_state`；`work_item_history` 增加 `progressed`。
+- Tauri：15 个 typed IPC、托盘、关闭隐藏、后台调度线程、开机启动（HKCU Run + 路径修复）、Toast 授权与开始菜单快捷方式。
+- 前端：工作总览复盘面板、复盘对话框、提醒横幅、工作日历页、设置页复盘/Windows/日历项、严格 Bridge 与运行时契约校验。
+- 文档：DEC-037 / DEC-038、PRD/计划/技术设计/UI 规范同步、本报告与 STATUS。
+
+## 3. 数据模型与关键规则
+
+- 工作日历：官方数据与手动覆盖分表分行存储（`PRIMARY KEY (calendar_date, source)`），读取时 `manual > official > default`；清除手动覆盖后能回退到官方数据。内置 2025、2026、2027 三个年度文件，记录公告标题、文号、发布日期与 `gov.cn` 来源 URL。
+- 上个工作日：从业务日期向前逐日查询有效日期类型；普通周一取周五，国庆/春节等假期回退到节前最后一个工作日，官方调休周末按工作日参与。
+- 待复盘：启动和提醒检查时，若今天是工作日、上个工作日有真实计划且无任何复盘记录，自动创建 `pending` 复盘并快照计划项；未完成复盘按 `work_date` 升序优先。
+- 逐项结果：每个计划项单独保存；`completed` 复用完成动作与历史，`progressed` 追加 `progressed` 历史并更新为进行中，`not_executed` 不改变状态/历史/进度。
+- 无工作/跳过：无工作把计划项写成 `not_executed` 快照并完成，跳过只改复盘状态；两者都不改变事项生命周期和进度记录。
+- 补录：事务内创建待安排事项、写入 `work_logs.work_date = 复盘日期` 的进度、生成复盘条，再按结果应用生命周期。
+- 提醒：工作日 `[上班时间, 18:30)` 内每 5 分钟一次；完成/跳过后待复盘为空即停止；启动与睡眠恢复各补发一次；`reminder_state` 持久化最后发送时间。启动/页面刷新时用快照 `reminderActive` + `reminderLastSentAt` 恢复提醒横幅，避免事件早于前端监听时丢失。
+- 托盘/后台：`CloseRequested` 拦截为 `hide()`，进程与调度器继续；托盘菜单提供打开、立即复盘、我已到工位、退出；退出调用 `app.exit(0)`。
+- 开机启动：写 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` 的 `WorkManager` 值，仅为带引号的当前 EXE；关闭删除；启动时若与当前 EXE 不一致自动修复。
+- Toast：默认关闭；开启前在设置页展示固定快捷方式路径与用途，确认后创建快捷方式并发送测试通知，关闭时删除快捷方式；通知文案固定为通用提醒。
+
+## 4. 逐项验收结果
+
+| 编号 | 结果 | 证据 |
+|---|---|---|
+| A1 内置 2025～2027 官方日历与上工作日 | 通过 | `cargo test -p workmanager-core --test calendar`（5 passed）：2026-10-01 休息、2026-09-20 调休上班、2026-12-07 → 2026-12-04、2026-10-08 → 2026-09-30、2027-02-15 → 2027-02-14；E2E 面板显示“12月4日 星期五” |
+| A2 手动覆盖优先级与持久化 | 通过 | `calendar.rs` 覆盖官方/默认、清除回退、重启持久化；E2E 保存 12-05 为工作日（`data-source=manual`），重启后探针 `calendarCounts.manual=1`，设置清理轮恢复默认并探针为 0 |
+| A3 复盘日期规则 | 通过 | `calendar.rs` 普通周末 `is_workday=false`；`daily_review.rs` `rest_day_does_not_create_review`；调休周日按工作日参与计算 |
+| A4 到岗记录 | 通过 | E2E 点击「我已到工位」；探针 `attendance=[{plannedStartAt:2026-12-07T01:00:00.000Z, actualArrivalAt:...}]` 两项分别保存；重复点击不覆盖（`daily_review.rs`） |
+| A5 入口读取真实计划 | 通过 | E2E 打开复盘对话框 `items=2`，顺序与标题来自 2026-12-04 计划 |
+| A6 三种逐项结果 | 通过 | E2E 逐项选择；探针 `itemAStatus=in_progress`、`itemBStatus=completed`、历史 `progressed,completed`；`not_executed` 保持状态由 `daily_review.rs` 覆盖 |
+| A7 断点续接 | 通过 | E2E 部分确认后关闭并重启，继续复盘显示 `2 / 2` 已回显；`daily_review.rs` 重启续接与最早未完成优先 |
+| A8 计划外补录 | 通过 | E2E 复盘内补录第三项，探针 `reviewItems` 含 `unplanned`，`work_logs.workDate=2026-12-04`；`daily_review.rs` 校验项目关联与未执行结果拒绝 |
+| A9 昨天没有工作 | 通过 | E2E 18:30 后用「昨天没有工作」完成复盘；探针 `status=completed, noWorkConfirmed=true`，两个事项仍 `not_started`，`work_logs=0`；`daily_review.rs` 快照覆盖 |
+| A10 整日跳过 | 通过 | `daily_review.rs` `skip_review_only_changes_review_status`：跳过后状态、结果、历史不变，后续结果写入返回 `review-not-open` |
+| A11 提醒时段与节奏 | 通过 | E2E 09:00 提醒、09:06 再次提醒、完成后 09:21 无提醒；18:29 提醒、18:31 无提醒且 `lastSentAt` 停在 18:29；`reminder_policy...` 覆盖 08:59/09:00/09:03/09:05/18:29/18:30 |
+| A12 启动与睡眠补发 | 通过 | E2E 首轮启动补发；挂起进程 6 秒恢复后补发一次；重启后再次启动补发；`reminder_state` 持久化 |
+| A13 通知隐私 | 通过 | E2E 横幅文本固定“有一项上一工作日复盘待处理”，断言不含“虚构”“商品”“客户”；托盘提示只显示数量；Toast 文案固定 |
+| A14 托盘与后台 | 通过（菜单点击未自动化） | E2E：关闭后进程存活、主窗口 `IsWindowVisible=false`；后台提醒重新显示窗口；横幅与 `2 / 2` 进度保留。托盘菜单“打开/立即复盘/我已到工位/退出”为代码路径，未做真实菜单点击自动化（见第 8 节遗留） |
+| A15 开机启动 | 通过 | E2E 设置页开启后注册项等于 `"<repo>\target\debug\workmanager.exe"`；篡改为 `C:\fake\WorkManager.exe` 后重启，启动时自动修复为当前 EXE；清理轮删除注册项 |
+| A16 Toast 默认关闭与授权 | 通过（视觉显示未确认） | E2E 默认“关闭（未创建任何快捷方式）”；开启前披露完整路径与用途；确认后 `toastEnabled=true`、快捷方式存在、测试通知 API 成功；关闭后设置 false、快捷方式删除。系统托盘/桌面是否实际弹出通知未做视觉截图确认 |
+| A17 上班时间未设置 | 通过 | `settings` 单测拒绝 `9:00`/`09:00:00` 等；未设置时提醒 `no-work-start-time`；E2E 设置页读取 09:00 并可保存/清除 |
+| A18 schema 11 旧库升级 | 通过 | `cargo test -p workmanager-core --test daily_review_migration`（2 passed）：旧事项/历史/计划/进度保留，新表为空，`reminder_state` 单行，`user_version=12`，`progressed` 可写、未知事件拒绝 |
+| A19 阶段联测全链路 | 通过 | E2E 46/46，见第 6 节 |
+| A20 自动化与范围检查 | 通过 | `cargo test --workspace` 270 passed / 2 ignored；`npm run check`、`npm run build`、`cargo fmt --check`、`git diff --check` 退出码 0；未实现 M4/M5；无真实工作数据、无数据库/截图外业务数据入库；`windows`/`chrono` 为已有 lock 内依赖的直接声明，无新增 crate |
+
+## 5. 自动化测试与命令
+
+| 命令 | 结果 | 退出码 |
+|---|---|---|
+| `cargo test --workspace` | 270 passed / 0 failed / 2 ignored | 0 |
+| `cargo test -p workmanager` | 31 passed / 0 failed | 0 |
+| `cargo test -p workmanager-core --test calendar` | 5 passed | 0 |
+| `cargo test -p workmanager-core --test daily_review` | 12 passed | 0 |
+| `cargo test -p workmanager-core --test daily_review_migration` | 2 passed | 0 |
+| `cargo test -p workmanager-core --test daily_work_migration` | 3 passed | 0 |
+| `npm run check` | svelte-check 0 errors/warnings；review Bridge 11/11；既有 Bridge 与 Design Token 检查全部通过 | 0 |
+| `npm run build` | Vite 构建成功 | 0 |
+| `cargo fmt --all -- --check` | 无差异 | 0 |
+| `git diff --check` | 无空白错误 | 0 |
+| `powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\verify\verify-m3-ui.ps1` | 46/46 PASS | 0 |
+| `powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\verify\verify-m3-toast.ps1` | 3/3 PASS | 0 |
+
+2 个 ignored 均为仓库既有的、需要特殊系统权限或真实安装环境的用例，未计为通过。
+
+## 6. M3 Debug 阶段联测
+
+**环境：** `D:\WorkManager-test-data\m3-e2e-20261207-195519` 隔离目录；Debug EXE `target/debug/workmanager.exe`；`WORKMANAGER_TEST_PORTABLE_ROOT` + WebView2 CDP 端口 + `WORKMANAGER_TEST_CLOCK_FILE`（2026-12-07 业务时刻）+ 2 秒提醒 tick。数据全部为虚构内容。
+
+**链路：**
+
+1. 首次启动创建 schema 12，写入虚构项目、两个工作事项和 2026-12-04 计划，设置上班时间 09:00。
+2. 09:00 启动：总览显示 `12月4日 星期五` 与「开始复盘」；启动补发通用提醒；点击「我已到工位」记录计划/实际时间；09:06 再次提醒。
+3. 挂起进程 6 秒后恢复：`Resume` 模式补发一次提醒；开始复盘，逐项保存“有推进”“已完成”，补录第三项计划外工作。
+4. 点击标题栏关闭：进程存活、主窗口隐藏；09:12 后台提醒重新显示窗口，横幅与进度保留。
+5. 09:15 重启：启动补发；继续复盘显示 `2 / 2` 与三项结果回显；完成复盘后提醒停止，09:21 不再提醒。
+6. 设置页：上班时间 09:00；Toast 默认关闭并显示路径/用途，确认开启（快捷方式存在、`toastEnabled=true`），关闭清理；开机启动开启写入注册项，篡改路径后重启自动修复；工作日历把 12-05 手动覆盖为工作日，清理轮恢复默认。
+7. 18:29 新用例：启动提醒、18:31 不再提醒且 `lastSentAt` 停在 18:29；用「昨天没有工作」完成复盘，事项状态仍为 `not_started`，无进度记录。
+
+**证据：**
+
+- 汇总：`docs/testing/reports/M3-assets/e2e-20261207-195519/m3-e2e-summary.json`（46 checks，全 PASS）
+- 阶段 JSON：`m3-ui-first.json`（7）、`m3-ui-resume.json`（9）、`m3-ui-tray-reminder.json`（2）、`m3-ui-restart.json`（17）、`m3-ui-settings-cleanup.json`（4）、`cutoff/m3-ui-cutoff.json`（4）
+- 截图：`m3-overview-reminder.png`、`m3-overview-cadence.png`、`m3-review-partial.png`、`m3-review-completed.png`、`m3-tray-reminder.png`、`m3-toast-disclosure.png`、`m3-toast-enabled.png`、`m3-calendar-manual.png`、`cutoff/m3-cutoff-1829.png`、`cutoff/m3-no-work-completed.png`
+- Toast 专项：`docs/testing/reports/M3-assets/toast-20261207-195625/m3-ui-toast-smoke.json`（3/3）与截图
+
+## 7. 定向核对
+
+- **节假日/调休：** 2026 国庆 10-01～10-07 休息、09-20 调休上班；2026-10-08 的上个工作日为 09-30；2027-02-14 调休周日为 02-15 的上个工作日；2025 数据同样可用。手动覆盖可把普通周末改为工作日、把官方休息日改为工作日，清除后回退官方。
+- **18:30：** 18:29 发送，18:30 整及以后 `AfterWindow` 不发送；E2E 用可控时钟验证最后一次发送停在 18:29，复盘仍保留。
+- **启动/睡眠补发：** 启动模式与恢复模式绕过 5 分钟间隔，各只补发一次；普通模式按 `last_sent_at` 判断；`reminder_state` 重启后仍生效。
+- **状态保护：** “没做”“无工作”“整日跳过”均不改变事项生命周期、不写状态历史、不覆盖既有进度；`completed`/`progressed` 才复用完成逻辑或写 `progressed` 历史。
+- **托盘/后台：** 关闭按钮 `prevent_close + hide`，进程与调度器继续；提醒可重新显示窗口；只有托盘 `app.exit(0)` 结束进程（代码路径）。
+- **开机启动路径修复：** 真实注册表值篡改为 `C:\fake\WorkManager.exe` 后重新启动，应用自动修复为当前 Debug EXE；关闭后值被删除。
+- **Toast：** 默认关闭且无快捷方式；开启前 UI 披露固定路径与用途；确认后快捷方式存在、`windows_toast_enabled=true`、引擎调用 `Show` 返回成功；关闭后快捷方式删除、设置 false。通知的实际桌面显示未做视觉确认。
+- **schema 11 升级：** 见 A18；迁移不导入官方日历、不伪造复盘/到岗/提醒数据，官方日历由启动导入（E2E 初始探针 `official=106`）。
+
+## 8. 已知未验证、遗留与风险
+
+1. **托盘菜单真实点击未自动化。** 已验证关闭隐藏、后台提醒、窗口重新显示和进程存活；托盘菜单的“打开/立即复盘/我已到工位/退出”没有通过 UI Automation 真实点击。退出路径仅代码审查，未在 E2E 中点击托盘“退出”结束进程。
+2. **Toast 视觉显示未确认。** API 返回成功、快捷方式创建/清理和设置状态已验证；受当前桌面环境影响，未截图确认 Windows 通知中心实际弹出。若显示异常，设置页会保留开关状态，后续可在 M6 Windows 集成验收中确认。
+3. **E2E 使用可控时钟与 Debug 构建。** 生产 Release 未验证；提醒 tick、时钟覆盖与恢复检测仅 Debug 行为。
+4. **Release 便携验证、Release 故障路径和 T1-02/T1-04 Release UI 端点未在 schema 12 上重跑。** `VerifyCommon.ps1` 已同步 schema 12/迁移清单，但 M1/M2 的 `inspect-*-ui.mjs`、`verify-m2-ui.ps1`、`verify-t1-04-ui.ps1` 仍包含 schema 11 的机械断言，未在本轮修改/重跑；不能写成这些入口已通过。
+5. **补录只支持新建工作事项。** 复用现有创建/项目校验；未支持选择既有事项补录（当前需求只要求“可以创建工作事项”）。
+6. **无计划的上个工作日不自动生成待复盘。** 用户仍可从总览手动开始该日复盘；自动提醒只针对有真实计划的工作日，避免无意义提醒。
+7. **提醒可见性策略：** 未开启 Toast 时，后台提醒会显示并聚焦主窗口；开启 Toast 时只发 Toast（失败回退窗口）。重复 5 分钟提醒会再次显示窗口，可能打断当前前台操作；这是当前最小实现，后续使用中如觉得打扰可再调整。
+8. **`windows` / `chrono` 直接依赖：** `src-tauri` 直接声明了 lock 中已有的 `windows 0.62` / `chrono`，未新增 crate；`tauri` 启用 `tray-icon` feature（Cargo.lock 已有 tray-icon/muda）。
+9. **M3 阶段未做性能/压力测试。** 提醒线程每 20 秒一次轻量查询；未测试长期运行（数天）与大量历史复盘（>1 年）场景。
+
+## 9. 交接与下一步
+
+- 当前状态：**开发自测与阶段联测完成，待独立审计**。
+- 下一步：独立审计按审计提示词复核代码、迁移、证据与本报告；审计通过后由用户验收并决定是否授权合并 M3 PR。
+- 合并授权、用户验收、M4 启动均未在本轮执行。
