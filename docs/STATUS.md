@@ -1,9 +1,9 @@
 # WorkManager 开发状态
 
-**更新日期** 2026-12-08（M3 R5 三项复核修复与复测完成）\
+**更新日期** 2026-12-09（M3 R5 调度兜底补正与定向验证）\
 **开发计划：** [DEVELOPMENT_PLAN.md V3.1](development/DEVELOPMENT_PLAN.md)\
-**当前里程碑** M2 已完成独立复核、用户验收并合入 main `4ac65db`；M3 已在 `task/M3-daily-review-reminders` 完成实现、开发自测、阶段联测、R3 八项审计整改、R4 四项复核整改与 R5 三项复核修复（schema 11 → 12），[PR #24](https://github.com/shuaikun853-dev/work-kanban/pull/24) 已更新，**待独立复核**。
-**总体状态** M1、M2 已完成并合入 main。M3-01～M3-05 已完成实现、开发自测、R3 八项审计整改、R4 复核整改与 R5 三项复核修复：重复开启开机启动保留安装归属、联测预检/失败清理与时钟写入绑定、同次唤醒晚到键鼠恢复消息不再重复补发。最终 Debug 阶段联测 **82/82 PASS**，Toast 专项 **32/32**，隔离专项 **35/35**；`cargo test --workspace` **293 passed / 0 failed / 2 ignored**；T1-04 Release **107 + 11 + 13 + 15 + 71** 沿用 R4 全 PASS 结论。独立复核、用户验收和合并均未开始；M4 未启动。
+**当前里程碑** M2 已完成独立复核、用户验收并合入 main `4ac65db`。M3 已在 [PR #24](https://github.com/shuaikun853-dev/work-kanban/pull/24) 的原分支完成阶段联测、R3～R5 整改和调度兜底补正（schema 12），**待独立复核**。
+**总体状态** M1、M2 已完成并合入 main。M3 调度兜底补正的 Windows 恢复专项 **10/10 PASS**，常规提醒策略回归 **1/1 PASS**。原 R5 `f8b451f` 的 Debug 阶段联测 **82/82 PASS**、Toast **32/32**、隔离专项 **35/35** 和工作区测试 **293 passed / 2 ignored** 见报告第 12 节。T1-04 最小窗口 **11/11** 见 R4 报告。用户验收、合并和 M4 待后续。
 
 ---
 
@@ -124,7 +124,8 @@
 - R4 复核整改（基线 `f6245e2`）：1）HKCU Run 只保存启动命令，安装归属迁移到 `HKCU\Software\WorkManager`，旧 `.Install` 只在确认属于本安装时迁移/清理；Toast 快捷方式说明带安装 ID，同通道安装 B 不能覆盖/关闭 A；快捷方式超时后取消未提交的后台写入。2）预检守卫拒绝后零写入、零清理、汇总仅终端输出；异常清理按本轮进程/安装归属逐项核对；`seed-m3.py`/`probe-m3-db.py` 将原始绝对路径交给原生守卫；EXE 启动前复制到隔离目录；证据生成器与已提交 JSON 递归脱敏。3）T1-04 最小窗口失败定位为脚本取错窗口句柄，按 `Tauri Window` + `WorkManager` 枚举真实主窗口后 11/11 PASS。4）同次唤醒 `PBT_APMRESUMEAUTOMATIC` 后 3 秒的 `PBT_APMRESUMESUSPEND` 不再补发；下一次独立唤醒仍补发。
 - 最终联测（R4）：`cargo test --workspace` **292 passed / 0 failed / 2 ignored**；`verify-m3-ui.ps1` **82/82 PASS**；Toast 汇总 **30/30** + CDP 阶段 **7/7**；隔离专项 **15/15**（Junction 拒绝 0 写入且旧汇总不变、对照实例存活、种子/探针原始 Junction 路径拒绝）；T1-04 Release 主链路 **107/107**、最小窗口 **11/11**、故障 **13/13**、持久化 **15/15**、DB 探针 **71/71**。Debug EXE SHA-256 `95BE2096…`，Release EXE SHA-256 `30F48647…`。证据 [M3-assets/r4-20261208](testing/reports/M3-assets/r4-20261208/) 与 [M3-REPORT.md](testing/reports/M3-REPORT.md) 第 11 节。
 - R5 三项复核修复（基线 `0ad1165`）：1）连续两次开启开机启动保留应用键归属，移动目录可修复路径，关闭只移除本安装配置；2）M3 UI/Toast 预检先只读校验用例根/数据库/证据目标与系统配置，再写测试配置；预检拒绝终端-only 且旧资源不变，运行失败只清理本轮安装 ID 归属的启动项/快捷方式；`inspect-m3-ui.mjs` 时钟写入绑定本轮实例与 `<uat-root>\clock.txt`，拒绝重解析点与硬链接；3）自动恢复补发后同次唤醒晚到的键鼠恢复消息不再补发，挂起消息开启下一周期。最终 `cargo test --workspace` **293 passed / 2 ignored**；Debug E2E **82/82**；Toast **32/32**；隔离专项 **35/35**；Debug EXE SHA-256 `9B7CB7AD…`；证据 [M3-assets/r5-20261208](testing/reports/M3-assets/r5-20261208/) 与 [M3-REPORT.md](testing/reports/M3-REPORT.md) 第 12 节。
-- **当前状态：R5 三项复核修复完成，待独立复核；用户验收、合并授权和 M4 未开始。** 遗留：真实托盘菜单点击、真实整机睡眠、Toast 桌面视觉未实测；Release M3 提醒/托盘/Toast 未重跑；M1/M2 检查器未在 schema 12 重跑。
+- R5 调度兜底补正（`b16c059`）：间隔兜底与 Windows 恢复消息共享补发状态，Windows 可提供唤醒时间时用于区分下一次独立短睡眠。实际 Windows 恢复模块专项 **10/10 PASS**，常规提醒策略 **1/1 PASS**。见 [M3-REPORT.md 第 13 节](testing/reports/M3-REPORT.md#13-r5-调度兜底补正2026-12-09)。
+- **当前状态：R5 及本次补正待独立复核；用户验收、合并授权和 M4 未开始。** 遗留：真实托盘菜单点击、真实整机睡眠、Toast 桌面视觉未实测；本次补正未重跑完整联测或 Release；M1/M2 检查器未在 schema 12 重跑。
 
 ---
 
