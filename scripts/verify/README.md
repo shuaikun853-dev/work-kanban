@@ -65,12 +65,12 @@
 | `verify-m2-ui.ps1` | **M2 Debug UI/数据库端到端编排**：默认用 `seed-m2-schema8.py` 建 schema 8 基线并启动前探针 → 启动 Debug（`WORKMANAGER_TEST_PORTABLE_ROOT` + CDP 端口）→ 首轮 `inspect-m2-ui.mjs --upgrade` → Win32 IsIconic 断言最小化并还原 → `-MinWindow` 下 SetWindowPos 860×640 + 最小窗口脚本（真实关闭）→ schema 12 探针 → 重启 `--restart`（关闭隐藏 + 明确退出）→ 再探针 → 汇总 `<UatRoot>\evidence\m2-ui-orchestration.json` 与 `<UatRoot>\evidence\run-summary.json`；两者 `exePath`/`exe.path`：仓库内 EXE 写仓库相对路径（如 `target/debug/workmanager.exe`），仓库外自定义 EXE 写 `<external-exe>`（不写机器绝对路径；SHA-256/size/mtime/真实结果保留）；`run-summary.json` 的 `command` 同样脱敏 EXE 参数。关闭兜底只操作本轮隔离实例。期望状态经 `m2-expected.json` 交叉核对，退出码 0/1/2。**R3 起 schema 期望为 12，并已在 2026-12-08 复跑通过。** |
 | `seed-m3.py` | **M3 阶段联测种子**：只接受 `D:\WorkManager-test-data` 下已存在、schema 12、业务表为空的隔离数据库；写入虚构项目 / 两个事项 / 2026-12-04 计划 / 上班时间 09:00；`mode=rw` 打开，不创建缺失数据库，不删除数据库文件。 |
 | `probe-m3-db.py` | **M3 只读数据库探针**：输出 schema 12、完整性、migration 名称、到岗记录、复盘状态/条目结果、工作事项状态、历史事件、进度记录日期与长度、设置、提醒状态和日历计数；不输出标题/正文/SQL 参数。 |
-| `verify-m3-ui.ps1` | **M3 Debug 阶段联测编排**：隔离数据根目录 + 可控时钟 + CDP；首次启动建库并 seed → 09:00 到岗/启动补发/5 分钟节奏 → 挂起进程模拟睡眠恢复 → 逐项复盘 + 补录 → 关闭隐藏/后台提醒重显 → 重启续接/完成 → 设置页 Toast/开机启动/工作日历 → 篡改启动项并重启验证路径修复 → 清理 → 18:29/18:31 截止与「昨天没有工作」；输出 `m3-e2e-summary.json`（73 项）与阶段证据；正式/Debug 系统设置隔离哨兵、短睡眠恢复消息、空复盘与改日历续接均包含在内。 |
-| `inspect-m3-ui.mjs` | **M3 CDP 检查器**：阶段 `first` / `short-resume` / `resume` / `tray-reminder` / `restart` / `settings-cleanup` / `cutoff` / `empty-review` / `empty-review-restart` / `calendar-partial` / `calendar-resume` / `toast-smoke`；写证据/截图/时钟前复用原生守卫，启动后核对本轮 Debug 身份，通过真实 DOM 操作检查复盘、到岗、提醒、托盘隐藏、设置和日历，并截图写 JSON。 |
-| `M3VerifyCommon.ps1` | M3 脚本公共库：原生路径守卫/实例身份/正式配置哨兵/按安装清理，M3 UI 与 Toast 共用。 |
+| `verify-m3-ui.ps1` | **M3 Debug 阶段联测编排**：隔离数据根目录 + 可控时钟 + CDP；先完成只读原生路径/用例根新旧/Debug 系统配置预检，再创建目录、复制 EXE、写正式配置哨兵；预检失败终端-only，运行失败只清理本轮归属资源 → 首次启动建库并 seed → 09:00 到岗/启动补发/5 分钟节奏 → 挂起进程模拟睡眠恢复 → 逐项复盘 + 补录 → 关闭隐藏/后台提醒重显 → 重启续接/完成 → 设置页 Toast/开机启动/工作日历 → 篡改启动项并重启验证路径修复 → 清理 → 18:29/18:31 截止与「昨天没有工作」；输出现行 `m3-e2e-summary.json`（82 项）与阶段证据。 |
+| `inspect-m3-ui.mjs` | **M3 CDP 检查器**：阶段 `first` / `short-resume` / `resume` / `tray-reminder` / `restart` / `settings-cleanup` / `cutoff` / `empty-review` / `empty-review-restart` / `calendar-partial` / `calendar-resume` / `toast-smoke`；写证据/截图前复用原生守卫，启动后核对本轮 Debug 身份；写时钟前绑定本轮 `<uat-root>\clock.txt` 并拒绝重解析点/硬链接；通过真实 DOM 操作检查复盘、到岗、提醒、托盘隐藏、设置和日历，并截图写 JSON。 |
+| `M3VerifyCommon.ps1` | M3 脚本公共库：预检/用例根新旧/时钟写入/原生路径守卫/实例身份/正式配置哨兵/按本轮安装 ID 清理，M3 UI 与 Toast 共用。 |
 | `request-app-exit.mjs` | 通过真实 `quit_app` IPC 验证“明确退出后进程结束”；调用前核对 dataRoot/databasePath 与本轮 UAT 一致。 |
-| `test-m3-isolation.ps1` | M3 联测隔离专项：真实 Junction 根目录必须 fail-closed 且 0 写入；同一 EXE 的对照实例全程存活。 |
-| `verify-m3-toast.ps1` | **M3 Toast 授权专项**：隔离 Debug 实例中检查默认关闭、披露路径/用途、开启创建快捷方式并发送测试通知、关闭清理；输出 `m3-ui-toast-smoke.json`（10 项）。 |
+| `test-m3-isolation.ps1` | M3 联测隔离专项（35 项）：真实 Junction 根目录、旧目录（旧 DB/汇总/时钟）、已有 Debug 启动项/快捷方式必须 fail-closed 且内容不变；本轮系统资源故障清理；其他用例时钟、重解析点、硬链接目标拒绝且不写入；同一 EXE 的对照实例全程存活。 |
+| `verify-m3-toast.ps1` | **M3 Toast 授权专项**：先做只读预检，再隔离 Debug 实例中检查默认关闭、披露路径/用途、开启创建快捷方式并发送测试通知、关闭清理；输出 `m3-toast-summary.json`（32 项）。 |
 
 ## 用法
 
@@ -116,7 +116,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\verify\verify-m2-ui.
 # 可选：-ExePath <debug exe> -OutputDir D:\WorkManager-test-data\m2-ui-manual -Port 9360
 ```
 
-M3 每日复盘与提醒完整 Debug 阶段联测（自动创建隔离目录、首次启动建库并 seed、可控时钟与睡眠/重启模拟；约 1 分钟）：
+M3 每日复盘与提醒完整 Debug 阶段联测（自动创建隔离目录、首次启动建库并 seed、可控时钟与睡眠/重启模拟；约 10～15 分钟）：
 
 ```powershell
 # 前置：npm run tauri -- build --debug --no-bundle 生成 target\debug\workmanager.exe

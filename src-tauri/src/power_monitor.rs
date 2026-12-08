@@ -5,8 +5,9 @@
 //! 短睡眠；保留调度器原有的 90 秒间隔兜底，避免个别环境收不到系统通知时漏发。
 //!
 //! 同一次唤醒会先收到 `PBT_APMRESUMEAUTOMATIC`，用户键鼠输入后还可能收到
-//! `PBT_APMRESUMESUSPEND`。恢复通知按 Windows 事件语义去重：一次唤醒只补发一次，
-//! 下一次进入睡眠（`PBT_APMSUSPEND`）后重新允许补发。
+//! `PBT_APMRESUMESUSPEND`。恢复通知按 Windows 事件语义去重：一次唤醒只补发一次；
+//! 自动恢复已补发后，同次唤醒晚到的键鼠恢复消息无论间隔多久都不再补发。下一次进入
+//! 睡眠（`PBT_APMSUSPEND`）后重新允许补发。
 //!
 //! 窗口是不显示的隐藏工具窗口（无 `WS_VISIBLE`，`WS_EX_TOOLWINDOW`），不接收用户输入；
 //! 线程随进程退出结束。
@@ -32,7 +33,7 @@ const PBT_APMSUSPEND: usize = 0x0004;
 const PBT_APMRESUMESUSPEND: usize = 0x0007;
 /// 系统自动从睡眠恢复（powrprof.h）。
 const PBT_APMRESUMEAUTOMATIC: usize = 0x0012;
-/// 未观察到挂起消息时，超过该间隔的恢复消息视为新一次唤醒（兜底）。
+/// 未观察到挂起消息时，超过该间隔的下一次自动恢复视为新一次唤醒（兜底）。
 const RESUME_EPISODE_LIMIT: Duration = Duration::from_secs(600);
 /// `WS_EX_TOOLWINDOW`：隐藏工具窗口，不出现在任务栏/Alt+Tab（winuser.h）。
 const WS_EX_TOOLWINDOW: u32 = 0x0000_0080;
@@ -45,13 +46,28 @@ static RESUME_NOTIFY: OnceLock<Mutex<Option<Sender<()>>>> = OnceLock::new();
 static RESUME_EPISODE: OnceLock<Mutex<ResumeEpisode>> = OnceLock::new();
 
 /// 一次唤醒只补发一次；挂起消息开启新的唤醒周期。
-#[derive(Debug, Default)]
+#[derive(Debug)]
 struct ResumeEpisode {
     notified: bool,
     last_notified: Option<Instant>,
+    episode_limit: Duration,
+}
+
+impl Default for ResumeEpisode {
+    fn default() -> Self {
+        Self::new(RESUME_EPISODE_LIMIT)
+    }
 }
 
 impl ResumeEpisode {
+    fn new(episode_limit: Duration) -> Self {
+        Self {
+            notified: false,
+            last_notified: None,
+            episode_limit,
+        }
+    }
+
     /// 返回是否应触发一次补发。
     fn on_power_message(&mut self, message: u32, wparam: usize, now: Instant) -> bool {
         if message != WM_POWERBROADCAST {
@@ -63,11 +79,12 @@ impl ResumeEpisode {
                 self.last_notified = None;
                 false
             }
-            PBT_APMRESUMEAUTOMATIC | PBT_APMRESUMESUSPEND => {
+            PBT_APMRESUMEAUTOMATIC => {
                 if self.notified {
-                    // 同一次唤醒的后续消息（通常是键鼠输入后的 SUSPEND）不再补发。
+                    // 没有观察到挂起消息时，只有新的自动恢复才按间隔兜底开启下一次唤醒；
+                    // 同次唤醒晚到的键鼠 SUSPEND 永远不会走到这里。
                     if self.last_notified.is_some_and(|last| {
-                        now.saturating_duration_since(last) < RESUME_EPISODE_LIMIT
+                        now.saturating_duration_since(last) < self.episode_limit
                     }) {
                         return false;
                     }
@@ -76,9 +93,31 @@ impl ResumeEpisode {
                 self.last_notified = Some(now);
                 true
             }
+            PBT_APMRESUMESUSPEND => {
+                // 自动恢复已经补发后，同次唤醒晚到的键鼠恢复消息不再补发，不论间隔多久。
+                if self.notified {
+                    return false;
+                }
+                self.notified = true;
+                self.last_notified = Some(now);
+                true
+            }
             _ => false,
         }
     }
+}
+
+/// 兜底间隔；Debug/测试构建允许用环境变量缩短，以便用真实消息路径复现晚到恢复消息。
+fn resume_episode_limit() -> Duration {
+    #[cfg(debug_assertions)]
+    if let Ok(value) = std::env::var("WORKMANAGER_TEST_RESUME_EPISODE_LIMIT_MS") {
+        if let Ok(millis) = value.parse::<u64>() {
+            if millis >= 100 {
+                return Duration::from_millis(millis);
+            }
+        }
+    }
+    RESUME_EPISODE_LIMIT
 }
 
 /// 启动恢复信号监听；`sender` 收到消息表示发生了一次系统恢复。
@@ -90,7 +129,7 @@ pub fn start(sender: Sender<()>) -> Result<(), String> {
             .map_err(|_| "恢复信号监听状态已损坏".to_string())?;
         *guard = Some(sender);
     }
-    let _ = RESUME_EPISODE.get_or_init(|| Mutex::new(ResumeEpisode::default()));
+    let _ = RESUME_EPISODE.get_or_init(|| Mutex::new(ResumeEpisode::new(resume_episode_limit())));
 
     let (ready_sender, ready_receiver) = mpsc::channel();
     std::thread::Builder::new()
@@ -227,7 +266,7 @@ mod tests {
     use std::time::{Duration, Instant};
 
     #[test]
-    fn automatic_resume_then_user_resume_notifies_only_once() {
+    fn automatic_resume_then_late_user_resume_notifies_only_once() {
         let start = Instant::now();
         let mut episode = ResumeEpisode::default();
         assert!(episode.on_power_message(WM_POWERBROADCAST, PBT_APMRESUMEAUTOMATIC, start));
@@ -241,6 +280,33 @@ mod tests {
             WM_POWERBROADCAST,
             PBT_APMRESUMESUSPEND,
             start + Duration::from_secs(30)
+        ));
+        // 同次唤醒晚到 11 分钟以上的键鼠恢复消息也不得再次补发。
+        assert!(!episode.on_power_message(
+            WM_POWERBROADCAST,
+            PBT_APMRESUMESUSPEND,
+            start + Duration::from_secs(11 * 60)
+        ));
+        assert!(!episode.on_power_message(
+            WM_POWERBROADCAST,
+            PBT_APMRESUMESUSPEND,
+            start + Duration::from_secs(20 * 60)
+        ));
+        // 新的挂起与自动恢复开启下一周期，仍只补发一次。
+        assert!(!episode.on_power_message(
+            WM_POWERBROADCAST,
+            PBT_APMSUSPEND,
+            start + Duration::from_secs(21 * 60)
+        ));
+        assert!(episode.on_power_message(
+            WM_POWERBROADCAST,
+            PBT_APMRESUMEAUTOMATIC,
+            start + Duration::from_secs(21 * 60 + 1)
+        ));
+        assert!(!episode.on_power_message(
+            WM_POWERBROADCAST,
+            PBT_APMRESUMESUSPEND,
+            start + Duration::from_secs(21 * 60 + 4)
         ));
     }
 

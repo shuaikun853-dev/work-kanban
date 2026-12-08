@@ -261,7 +261,8 @@ fn set_autostart_with(
             RegCloseKey(run_key);
         }
         run_result?;
-        if owner.as_deref() == Some(install_id) {
+        // 开启成功后必须保留本安装归属；只有关闭成功才移除归属。
+        if !enabled && owner.as_deref() == Some(install_id) {
             delete_value(app_key, channel.install_value_name())?;
         }
         Ok(())
@@ -658,6 +659,102 @@ mod tests {
         assert_eq!(
             status.command.as_deref(),
             Some(r#""D:\New\WorkManager.exe""#)
+        );
+        cleanup(&layout);
+    }
+
+    #[test]
+    fn repeated_enable_keeps_ownership_then_move_and_disable_only_this_install() {
+        let layout = setup("repeat-enable");
+        let channel = SystemChannel::DebugTest;
+        let old_exe = Path::new(r"D:\Old\WorkManager.exe");
+        let new_exe = Path::new(r"D:\New\WorkManager.exe");
+
+        set_autostart_with(&layout, channel, true, old_exe, INSTALL_A).expect("首次开启");
+        let status =
+            set_autostart_with(&layout, channel, true, old_exe, INSTALL_A).expect("再次开启");
+        assert!(status.enabled);
+        assert_eq!(
+            status.command.as_deref(),
+            Some(r#""D:\Old\WorkManager.exe""#)
+        );
+
+        let app_key = open_key(&layout.app_key, KEY_QUERY_VALUE)
+            .expect("打开应用键")
+            .expect("存在");
+        assert_eq!(
+            query_value(app_key, channel.install_value_name()).expect("读归属"),
+            Some(INSTALL_A.to_string())
+        );
+        unsafe {
+            RegCloseKey(app_key);
+        }
+        let run_key = open_key(&layout.run_key, KEY_QUERY_VALUE)
+            .expect("打开 Run")
+            .expect("存在");
+        assert_eq!(
+            query_value(run_key, channel.run_value_name()).expect("读命令"),
+            Some(r#""D:\Old\WorkManager.exe""#.to_string())
+        );
+        assert_eq!(
+            query_value(run_key, channel.legacy_run_marker_name()).expect("旧标记"),
+            None
+        );
+        unsafe {
+            RegCloseKey(run_key);
+        }
+
+        // 正式通道哨兵：关闭 Debug 安装时不得删除。
+        set_autostart_with(
+            &layout,
+            SystemChannel::Formal,
+            true,
+            Path::new(r"D:\Formal\WorkManager.exe"),
+            INSTALL_B,
+        )
+        .expect("正式通道开启");
+
+        // 便携目录移动：修复命令，保留归属。
+        assert!(repair_autostart_with(&layout, channel, new_exe, INSTALL_A).expect("修复"));
+        let repaired = autostart_status_with(&layout, channel, INSTALL_A).expect("状态");
+        assert!(repaired.enabled);
+        assert_eq!(
+            repaired.command.as_deref(),
+            Some(r#""D:\New\WorkManager.exe""#)
+        );
+
+        // 主动关闭：只移除本安装的命令与归属。
+        let disabled =
+            set_autostart_with(&layout, channel, false, new_exe, INSTALL_A).expect("关闭");
+        assert!(!disabled.enabled);
+        assert_eq!(disabled.command, None);
+        let app_key = open_key(&layout.app_key, KEY_QUERY_VALUE)
+            .expect("打开应用键")
+            .expect("存在");
+        assert_eq!(
+            query_value(app_key, channel.install_value_name()).expect("读归属"),
+            None
+        );
+        unsafe {
+            RegCloseKey(app_key);
+        }
+        let run_key = open_key(&layout.run_key, KEY_QUERY_VALUE)
+            .expect("打开 Run")
+            .expect("存在");
+        assert_eq!(
+            query_value(run_key, channel.run_value_name()).expect("读命令"),
+            None
+        );
+        unsafe {
+            RegCloseKey(run_key);
+        }
+
+        let formal =
+            autostart_status_with(&layout, SystemChannel::Formal, INSTALL_B).expect("正式状态");
+        assert!(formal.enabled);
+        assert_eq!(
+            formal.command.as_deref(),
+            Some(r#""D:\Formal\WorkManager.exe""#)
         );
         cleanup(&layout);
     }

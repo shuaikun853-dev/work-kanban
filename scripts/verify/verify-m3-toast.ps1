@@ -23,6 +23,8 @@ $RootA = Join-Path $TestRoot "m3-toast-a-$stamp"
 $RootB = Join-Path $TestRoot "m3-toast-b-$stamp"
 $RootC = Join-Path $TestRoot "m3-toast-timeout-$stamp"
 $RunExeA = Join-Path $RootA 'app\workmanager.exe'
+$RunExeB = Join-Path $RootB 'app\workmanager.exe'
+$RunExeC = Join-Path $RootC 'app\workmanager.exe'
 $DataA = Join-Path $RootA 'app\data'
 $DataB = Join-Path $RootB 'app\data'
 $DataC = Join-Path $RootC 'app\data'
@@ -45,7 +47,12 @@ $script:ProcessStartTimes = @{}
 $script:ProcessDataRoots = @{}
 $script:FormalRunCreated = $false
 $script:FormalShortcutCreated = $false
+$script:FormalRunWrittenValue = '"C:\WorkManagerFormalSentinel\WorkManager.exe"'
+$script:FormalShortcutWrittenText = 'WorkManager formal Toast shortcut sentinel'
 $script:InstallIds = New-Object System.Collections.Generic.List[string]
+$script:FailClosed = $false
+$script:FailClosedReason = ''
+$script:PreflightComplete = $false
 
 function Add-Check([string]$Name, [bool]$Pass, [string]$Detail = '') {
     $script:Checks.Add([pscustomobject]@{ name = $Name; pass = $Pass; detail = $Detail })
@@ -59,15 +66,19 @@ function Get-FreePort {
     try { return ([System.Net.IPEndPoint]$listener.LocalEndpoint).Port } finally { $listener.Stop() }
 }
 
-function Start-ToastApp([string]$Label, [string]$DataRoot, [string]$Database, [string]$EvidenceDir, [hashtable]$ExtraEnv = @{}) {
-    $appDir = Join-Path (Split-Path (Split-Path $DataRoot -Parent) -Parent) 'app'
-    New-Item -ItemType Directory -Force -Path $appDir, $DataRoot, $EvidenceDir | Out-Null
+function Start-ToastApp([string]$Label, [string]$RoundRoot, [string]$DataRoot, [string]$Database, [string]$EvidenceDir, [hashtable]$ExtraEnv = @{}) {
+    $appDir = Join-Path $RoundRoot 'app'
     $runExe = Join-Path $appDir 'workmanager.exe'
-    if (-not (Test-Path -LiteralPath $runExe -PathType Leaf)) {
-        Copy-Item -LiteralPath $Exe -Destination $runExe -Force
+    foreach ($required in @($appDir, $DataRoot, $EvidenceDir)) {
+        if (-not (Test-Path -LiteralPath $required -PathType Container)) {
+            throw ($Label + ' 缺少预检阶段创建的目录：' + $required)
+        }
     }
-    $clock = Join-Path (Split-Path $appDir -Parent) 'clock.txt'
-    [System.IO.File]::WriteAllText($clock, '2026-12-07T09:00:00+08:00', [System.Text.UTF8Encoding]::new($false))
+    if (-not (Test-Path -LiteralPath $runExe -PathType Leaf)) {
+        throw ($Label + ' 缺少隔离 EXE 副本：' + $runExe)
+    }
+    $clock = Join-Path $RoundRoot 'clock.txt'
+    Set-M3RoundClock $RoundRoot $clock '2026-12-07T09:00:00+08:00'
     $port = Get-FreePort
     $env:WORKMANAGER_TEST_PORTABLE_ROOT = $DataRoot
     $env:WORKMANAGER_TEST_CLOCK_FILE = $clock
@@ -198,17 +209,21 @@ function Invoke-Cleanup {
             Write-Host ('CLEANUP_KEEP_SHORTCUT ' + [string]$info.description)
         }
     }
+    $installId = if ($script:InstallIds.Count -gt 0) { $script:InstallIds[0] } else { $null }
     try {
-        $cleared = Clear-M3OwnedAutostart $DatabaseA { param($db, $stage) Invoke-Probe $db }
+        $cleared = Clear-M3OwnedAutostart $installId
         if ($cleared) { Write-Host 'CLEANUP_AUTOSTART=removed-owned' }
     } catch {
         Write-Host ('CLEANUP_AUTOSTART_ERROR=' + $_.Exception.Message)
     }
-    if ($script:FormalRunCreated) {
-        Remove-ItemProperty -Path $script:M3RunKey -Name $script:M3FormalRunValue -ErrorAction SilentlyContinue
-    }
-    if ($script:FormalShortcutCreated -and (Test-Path -LiteralPath $FormalShortcut)) {
-        Remove-Item -LiteralPath $FormalShortcut -Force -ErrorAction SilentlyContinue
+    try {
+        Remove-M3OwnedFormalSentinel `
+            $script:FormalRunCreated `
+            $script:FormalRunWrittenValue `
+            $script:FormalShortcutCreated `
+            $script:FormalShortcutWrittenText
+    } catch {
+        Write-Host ('CLEANUP_SENTINEL_ERROR=' + $_.Exception.Message)
     }
 }
 
@@ -217,23 +232,22 @@ $appB = $null
 $appC = $null
 $shortcutBefore = $null
 try {
+    # ------------------------------------------------------------------
+    # 0. 只读预检：原生路径身份、用例根新旧与系统配置归属，全部先于任何写入。
+    # ------------------------------------------------------------------
     Assert-M3PathGuard -Kind 'test-root' -Arguments @{ Path = $TestRoot } -Label '测试根信任锚' | Out-Null
     Add-Check '原生路径守卫：测试根信任锚' $true $TestRoot
     Assert-M3PathGuard -Kind 'uat-root-target' -Arguments @{ Path = $RootA } -Label 'Toast A 用例根目录' | Out-Null
     Assert-M3PathGuard -Kind 'uat-root-target' -Arguments @{ Path = $RootB } -Label 'Toast B 用例根目录' | Out-Null
     Assert-M3PathGuard -Kind 'uat-root-target' -Arguments @{ Path = $RootC } -Label 'Toast 超时用例根目录' | Out-Null
-
-    $formalBefore = Get-M3FormalConfigSnapshot
-    if ($null -eq $formalBefore.runValue) {
-        Set-ItemProperty -Path $script:M3RunKey -Name $script:M3FormalRunValue -Value '"C:\WorkManagerFormalSentinel\WorkManager.exe"'
-        $script:FormalRunCreated = $true
+    foreach ($case in @(
+        @{ root = $RootA; label = 'Toast A 用例' },
+        @{ root = $RootB; label = 'Toast B 用例' },
+        @{ root = $RootC; label = 'Toast 超时用例' }
+    )) {
+        Assert-M3FreshRoundRoot $case.root $case.label
     }
-    if (-not $formalBefore.shortcutExists) {
-        [System.IO.File]::WriteAllText($FormalShortcut, 'WorkManager formal Toast shortcut sentinel', [System.Text.UTF8Encoding]::new($false))
-        $script:FormalShortcutCreated = $true
-    }
-    $formalBaseline = Get-M3FormalConfigSnapshot
-    Add-Check '正式配置哨兵已建立' ($null -ne $formalBaseline.runValue -and $formalBaseline.shortcutExists) ''
+    Add-Check '三个用例根均为新建或空目录' $true '拒绝复用旧数据库/旧证据/旧时钟'
 
     $existingRun = Get-M3RunValue $script:M3DebugRunValue
     $existingLegacy = Get-M3RunValue $script:M3DebugRunMarker
@@ -245,11 +259,17 @@ try {
     if ($null -ne $existingRun -or $null -ne $existingLegacy -or $null -ne $existingOwner -or $existingShortcut) {
         throw '检测到其他 Debug 实例的系统设置，拒绝覆盖。'
     }
+    $formalBefore = Get-M3FormalConfigSnapshot
 
-    New-Item -ItemType Directory -Force -Path (Join-Path $RootA 'app'), $DataA, $EvidenceA,
-        (Join-Path $RootB 'app'), $DataB, $EvidenceB,
-        (Join-Path $RootC 'app'), $DataC, $EvidenceC | Out-Null
+    # ------------------------------------------------------------------
+    # 0.1 创建本轮隔离目录、复制 EXE 并复核身份；这是本轮第一处写入。
+    # ------------------------------------------------------------------
+    New-Item -ItemType Directory -Force -Path (Join-Path $RootA 'app'), $DataA,
+        (Join-Path $RootB 'app'), $DataB,
+        (Join-Path $RootC 'app'), $DataC | Out-Null
     Copy-Item -LiteralPath $Exe -Destination $RunExeA -Force
+    Copy-Item -LiteralPath $Exe -Destination $RunExeB -Force
+    Copy-Item -LiteralPath $Exe -Destination $RunExeC -Force
     foreach ($case in @(
         @{ root = $RootA; db = $DatabaseA; evidence = $EvidenceA; label = 'A' },
         @{ root = $RootB; db = $DatabaseB; evidence = $EvidenceB; label = 'B' },
@@ -258,12 +278,29 @@ try {
         Assert-M3PathGuard -Kind 'uat-root' -Arguments @{ Path = $case.root } -Label ('Toast ' + $case.label + ' 用例根目录') | Out-Null
         Assert-M3PathGuard -Kind 'database-target' -Arguments @{ Path = $case.db } -Label ('Toast ' + $case.label + ' 数据库目标') | Out-Null
         Assert-M3PathGuard -Kind 'evidence-dir-target' -Arguments @{ UatRoot = $case.root; Path = $case.evidence } -Label ('Toast ' + $case.label + ' 证据目录') | Out-Null
+        New-Item -ItemType Directory -Force -Path $case.evidence | Out-Null
     }
+    Add-Check '原生路径守卫：目录身份、数据库与证据创建目标' $true 'A/B/C 三个隔离用例'
+
+    # ------------------------------------------------------------------
+    # 0.2 最后写正式配置哨兵：记录创建前状态和本轮实际写入，守卫拒绝时可安全撤回。
+    # ------------------------------------------------------------------
+    if ($null -eq $formalBefore.runValue) {
+        Set-ItemProperty -Path $script:M3RunKey -Name $script:M3FormalRunValue -Value $script:FormalRunWrittenValue
+        $script:FormalRunCreated = $true
+    }
+    if (-not $formalBefore.shortcutExists) {
+        [System.IO.File]::WriteAllText($FormalShortcut, $script:FormalShortcutWrittenText, [System.Text.UTF8Encoding]::new($false))
+        $script:FormalShortcutCreated = $true
+    }
+    $formalBaseline = Get-M3FormalConfigSnapshot
+    Add-Check '正式配置哨兵已建立' ($null -ne $formalBaseline.runValue -and $formalBaseline.shortcutExists) ''
+    $script:PreflightComplete = $true
 
     # ------------------------------------------------------------------
     # A：开启 Toast，创建带安装 ID 的快捷方式；HKCU Run 不写归属标记。
     # ------------------------------------------------------------------
-    $appA = Start-ToastApp '安装 A' $DataA $DatabaseA $EvidenceA
+    $appA = Start-ToastApp '安装 A' $RootA $DataA $DatabaseA $EvidenceA
     $enableExit = Invoke-ToastStage $appA.Port 'toast-enable' $EvidenceA $ClockA $DataA $DatabaseA
     Add-Check '安装 A 开启 Toast 流程返回' ($enableExit -eq 0) ('exit=' + [string]$enableExit)
     $installIdA = Get-InstallId $DatabaseA
@@ -288,7 +325,7 @@ try {
     # ------------------------------------------------------------------
     # B：同通道不同安装，尝试覆盖/关闭 A 的快捷方式。
     # ------------------------------------------------------------------
-    $appB = Start-ToastApp '安装 B' $DataB $DatabaseB $EvidenceB
+    $appB = Start-ToastApp '安装 B' $RootB $DataB $DatabaseB $EvidenceB
     $conflictExit = Invoke-ToastStage $appB.Port 'toast-conflict' $EvidenceB $ClockB $DataB $DatabaseB
     Add-Check '安装 B 覆盖/关闭被拒绝且流程返回' ($conflictExit -eq 0) ('exit=' + [string]$conflictExit)
     $installIdB = Get-InstallId $DatabaseB
@@ -318,7 +355,7 @@ try {
     # ------------------------------------------------------------------
     # A 再次启动并关闭 Toast：只删除 A 的快捷方式。
     # ------------------------------------------------------------------
-    $appA = Start-ToastApp '安装 A（关闭）' $DataA $DatabaseA $EvidenceA
+    $appA = Start-ToastApp '安装 A（关闭）' $RootA $DataA $DatabaseA $EvidenceA
     $disableExit = Invoke-ToastStage $appA.Port 'toast-disable' $EvidenceA $ClockA $DataA $DatabaseA
     Add-Check '安装 A 关闭 Toast 流程返回' ($disableExit -eq 0) ('exit=' + [string]$disableExit)
     Add-Check '安装 A 关闭后快捷方式已删除' (-not (Test-Path -LiteralPath $ToastShortcut)) $ToastShortcut
@@ -331,8 +368,7 @@ try {
     # ------------------------------------------------------------------
     # C：后台写入超时。界面收到失败后，后台任务延迟完成也不得发布文件。
     # ------------------------------------------------------------------
-    New-Item -ItemType Directory -Force -Path (Join-Path $RootC 'app'), $DataC | Out-Null
-    $appC = Start-ToastApp '安装 C（超时）' $DataC $DatabaseC $EvidenceC @{
+    $appC = Start-ToastApp '安装 C（超时）' $RootC $DataC $DatabaseC $EvidenceC @{
         WORKMANAGER_TEST_TOAST_TIMEOUT_MS = '600'
         WORKMANAGER_TEST_TOAST_JOB_DELAY_MS = '2500'
     }
@@ -357,9 +393,30 @@ try {
         Add-Check $check.name $check.pass $check.detail
     }
 } catch {
+    # 预检未完成：不清理旧资源、不写证据目录，只撤回本轮创建的正式配置哨兵，
+    # 汇总只输出到终端。
+    if (-not $script:PreflightComplete) {
+        $script:FailClosed = $true
+        $script:FailClosedReason = $_.Exception.Message
+        try {
+            Remove-M3OwnedFormalSentinel `
+                $script:FormalRunCreated `
+                $script:FormalRunWrittenValue `
+                $script:FormalShortcutCreated `
+                $script:FormalShortcutWrittenText
+        } catch {
+            Write-Host ('TOAST_SENTINEL_ROLLBACK_ERROR=' + $_.Exception.Message)
+        }
+        Write-Host ('TOAST_FAIL_CLOSED=' + $script:FailClosedReason)
+    }
     Add-Check 'Toast 专项未抛出异常' $false $_.Exception.Message
 } finally {
-    Invoke-Cleanup
+    if ($script:FailClosed) {
+        Write-Host 'TOAST_CLEANUP=skipped-fail-closed'
+    }
+    else {
+        Invoke-Cleanup
+    }
 }
 
 $passed = ($script:Checks | Where-Object { $_.pass }).Count
@@ -368,13 +425,20 @@ $summary = [pscustomobject]@{
     root = (Get-M3DisplayPath $RootA)
     exe = (Get-M3DisplayExePath $Exe)
     build = [pscustomobject]@{ sourceSha256 = $ExeSha256 }
+    failClosed = $script:FailClosed
+    failClosedReason = $script:FailClosedReason
     startedAt = (Get-Date).ToString('o')
     passed = $passed
     total = $total
     failed = $total - $passed
     checks = $script:Checks
 }
-if (Test-Path -LiteralPath $Evidence -PathType Container) {
+if ($script:FailClosed) {
+    $terminalJson = (ConvertTo-M3SanitizedValue $summary) | ConvertTo-Json -Depth 12
+    Write-Host "TOAST_SMOKE_SUMMARY=terminal-only passed=$passed total=$total"
+    Write-Host $terminalJson
+}
+elseif (Test-Path -LiteralPath $Evidence -PathType Container) {
     Write-M3SanitizedSummary $summary (Join-Path $Evidence 'm3-toast-summary.json') | Out-Null
 }
 Write-Host "TOAST_SMOKE_ROOT=$RootA"

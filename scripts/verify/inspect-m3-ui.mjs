@@ -33,11 +33,13 @@ function arg(name, fallback = '') {
 const port = Number(arg('port', '9361'));
 const stage = arg('stage', 'first');
 const evidenceDir = path.resolve(arg('evidence', ''));
-const clockFile = arg('clock', '');
+const clockFile = path.resolve(arg('clock', ''));
 const dataRoot = path.resolve(arg('data-root', ''));
 const database = path.resolve(arg('database', ''));
 // M3 隔离布局固定为 <uat-root>\app\data；证据文件守卫需要 UAT 根目录。
 const uatRoot = path.resolve(dataRoot, '..', '..');
+const expectedDataRoot = path.join(uatRoot, 'app', 'data');
+const expectedClockFile = path.join(uatRoot, 'clock.txt');
 const REPO_ROOT = path.resolve(SCRIPT_DIR, '..', '..');
 
 function sanitizeText(value) {
@@ -129,30 +131,65 @@ function assertUnderTestRoot(target) {
   return resolved;
 }
 
+function assertClockFileTarget() {
+  if (normalizeWinPath(clockFile) !== normalizeWinPath(expectedClockFile)) {
+    failClosed(`clock path is not this round's ${expectedClockFile}`);
+  }
+  let info;
+  try {
+    info = fs.lstatSync(clockFile);
+  } catch {
+    failClosed(`clock file is missing: ${clockFile}`);
+  }
+  if (!info.isFile() || info.isSymbolicLink()) {
+    failClosed(`clock target is not a regular file: ${clockFile}`);
+  }
+  if (info.nlink !== 1) {
+    failClosed(`clock target has ${info.nlink} hard links: ${clockFile}`);
+  }
+  let real;
+  try {
+    real = fs.realpathSync.native(clockFile);
+  } catch {
+    failClosed(`clock target cannot be resolved: ${clockFile}`);
+  }
+  if (normalizeWinPath(real) !== normalizeWinPath(expectedClockFile)) {
+    failClosed(`clock target resolves outside this round: ${real}`);
+  }
+}
+
 if (!evidenceDir) {
   failClosed('--evidence is required');
 }
 if (!dataRoot || !database) {
   failClosed('--data-root and --database are required to verify this round instance');
 }
+if (!clockFile) {
+  failClosed('--clock is required');
+}
 assertUnderTestRoot(evidenceDir);
-assertUnderTestRoot(clockFile);
+assertUnderTestRoot(uatRoot);
 assertUnderTestRoot(dataRoot);
 assertUnderTestRoot(database);
+if (normalizeWinPath(dataRoot) !== normalizeWinPath(expectedDataRoot)) {
+  failClosed(`--data-root must be this round's <uat-root>\\app\\data: ${dataRoot}`);
+}
+if (normalizeWinPath(clockFile) !== normalizeWinPath(expectedClockFile)) {
+  failClosed(`clock path is not this round's <uat-root>\\clock.txt: ${clockFile}`);
+}
 if (!fs.existsSync(evidenceDir) || !fs.statSync(evidenceDir).isDirectory()) {
   failClosed('evidence directory must already exist');
 }
-if (clockFile === '') {
-  failClosed('--clock is required');
-}
 
 runGuard('test-root', ['-Path', TEST_ROOT]);
+runGuard('uat-root', ['-Path', uatRoot]);
+assertClockFileTarget();
 runGuard('evidence-dir', ['-DatabasePath', database, '-Path', evidenceDir]);
-runGuard('uat-root', ['-Path', path.dirname(clockFile)]);
 
 
 const checks = [];
 const skipped = [];
+let roundIdentityVerified = false;
 
 function check(name, pass, detail = '') {
   checks.push({ name, pass: Boolean(pass), detail });
@@ -339,7 +376,26 @@ async function screenshot(name) {
 }
 
 function setClock(value) {
-  fs.writeFileSync(clockFile, value, 'utf8');
+  if (!roundIdentityVerified) {
+    failClosed('refuse to write clock before round instance identity is verified');
+  }
+  assertClockFileTarget();
+  const before = fs.lstatSync(clockFile);
+  const fd = fs.openSync(clockFile, 'r+');
+  try {
+    const opened = fs.fstatSync(fd);
+    if (!opened.isFile() || opened.nlink !== 1 || opened.ino !== before.ino || opened.dev !== before.dev) {
+      failClosed('clock target changed, gained a hard link, or was replaced before write');
+    }
+    if (normalizeWinPath(fs.realpathSync.native(clockFile)) !== normalizeWinPath(expectedClockFile)) {
+      failClosed('clock target real path changed before write');
+    }
+    const bytes = Buffer.from(value, 'utf8');
+    fs.ftruncateSync(fd, 0);
+    fs.writeSync(fd, bytes, 0, bytes.length);
+  } finally {
+    fs.closeSync(fd);
+  }
 }
 
 async function dismissReminder() {
@@ -1165,6 +1221,7 @@ async function assertRoundIdentity() {
           console.log(
             `IDENTITY_VERIFIED=true dataRoot=${health.dataRoot} databasePath=${health.databasePath}`
           );
+          roundIdentityVerified = true;
           return;
         }
         lastDetail = JSON.stringify(healthResult);

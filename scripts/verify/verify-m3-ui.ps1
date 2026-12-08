@@ -15,7 +15,9 @@
 
 param(
     [string]$Exe = '',
-    [string]$Root = ''
+    [string]$Root = '',
+    # 仅隔离专项使用：在设置页创建 Toast/开机启动后注入失败，验证按本轮归属清理。
+    [switch]$FaultAfterSettings
 )
 
 $ErrorActionPreference = 'Stop'
@@ -76,9 +78,12 @@ $script:CleanupDone = $false
 $script:FailClosed = $false
 $script:FailClosedReason = ''
 $script:PreflightComplete = $false
+$script:RoundInstallId = $null
 $script:FormalRunCreated = $false
 $script:FormalShortcutCreated = $false
-$script:DebugShortcutCreated = $false
+$script:FormalRunWrittenValue = '"C:\WorkManagerFormalSentinel\WorkManager.exe"'
+$script:FormalShortcutWrittenText = 'WorkManager formal Toast shortcut sentinel'
+$script:DebugSystemConfigExpected = $false
 $runExeSha256 = $null
 
 function Add-Check([string]$Name, [bool]$Pass, [string]$Detail = '') {
@@ -98,7 +103,8 @@ function Get-FreePort {
 }
 
 function Set-M3Clock([string]$Path, [string]$Value) {
-    [System.IO.File]::WriteAllText($Path, $Value, [System.Text.UTF8Encoding]::new($false))
+    $root = Split-Path $Path -Parent
+    Set-M3RoundClock $root $Path $Value
 }
 
 Add-Type -TypeDefinition @"
@@ -151,6 +157,9 @@ function Start-M3App([string]$ClockValue, [int]$Port, [string]$DataPath, [string
     $env:WORKMANAGER_TEST_CLOCK_FILE = $ClockPath
     $env:WORKMANAGER_TEST_REMINDER_TICK_MS = '2000'
     $env:WORKMANAGER_TEST_RESUME_GAP_MS = '4000'
+    # 缩短“未观察到挂起”的兜底间隔：短睡眠用例在自动恢复 3 秒后再送键鼠消息，
+    # 正好跨过兜底间隔，用真实消息路径复现“同次唤醒晚到消息重复补发”。
+    $env:WORKMANAGER_TEST_RESUME_EPISODE_LIMIT_MS = '2000'
     $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = "--remote-debugging-port=$Port"
     $logBase = Join-Path (Split-Path $ClockPath -Parent) "app-$Port"
     $workingDir = Join-Path (Split-Path (Split-Path $DataPath -Parent) -Parent) 'app'
@@ -163,6 +172,7 @@ function Start-M3App([string]$ClockValue, [int]$Port, [string]$DataPath, [string
         Remove-Item Env:WORKMANAGER_TEST_CLOCK_FILE -ErrorAction SilentlyContinue
         Remove-Item Env:WORKMANAGER_TEST_REMINDER_TICK_MS -ErrorAction SilentlyContinue
         Remove-Item Env:WORKMANAGER_TEST_RESUME_GAP_MS -ErrorAction SilentlyContinue
+        Remove-Item Env:WORKMANAGER_TEST_RESUME_EPISODE_LIMIT_MS -ErrorAction SilentlyContinue
         Remove-Item Env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS -ErrorAction SilentlyContinue
     }
     $script:StartedApps.Add($process)
@@ -319,8 +329,8 @@ function Assert-DebugChannelClean {
     if ($shortcutExists) {
         throw '检测到其他 Debug 实例的 Toast 快捷方式，拒绝替换；请先手动确认并清理。'
     }
-    # 前置确认 Debug 路径上没有其他实例的文件；此后该路径上的文件都视为本轮创建。
-    $script:DebugShortcutCreated = $true
+    # 前置确认 Debug 路径上没有其他实例的文件；此后出现且归属本轮安装的文件才视为本轮创建。
+    $script:DebugSystemConfigExpected = $true
 }
 
 function Send-PowerResume($Process, [string]$Label, [switch]$NewWake) {
@@ -371,24 +381,14 @@ function Invoke-M3Cleanup {
     $script:AppStartTimes.Clear()
     $script:CurrentApp = $null
 
-    $installId = $null
-    if (Test-Path -LiteralPath $Database -PathType Leaf) {
-        try {
-            $cleanupProbe = Invoke-Probe $Database 'cleanup'
-            if ($null -ne $cleanupProbe -and $null -ne $cleanupProbe.settings) {
-                $installId = [string]$cleanupProbe.settings.installation_id
-            }
-        } catch {
-            $installId = $null
-        }
-    }
+    $installId = $script:RoundInstallId
     try {
-        $cleared = Clear-M3OwnedAutostart $Database { param($db, $stage) Invoke-Probe $db $stage }
+        $cleared = Clear-M3OwnedAutostart $installId
         if ($cleared) { Write-Host 'CLEANUP_AUTOSTART=removed-owned' }
     } catch {
         Write-Host ('CLEANUP_AUTOSTART_ERROR=' + $_.Exception.Message)
     }
-    if ($script:DebugShortcutCreated -and (Test-Path -LiteralPath $ToastShortcut)) {
+    if ($script:DebugSystemConfigExpected -and (Test-Path -LiteralPath $ToastShortcut)) {
         $shortcutInfo = Get-M3ShortcutInfo $ToastShortcut
         if (Test-M3ShortcutOwnedBy $shortcutInfo $installId) {
             Remove-Item -LiteralPath $ToastShortcut -Force -ErrorAction SilentlyContinue
@@ -397,11 +397,14 @@ function Invoke-M3Cleanup {
             Write-Host ('CLEANUP_KEEP_SHORTCUT owner=' + [string]$shortcutInfo.description + ' installId=' + [string]$installId)
         }
     }
-    if ($script:FormalRunCreated) {
-        Remove-ItemProperty -Path $script:M3RunKey -Name $script:M3FormalRunValue -ErrorAction SilentlyContinue
-    }
-    if ($script:FormalShortcutCreated -and (Test-Path -LiteralPath $FormalShortcut)) {
-        Remove-Item -LiteralPath $FormalShortcut -Force -ErrorAction SilentlyContinue
+    try {
+        Remove-M3OwnedFormalSentinel `
+            $script:FormalRunCreated `
+            $script:FormalRunWrittenValue `
+            $script:FormalShortcutCreated `
+            $script:FormalShortcutWrittenText
+    } catch {
+        Write-Host ('CLEANUP_SENTINEL_ERROR=' + $_.Exception.Message)
     }
 }
 
@@ -411,33 +414,33 @@ Write-Host "M3_E2E_EXE=$Exe"
 
 try {
     # -----------------------------------------------------------------------
-    # 0. 原生路径守卫先于任何目录/文件/进程操作。
+    # 0. 只读预检：原生路径身份、用例根新旧与系统配置归属，全部先于任何写入。
     # -----------------------------------------------------------------------
     Assert-M3PathGuard -Kind 'test-root' -Arguments @{ Path = $TestRoot } -Label '测试根信任锚' | Out-Null
     Add-Check '原生路径守卫：测试根信任锚' $true $TestRoot
     Assert-M3PathGuard -Kind 'uat-root-target' -Arguments @{ Path = $Root } -Label '主用例根目录' | Out-Null
-    Add-Check '原生路径守卫：主用例目录创建目标' $true $Root
     Assert-M3PathGuard -Kind 'uat-root-target' -Arguments @{ Path = $CutoffRoot } -Label '截止用例根目录' | Out-Null
     Assert-M3PathGuard -Kind 'uat-root-target' -Arguments @{ Path = $EmptyRoot } -Label '空复盘用例根目录' | Out-Null
     Assert-M3PathGuard -Kind 'uat-root-target' -Arguments @{ Path = $CalendarRoot } -Label '改日历用例根目录' | Out-Null
-    Add-Check '原生路径守卫：附加用例目录创建目标' $true 'cutoff/empty/calendar'
+    Add-Check '原生路径守卫：四个用例目录创建目标' $true 'main/cutoff/empty/calendar'
 
-    # 正式配置哨兵：测试结束后逐字恢复；Debug 操作不得修改这些值。
-    $formalBefore = Get-M3FormalConfigSnapshot
-    if ($null -eq $formalBefore.runValue) {
-        Set-ItemProperty -Path $script:M3RunKey -Name $script:M3FormalRunValue -Value '"C:\WorkManagerFormalSentinel\WorkManager.exe"'
-        $script:FormalRunCreated = $true
+    foreach ($case in @(
+        @{ root = $Root; label = '主用例' },
+        @{ root = $CutoffRoot; label = '截止用例' },
+        @{ root = $EmptyRoot; label = '空复盘用例' },
+        @{ root = $CalendarRoot; label = '改日历用例' }
+    )) {
+        Assert-M3FreshRoundRoot $case.root $case.label
     }
-    if (-not $formalBefore.shortcutExists) {
-        [System.IO.File]::WriteAllText($FormalShortcut, 'WorkManager formal Toast shortcut sentinel', [System.Text.UTF8Encoding]::new($false))
-        $script:FormalShortcutCreated = $true
-    }
-    $formalBaseline = Get-M3FormalConfigSnapshot
-    Add-Check '正式配置哨兵已建立' ($null -ne $formalBaseline.runValue -and $formalBaseline.shortcutExists) (
-        'run=' + [string]$formalBaseline.runValue + ' shortcut=' + $FormalShortcut
-    )
+    Add-Check '四个用例根均为新建或空目录' $true '拒绝复用旧数据库/旧证据/旧时钟'
+
+    # Debug 系统配置必须干净，避免覆盖其他实例；正式配置快照用于最终比对。
     Assert-DebugChannelClean
+    $formalBefore = Get-M3FormalConfigSnapshot
 
+    # -----------------------------------------------------------------------
+    # 0.1 创建本轮隔离目录并复核身份；这是本轮第一处写入。
+    # -----------------------------------------------------------------------
     New-Item -ItemType Directory -Force -Path $AppDir, $DataRoot, $CutoffAppDir, $CutoffDataRoot, $EmptyAppDir, $EmptyDataRoot, $CalendarAppDir, $CalendarDataRoot | Out-Null
     Assert-M3PathGuard -Kind 'uat-root' -Arguments @{ Path = $Root } -Label '主用例根目录' | Out-Null
     Assert-M3PathGuard -Kind 'uat-root' -Arguments @{ Path = $CutoffRoot } -Label '截止用例根目录' | Out-Null
@@ -467,6 +470,22 @@ try {
     if (-not (Test-Path -LiteralPath $RunExe -PathType Leaf)) {
         throw '本轮 EXE 复制失败，拒绝启动仓库外构建产物。'
     }
+
+    # -----------------------------------------------------------------------
+    # 0.2 最后写正式配置哨兵：记录创建前状态和本轮实际写入，守卫拒绝时可安全撤回。
+    # -----------------------------------------------------------------------
+    if ($null -eq $formalBefore.runValue) {
+        Set-ItemProperty -Path $script:M3RunKey -Name $script:M3FormalRunValue -Value $script:FormalRunWrittenValue
+        $script:FormalRunCreated = $true
+    }
+    if (-not $formalBefore.shortcutExists) {
+        [System.IO.File]::WriteAllText($FormalShortcut, $script:FormalShortcutWrittenText, [System.Text.UTF8Encoding]::new($false))
+        $script:FormalShortcutCreated = $true
+    }
+    $formalBaseline = Get-M3FormalConfigSnapshot
+    Add-Check '正式配置哨兵已建立' ($null -ne $formalBaseline.runValue -and $formalBaseline.shortcutExists) (
+        'run=' + [string]$formalBaseline.runValue + ' shortcut=' + $FormalShortcut
+    )
     $script:PreflightComplete = $true
 
     # -----------------------------------------------------------------------
@@ -489,6 +508,7 @@ try {
         Add-Check '初始 migration 含 0012' ($initialProbe.hasMigration0012 -eq $true) "$($initialProbe.migrationCount)"
         Add-Check '初始无复盘记录' ($initialProbe.reviews.Count -eq 0) "$($initialProbe.reviews.Count)"
         Add-Check '初始官方日历已导入' ($initialProbe.calendarCounts.official -gt 80) "$($initialProbe.calendarCounts.official)"
+        $script:RoundInstallId = [string]$initialProbe.settings.installation_id
     }
 
     $first = Start-RoundApp '2026-12-07T09:00:00+08:00' $DataRoot $Database
@@ -596,12 +616,12 @@ try {
     $second = Start-RoundApp '2026-12-07T09:15:00+08:00' $DataRoot $Database
     $restartExit = Invoke-NodeStage 'restart' $second.Port $EvidenceDir $ClockFile $DataRoot $Database
     Add-Check '重启续接、完成复盘与设置页 UI' ($restartExit -eq 0) "exit=$restartExit"
-    if (Test-Path -LiteralPath $ToastShortcut) { $script:DebugShortcutCreated = $true }
 
     $completedProbe = Invoke-Probe $Database 'completed'
     $installId = $null
     if ($null -ne $completedProbe) {
         $installId = [string]$completedProbe.settings.installation_id
+        $script:RoundInstallId = $installId
         Add-Check '安装标识已生成' (-not [string]::IsNullOrWhiteSpace($installId)) $installId
         Add-Check '复盘已完成且非无工作' (
             $completedProbe.reviews[0].status -eq 'completed' -and
@@ -641,6 +661,10 @@ try {
 
     $second.Process.Refresh()
     Add-Check '设置检查后重启实例仍在运行' (-not $second.Process.HasExited) "pid=$($second.Process.Id)"
+    if ($FaultAfterSettings) {
+        Write-Host 'M3_E2E_FAULT_INJECTED=after-settings'
+        throw '隔离专项注入失败：设置页创建 Toast/开机启动后中止。'
+    }
     Stop-M3App $second.Process
 
     # 便携目录移动：篡改本安装已授权的启动项路径，下一次启动应自动修复（归属在 Run 之外）。
@@ -792,10 +816,20 @@ try {
         Add-Check ('最终：' + $check.name) $check.pass $check.detail
     }
 } catch {
-    # 预检阶段的原生守卫拒绝：不清理、不写证据目录，只在终端输出汇总。
-    if ($_.Exception.Data['M3GuardRejected'] -eq $true -and -not $script:PreflightComplete) {
+    # 预检未完成：不清理旧资源、不写证据目录，只撤回本轮创建的正式配置哨兵，
+    # 汇总只输出到终端。
+    if (-not $script:PreflightComplete) {
         $script:FailClosed = $true
         $script:FailClosedReason = $_.Exception.Message
+        try {
+            Remove-M3OwnedFormalSentinel `
+                $script:FormalRunCreated `
+                $script:FormalRunWrittenValue `
+                $script:FormalShortcutCreated `
+                $script:FormalShortcutWrittenText
+        } catch {
+            Write-Host ('M3_E2E_SENTINEL_ROLLBACK_ERROR=' + $_.Exception.Message)
+        }
         Write-Host ('M3_E2E_FAIL_CLOSED=' + $script:FailClosedReason)
     }
     Add-Check '编排未抛出异常' $false $_.Exception.Message

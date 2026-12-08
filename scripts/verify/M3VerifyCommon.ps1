@@ -124,6 +124,9 @@ function Get-M3InstallOwner([string]$Channel = 'Debug') {
 
 function Set-M3InstallOwner([string]$InstallId, [string]$Channel = 'Debug') {
     $name = if ($Channel -eq 'Formal') { $script:M3FormalInstallValue } else { $script:M3DebugInstallValue }
+    if (-not (Test-Path -LiteralPath $script:M3AppKey)) {
+        New-Item -Path $script:M3AppKey -Force | Out-Null
+    }
     Set-ItemProperty -Path $script:M3AppKey -Name $name -Value $InstallId
 }
 
@@ -193,39 +196,104 @@ function Compare-M3FormalConfig($Before, $After) {
     return $checks
 }
 
+# 预检：本轮用例根必须尚不存在或为空目录；不得复用旧数据库、旧证据或旧时钟。
+function Assert-M3FreshRoundRoot([string]$Root, [string]$Label) {
+    $full = [System.IO.Path]::GetFullPath($Root)
+    if (-not (Test-Path -LiteralPath $full)) { return }
+    $item = Get-Item -LiteralPath $full -Force -ErrorAction Stop
+    if (-not $item.PSIsContainer) {
+        throw ($Label + ' 已存在且不是目录，拒绝复用：' + $full)
+    }
+    $entries = @(Get-ChildItem -LiteralPath $full -Force -ErrorAction Stop)
+    if ($entries.Count -gt 0) {
+        throw ($Label + ' 已存在且非空，拒绝复用旧数据库/旧证据/旧时钟：' + $full)
+    }
+}
+
+# 写时钟前确认目标就是本轮根目录下的 clock.txt，并通过已打开的普通文件句柄写入。
+function Set-M3RoundClock([string]$RoundRoot, [string]$Path, [string]$Value) {
+    $expected = [System.IO.Path]::GetFullPath((Join-Path $RoundRoot 'clock.txt'))
+    $actual = [System.IO.Path]::GetFullPath($Path)
+    if (-not [string]::Equals($actual, $expected, [System.StringComparison]::OrdinalIgnoreCase)) {
+        throw ('时钟写入路径不是本轮根目录的 clock.txt：' + $actual)
+    }
+    $rootItem = Get-Item -LiteralPath $RoundRoot -Force -ErrorAction Stop
+    if (-not $rootItem.PSIsContainer -or
+        (($rootItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0)) {
+        throw ('时钟根目录不是普通目录：' + $RoundRoot)
+    }
+    if (Test-Path -LiteralPath $actual) {
+        $fileItem = Get-Item -LiteralPath $actual -Force -ErrorAction Stop
+        if ($fileItem.PSIsContainer -or
+            (($fileItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0)) {
+            throw ('时钟目标不是普通文件：' + $actual)
+        }
+    }
+    $stream = [System.IO.File]::Open(
+        $actual,
+        [System.IO.FileMode]::OpenOrCreate,
+        [System.IO.FileAccess]::ReadWrite,
+        [System.IO.FileShare]::ReadWrite
+    )
+    try {
+        $bytes = [System.Text.UTF8Encoding]::new($false).GetBytes($Value)
+        $stream.SetLength(0)
+        $stream.Write($bytes, 0, $bytes.Length)
+        $stream.Flush()
+    } finally {
+        $stream.Dispose()
+    }
+}
+
+# 只撤回本轮实际写入且当前仍等于写入内容的正式配置哨兵。
+function Remove-M3OwnedFormalSentinel(
+    [bool]$RunCreated,
+    [string]$RunWrittenValue,
+    [bool]$ShortcutCreated,
+    [string]$ShortcutWrittenText
+) {
+    if ($RunCreated) {
+        $current = Get-M3RunValue $script:M3FormalRunValue
+        if ($current -eq $RunWrittenValue) {
+            Remove-ItemProperty -Path $script:M3RunKey -Name $script:M3FormalRunValue -ErrorAction SilentlyContinue
+        }
+    }
+    if ($ShortcutCreated) {
+        $shortcut = Get-M3ShortcutPath $script:M3FormalShortcutName
+        if (Test-Path -LiteralPath $shortcut -PathType Leaf) {
+            try {
+                if ([System.IO.File]::ReadAllText($shortcut) -eq $ShortcutWrittenText) {
+                    Remove-Item -LiteralPath $shortcut -Force -ErrorAction SilentlyContinue
+                }
+            } catch {
+                # 读取失败时保留文件，不猜测归属。
+            }
+        }
+    }
+}
+
 # 清理本轮创建、且安装归属仍属于本轮安装的 Debug 开机启动项；其他实例的值保持原样。
-function Clear-M3OwnedAutostart([string]$Database, [scriptblock]$Probe) {
+# 只接受本轮已经确认的安装 ID，绝不使用旧数据库里的安装 ID。
+function Clear-M3OwnedAutostart([string]$InstallId) {
+    if ([string]::IsNullOrWhiteSpace($InstallId)) {
+        Write-Host 'CLEANUP_KEEP_AUTOSTART reason=no-round-install-id'
+        return $false
+    }
     $owner = Get-M3InstallOwner 'Debug'
     $legacy = Get-M3RunValue $script:M3DebugRunMarker
     $runValue = Get-M3RunValue $script:M3DebugRunValue
-    if ([string]::IsNullOrWhiteSpace($owner) -and [string]::IsNullOrWhiteSpace($legacy) -and
-        [string]::IsNullOrWhiteSpace($runValue)) {
-        return $false
-    }
-    $installId = $null
-    if (Test-Path -LiteralPath $Database -PathType Leaf) {
-        try {
-            $probeResult = & $Probe $Database 'cleanup'
-            if ($null -ne $probeResult -and $null -ne $probeResult.settings) {
-                $installId = [string]$probeResult.settings.installation_id
-            }
-        } catch {
-            $installId = $null
-        }
-    }
-    $owned = (-not [string]::IsNullOrWhiteSpace($installId)) -and
-        (($owner -eq $installId) -or ([string]::IsNullOrWhiteSpace($owner) -and $legacy -eq $installId))
+    $owned = ($owner -eq $InstallId) -or ($legacy -eq $InstallId)
     if (-not $owned) {
-        Write-Host ('CLEANUP_KEEP_AUTOSTART owner=' + [string]$owner + ' legacy=' + [string]$legacy + ' installId=' + [string]$installId)
+        Write-Host ('CLEANUP_KEEP_AUTOSTART owner=' + [string]$owner + ' legacy=' + [string]$legacy + ' installId=' + $InstallId)
         return $false
     }
     if (-not [string]::IsNullOrWhiteSpace($runValue)) {
         Remove-ItemProperty -Path $script:M3RunKey -Name $script:M3DebugRunValue -ErrorAction SilentlyContinue
     }
-    if ($legacy -eq $installId) {
+    if ($legacy -eq $InstallId) {
         Remove-ItemProperty -Path $script:M3RunKey -Name $script:M3DebugRunMarker -ErrorAction SilentlyContinue
     }
-    if ($owner -eq $installId) {
+    if ($owner -eq $InstallId) {
         Remove-M3InstallOwner 'Debug'
     }
     return $true
