@@ -18,7 +18,7 @@ chrono.workspace = true
 serde.workspace = true
 tauri = { workspace = true, features = ["tray-icon"] }
 windows.workspace = true
-windows-sys.workspace = true
+windows-sys = { workspace = true, features = ["Win32_System_Power"] }
 workmanager-core.workspace = true
 
 [dev-dependencies]

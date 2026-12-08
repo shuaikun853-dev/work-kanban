@@ -20,6 +20,7 @@ use windows_sys::Win32::Foundation::{
     ERROR_CLASS_ALREADY_EXISTS, GetLastError, HWND, LPARAM, LRESULT, WPARAM,
 };
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows_sys::Win32::System::Power::{CallNtPowerInformation, LastWakeTime};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DispatchMessageW, GetMessageW, MSG, RegisterClassW,
     TranslateMessage, WNDCLASSW,
@@ -49,6 +50,7 @@ static RESUME_EPISODE: OnceLock<Mutex<ResumeEpisode>> = OnceLock::new();
 #[derive(Debug)]
 struct ResumeEpisode {
     last_notified: Option<Instant>,
+    notified_wake_time: Option<u64>,
     pending: bool,
     suspend_observed: bool,
     episode_limit: Duration,
@@ -64,6 +66,7 @@ impl ResumeEpisode {
     fn new(episode_limit: Duration) -> Self {
         Self {
             last_notified: None,
+            notified_wake_time: None,
             pending: false,
             suspend_observed: false,
             episode_limit,
@@ -71,44 +74,58 @@ impl ResumeEpisode {
     }
 
     /// 返回是否应触发一次补发。
-    fn on_power_message(&mut self, message: u32, wparam: usize, now: Instant) -> bool {
+    fn on_power_message(
+        &mut self,
+        message: u32,
+        wparam: usize,
+        now: Instant,
+        wake_time: Option<u64>,
+    ) -> bool {
         if message != WM_POWERBROADCAST {
             return false;
         }
         match wparam {
             PBT_APMSUSPEND => {
                 self.last_notified = None;
+                self.notified_wake_time = None;
                 self.pending = false;
                 self.suspend_observed = true;
                 return false;
             }
-            PBT_APMRESUMEAUTOMATIC => {
-                // 已观察到挂起时，随后到达的自动恢复仍属于这一周期。
-                let same_wake_handled =
-                    std::mem::take(&mut self.suspend_observed) && self.last_notified.is_some();
-                if same_wake_handled
-                    || self.last_notified.is_some_and(|last| {
-                        now.saturating_duration_since(last) < self.episode_limit
-                    })
-                {
-                    return false;
-                }
-            }
-            // 已处理过的唤醒不能被晚到的键鼠消息重新打开。
-            PBT_APMRESUMESUSPEND if self.last_notified.is_none() => {}
+            PBT_APMRESUMEAUTOMATIC | PBT_APMRESUMESUSPEND => {}
             _ => return false,
         }
+        let follows_suspend =
+            wparam == PBT_APMRESUMEAUTOMATIC && std::mem::take(&mut self.suspend_observed);
+        if let Some(last) = self.last_notified {
+            // Windows 的唤醒时间在漏收挂起消息时仍能区分同次唤醒与下一次短睡眠。
+            let same_wake = match (self.notified_wake_time, wake_time) {
+                (Some(previous), Some(current)) => previous == current,
+                _ => {
+                    follows_suspend
+                        || wparam == PBT_APMRESUMESUSPEND
+                        || now.saturating_duration_since(last) < self.episode_limit
+                }
+            };
+            if same_wake {
+                self.notified_wake_time = self.notified_wake_time.or(wake_time);
+                return false;
+            }
+        }
         self.last_notified = Some(now);
+        self.notified_wake_time = wake_time;
         self.pending = true;
+        self.suspend_observed = false;
         true
     }
 
-    fn take_resume(&mut self, gap_elapsed: bool, now: Instant) -> bool {
+    fn take_resume(&mut self, gap_elapsed: bool, now: Instant, wake_time: Option<u64>) -> bool {
         if std::mem::take(&mut self.pending) {
             return true;
         }
         if gap_elapsed {
             self.last_notified = Some(now);
+            self.notified_wake_time = wake_time;
         }
         gap_elapsed
     }
@@ -219,10 +236,17 @@ unsafe extern "system" fn window_proc(
     lparam: LPARAM,
 ) -> LRESULT {
     if message == WM_POWERBROADCAST {
+        let wake_time = if matches!(wparam, PBT_APMRESUMEAUTOMATIC | PBT_APMRESUMESUSPEND) {
+            last_system_wake_time()
+        } else {
+            None
+        };
         let notify = RESUME_EPISODE
             .get()
             .and_then(|episode| episode.lock().ok())
-            .is_some_and(|mut episode| episode.on_power_message(message, wparam, Instant::now()));
+            .is_some_and(|mut episode| {
+                episode.on_power_message(message, wparam, Instant::now(), wake_time)
+            });
         if notify {
             notify_resume();
             return 1;
@@ -247,13 +271,32 @@ fn wide(value: &str) -> Vec<u16> {
     value.encode_utf16().chain(std::iter::once(0)).collect()
 }
 
+fn last_system_wake_time() -> Option<u64> {
+    let mut time = 0_u64;
+    let status = unsafe {
+        CallNtPowerInformation(
+            LastWakeTime,
+            std::ptr::null(),
+            0,
+            std::ptr::from_mut(&mut time).cast(),
+            std::mem::size_of::<u64>() as u32,
+        )
+    };
+    (status >= 0 && time != 0).then_some(time)
+}
+
 /// 在同一个恢复状态内领取一次补发，优先领取已到达的系统消息。
 pub fn take_resume(gap_elapsed: bool, now: Instant) -> bool {
+    let wake_time = if gap_elapsed {
+        last_system_wake_time()
+    } else {
+        None
+    };
     RESUME_EPISODE
         .get()
         .and_then(|episode| episode.lock().ok())
         .map_or(gap_elapsed, |mut episode| {
-            episode.take_resume(gap_elapsed, now)
+            episode.take_resume(gap_elapsed, now, wake_time)
         })
 }
 
@@ -280,18 +323,28 @@ mod tests {
             let mut episode = ResumeEpisode::default();
             let sleep = Instant::now();
             let wake = sleep + Duration::from_secs(95);
-            assert!(!episode.on_power_message(WM_POWERBROADCAST, PBT_APMSUSPEND, sleep));
-            assert!(episode.take_resume(true, wake));
+            assert!(!episode.on_power_message(WM_POWERBROADCAST, PBT_APMSUSPEND, sleep, None));
+            assert!(episode.take_resume(true, wake, None));
 
             let late = wake + delay;
-            assert!(!episode.on_power_message(WM_POWERBROADCAST, PBT_APMRESUMEAUTOMATIC, late));
-            assert!(!episode.on_power_message(WM_POWERBROADCAST, PBT_APMRESUMESUSPEND, late));
-            assert!(!episode.take_resume(false, late));
+            assert!(!episode.on_power_message(
+                WM_POWERBROADCAST,
+                PBT_APMRESUMEAUTOMATIC,
+                late,
+                None
+            ));
+            assert!(!episode.on_power_message(WM_POWERBROADCAST, PBT_APMRESUMESUSPEND, late, None));
+            assert!(!episode.take_resume(false, late, None));
 
             let next_wake = late + Duration::from_secs(10);
-            assert!(!episode.on_power_message(WM_POWERBROADCAST, PBT_APMSUSPEND, late));
-            assert!(episode.on_power_message(WM_POWERBROADCAST, PBT_APMRESUMEAUTOMATIC, next_wake));
-            assert!(episode.take_resume(false, next_wake));
+            assert!(!episode.on_power_message(WM_POWERBROADCAST, PBT_APMSUSPEND, late, None));
+            assert!(episode.on_power_message(
+                WM_POWERBROADCAST,
+                PBT_APMRESUMEAUTOMATIC,
+                next_wake,
+                None
+            ));
+            assert!(episode.take_resume(false, next_wake, None));
         }
     }
 
@@ -299,63 +352,125 @@ mod tests {
     fn pending_native_resume_also_satisfies_the_gap_fallback() {
         let mut episode = ResumeEpisode::default();
         let wake = Instant::now();
-        assert!(episode.on_power_message(WM_POWERBROADCAST, PBT_APMRESUMEAUTOMATIC, wake));
-        assert!(episode.take_resume(true, wake));
-        assert!(!episode.take_resume(false, wake));
+        assert!(episode.on_power_message(WM_POWERBROADCAST, PBT_APMRESUMEAUTOMATIC, wake, None));
+        assert!(episode.take_resume(true, wake, None));
+        assert!(!episode.take_resume(false, wake, None));
     }
 
     #[test]
     fn gap_without_suspend_preserves_the_next_independent_automatic_resume() {
         let mut episode = ResumeEpisode::default();
         let wake = Instant::now();
-        assert!(episode.take_resume(true, wake));
+        assert!(episode.take_resume(true, wake, None));
         let next_wake = wake + RESUME_EPISODE_LIMIT + Duration::from_secs(1);
-        assert!(episode.on_power_message(WM_POWERBROADCAST, PBT_APMRESUMEAUTOMATIC, next_wake));
-        assert!(episode.take_resume(false, next_wake));
+        assert!(episode.on_power_message(
+            WM_POWERBROADCAST,
+            PBT_APMRESUMEAUTOMATIC,
+            next_wake,
+            None
+        ));
+        assert!(episode.take_resume(false, next_wake, None));
+    }
+
+    #[test]
+    fn windows_wake_time_distinguishes_a_new_short_sleep_without_suspend_message() {
+        for initial_suspend_received in [false, true] {
+            let mut episode = ResumeEpisode::default();
+            let first_wake = Instant::now();
+            if initial_suspend_received {
+                assert!(!episode.on_power_message(
+                    WM_POWERBROADCAST,
+                    PBT_APMSUSPEND,
+                    first_wake,
+                    None,
+                ));
+            }
+            assert!(episode.take_resume(true, first_wake, Some(1001)));
+
+            let next_wake = first_wake + Duration::from_secs(120);
+            assert!(episode.on_power_message(
+                WM_POWERBROADCAST,
+                PBT_APMRESUMEAUTOMATIC,
+                next_wake,
+                Some(1002),
+            ));
+            assert!(episode.take_resume(false, next_wake, None));
+
+            let late = next_wake + Duration::from_secs(11 * 60);
+            assert!(!episode.on_power_message(
+                WM_POWERBROADCAST,
+                PBT_APMRESUMESUSPEND,
+                late,
+                Some(1002),
+            ));
+            assert!(!episode.take_resume(false, late, None));
+        }
+    }
+
+    #[test]
+    fn matching_windows_wake_time_deduplicates_a_late_automatic_message() {
+        let mut episode = ResumeEpisode::default();
+        let wake = Instant::now();
+        assert!(episode.take_resume(true, wake, Some(1001)));
+        let late = wake + Duration::from_secs(11 * 60);
+        assert!(!episode.on_power_message(
+            WM_POWERBROADCAST,
+            PBT_APMRESUMEAUTOMATIC,
+            late,
+            Some(1001),
+        ));
+        assert!(!episode.take_resume(false, late, None));
     }
 
     #[test]
     fn automatic_resume_then_late_user_resume_notifies_only_once() {
         let start = Instant::now();
         let mut episode = ResumeEpisode::default();
-        assert!(episode.on_power_message(WM_POWERBROADCAST, PBT_APMRESUMEAUTOMATIC, start));
+        assert!(episode.on_power_message(WM_POWERBROADCAST, PBT_APMRESUMEAUTOMATIC, start, None));
         // 键鼠输入后 3 秒到达的 PBT_APMRESUMESUSPEND 不得触发第二次补发。
         assert!(!episode.on_power_message(
             WM_POWERBROADCAST,
             PBT_APMRESUMESUSPEND,
-            start + Duration::from_secs(3)
+            start + Duration::from_secs(3),
+            None
         ));
         assert!(!episode.on_power_message(
             WM_POWERBROADCAST,
             PBT_APMRESUMESUSPEND,
-            start + Duration::from_secs(30)
+            start + Duration::from_secs(30),
+            None
         ));
         // 同次唤醒晚到 11 分钟以上的键鼠恢复消息也不得再次补发。
         assert!(!episode.on_power_message(
             WM_POWERBROADCAST,
             PBT_APMRESUMESUSPEND,
-            start + Duration::from_secs(11 * 60)
+            start + Duration::from_secs(11 * 60),
+            None
         ));
         assert!(!episode.on_power_message(
             WM_POWERBROADCAST,
             PBT_APMRESUMESUSPEND,
-            start + Duration::from_secs(20 * 60)
+            start + Duration::from_secs(20 * 60),
+            None
         ));
         // 新的挂起与自动恢复开启下一周期，仍只补发一次。
         assert!(!episode.on_power_message(
             WM_POWERBROADCAST,
             PBT_APMSUSPEND,
-            start + Duration::from_secs(21 * 60)
+            start + Duration::from_secs(21 * 60),
+            None
         ));
         assert!(episode.on_power_message(
             WM_POWERBROADCAST,
             PBT_APMRESUMEAUTOMATIC,
-            start + Duration::from_secs(21 * 60 + 1)
+            start + Duration::from_secs(21 * 60 + 1),
+            None
         ));
         assert!(!episode.on_power_message(
             WM_POWERBROADCAST,
             PBT_APMRESUMESUSPEND,
-            start + Duration::from_secs(21 * 60 + 4)
+            start + Duration::from_secs(21 * 60 + 4),
+            None
         ));
     }
 
@@ -363,21 +478,24 @@ mod tests {
     fn next_independent_wake_notifies_again_after_suspend() {
         let start = Instant::now();
         let mut episode = ResumeEpisode::default();
-        assert!(episode.on_power_message(WM_POWERBROADCAST, PBT_APMRESUMEAUTOMATIC, start));
+        assert!(episode.on_power_message(WM_POWERBROADCAST, PBT_APMRESUMEAUTOMATIC, start, None));
         assert!(!episode.on_power_message(
             WM_POWERBROADCAST,
             PBT_APMRESUMESUSPEND,
-            start + Duration::from_secs(3)
+            start + Duration::from_secs(3),
+            None
         ));
         assert!(!episode.on_power_message(
             WM_POWERBROADCAST,
             PBT_APMSUSPEND,
-            start + Duration::from_secs(60)
+            start + Duration::from_secs(60),
+            None
         ));
         assert!(episode.on_power_message(
             WM_POWERBROADCAST,
             PBT_APMRESUMEAUTOMATIC,
-            start + Duration::from_secs(600)
+            start + Duration::from_secs(600),
+            None
         ));
     }
 
@@ -385,21 +503,24 @@ mod tests {
     fn suspend_only_environments_still_notify_once_per_wake() {
         let start = Instant::now();
         let mut episode = ResumeEpisode::default();
-        assert!(episode.on_power_message(WM_POWERBROADCAST, PBT_APMRESUMESUSPEND, start));
+        assert!(episode.on_power_message(WM_POWERBROADCAST, PBT_APMRESUMESUSPEND, start, None));
         assert!(!episode.on_power_message(
             WM_POWERBROADCAST,
             PBT_APMRESUMESUSPEND,
-            start + Duration::from_secs(2)
+            start + Duration::from_secs(2),
+            None
         ));
         assert!(!episode.on_power_message(
             WM_POWERBROADCAST,
             PBT_APMSUSPEND,
-            start + Duration::from_secs(10)
+            start + Duration::from_secs(10),
+            None
         ));
         assert!(episode.on_power_message(
             WM_POWERBROADCAST,
             PBT_APMRESUMESUSPEND,
-            start + Duration::from_secs(20)
+            start + Duration::from_secs(20),
+            None
         ));
     }
 
@@ -407,21 +528,25 @@ mod tests {
     fn unrelated_power_messages_are_ignored() {
         let start = Instant::now();
         let mut episode = ResumeEpisode::default();
-        assert!(!episode.on_power_message(WM_POWERBROADCAST, 0x000A, start));
-        assert!(!episode.on_power_message(0x0010, PBT_APMRESUMEAUTOMATIC, start));
+        assert!(!episode.on_power_message(WM_POWERBROADCAST, 0x000A, start, None));
+        assert!(!episode.on_power_message(0x0010, PBT_APMRESUMEAUTOMATIC, start, None));
         // 未知恢复类消息同样不触发。
-        assert!(!episode.on_power_message(WM_POWERBROADCAST, 0x0013, start));
+        assert!(!episode.on_power_message(WM_POWERBROADCAST, 0x0013, start, None));
     }
 
     #[test]
     fn long_gap_without_suspend_still_allows_next_wake() {
         let start = Instant::now();
         let mut episode = ResumeEpisode::default();
-        assert!(episode.on_power_message(WM_POWERBROADCAST, PBT_APMRESUMEAUTOMATIC, start));
+        assert!(!episode.on_power_message(WM_POWERBROADCAST, PBT_APMSUSPEND, start, None));
+        let wake = start + Duration::from_secs(10);
+        assert!(episode.on_power_message(WM_POWERBROADCAST, PBT_APMRESUMESUSPEND, wake, None));
+        assert!(episode.take_resume(false, wake, None));
         assert!(episode.on_power_message(
             WM_POWERBROADCAST,
             PBT_APMRESUMEAUTOMATIC,
-            start + RESUME_EPISODE_LIMIT + Duration::from_secs(1)
+            wake + RESUME_EPISODE_LIMIT + Duration::from_secs(1),
+            None
         ));
     }
 }
