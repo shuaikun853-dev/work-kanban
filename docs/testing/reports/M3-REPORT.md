@@ -3,9 +3,9 @@
 **任务：** M3 每日复盘与提醒（工作日历、到岗、逐项复盘与断点续接、复盘提醒、Windows 托盘与后台）\
 **分支：** `task/M3-daily-review-reminders`\
 **开工基线：** main `e30998149227759c477fd65a473bc46b4a21c2b9`（schema 11）\
-**验证代码：** 实现提交 `f812dd2`，自测与证据提交 `8c01a9e`；其后仅 PR 链接/HEAD 记录文档变更。E2E 使用 `target\debug\workmanager.exe`（Debug 构建，2026-12-07 重编译）\
-**状态：** 开发自测与阶段联测完成，**待独立审计**；[PR #24](https://github.com/shuaikun853-dev/work-kanban/pull/24) 已创建；用户验收与合并未开始\
-**报告日期：** 2026-12-07
+**验证代码：** 实现提交 `f812dd2`，自测与证据提交 `8c01a9e`；其后仅 PR 链接/HEAD 记录文档变更。E2E 使用 `target\debug\workmanager.exe`（Debug 构建，2026-12-07 重编译）；2026-12-08 R3 修复后重新构建并复测
+**状态：** 开发自测、阶段联测与 R3 独立审计整改完成，**待独立复核**；[PR #24](https://github.com/shuaikun853-dev/work-kanban/pull/24) 已更新；用户验收与合并未开始\
+**报告日期：** 2026-12-07（初版）；R3 整改与复测：2026-12-08
 
 ---
 
@@ -130,8 +130,53 @@ M3-01～M3-05 已完成开发自测与阶段联测：
 8. **`windows` / `chrono` 直接依赖：** `src-tauri` 直接声明了 lock 中已有的 `windows 0.62` / `chrono`，未新增 crate；`tauri` 启用 `tray-icon` feature（Cargo.lock 已有 tray-icon/muda）。
 9. **M3 阶段未做性能/压力测试。** 提醒线程每 20 秒一次轻量查询；未测试长期运行（数天）与大量历史复盘（>1 年）场景。
 
+## 10. R3 独立审计八项整改（2026-12-08）
+
+**审计基线：** `9149220f78b6374b6a1dc0ea4d706ed4792c8d80`（本轮开工时远端 HEAD 与此相同，无新提交）。本轮在同一分支修复八项，未改写历史、未强制推送。修复代码提交 `3b5837f`；测试证据与文档随后续提交，最终 HEAD 以 PR #24 为准。
+
+| 编号 | 修复结果 | 定向回归与证据 |
+|---|---|---|
+| 1 隔离 Windows 系统设置 | 正式版与 Debug/测试实例使用不同的开机启动值名（`WorkManager` / `WorkManager.Debug`）、安装标记、Toast 快捷方式名（`WorkManager.lnk` / `WorkManager.Debug.lnk`）和 AppUserModelID。开机启动自动修复只改写“标记等于本安装 ID”的值；未知归属保持原样。Toast 替换/关闭清理前读取 `.lnk` 的 AppUserModelID，同名非本实例文件保留并返回错误；替换改为先写临时文件再原子替换，失败保留旧文件。安装 ID 存于本便携数据库 `settings.installation_id`，随目录移动。 | `cargo test -p workmanager --lib`：`toast::tests::owned_shortcut_can_be_replaced_and_removed`、`same_named_foreign_file_is_preserved_on_replace_and_remove`；`workmanager-core --test settings_installation_id` 2 passed。M3 E2E：正式 `WorkManager` 值/快捷方式哨兵在全部 Debug 操作前后逐字不变；篡改本安装路径后启动自动修复；把标记改为其他安装 ID 后路径不被改写；清理后 Debug 值/快捷方式为空。 |
+| 2 联测脚本隔离 | M3 UI/Toast 脚本在任何建目录、写时钟/证据、连接数据库、启动前调用 `guard-t1-04-path.ps1`（test-root / uat-root-target / uat-root / database-target / evidence-dir-target）；启动后通过 `get_database_health` 核对 `runtimeMode=debug-test`、`dataRoot`、`databasePath` 和本轮 PID；删除“按 EXE 名杀所有实例”的前置清理；异常清理只停止本轮 PID、只删除本轮创建且安装标记匹配的启动项/快捷方式。`seed-m3.py`、`probe-m3-db.py`、`inspect-m3-ui.mjs` 也复用原生守卫。 | `test-m3-isolation.ps1` **8/8 PASS**：真实 Junction 根目录被守卫拒绝且目标目录 0 写入；同一 EXE 的对照实例全程存活且数据库可读；脚本内完整 M3 E2E 通过。证据：[m3-isolation-summary.json](M3-assets/r3-20261208/m3-isolation-summary.json)。 |
+| 3 恢复现用验证入口 | M1-02/M1-03、M2、T1-04、T1-02、Release 检查的 schema 断言同步到 12，迁移清单补 `0012_daily_review_and_calendar`；schema 7/8、schema 3 历史迁移夹具保持原版本。关窗流程改为“关闭→断言进程存活+窗口隐藏→显式退出→进程结束”；新增真实 `quit_app` IPC（设置页“退出 WorkManager”与托盘退出同一路径），供无托盘点击自动化的 Release/Debug 流程核对明确退出；强制结束只作为失败清理。 | M2 E2E **338 + 37 + 48 + 83** 项 PASS（退出码 0/0）；T1-02 Release **73 + 12** 项 PASS，关闭隐藏/存活/显式退出三项 PASS；T1-04 Release 主 UI **107/107**、故障回滚 **13/13**、持久化 **15/15**、DB 探针 **62/62**、三次关闭显式退出 exit=0；最小窗口 11 项中 10 项 PASS，`sizeNear860x640` 因窗口尺寸未传播到 WebView 记为 FAIL（环境性，未计 PASS）。Release 便携 **107 项 PASS / 0 FAIL**（显式退出后 WAL/SHM 清理通过）。M1 检查器已完成 schema 12 常量同步与语法检查，但仓库没有 M1 编排入口，本轮未单独重跑，不能写成 M1 已通过。 |
+| 4 保护已保存的复盘结果 | Core：已确认条目再次确认返回 `review-item-already-confirmed`；存在“已完成/有推进/计划外补录”时“昨天没有工作”返回 `review-no-work-blocked`；空复盘直接完成返回 `review-empty`。UI：已确认结果按钮禁用，存在受保护结果时禁用“昨天没有工作”并显示原因。 | `daily_review.rs` 新增 `confirmed_results_are_read_only_and_block_no_work`、`unplanned_backfill_blocks_no_work_and_cannot_be_changed_to_not_executed`；M3 E2E 完成/补录后提醒停止，重启后结果回显。 |
+| 5 修复事项历史读取 | Bridge `HISTORY_EVENT_TYPES` 放行 `progressed`，未知事件继续拒绝；历史顺序保持后端返回。 | `work-item-bridge.test.mjs` 新增 `planned → progressed → completed` 整组读取与 `progressed_by_ai` 拒绝；`npm run check` 通过。M3 E2E 探针历史包含 `progressed,completed,progressed` 且重启可读。 |
+| 6 无排期日的手动复盘 | 快照新增 `canStartPreviousReview`（仅工作日且上个工作日无任何复盘记录）；总览在无计划时提供“开始空复盘”；空复盘可补录计划外工作或确认“昨天没有工作”，不能直接完成；已完成/已跳过日期不重复创建。 | `daily_review.rs` `no_plan_previous_workday_can_start_empty_review_or_confirm_no_work`；M3 E2E `empty-review` 8/8、重启后不重复创建 2/2。 |
+| 7 改日历后的断点续接 | `start_review` 先检查已有未完成复盘：即使该日期后来改为休息日也允许续接；新开复盘仍要求工作日。最早未完成优先与已确认结果保留不变。 | `daily_review.rs` `open_review_remains_resumable_after_calendar_change_to_rest_day`（保存一项→改休息日→重启→总览继续→完成）；M3 E2E `calendar-partial` + `calendar-resume` 6/6，探针保留 `progressed`/`completed`。 |
+| 8 短睡眠恢复补发 | 新增隐藏 Windows 窗口监听 `WM_POWERBROADCAST`（`PBT_APMRESUMESUSPEND`/`PBT_APMRESUMEAUTOMATIC`），通过通道唤醒调度线程；同一次恢复的连续消息合并为一次 Resume 补发；保留 90 秒间隔兜底、5 分钟普通节奏、工作日/18:30/完成停止规则。 | `power_monitor` 单元测试 1 passed；M3 E2E 在 09:08 距上次提醒不足 5 分钟时发送两次真实窗口消息，stderr 中 `mode=resume` 恰增 1，DB `lastSentAt` 变为 09:08，横幅出现且可关闭；随后 NtSuspend 6 秒兜底仍补发。真实机器睡眠未实测（仅真实 Windows 消息路径 + 进程挂起模拟），见第 8 节。 |
+
+### 10.1 本轮命令与退出码
+
+| 命令 | 结果 | 退出码 |
+|---|---|---|
+| `cargo test --workspace` | **280 passed / 0 failed / 2 ignored** | 0 |
+| `npm run check` | svelte-check 0 errors/0 warnings；Bridge/Design Token 全部通过 | 0 |
+| `npm run tauri -- build --debug --no-bundle` | Debug EXE 构建成功 | 0 |
+| `npm run tauri -- build --no-bundle` | Release EXE 构建成功（SHA-256 `3BAAADCB9C89F1FED0BF9A9D39DEE635FD83543A44D8600398B34E11A53B5D2A`） | 0 |
+| `pwsh -File scripts\verify\verify-m3-ui.ps1` | **73/73 PASS**；新增正式配置哨兵、短睡眠、空复盘、改日历、隔离清理 | 0 |
+| `pwsh -File scripts\verify\verify-m3-toast.ps1` | **10/10 PASS**（Debug 快捷方式隔离、归属、清理） | 0 |
+| `pwsh -File scripts\verify\test-m3-isolation.ps1` | **8/8 PASS** | 0 |
+| `powershell -File scripts\verify\verify-m2-ui.ps1 -MinWindow` | 338 + 37 + 48 + DB 83 PASS；两次关闭隐藏/显式退出 exit=0 | 0 |
+| `powershell -File scripts\verify\verify-t1-02-ui.ps1` | 73 + 12 PASS；关闭隐藏/存活/显式退出 PASS | 0 |
+| `powershell -File scripts\verify\verify-t1-04-ui.ps1` | 107 + 13 + 15 + 62 PASS；最小窗口 10/11（`sizeNear860x640` FAIL）；三次显式退出 exit=0 | 1（仅最小窗口尺寸项） |
+| `powershell -File scripts\verify\verify-release-portable.ps1` | TOTAL=107 PASS=91 FAIL=0 WARN=1 INFO=15 | 0 |
+| `cargo fmt --all -- --check` / `git diff --check` | 无差异 | 0 |
+
+### 10.2 明确未验证项
+
+1. **真实托盘菜单点击**仍未自动化。本轮新增设置页“退出 WorkManager”并与托盘 `app.exit(0)` 共用 `quit_app` 路径；Debug/Release UI 用例通过该真实命令验证“明确退出后进程结束”，但未真实点击托盘菜单“退出”。
+2. **真实 Windows 睡眠**未实测。短睡眠补发通过向真实 `WorkManagerPowerMonitor` 窗口发送 `WM_POWERBROADCAST` 验证，另用 NtSuspend 6 秒验证 90 秒兜底；未让整机进入睡眠。
+3. **Toast 桌面视觉显示**未截图确认，仅验证快捷方式、AUMID、系统 API 返回和开关流程。
+4. **M1 检查器未重跑**：已完成 schema 12 常量同步，但仓库无 M1 编排入口，不能写成 M1 已通过。
+5. **T1-04 最小窗口**：11 项中 1 项因 860×640 未传播到 WebView 失败；其余 T1-04 检查全部 PASS。该项不涉及本轮八项改动。
+6. **TOCTOU** 按 DEC-029 / Issue #2 仍未消除；普通 SQLite 未加密（DEC-028）。
+
+本轮证据目录：[M3-assets/r3-20261208](M3-assets/r3-20261208/)。交接状态：**待独立复核**；PR #24 保持 OPEN；用户验收、合并与 M4 未开始。
+
+---
+
 ## 9. 交接与下一步
 
-- 当前状态：**开发自测与阶段联测完成，待独立审计**。
-- 下一步：独立审计按审计提示词复核代码、迁移、证据与本报告；审计通过后由用户验收并决定是否授权合并 M3 PR。
+- 当前状态：**开发自测、阶段联测与 R3 八项整改完成，待独立复核**。
+- 下一步：独立复核按审计提示词复核代码、迁移、证据与本报告；复核通过后由用户验收并决定是否授权合并 M3 PR。
 - 合并授权、用户验收、M4 启动均未在本轮执行。

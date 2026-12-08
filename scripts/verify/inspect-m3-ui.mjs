@@ -830,6 +830,11 @@ async function stageSettings() {
         10_000
       )
     ) {
+      await waitFor(
+        `document.querySelectorAll('[data-calendar-date]').length > 0`,
+        '日历日期渲染',
+        10_000
+      );
       const dayCount = await evaluate(
         `document.querySelectorAll('[data-calendar-date]').length`
       );

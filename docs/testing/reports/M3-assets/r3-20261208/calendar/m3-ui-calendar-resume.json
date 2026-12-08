@@ -1,0 +1,30 @@
+{
+  "stage": "calendar-resume",
+  "generatedAt": "2026-12-08T00:15:10.617Z",
+  "passed": 4,
+  "total": 4,
+  "failed": 0,
+  "skipped": [],
+  "checks": [
+    {
+      "name": "日历改为休息日后仍显示未完成复盘",
+      "pass": true,
+      "detail": "上个工作日复盘 12月3日 星期四 继续复盘 · 已确认 1 / 2 项 上班时间 计划 09:00 到岗 今日未记录  我已到工位  上次确认的内容已保存，将从第一个未确认项继续。   继续复盘"
+    },
+    {
+      "name": "续接后保留已确认的有推进结果",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "续接后保存第二项已完成",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "改日历后仍能完成原复盘",
+      "pass": true,
+      "detail": ""
+    }
+  ]
+}
