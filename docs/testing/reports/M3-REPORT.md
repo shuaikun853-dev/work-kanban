@@ -3,9 +3,9 @@
 **任务：** M3 每日复盘与提醒（工作日历、到岗、逐项复盘与断点续接、复盘提醒、Windows 托盘与后台）\
 **分支：** `task/M3-daily-review-reminders`\
 **开工基线：** main `e30998149227759c477fd65a473bc46b4a21c2b9`（schema 11）\
-**验证代码：** 实现提交 `f812dd2`，自测与证据提交 `8c01a9e`；R3 整改 `3b5837f`；R4 复核整改见本轮最终 HEAD。E2E 使用本轮复制到隔离目录的 `target\debug\workmanager.exe`（2026-12-08 重新构建）\
-**状态：** 开发自测、阶段联测、R3 八项整改与 R4 独立复核整改完成，**待独立复核**；[PR #24](https://github.com/shuaikun853-dev/work-kanban/pull/24) 已更新；用户验收与合并未开始\
-**报告日期：** 2026-12-07（初版）；R3 整改与复测：2026-12-08；R4 复核整改与复测：2026-12-08
+**验证代码：** 实现提交 `f812dd2`，自测与证据提交 `8c01a9e`；R3 整改 `3b5837f`；R4 复核整改见 `479091d`；R5 代码/脚本提交 `f8b451f`，证据与报告随后续文档提交；最终 HEAD 以 PR #24 为准。E2E 使用本轮复制到隔离目录的 `target\debug\workmanager.exe`（2026-12-08 重新构建，SHA-256 `9B7CB7DA303B2FC3CAEB849845F8F75BC5E0D4435CA9842FE9B93C2EFCDCFADF`）\
+**状态：** 开发自测、阶段联测、R3 八项整改、R4 复核整改与 R5 三项复核修复完成，**待独立复核**；[PR #24](https://github.com/shuaikun853-dev/work-kanban/pull/24) 已更新；用户验收与合并未开始\
+**报告日期：** 2026-12-07（初版）；R3 整改与复测：2026-12-08；R4 复核整改与复测：2026-12-08；R5 复核修复与复测：2026-12-08
 
 ---
 
@@ -219,8 +219,82 @@ M3-01～M3-05 已完成开发自测、阶段联测、R3 八项整改与 R4 复�
 
 ---
 
+## 12. R5 三项复核修复（2026-12-08）
+
+**复核基线：** `0ad1165350a2a478eda72983c8b0dc9fb29d9af0`（本轮开工前本地与远端 HEAD 一致，`git status --short` 为空，无新提交）。本轮代码/脚本提交 `f8b451f`，证据与报告随后续文档提交；最终 HEAD 以 PR #24 为准。本轮在同一分支只处理仍未解决的三项；T1-04 最小窗口 11/11、Toast 安装归属与超时保护、证据脱敏和 R3 第 4～7 项沿用已通过的结论与证据，未重复改写。
+
+### 12.1 修复重复开启自启丢失归属
+
+**根因：** `set_autostart_with` 在 `run_result?` 之后无条件执行“删除应用键归属”，导致第二次提交开启时把刚确认的安装归属删掉；随后状态读取因无归属而显示未开启。
+
+**修复：** 归属只在 `enabled = false` 且当前归属等于本安装 ID 时删除；开启成功始终保留归属。
+
+**验证：** 隔离注册表测试 `system_integration::tests::repeated_enable_keeps_ownership_then_move_and_disable_only_this_install`：
+1. 连续两次提交开启：Run 命令仍为带引号的当前 EXE、应用键归属仍为安装 A、`AutostartStatus.enabled=true`；
+2. 目录移动后 `repair_autostart_with` 把命令改到新路径并保留归属；
+3. 主动关闭只删除本安装的 Debug 命令与归属，正式通道哨兵值保持原样。
+
+命令：`cargo test -p workmanager --lib system_integration`，**7 passed / 0 failed**，退出码 0。E2E 同时复核了移动修复、旧标记迁移、未知归属保留与清理轮。
+
+### 12.2 修复联测失败路径和时钟归属
+
+**预检顺序（两个脚本统一）：**
+1. 只读原生路径预检：测试根信任锚、四个/三个用例根创建目标、用例根必须新建或为空（拒绝复用旧数据库/旧证据/旧时钟）、Debug 系统配置必须干净；
+2. 创建本轮目录后复核 `uat-root`、`database-target`、`evidence-dir-target`，再创建证据目录、复制本轮 EXE；
+3. 最后才写正式配置哨兵。哨兵记录创建前快照与本轮实际写入内容；若后续预检异常，只撤回“本轮创建且当前仍等于写入内容”的 Run 值/快捷方式。
+
+**失败路径：** 预检未完成即 fail-closed：不清理旧资源、不写证据目录、汇总只输出到终端；旧数据库、旧证据、已有启动项/快捷方式保持原样。运行中失败时，只停止本轮创建的进程，只清理当前归属仍等于本轮安装 ID 的 Debug 开机启动项和 Toast 快捷方式；清理不再从数据库读取旧安装 ID，旧库安装 ID 不能作为本轮清理依据。
+
+**时钟写入：** `inspect-m3-ui.mjs` 先确认实例 `runtimeMode=debug-test`、`dataRoot`/`databasePath`，并把时钟限定为本轮 `<uat-root>\clock.txt`。每次写前检查：路径逐字匹配、目标为普通文件、不是重解析点、硬链接数为 1、真实路径仍在本轮根目录；随后以 `r+` 打开，核对打开后的 `fstat` 文件身份/链接数，截断并通过该句柄写入。
+
+**定向验证（隔离专项 35/35 PASS）：**
+- 普通旧目录含旧 DB/旧汇总/旧时钟：预检拒绝，目录树逐字不变，旧 DB/汇总不变，已有 Debug 启动项与 Debug Toast 快捷方式保持原样，正式配置不变，汇总仅终端输出；
+- 本轮创建 Toast/开机启动后注入异常：Debug 启动项和快捷方式按本轮归属清理，正式配置恢复预检前状态，本轮数据库保留供诊断；
+- 其他用例时钟路径被拒绝且两侧内容不变；时钟路径为 Junction/SymbolicLink 时被拒绝且联接目标不变；硬链接目标被拒绝（`nlink=2`）且内容不变。
+
+**证据：** [m3-isolation-summary.json](M3-assets/r5-20261208/m3-isolation-summary.json)（35/35）、[m3-e2e-summary.json](M3-assets/r5-20261208/m3-e2e-summary.json)（82/82）、[m3-toast-summary.json](M3-assets/r5-20261208/m3-toast-summary.json)（32/32）。
+
+### 12.3 修复 600 秒后同次唤醒重复提醒
+
+**根因：** 原 `ResumeEpisode` 对自动恢复和键鼠恢复共用 600 秒兜底判断；自动恢复已补发后，晚到 11 分钟的 `PBT_APMRESUMESUSPEND` 被当成“新一次唤醒”再次补发。
+
+**修复：**
+- `PBT_APMRESUMESUSPEND`：只要本周期已补发，无论间隔多久一律忽略；
+- `PBT_APMRESUMEAUTOMATIC`：保留 600 秒无挂起消息兜底，只有新的自动恢复才允许开启下一周期；
+- `PBT_APMSUSPEND`：清空周期状态，下一次恢复重新补发；
+- Debug 测试可缩短兜底间隔（`WORKMANAGER_TEST_RESUME_EPISODE_LIMIT_MS`），用真实消息路径复现“超过兜底间隔的晚到消息”。
+
+**验证：**
+- 单元测试 `automatic_resume_then_late_user_resume_notifies_only_once` 用可控 `Instant`：自动恢复 → 3 秒/30 秒/11 分钟/20 分钟 SUSPEND 全部不补发；随后 `PBT_APMSUSPEND` → 自动恢复只补发一次；下一次键鼠消息不再补发。`cargo test -p workmanager --lib power_monitor`，**5 passed / 0 failed**，退出码 0。
+- M3 E2E：把兜底间隔缩短为 2 秒，按真实顺序发送自动恢复，3 秒后再送键鼠恢复消息；`mode=resume` 增量 **1**；下一次独立唤醒（先挂起再自动恢复）增量仍 **1**；5 分钟常规提醒、18:29 发送/18:31 停止、复盘完成后停止均在 82/82 全链路内通过。
+- **模拟消息与真实整机睡眠分别记录：** 本轮验证的是向真实 `WorkManagerPowerMonitor` 窗口发送的真实 Windows 消息，以及 NtSuspend 6 秒的调度兜底；**真实整机睡眠仍未实测**，不能写成已通过真实睡眠。
+
+### 12.4 R5 命令与退出码
+
+| 命令 | 结果 | 退出码 |
+|---|---|---|
+| `cargo test --workspace` | **293 passed / 0 failed / 2 ignored** | 0 |
+| `cargo test -p workmanager --lib system_integration` | 7 passed / 0 failed | 0 |
+| `cargo test -p workmanager --lib power_monitor` | 5 passed / 0 failed | 0 |
+| `npm run tauri -- build --debug --no-bundle` | Debug EXE 构建成功；SHA-256 `9B7CB7DA303B2FC3CAEB849845F8F75BC5E0D4435CA9842FE9B93C2EFCDCFADF`，18,548,736 字节 | 0 |
+| `powershell -File scripts\verify\verify-m3-ui.ps1` | **82/82 PASS** | 0 |
+| `powershell -File scripts\verify\verify-m3-toast.ps1` | **32/32 PASS** | 0 |
+| `powershell -File scripts\verify\test-m3-isolation.ps1` | **35/35 PASS**（含旧库/旧证据/旧快捷方式拒绝、故障清理、时钟路径/联接/硬链接守卫、内嵌 E2E 82/82） | 0 |
+| `cargo fmt --all -- --check` / `git diff --check` / `node --check scripts/verify/inspect-m3-ui.mjs` | 无差异 / 无输出 | 0 |
+
+### 12.5 R5 未验证项
+
+1. **真实整机睡眠**未实测；只验证真实 Windows 消息路径、缩短兜底间隔的晚到键鼠消息，以及 NtSuspend 6 秒调度兜底。
+2. **Release 未重建/未重跑**；本轮只改 Debug/测试脚本与 Rust 恢复状态机，Release 的 M3 提醒、托盘和 Toast 沿用 R4 未重跑结论。
+3. **TOCTOU** 按 DEC-029 / Issue #2 仍未消除；时钟写入的路径/句柄校验降低了窗口，但没有宣称消除并发替换。
+4. **Toast 桌面视觉**仍未截图确认；同通道冲突与超时仍只在 Debug 隔离环境验证。
+
+本轮证据目录：[M3-assets/r5-20261208](M3-assets/r5-20261208/)。交接状态：**待独立复核**；PR #24 保持 OPEN；用户验收、合并与 M4 未开始。
+
+---
+
 ## 9. 交接与下一步
 
-- 当前状态：**开发自测、阶段联测、R3 八项整改与 R4 复核整改完成，待独立复核**。
+- 当前状态：**开发自测、阶段联测、R3 八项整改、R4 复核整改与 R5 三项复核修复完成，待独立复核**。
 - 下一步：独立复核按审计提示词复核代码、迁移、证据与本报告；复核通过后由用户验收并决定是否授权合并 M3 PR。
 - 合并授权、用户验收、M4 启动均未在本轮执行。
