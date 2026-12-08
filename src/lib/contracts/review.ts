@@ -22,6 +22,8 @@ export const SET_AUTOSTART_COMMAND = 'set_autostart' as const;
 export const GET_CALENDAR_MONTH_COMMAND = 'get_calendar_month' as const;
 export const SET_CALENDAR_OVERRIDE_COMMAND = 'set_calendar_override' as const;
 export const CLEAR_CALENDAR_OVERRIDE_COMMAND = 'clear_calendar_override' as const;
+/** 用户主动退出应用（与托盘“退出”同一路径，停止后台提醒）。 */
+export const QUIT_APP_COMMAND = 'quit_app' as const;
 
 /** 复盘主状态；与 `daily_reviews.status` 的 CHECK 约束一致。 */
 export type ReviewStatus = 'pending' | 'in_progress' | 'completed' | 'skipped';
@@ -84,6 +86,8 @@ export interface ReviewSnapshotDto {
   readonly reminderActive: boolean;
   /** 最近一次实际发送提醒的 UTC 时间；用于区分已关闭的旧提醒。 */
   readonly reminderLastSentAt: string | null;
+  /** 上个工作日没有任何复盘记录时，总览允许主动开始一次空复盘。 */
+  readonly canStartPreviousReview: boolean;
 }
 
 /** 设置页所需的业务设置与 Windows 集成状态。 */

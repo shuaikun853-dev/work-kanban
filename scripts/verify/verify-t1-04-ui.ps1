@@ -37,6 +37,16 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+public static class T1CloseNative {
+    [DllImport("user32.dll", SetLastError=true)]
+    public static extern bool IsWindowVisible(IntPtr hWnd);
+    [DllImport("user32.dll", SetLastError=true)]
+    public static extern bool PostMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
+}
+"@
 $script:Failed = $false
 $script:DbChecks = New-Object System.Collections.ArrayList
 
@@ -164,6 +174,10 @@ public static class Win32Window {
     public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
     [DllImport("user32.dll", SetLastError=true)]
     public static extern bool SetForegroundWindow(IntPtr hWnd);
+    [DllImport("user32.dll", SetLastError=true)]
+    public static extern bool IsWindowVisible(IntPtr hWnd);
+    [DllImport("user32.dll", SetLastError=true)]
+    public static extern bool PostMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
     [StructLayout(LayoutKind.Sequential)]
     public struct RECT { public int Left; public int Top; public int Right; public int Bottom; }
 }
@@ -197,15 +211,44 @@ public static class Win32Window {
     return $false
 }
 
-function Close-ReleaseApp([System.Diagnostics.Process]$Process) {
-    if (-not $Process.HasExited) {
-        if (-not $Process.WaitForExit(20000)) {
-            try { $Process.Kill() } catch { }
-            try { $Process.WaitForExit(5000) | Out-Null } catch { }
-            return $null
-        }
+function Close-ReleaseApp([System.Diagnostics.Process]$Process, [int]$DebugPort = 0, [string]$DataRoot = '', [string]$Database = '', [IntPtr]$Hwnd = [IntPtr]::Zero) {
+    if ($Process.HasExited) { return $Process.ExitCode }
+    # 关闭按钮的真实语义是隐藏到托盘。
+    if ($Hwnd -ne [IntPtr]::Zero) {
+        [void][T1CloseNative]::PostMessage($Hwnd, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero)
     }
-    return $Process.ExitCode
+    else {
+        try { [void]$Process.CloseMainWindow() } catch { }
+    }
+    Start-Sleep -Seconds 1
+    $Process.Refresh()
+    $alive = -not $Process.HasExited
+    $hidden = $alive -and $Hwnd -ne [IntPtr]::Zero -and -not [T1CloseNative]::IsWindowVisible($Hwnd)
+    Add-DbCheck -Name ('window.close.alive_' + [string]$Process.Id) -Pass $alive -Detail '关闭后进程应继续运行'
+    Add-DbCheck -Name ('window.close.hidden_' + [string]$Process.Id) -Pass $hidden -Detail '关闭后主窗口应隐藏'
+    if (-not $alive) { return $Process.ExitCode }
+    if (-not $hidden) {
+        Add-DbCheck -Name ('window.close.notHidden_' + [string]$Process.Id) -Pass $false -Detail '关闭后窗口仍可见'
+        try { $Process.Kill() } catch { }
+        try { $Process.WaitForExit(5000) | Out-Null } catch { }
+        return $null
+    }
+    if ($DebugPort -gt 0 -and -not [string]::IsNullOrWhiteSpace($DataRoot) -and -not [string]::IsNullOrWhiteSpace($Database)) {
+        $exitHelper = Join-Path $PSScriptRoot 'request-app-exit.mjs'
+        & node $exitHelper $DebugPort --pid $Process.Id --data-root $DataRoot --database $Database --runtime-mode release | Out-Host
+        $helperExit = $LASTEXITCODE
+        if ($helperExit -eq 0 -and $Process.WaitForExit(15000)) {
+            Add-DbCheck -Name ('window.explicitExit.exited_' + [string]$Process.Id) -Pass ($Process.ExitCode -eq 0) -Detail ('exit_code=' + [string]$Process.ExitCode)
+            return $Process.ExitCode
+        }
+        Add-DbCheck -Name ('window.explicitExit.exited_' + [string]$Process.Id) -Pass $false -Detail ('helperExit=' + [string]$helperExit + '；明确退出后进程未结束')
+    }
+    else {
+        Add-DbCheck -Name ('window.explicitExit.exited_' + [string]$Process.Id) -Pass $false -Detail '缺少 CDP/身份参数'
+    }
+    try { $Process.Kill() } catch { }
+    try { $Process.WaitForExit(5000) | Out-Null } catch { }
+    return $null
 }
 
 function Invoke-DbProbe([string]$PythonPath, [string]$ProbeScript, [string]$DatabasePath, [string]$Stage, [string]$OutputDir) {
@@ -242,7 +285,7 @@ function Add-ProbeCommonChecks([string]$Prefix, $Probe) {
     Add-DbCheck -Name ($Prefix + '.readable') -Pass ($null -ne $Probe) -Detail 'probe JSON readable'
     if ($null -eq $Probe) { return }
     Add-DbCheck -Name ($Prefix + '.probeStatusOk') -Pass ([string]$Probe.status -eq 'ok' -and [string]$Probe.scope -eq 'uat') -Detail ('status=' + [string]$Probe.status + ' scope=' + [string]$Probe.scope)
-    Add-DbCheck -Name ($Prefix + '.schemaVersion11') -Pass ([int]$Probe.schema_version -eq 11) -Detail ('schema_version=' + [string]$Probe.schema_version)
+    Add-DbCheck -Name ($Prefix + '.schemaVersion12') -Pass ([int]$Probe.schema_version -eq 12) -Detail ('schema_version=' + [string]$Probe.schema_version)
     Add-DbCheck -Name ($Prefix + '.integrityOk') -Pass ([string]$Probe.integrity_check -eq 'ok') -Detail ([string]$Probe.integrity_check)
     Add-DbCheck -Name ($Prefix + '.journalModeWal') -Pass ([string]$Probe.journal_mode -eq 'wal') -Detail ([string]$Probe.journal_mode)
     Add-DbCheck -Name ($Prefix + '.foreignKeysEnabled') -Pass ([bool]$Probe.foreign_keys -eq $true) -Detail ('foreign_keys=' + [string]$Probe.foreign_keys)
@@ -260,17 +303,18 @@ function Add-ProbeCommonChecks([string]$Prefix, $Probe) {
         '0008_subtasks',
         '0009_daily_work_management',
         '0010_work_item_history_daily_events',
-        '0011_daily_plan_restore_watermark'
+        '0011_daily_plan_restore_watermark',
+        '0012_daily_review_and_calendar'
     )
-    $migrationListOk = ($migrationVersions.Count -eq 11 -and $migrationNames.Count -eq 11)
+    $migrationListOk = ($migrationVersions.Count -eq 12 -and $migrationNames.Count -eq 12)
     if ($migrationListOk) {
-        for ($migrationIndex = 0; $migrationIndex -lt 11; $migrationIndex++) {
+        for ($migrationIndex = 0; $migrationIndex -lt 12; $migrationIndex++) {
             if (([int]$migrationVersions[$migrationIndex] -ne ($migrationIndex + 1)) -or ([string]$migrationNames[$migrationIndex] -ne [string]$expectedMigrationNames[$migrationIndex])) {
                 $migrationListOk = $false
             }
         }
     }
-    Add-DbCheck -Name ($Prefix + '.migrations1To11') -Pass $migrationListOk -Detail (($migrationVersions -join ',') + ' ' + ($migrationNames -join ','))
+    Add-DbCheck -Name ($Prefix + '.migrations1To12') -Pass $migrationListOk -Detail (($migrationVersions -join ',') + ' ' + ($migrationNames -join ','))
     Add-DbCheck -Name ($Prefix + '.foreignKeyViolationsZero') -Pass ([int]$Probe.foreign_key_violations -eq 0) -Detail ('violations=' + [string]$Probe.foreign_key_violations)
     Add-DbCheck -Name ($Prefix + '.allRowsPending') -Pass ([int]$Probe.work_items_pending -eq [int]$Probe.work_items_total -and [int]$Probe.work_items_other_status -eq 0) -Detail ('total=' + [string]$Probe.work_items_total + ' pending=' + [string]$Probe.work_items_pending)
     Add-DbCheck -Name ($Prefix + '.noOrphanMembers') -Pass ([int]$Probe.orphan_creation_group_members -eq 0) -Detail ('orphan=' + [string]$Probe.orphan_creation_group_members)
@@ -394,7 +438,7 @@ try {
     if ($minExit -ne 0) { $script:Failed = $true }
 }
 finally {
-    $firstExitCode = Close-ReleaseApp -Process $first.Process
+    $firstExitCode = Close-ReleaseApp -Process $first.Process -DebugPort $Port -DataRoot (Join-Path $appDir 'data') -Database $databasePath -Hwnd $first.Hwnd
     if ($null -eq $firstExitCode) {
         $script:Failed = $true
         Write-Host 'FAIL firstClose.processDidNotExit'
@@ -468,7 +512,7 @@ else {
             if ($faultExit -ne 0) { $script:Failed = $true }
         }
         finally {
-            $faultCloseExitCode = Close-ReleaseApp -Process $second.Process
+            $faultCloseExitCode = Close-ReleaseApp -Process $second.Process -DebugPort $faultPort -DataRoot (Join-Path $appDir 'data') -Database $databasePath -Hwnd $second.Hwnd
             if ($null -eq $faultCloseExitCode) {
                 $script:Failed = $true
                 Write-Host 'FAIL faultClose.processDidNotExit'
@@ -529,7 +573,7 @@ else {
             if ($persistExit -ne 0) { $script:Failed = $true }
         }
         finally {
-            $persistCloseExitCode = Close-ReleaseApp -Process $third.Process
+            $persistCloseExitCode = Close-ReleaseApp -Process $third.Process -DebugPort $persistPort -DataRoot (Join-Path $appDir 'data') -Database $databasePath -Hwnd $third.Hwnd
             if ($null -eq $persistCloseExitCode) {
                 $script:Failed = $true
                 Write-Host 'FAIL persistenceClose.processDidNotExit'

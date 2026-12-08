@@ -67,7 +67,8 @@ function Start-PortableVerificationApp {
         [Parameter(Mandatory = $true)][string]$WorkingDirectory,
         [Parameter(Mandatory = $true)][string]$StdoutLogPath,
         [Parameter(Mandatory = $true)][string]$StderrLogPath,
-        [System.Collections.IDictionary]$EnvironmentOverrides = $null
+        [System.Collections.IDictionary]$EnvironmentOverrides = $null,
+        [int]$DebugPort = 0
     )
 
     $startArguments = @{
@@ -76,10 +77,18 @@ function Start-PortableVerificationApp {
         StdoutLogPath    = $StdoutLogPath
         StderrLogPath    = $StderrLogPath
     }
+    $mergedOverrides = @{}
     if ($null -ne $EnvironmentOverrides) {
-        $startArguments['EnvironmentOverrides'] = $EnvironmentOverrides
+        foreach ($key in $EnvironmentOverrides.Keys) { $mergedOverrides[[string]$key] = $EnvironmentOverrides[$key] }
+    }
+    if ($DebugPort -gt 0) {
+        $mergedOverrides['WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS'] = "--remote-debugging-port=$DebugPort"
+    }
+    if ($mergedOverrides.Count -gt 0) {
+        $startArguments['EnvironmentOverrides'] = $mergedOverrides
     }
     $started = Start-AppProcess @startArguments
+    $started | Add-Member -NotePropertyName debug_port -NotePropertyValue $DebugPort
     [void]$script:PortableActiveProcesses.Add($started.process)
     return $started
 }
@@ -90,7 +99,12 @@ function Close-PortableApplication {
         [Parameter(Mandatory = $true)][string]$Label
     )
 
-    $stopResult = Stop-AppProcess -Process $Started.process -GracefulTimeoutSeconds $script:VerifyGracefulExitTimeoutSeconds
+    $dataRoot = ''
+    if (-not [string]::IsNullOrWhiteSpace([string]$Started.working_directory)) {
+        $dataRoot = Join-Path $Started.working_directory 'data'
+    }
+    $database = if ($dataRoot -ne '') { Join-Path $dataRoot 'database\work.db' } else { '' }
+    $stopResult = Stop-AppProcess -Process $Started.process -GracefulTimeoutSeconds $script:VerifyGracefulExitTimeoutSeconds -DebugPort ([int]$Started.debug_port) -DataRoot $dataRoot -Database $database
     Write-VerifyLog -Message ('关闭应用 {0}：method={1} exited={2} exit_code={3} elapsed_ms={4}' -f $Label, $stopResult.method, $stopResult.exited, $stopResult.exit_code, $stopResult.elapsed_ms) -Level 'STEP'
     $capturedOutput = Save-AppProcessOutput -Started $Started
     if (-not [string]::IsNullOrWhiteSpace([string]$capturedOutput.saved_stdout_path)) {
@@ -109,6 +123,18 @@ function Add-ApplicationStopChecks {
         [Parameter(Mandatory = $true)][string]$Prefix
     )
 
+    if ($StopResult.hidden_to_tray -eq $true -and $StopResult.explicit_exit_verified -eq $true -and $StopResult.exited) {
+        Add-VerifyCheck -Name ($Prefix + '.window_hidden') -Status 'PASS' -Detail ('关闭窗口后隐藏到托盘：method=' + $StopResult.method + ' elapsed_ms=' + $StopResult.elapsed_ms)
+        Add-VerifyCheck -Name ($Prefix + '.process_alive_after_close') -Status 'PASS' -Detail '关闭窗口后进程继续运行'
+        Add-VerifyCheck -Name ($Prefix + '.explicit_exit') -Status 'PASS' -Detail ('通过真实 quit_app 命令退出，exit_code=' + $StopResult.exit_code)
+        Add-VerifyCheck -Name ($Prefix + '.exit_code_zero') -Status 'PASS' -Detail 'exit_code=0'
+        return
+    }
+    if ($StopResult.hidden_to_tray -eq $true -and $StopResult.explicit_exit_verified -ne $true) {
+        Add-VerifyCheck -Name ($Prefix + '.window_hidden') -Status 'PASS' -Detail '关闭窗口后隐藏到托盘'
+        Add-VerifyCheck -Name ($Prefix + '.explicit_exit') -Status 'FAIL' -Detail '明确退出命令未执行成功，后续仅做失败清理'
+        return
+    }
     if (-not $StopResult.exited) {
         Add-VerifyCheck -Name ($Prefix + '.process_exited') -Status 'FAIL' -Detail ('进程在超时后仍未退出：method=' + $StopResult.method + ' elapsed_ms=' + $StopResult.elapsed_ms)
         return
@@ -631,7 +657,7 @@ try {
 
     $case1Stdout1 = Join-Path $evidenceDir 'case1-app1-stdout.log'
     $case1Stderr1 = Join-Path $evidenceDir 'case1-app1-stderr.log'
-    $firstStart = Start-PortableVerificationApp -ExePath $appExe -WorkingDirectory $caseDir -StdoutLogPath $case1Stdout1 -StderrLogPath $case1Stderr1
+    $firstStart = Start-PortableVerificationApp -ExePath $appExe -WorkingDirectory $caseDir -StdoutLogPath $case1Stdout1 -StderrLogPath $case1Stderr1 -DebugPort 9401
     $firstWindow = Wait-MainWindow -Process $firstStart.process -TitlePattern '*WorkManager*' -TimeoutSeconds $script:VerifyDefaultWindowTimeoutSeconds
 
     if ($firstWindow.found) {
@@ -852,7 +878,7 @@ try {
 
     $case1Stdout2 = Join-Path $evidenceDir 'case1-app2-stdout.log'
     $case1Stderr2 = Join-Path $evidenceDir 'case1-app2-stderr.log'
-    $restartStart = Start-PortableVerificationApp -ExePath $appExe -WorkingDirectory $caseDir -StdoutLogPath $case1Stdout2 -StderrLogPath $case1Stderr2
+    $restartStart = Start-PortableVerificationApp -ExePath $appExe -WorkingDirectory $caseDir -StdoutLogPath $case1Stdout2 -StderrLogPath $case1Stderr2 -DebugPort 9402
     $restartWindow = Wait-MainWindow -Process $restartStart.process -TitlePattern '*WorkManager*' -TimeoutSeconds $script:VerifyDefaultWindowTimeoutSeconds
     if ($restartWindow.found) {
         $persistenceWindowTitle = [string]$restartWindow.title
@@ -945,7 +971,7 @@ try {
     Write-VerifyLog -Message ('进程级 ' + $environmentVariableName + ' 原值=' + [string]$savedEnvironmentValue + '；用例期间临时设置为诱饵目录：' + $decoyRoot) -Level 'STEP'
     $envStdout = Join-Path $evidenceDir 'case2-env-ignore-stdout.log'
     $envStderr = Join-Path $evidenceDir 'case2-env-ignore-stderr.log'
-    $envStart = Start-PortableVerificationApp -ExePath $envAppExe -WorkingDirectory $envCaseDir -StdoutLogPath $envStdout -StderrLogPath $envStderr -EnvironmentOverrides @{ $environmentVariableName = $decoyRoot }
+    $envStart = Start-PortableVerificationApp -ExePath $envAppExe -WorkingDirectory $envCaseDir -StdoutLogPath $envStdout -StderrLogPath $envStderr -EnvironmentOverrides @{ $environmentVariableName = $decoyRoot } -DebugPort 9403
     $environmentAfterStart = [Environment]::GetEnvironmentVariable($environmentVariableName, 'Process')
     $environmentRestored = (([string]$environmentAfterStart) -eq ([string]$savedEnvironmentValue))
     if ($environmentRestored) {

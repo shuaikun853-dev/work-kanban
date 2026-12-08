@@ -14,9 +14,10 @@ use support::TestDir;
 use uuid::Uuid;
 use workmanager_core::daily_review::DailyReviewService;
 use workmanager_core::{
-    CalendarService, Database, PortablePaths, ProjectService, ReminderMode, ReminderReason,
-    ReviewError, SettingsService, WORK_ITEM_EVENT_COMPLETED, WORK_ITEM_EVENT_PROGRESSED,
-    WORK_ITEM_STATUS_COMPLETED, WORK_ITEM_STATUS_IN_PROGRESS, WorkItem, WorkItemService,
+    CalendarService, DAY_TYPE_RESTDAY, Database, PortablePaths, ProjectService, ReminderMode,
+    ReminderReason, ReviewError, SettingsService, WORK_ITEM_EVENT_COMPLETED,
+    WORK_ITEM_EVENT_PROGRESSED, WORK_ITEM_STATUS_COMPLETED, WORK_ITEM_STATUS_IN_PROGRESS, WorkItem,
+    WorkItemService,
 };
 
 fn open(label: &str) -> (TestDir, PortablePaths, Database) {
@@ -632,6 +633,249 @@ fn rest_day_does_not_create_review() {
         .query_row("SELECT COUNT(*) FROM daily_reviews", [], |row| row.get(0))
         .expect("统计复盘");
     assert_eq!(count, 0);
+}
+
+#[test]
+fn confirmed_results_are_read_only_and_block_no_work() {
+    let (_dir, _paths, mut database) = open("review-protected-results");
+    let first = create_item(&mut database, "虚构已完成工作");
+    let second = create_item(&mut database, "虚构有推进工作");
+    seed_plan(
+        &database,
+        "2026-12-03",
+        &[(&first, "虚构已完成工作"), (&second, "虚构有推进工作")],
+    );
+    DailyReviewService::ensure_due_review_as_of(&mut database, date("2026-12-04")).expect("待复盘");
+    let started =
+        DailyReviewService::start_review_as_of(&mut database, "2026-12-03", date("2026-12-04"))
+            .expect("开始复盘");
+    let items = started.active_review.as_ref().unwrap().items.clone();
+    DailyReviewService::confirm_item(&mut database, &items[0].id, "completed").expect("已完成");
+    DailyReviewService::confirm_item(&mut database, &items[1].id, "progressed").expect("有推进");
+
+    let error = DailyReviewService::confirm_no_work(&mut database, "2026-12-03")
+        .expect_err("已有确认结果不能改判无工作");
+    assert_eq!(error.code(), "review-no-work-blocked");
+    assert_eq!(
+        review_status(&database, "2026-12-03"),
+        ("in_progress".to_string(), 0)
+    );
+    assert_eq!(
+        review_item_result(&database, "2026-12-03", "虚构已完成工作").as_deref(),
+        Some("completed")
+    );
+    assert_eq!(
+        review_item_result(&database, "2026-12-03", "虚构有推进工作").as_deref(),
+        Some("progressed")
+    );
+    assert_eq!(status_of(&database, &first), WORK_ITEM_STATUS_COMPLETED);
+    assert_eq!(status_of(&database, &second), WORK_ITEM_STATUS_IN_PROGRESS);
+    assert_eq!(
+        history_types(&database, &first),
+        vec![WORK_ITEM_EVENT_COMPLETED.to_string()]
+    );
+    assert_eq!(
+        history_types(&database, &second),
+        vec![WORK_ITEM_EVENT_PROGRESSED.to_string()]
+    );
+    let log_count: i64 = database
+        .connection()
+        .query_row("SELECT COUNT(*) FROM work_logs", [], |row| row.get(0))
+        .expect("统计进度记录");
+    assert_eq!(log_count, 0);
+
+    let error = DailyReviewService::confirm_item(&mut database, &items[0].id, "not_executed")
+        .expect_err("已确认结果只读");
+    assert_eq!(error.code(), "review-item-already-confirmed");
+    assert_eq!(
+        review_item_result(&database, "2026-12-03", "虚构已完成工作").as_deref(),
+        Some("completed")
+    );
+    assert_eq!(status_of(&database, &first), WORK_ITEM_STATUS_COMPLETED);
+}
+
+#[test]
+fn unplanned_backfill_blocks_no_work_and_cannot_be_changed_to_not_executed() {
+    let (_dir, _paths, mut database) = open("review-protected-backfill");
+    let planned = create_item(&mut database, "虚构原计划");
+    seed_plan(&database, "2026-12-03", &[(&planned, "虚构原计划")]);
+    DailyReviewService::ensure_due_review_as_of(&mut database, date("2026-12-04")).expect("待复盘");
+    DailyReviewService::start_review_as_of(&mut database, "2026-12-03", date("2026-12-04"))
+        .expect("开始复盘");
+    let with_backfill = DailyReviewService::add_unplanned_item(
+        &mut database,
+        "2026-12-03",
+        "虚构临时补录",
+        None,
+        "整理了临时样品",
+        "progressed",
+    )
+    .expect("补录");
+    let unplanned = with_backfill
+        .active_review
+        .as_ref()
+        .unwrap()
+        .items
+        .iter()
+        .find(|item| item.source == "unplanned")
+        .expect("补录条目")
+        .clone();
+
+    let error = DailyReviewService::confirm_no_work(&mut database, "2026-12-03")
+        .expect_err("计划外补录存在时不能改判无工作");
+    assert_eq!(error.code(), "review-no-work-blocked");
+    assert_eq!(
+        review_item_result(&database, "2026-12-03", "虚构临时补录").as_deref(),
+        Some("progressed")
+    );
+    assert_eq!(status_of(&database, &planned), "pending");
+
+    let error = DailyReviewService::confirm_item(&mut database, &unplanned.id, "not_executed")
+        .expect_err("补录结果不能通过通用入口改为没做");
+    assert_eq!(error.code(), "review-item-already-confirmed");
+    let backfilled_item_id = unplanned.work_item_id.expect("补录事项 ID");
+    let backfilled = WorkItemService::get(&database, &backfilled_item_id).expect("读取补录事项");
+    assert_eq!(backfilled.lifecycle_status, WORK_ITEM_STATUS_IN_PROGRESS);
+    let (log_date, what_done): (String, String) = database
+        .connection()
+        .query_row(
+            "SELECT work_date, what_done FROM work_logs WHERE work_item_id = ?1",
+            [&backfilled_item_id],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .expect("补录进度记录");
+    assert_eq!(log_date, "2026-12-03");
+    assert_eq!(what_done, "整理了临时样品");
+}
+
+#[test]
+fn no_plan_previous_workday_can_start_empty_review_or_confirm_no_work() {
+    let (_dir, _paths, mut database) = open("review-empty-manual");
+    assert!(
+        !DailyReviewService::ensure_due_review_as_of(&mut database, date("2026-12-07"))
+            .expect("无计划不自动生成待复盘")
+    );
+    let before = snapshot(&database, "2026-12-07");
+    assert_eq!(before.previous_workday, "2026-12-04");
+    assert_eq!(before.pending_review_count, 0);
+    assert!(!before.reminder_active);
+    assert!(before.can_start_previous_review);
+
+    let empty =
+        DailyReviewService::start_review_as_of(&mut database, "2026-12-04", date("2026-12-07"))
+            .expect("手动开始空复盘");
+    let active = empty.active_review.as_ref().expect("空复盘进行中");
+    assert_eq!(active.plan_item_count, 0);
+    assert!(active.items.is_empty());
+    assert!(!snapshot(&database, "2026-12-07").can_start_previous_review);
+    let error = DailyReviewService::complete_review(&mut database, "2026-12-04")
+        .expect_err("空复盘不能直接完成");
+    assert_eq!(error.code(), "review-empty");
+
+    let with_backfill = DailyReviewService::add_unplanned_item(
+        &mut database,
+        "2026-12-04",
+        "虚构临时上门",
+        None,
+        "临时处理现场问题",
+        "completed",
+    )
+    .expect("空复盘补录");
+    assert_eq!(with_backfill.active_review.as_ref().unwrap().items.len(), 1);
+    let finished =
+        DailyReviewService::complete_review(&mut database, "2026-12-04").expect("补录后完成空复盘");
+    assert!(finished.active_review.is_none());
+    assert_eq!(
+        review_status(&database, "2026-12-04"),
+        ("completed".to_string(), 0)
+    );
+    assert!(!snapshot(&database, "2026-12-07").can_start_previous_review);
+
+    // 已完成的日期不再重复创建，也不能再次开始。
+    assert!(
+        !DailyReviewService::ensure_due_review_as_of(&mut database, date("2026-12-07"))
+            .expect("已完成不重复创建")
+    );
+    let error =
+        DailyReviewService::start_review_as_of(&mut database, "2026-12-04", date("2026-12-07"))
+            .expect_err("已完成不能重新开始");
+    assert_eq!(error.code(), "review-not-open");
+
+    // 另一天：空复盘也可以直接确认“昨天没有工作”。
+    let no_work_review =
+        DailyReviewService::start_review_as_of(&mut database, "2026-12-03", date("2026-12-04"))
+            .expect("开始空复盘");
+    assert_eq!(
+        no_work_review.active_review.as_ref().unwrap().work_date,
+        "2026-12-03"
+    );
+    DailyReviewService::confirm_no_work(&mut database, "2026-12-03").expect("确认无工作");
+    assert_eq!(
+        review_status(&database, "2026-12-03"),
+        ("completed".to_string(), 1)
+    );
+}
+
+#[test]
+fn open_review_remains_resumable_after_calendar_change_to_rest_day() {
+    let (_dir, paths, mut database) = open("review-calendar-change");
+    let first = create_item(&mut database, "虚构上午工作");
+    let second = create_item(&mut database, "虚构下午工作");
+    seed_plan(
+        &database,
+        "2026-12-04",
+        &[(&first, "虚构上午工作"), (&second, "虚构下午工作")],
+    );
+    DailyReviewService::ensure_due_review_as_of(&mut database, date("2026-12-07")).expect("待复盘");
+    let started =
+        DailyReviewService::start_review_as_of(&mut database, "2026-12-04", date("2026-12-07"))
+            .expect("开始复盘");
+    let first_item_id = started.active_review.as_ref().unwrap().items[0].id.clone();
+    DailyReviewService::confirm_item(&mut database, &first_item_id, "progressed")
+        .expect("保存第一项");
+
+    // 日期后来被改为休息日，已确认的复盘仍必须可以续接。
+    CalendarService::set_override(
+        &mut database,
+        "2026-12-04",
+        DAY_TYPE_RESTDAY,
+        Some("公司临时调整"),
+    )
+    .expect("改为休息日");
+    drop(database);
+    let mut database = Database::initialize(&paths).expect("重启数据库");
+
+    let resumed = snapshot(&database, "2026-12-07");
+    assert_eq!(resumed.previous_workday, "2026-12-03");
+    assert_eq!(resumed.active_work_date(), Some("2026-12-04"));
+    assert_eq!(resumed.active_review.as_ref().unwrap().confirmed_count, 1);
+    let continued =
+        DailyReviewService::start_review_as_of(&mut database, "2026-12-04", date("2026-12-07"))
+            .expect("休息日仍可续接已有复盘");
+    let active = continued.active_review.as_ref().expect("续接后的复盘");
+    assert_eq!(active.status, "in_progress");
+    assert_eq!(active.items[0].result.as_deref(), Some("progressed"));
+    assert_eq!(status_of(&database, &first), WORK_ITEM_STATUS_IN_PROGRESS);
+
+    let second_item_id = active.items[1].id.clone();
+    DailyReviewService::confirm_item(&mut database, &second_item_id, "completed")
+        .expect("保存第二项");
+    DailyReviewService::complete_review(&mut database, "2026-12-04").expect("完成复盘");
+    assert_eq!(
+        review_status(&database, "2026-12-04"),
+        ("completed".to_string(), 0)
+    );
+    assert_eq!(
+        review_item_result(&database, "2026-12-04", "虚构上午工作").as_deref(),
+        Some("progressed")
+    );
+    assert_eq!(status_of(&database, &second), WORK_ITEM_STATUS_COMPLETED);
+
+    // 新的上个工作日（12-03）没有计划，不自动生成待复盘。
+    assert!(
+        !DailyReviewService::ensure_due_review_as_of(&mut database, date("2026-12-07"))
+            .expect("无计划不自动生成")
+    );
 }
 
 /// 编译期检查：错误码稳定（避免测试与 IPC 契约漂移）。

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""M2 UAT 数据库只读探针（schema 8 / schema 11）。
+"""M2 UAT 数据库只读探针（schema 8 / schema 12）。
 
 用标准库 sqlite3 以 `mode=ro` 只读方式检查独立 UAT 便携目录中的数据库，输出机器可读
 JSON 供阶段联测与 A10 升级验证使用：
@@ -44,7 +44,7 @@ from urllib.parse import quote
 
 from t1_04_path_guard import PathGuardError, assert_guarded_path
 
-SUPPORTED_SCHEMA_VERSIONS = (8, 11)
+SUPPORTED_SCHEMA_VERSIONS = (8, 12)
 SCHEMA8_TABLES = {
     "schema_migrations",
     "settings",
@@ -376,7 +376,7 @@ def build_report(connection: sqlite3.Connection) -> dict:
     if schema_version not in SUPPORTED_SCHEMA_VERSIONS:
         raise ProbeError(
             f"user_version={schema_version} 不在 M2 探针支持范围 "
-            f"{SUPPORTED_SCHEMA_VERSIONS}（升级前 8 / 当前 11）"
+            f"{SUPPORTED_SCHEMA_VERSIONS}（升级前 8 / 当前 12）"
         )
 
     tables = table_names(connection)
@@ -410,7 +410,7 @@ def build_report(connection: sqlite3.Connection) -> dict:
         "status": "ok",
         "scope": "uat",
         "schema_version": schema_version,
-        "schema_stage": "schema11" if schema_version == 11 else "schema8",
+        "schema_stage": "schema12" if schema_version == 12 else "schema8",
         "integrity_check": integrity_check,
         "journal_mode": str(scalar(connection, "PRAGMA journal_mode")),
         "foreign_keys": bool(scalar(connection, "PRAGMA foreign_keys")),

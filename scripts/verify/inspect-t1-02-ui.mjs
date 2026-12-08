@@ -255,7 +255,7 @@ async function waitForIpcReady(timeoutMs = 20000) {
     if (
       lastProbe.ok === true &&
       lastProbe.value?.database?.status === 'ok' &&
-      lastProbe.value?.database?.schemaVersion === 11
+      lastProbe.value?.database?.schemaVersion === 12
     ) {
       return lastProbe;
     }
@@ -501,9 +501,9 @@ try {
   check(
     'shell.threeWindowControls',
     shell.windowControls.length === 3 &&
-      shell.windowControls[0].label === '关闭 WorkManager' &&
-      shell.windowControls[1].label === '最小化窗口' &&
-      shell.windowControls[2].label === '最大化窗口',
+      shell.windowControls[0].label === '最小化窗口' &&
+      shell.windowControls[1].label === '最大化窗口' &&
+      shell.windowControls[2].label === '关闭 WorkManager',
     JSON.stringify(shell.windowControls)
   );
   check('shell.windowControlsEnabled', shell.windowControlsEnabled === true);
@@ -604,11 +604,11 @@ try {
   const health = await directIpc('get_database_health');
   const healthDatabase = health.ok === true ? health.value?.database : null;
   check('ipc.diagnosticsAlive', health.ok === true && healthDatabase?.status === 'ok');
-  check('ipc.schemaVersion11', healthDatabase?.schemaVersion === 11);
+  check('ipc.schemaVersion12', healthDatabase?.schemaVersion === 12);
   check(
-    'ipc.migrations1To8',
+    'ipc.migrations1To12',
     Array.isArray(healthDatabase?.appliedMigrations) &&
-      healthDatabase.appliedMigrations.length === 11 &&
+      healthDatabase.appliedMigrations.length === 12 &&
       healthDatabase.appliedMigrations[0]?.version === 1 &&
       healthDatabase.appliedMigrations[0]?.name === '0001_initial_foundation' &&
       healthDatabase.appliedMigrations[1]?.version === 2 &&
@@ -630,7 +630,9 @@ try {
       healthDatabase.appliedMigrations[9]?.version === 10 &&
       healthDatabase.appliedMigrations[9]?.name === '0010_work_item_history_daily_events' &&
       healthDatabase.appliedMigrations[10]?.version === 11 &&
-      healthDatabase.appliedMigrations[10]?.name === '0011_daily_plan_restore_watermark'
+      healthDatabase.appliedMigrations[10]?.name === '0011_daily_plan_restore_watermark' &&
+      healthDatabase.appliedMigrations[11]?.version === 12 &&
+      healthDatabase.appliedMigrations[11]?.name === '0012_daily_review_and_calendar'
   );
   check('ipc.integrityOk', healthDatabase?.integrityCheck === 'ok');
 
@@ -806,7 +808,7 @@ try {
   check('diagnostics.threePortablePaths', diagnostics.pathValues.length === 3);
   check(
     'diagnostics.migrationRows',
-    diagnostics.migrationRows.length === 11 &&
+    diagnostics.migrationRows.length === 12 &&
       diagnostics.migrationRows[0][0] === '1' &&
       diagnostics.migrationRows[0][1] === '0001_initial_foundation' &&
       diagnostics.migrationRows[1][0] === '2' &&
@@ -828,7 +830,9 @@ try {
       diagnostics.migrationRows[9][0] === '10' &&
       diagnostics.migrationRows[9][1] === '0010_work_item_history_daily_events' &&
       diagnostics.migrationRows[10][0] === '11' &&
-      diagnostics.migrationRows[10][1] === '0011_daily_plan_restore_watermark'
+      diagnostics.migrationRows[10][1] === '0011_daily_plan_restore_watermark' &&
+      diagnostics.migrationRows[11][0] === '12' &&
+      diagnostics.migrationRows[11][1] === '0012_daily_review_and_calendar'
   );
   check('diagnostics.unencryptedNote', (diagnostics.note || '').includes('未加密'));
   await checkNoOverflow('diagnostics.noHorizontalOverflow');

@@ -49,7 +49,8 @@ const SNAPSHOT_KEYS = [
   'activeReview',
   'pendingReviewCount',
   'reminderActive',
-  'reminderLastSentAt'
+  'reminderLastSentAt',
+  'canStartPreviousReview'
 ] as const;
 
 const ATTENDANCE_KEYS = ['workDate', 'plannedStartAt', 'actualArrivalAt'] as const;
@@ -166,6 +167,17 @@ export function parseReviewSnapshot(raw: unknown): ReviewSnapshotDto {
     record.reminderLastSentAt,
     '复盘快照.reminderLastSentAt'
   );
+  const canStartPreviousReview = expectBoolean(
+    record.canStartPreviousReview,
+    '复盘快照.canStartPreviousReview'
+  );
+  if (canStartPreviousReview && !todayIsWorkday) {
+    throw contractViolation(
+      '复盘快照.canStartPreviousReview',
+      '休息日不提供主动空复盘入口',
+      canStartPreviousReview
+    );
+  }
 
   return {
     businessDate,
@@ -177,7 +189,8 @@ export function parseReviewSnapshot(raw: unknown): ReviewSnapshotDto {
     activeReview,
     pendingReviewCount,
     reminderActive,
-    reminderLastSentAt
+    reminderLastSentAt,
+    canStartPreviousReview
   };
 }
 

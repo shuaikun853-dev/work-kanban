@@ -23,7 +23,7 @@
 #   <UatRoot>\evidence\m2-ui-restart.json            重启轮检查证据（A8）
 #   <UatRoot>\evidence\m2-expected.json              重启轮读取的期望状态
 #   <UatRoot>\evidence\m2-db-pre-upgrade.json        schema 8 升级前只读探针（A10 基线）
-#   <UatRoot>\evidence\m2-db-after-main.json         首轮关闭后 schema 11 只读探针
+#   <UatRoot>\evidence\m2-db-after-main.json         首轮关闭后 schema 12 只读探针
 #   <UatRoot>\evidence\m2-db-after-restart.json      重启轮关闭后只读探针
 #   <UatRoot>\evidence\m2-ui-orchestration.json      编排汇总
 #   <UatRoot>\evidence\run-summary.json              E2E 结束时生成的最新运行汇总
@@ -45,7 +45,7 @@
 # 6. 编排脚本用 Win32 IsIconic 断言窗口已最小化并还原；-MinWindow 时调整到 860×640，
 #    运行 inspect-m2-min-window.mjs（最小窗口布局/标题栏/对话框检查，最后真实点击关闭）；
 #    非 -MinWindow 时由编排脚本发送标准关闭消息；
-# 7. 断言首轮进程真实退出码为 0；运行 probe-m2-db.py 只读探针（schema 11、migrations 1～11、
+# 7. 断言首轮进程真实退出码为 0；运行 probe-m2-db.py 只读探针（schema 12、migrations 1～12、
 #    种子数据保留、置顶/focus/每日顺序/work_logs 顺序），读取 m2-expected.json 比对期望状态；
 # 8. 重启同一 UAT 目录运行 `inspect-m2-ui.mjs --restart`（A8 持久化，最后真实点击关闭）；
 # 断言进程退出码 0，再次运行只读探针比对；
@@ -429,59 +429,62 @@ function Restore-MainWindow([IntPtr]$Hwnd) {
 }
 
 function Close-M2App([System.Diagnostics.Process]$Process, [int]$DebugPort = 0, [string]$CloseHelperScript = '', [IntPtr]$Hwnd = [IntPtr]::Zero, [string]$ExpectedDataRoot = '', [string]$ExpectedDatabasePath = '') {
-    if (-not $Process.HasExited) {
-        # 关闭顺序：本轮 Process/已验证 Hwnd → 仅在前两者失败后才允许 CDP 兜底。
-        # CDP 兜底必须携带本轮 UAT 身份（dataRoot/databasePath），由 helper 从页面内核对；
-        # 身份不匹配时 helper 返回 3 且不点击关闭按钮，这里记为 FAIL。
-        # 任何路径都不用 Kill 制造“正常退出”：Kill 只清理本轮隔离实例，返回值仍为 $null（FAIL）。
-        Initialize-Win32Window
+    if ($Process.HasExited) { return $Process.ExitCode }
+
+    Initialize-Win32Window
+    # 关闭按钮的真实语义是隐藏到托盘：先发送 WM_CLOSE，再断言进程存活且窗口不可见。
+    if ($Hwnd -ne [IntPtr]::Zero) {
+        [void][Win32Window]::PostMessage($Hwnd, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero)
+    }
+    else {
+        try { [void]$Process.CloseMainWindow() } catch { }
+    }
+    Start-Sleep -Seconds 1
+    $Process.Refresh()
+    $alive = -not $Process.HasExited
+    $hidden = $alive -and $Hwnd -ne [IntPtr]::Zero -and -not [Win32Window]::IsWindowVisible($Hwnd)
+    if (-not $hidden -and $alive) {
+        # 部分窗口消息需要第二次触发；仍失败则保留原“CDP 兜底点击”路径。
         if ($Hwnd -ne [IntPtr]::Zero) {
             [void][Win32Window]::PostMessage($Hwnd, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero)
         }
-        else {
-            try { [void]$Process.CloseMainWindow() } catch { }
-        }
-        if (-not $Process.WaitForExit(10000)) {
-            Start-Sleep -Milliseconds 500
-            if ($Hwnd -ne [IntPtr]::Zero) {
-                [void][Win32Window]::PostMessage($Hwnd, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero)
-            }
-            else {
-                try { [void]$Process.CloseMainWindow() } catch { }
-            }
-            if (-not $Process.WaitForExit(10000)) {
-                if ($DebugPort -gt 0 -and -not [string]::IsNullOrWhiteSpace($CloseHelperScript) -and (Test-Path -LiteralPath $CloseHelperScript -PathType Leaf)) {
-                    if ([string]::IsNullOrWhiteSpace($ExpectedDataRoot) -or [string]::IsNullOrWhiteSpace($ExpectedDatabasePath)) {
-                        Write-Host 'FAIL closeFallback.expectedIdentityMissing - CDP 兜底缺少本轮 UAT 的 dataRoot/databasePath，拒绝点击关闭按钮'
-                    }
-                    else {
-                        Write-Host ("INFO close fallback via CDP real click (port=" + $DebugPort + ", identity=runtimeMode+dataRoot+databasePath of this round UAT)")
-                        & node $CloseHelperScript $DebugPort --pid $Process.Id --data-root $ExpectedDataRoot --database $ExpectedDatabasePath
-                        $helperExitCode = $LASTEXITCODE
-                        if ($helperExitCode -eq 0) {
-                            Write-Host 'INFO close fallback: identity verified, close button clicked once'
-                        }
-                        elseif ($helperExitCode -eq 3) {
-                            Write-Host 'FAIL closeFallback.identityMismatch - close-m2-window.mjs exit=3：CDP 目标不是本轮隔离实例（未点击关闭按钮）'
-                        }
-                        else {
-                            Write-Host ("FAIL closeFallback.helperUnavailable - close-m2-window.mjs exit=" + [string]$helperExitCode + "：CDP/页面/按钮不可用（未点击关闭按钮）")
-                        }
-                        if (-not $Process.HasExited) { [void]$Process.WaitForExit(15000) }
-                        if ($Process.HasExited) { return $Process.ExitCode }
-                        if ($helperExitCode -eq 0) {
-                            Write-Host 'FAIL closeFallback.processDidNotExit - 身份已核对并点击关闭按钮，但进程未在 15s 内退出'
-                        }
-                    }
-                }
-                Write-Host 'INFO closeFallback.cleanupKill - 兜底未确认正常退出，清理本轮隔离进程（不计为正常退出）'
-                try { $Process.Kill() } catch { }
-                try { $Process.WaitForExit(5000) | Out-Null } catch { }
-                return $null
-            }
-        }
+        Start-Sleep -Milliseconds 700
+        $Process.Refresh()
+        $alive = -not $Process.HasExited
+        $hidden = $alive -and $Hwnd -ne [IntPtr]::Zero -and -not [Win32Window]::IsWindowVisible($Hwnd)
     }
-    return $Process.ExitCode
+    Add-DbCheck -Name 'window.close.processStillAlive' -Pass $alive -Detail ('pid=' + [string]$Process.Id + ' exited=' + [string]([bool]$Process.HasExited))
+    Add-DbCheck -Name 'window.close.hidesToTray' -Pass $hidden -Detail ('hwnd=' + [string]$Hwnd + ' visible=' + [string](-not $hidden))
+
+    if (-not $alive) {
+        Add-DbCheck -Name 'window.close.notExit' -Pass $false -Detail '关闭窗口导致进程退出；当前版本应隐藏到托盘'
+        return $Process.ExitCode
+    }
+    if (-not $hidden) {
+        Add-DbCheck -Name 'window.close.notExit' -Pass $false -Detail '关闭后进程存活但窗口仍可见'
+        try { $Process.Kill() } catch { }
+        try { $Process.WaitForExit(5000) | Out-Null } catch { }
+        return $null
+    }
+
+    # 明确退出：通过真实 IPC 调用与设置页/托盘相同的 quit_app 命令。
+    if ($DebugPort -gt 0 -and -not [string]::IsNullOrWhiteSpace($ExpectedDataRoot) -and -not [string]::IsNullOrWhiteSpace($ExpectedDatabasePath)) {
+        $exitHelper = Join-Path $PSScriptRoot 'request-app-exit.mjs'
+        & node $exitHelper $DebugPort --pid $Process.Id --data-root $ExpectedDataRoot --database $ExpectedDatabasePath --runtime-mode debug-test | Out-Host
+        $helperExit = $LASTEXITCODE
+        if ($helperExit -eq 0 -and $Process.WaitForExit(15000)) {
+            Add-DbCheck -Name 'window.explicitExit.processExited' -Pass ($Process.ExitCode -eq 0) -Detail ('exit_code=' + [string]$Process.ExitCode)
+            return $Process.ExitCode
+        }
+        Add-DbCheck -Name 'window.explicitExit.processExited' -Pass $false -Detail ('helperExit=' + [string]$helperExit + '；明确退出后进程未在 15s 内结束')
+    }
+    else {
+        Add-DbCheck -Name 'window.explicitExit.processExited' -Pass $false -Detail '缺少 CDP/身份参数，无法验证明确退出'
+    }
+    # 强制结束只作为失败清理，不记为正常退出。
+    try { $Process.Kill() } catch { }
+    try { $Process.WaitForExit(5000) | Out-Null } catch { }
+    return $null
 }
 
 function Invoke-DbProbe([string]$PythonPath, [string]$ProbeScript, [string]$Stage) {
@@ -720,7 +723,7 @@ function Add-ProbeM2Checks([string]$Prefix, $Probe, $Expected) {
     Add-DbCheck -Name ($Prefix + '.noUnresolvedFollowUps') -Pass ([int]$m2.focus_switch_events.pending_unresolved -eq 0) -Detail ('pending_unresolved=' + [string]$m2.focus_switch_events.pending_unresolved + ' resolved=' + [string]$m2.focus_switch_events.resolved)
 }
 
-# 校验 schema 8 夹具数据在升级到 schema 11 后仍保留（A10）。
+# 校验 schema 8 夹具数据在升级到 schema 12 后仍保留（A10）。
 function Add-FixturePreservedChecks([string]$Prefix, $Probe) {
     if ($null -eq $Probe) { return }
     $historyCounts = $Probe.schema8.work_item_history.event_type_counts
@@ -946,7 +949,7 @@ $dbIdentityAfterMain = Assert-UatDatabasePathStillSafe -Stage 'after first app c
 Assert-SameDatabaseIdentity -Before $dbIdentityAfterSeed -After $dbIdentityAfterMain -Stage 'after first app close'
 $probeAfterMain = Invoke-DbProbe -PythonPath $pythonCommand.Source -ProbeScript $probeScript -Stage 'after-main'
 $expected = Read-JsonFile (Join-Path $script:EvidenceDir 'm2-expected.json')
-Add-ProbeBaseChecks -Prefix 'dbProbe.afterMain' -Probe $probeAfterMain.Probe -ExpectedSchemaVersion 11
+Add-ProbeBaseChecks -Prefix 'dbProbe.afterMain' -Probe $probeAfterMain.Probe -ExpectedSchemaVersion 12
 Add-ProbeSeedPreservationChecks -Prefix 'dbProbe.afterMain' -Probe $probeAfterMain.Probe -PreProbe $preUpgradeBaseline
 Add-ProbeM2Checks -Prefix 'dbProbe.afterMain' -Probe $probeAfterMain.Probe -Expected $expected
 Add-FixturePreservedChecks -Prefix 'dbProbe.afterMain' -Probe $probeAfterMain.Probe
@@ -1001,7 +1004,7 @@ else {
         $dbIdentityAfterRestart = Assert-UatDatabasePathStillSafe -Stage 'after restart app close'
         Assert-SameDatabaseIdentity -Before $dbIdentityBeforeRestart -After $dbIdentityAfterRestart -Stage 'after restart app close'
         $probeAfterRestart = Invoke-DbProbe -PythonPath $pythonCommand.Source -ProbeScript $probeScript -Stage 'after-restart'
-        Add-ProbeBaseChecks -Prefix 'dbProbe.afterRestart' -Probe $probeAfterRestart.Probe -ExpectedSchemaVersion 11
+        Add-ProbeBaseChecks -Prefix 'dbProbe.afterRestart' -Probe $probeAfterRestart.Probe -ExpectedSchemaVersion 12
         Add-ProbeSeedPreservationChecks -Prefix 'dbProbe.afterRestart' -Probe $probeAfterRestart.Probe -PreProbe $preUpgradeBaseline
         Add-ProbeM2Checks -Prefix 'dbProbe.afterRestart' -Probe $probeAfterRestart.Probe -Expected $expected
         Add-FixturePreservedChecks -Prefix 'dbProbe.afterRestart' -Probe $probeAfterRestart.Probe
@@ -1105,7 +1108,7 @@ function Get-DbProbeConclusion($Probe) {
         creationGroups       = [int]$Probe.schema8.creation_groups.total
         creationGroupMembers = [int]$Probe.schema8.creation_groups.members_total
     }
-    # 只有升级后的 schema 11 探针包含 M2 数据区；升级前 schema 8 探针 m2 为 null。
+    # 只有升级后的 schema 12 探针包含 M2 数据区；升级前 schema 8 探针 m2 为 null。
     $m2 = Get-EvidenceProperty $Probe 'm2'
     if ($null -ne $m2) {
         $conclusion['pinnedRanks'] = @($m2.pinned_ranks | ForEach-Object { [ordered]@{ id = [string]$_.id; pinnedRank = [int]$_.pinned_rank } })

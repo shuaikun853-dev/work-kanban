@@ -370,8 +370,8 @@ async function assertIsolatedDebugInstance() {
   if (!expectedDbIdentity || !actualDbIdentity || !sameIdentity(expectedDbIdentity, actualDbIdentity)) {
     failClosed('数据库文件与本次隔离目录中的 work.db 不一致。已在写入前停止。');
   }
-  if (value.database?.schemaVersion !== 11) {
-    failClosed(`数据库不是 schema 11：${value.database?.schemaVersion}。已停止。`);
+  if (value.database?.schemaVersion !== 12) {
+    failClosed(`数据库不是 schema 12：${value.database?.schemaVersion}。已停止。`);
   }
   isolatedInstanceConfirmed = true;
 }

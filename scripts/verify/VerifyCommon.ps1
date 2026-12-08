@@ -1,4 +1,4 @@
-# =============================================================================
+﻿# =============================================================================
 # WorkManager T1-01 Release 运行时验证：公共函数库
 #
 # 用途：
@@ -48,6 +48,19 @@ $script:VerifyPollIntervalMilliseconds = 300
 $script:VerifyUiAutomationLoaded = $false
 $script:VerifyCaptureNativeLoaded = $false
 $script:VerifyPython = $null
+
+# 关闭按钮语义：隐藏到托盘（不退出）。Release 端到端只验证隐藏与进程存活；
+# 明确退出通过设置页/托盘的真实退出路径，未在无 CDP 的 Release 便携用例中自动点击。
+if (-not ('WorkManagerVerifyCloseNative' -as [type])) {
+    Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+public static class WorkManagerVerifyCloseNative {
+    [DllImport("user32.dll", SetLastError=true)]
+    public static extern bool IsWindowVisible(IntPtr hWnd);
+}
+"@
+}
 
 # -----------------------------------------------------------------------------
 # 上下文与日志
@@ -1094,12 +1107,19 @@ function Stop-AppProcess {
     param(
         [Parameter(Mandatory = $true)][System.Diagnostics.Process]$Process,
         [int]$GracefulTimeoutSeconds = $script:VerifyGracefulExitTimeoutSeconds,
-        [int]$KillTimeoutSeconds = $script:VerifyKillTimeoutSeconds
+        [int]$KillTimeoutSeconds = $script:VerifyKillTimeoutSeconds,
+        [int]$DebugPort = 0,
+        [string]$DataRoot = '',
+        [string]$Database = ''
     )
 
     $started = Get-Date
     $method = 'none'
     $exited = $false
+    $hidden_to_tray = $false
+    $explicit_exit_verified = $false
+    $handleBeforeClose = [IntPtr]::Zero
+    try { $handleBeforeClose = [IntPtr]$Process.MainWindowHandle } catch { $handleBeforeClose = [IntPtr]::Zero }
 
     try {
         $Process.Refresh()
@@ -1121,11 +1141,20 @@ function Stop-AppProcess {
         catch {
         }
         if ($method -eq 'CloseMainWindow') {
+            # 当前版本关闭窗口隐藏到托盘：等待窗口隐藏、断言进程仍存活。
+            Start-Sleep -Seconds 1
             try {
-                $exited = $Process.WaitForExit($GracefulTimeoutSeconds * 1000)
+                $Process.Refresh()
+                $exited = $Process.HasExited
             }
             catch {
-                $exited = $false
+                $exited = $true
+            }
+            if (-not $exited) {
+                if ($handleBeforeClose -ne [IntPtr]::Zero) {
+                    $hidden_to_tray = -not [WorkManagerVerifyCloseNative]::IsWindowVisible($handleBeforeClose)
+                }
+                $method = if ($hidden_to_tray) { 'CloseMainWindow+Hidden' } else { 'CloseMainWindow+Visible' }
             }
         }
         else {
@@ -1137,6 +1166,17 @@ function Stop-AppProcess {
             }
             catch {
                 $exited = $true
+            }
+        }
+        if ($hidden_to_tray -and -not $exited -and $DebugPort -gt 0 -and
+            -not [string]::IsNullOrWhiteSpace($DataRoot) -and -not [string]::IsNullOrWhiteSpace($Database)) {
+            $exitHelper = Join-Path $PSScriptRoot 'request-app-exit.mjs'
+            & node $exitHelper $DebugPort --pid $Process.Id --data-root $DataRoot --database $Database --runtime-mode release | Out-Null
+            $helperExit = $LASTEXITCODE
+            if ($helperExit -eq 0 -and $Process.WaitForExit(15000)) {
+                $exited = $true
+                $explicit_exit_verified = $true
+                $method = 'CloseMainWindow+Hidden+ExplicitExit'
             }
         }
         if (-not $exited) {
@@ -1167,10 +1207,12 @@ function Stop-AppProcess {
         }
     }
     return [pscustomobject]@{
-        exited     = $exited
-        exit_code  = $exitCode
-        method     = $method
-        elapsed_ms = [math]::Round(((Get-Date) - $started).TotalMilliseconds)
+        exited                 = $exited
+        exit_code              = $exitCode
+        method                 = $method
+        hidden_to_tray         = $hidden_to_tray
+        explicit_exit_verified = $explicit_exit_verified
+        elapsed_ms             = [math]::Round(((Get-Date) - $started).TotalMilliseconds)
     }
 }
 

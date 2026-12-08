@@ -44,6 +44,16 @@ function Read-JsonFile([string]$Path) {
 }
 
 $repoRoot = Resolve-RepoRoot
+Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+public static class T1CloseNative {
+    [DllImport("user32.dll", SetLastError=true)]
+    public static extern bool IsWindowVisible(IntPtr hWnd);
+    [DllImport("user32.dll", SetLastError=true)]
+    public static extern bool PostMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
+}
+"@
 if ([string]::IsNullOrWhiteSpace($ExePath)) {
     $ExePath = Join-Path $repoRoot 'target\release\workmanager.exe'
 }
@@ -131,19 +141,34 @@ public static class Win32Window {
     if ($minExit -ne 0) { $script:Failed = $true }
 }
 finally {
-    # 最小窗口脚本会点击关闭按钮；等待真实退出，超时则清理。
-    $exited = $false
-    if (-not $process.HasExited) {
-        $exited = $process.WaitForExit(20000)
+    # 关闭按钮的真实语义是隐藏到托盘；先断言隐藏且进程存活，再走明确的 quit_app 退出。
+    Start-Sleep -Seconds 1
+    $process.Refresh()
+    $aliveAfterClose = -not $process.HasExited
+    $hiddenAfterClose = $aliveAfterClose -and $hwnd -ne [IntPtr]::Zero -and -not [T1CloseNative]::IsWindowVisible($hwnd)
+    if ($hiddenAfterClose) { Write-Host 'PASS closeButton.hidesToTray' }
+    else { Write-Host ('FAIL closeButton.hidesToTray alive=' + [string]$aliveAfterClose + ' hwnd=' + [string]$hwnd) ; $script:Failed = $true }
+    if (-not $aliveAfterClose) {
+        Write-Host 'FAIL closeButton.processStillAlive'
+        $script:Failed = $true
     }
     else {
-        $exited = $true
-    }
-    if (-not $exited) {
-        Write-Host 'FAIL closeButton.processDidNotExit'
-        $script:Failed = $true
-        try { $process.Kill() } catch { }
-        try { $process.WaitForExit(5000) | Out-Null } catch { }
+        Write-Host 'PASS closeButton.processStillAlive'
+        $exitHelper = Join-Path $repoRoot 'scripts\verify\request-app-exit.mjs'
+        & node $exitHelper $Port --pid $process.Id --data-root (Join-Path $appDir 'data') --database (Join-Path $appDir 'data\database\work.db') --runtime-mode release | Out-Host
+        $exitHelperCode = $LASTEXITCODE
+        $exited = $process.WaitForExit(15000)
+        if ($exitHelperCode -eq 0 -and $exited -and $process.ExitCode -eq 0) {
+            Write-Host 'PASS closeButton.explicitExit'
+        }
+        else {
+            Write-Host ('FAIL closeButton.explicitExit helperExit=' + [string]$exitHelperCode + ' exited=' + [string]$exited)
+            $script:Failed = $true
+            if (-not $process.HasExited) {
+                try { $process.Kill() } catch { }
+                try { $process.WaitForExit(5000) | Out-Null } catch { }
+            }
+        }
     }
 }
 

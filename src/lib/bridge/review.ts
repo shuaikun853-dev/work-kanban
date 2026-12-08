@@ -21,6 +21,7 @@ import {
   GET_APP_SETTINGS_COMMAND,
   GET_CALENDAR_MONTH_COMMAND,
   GET_REVIEW_SNAPSHOT_COMMAND,
+  QUIT_APP_COMMAND,
   RECORD_ARRIVAL_COMMAND,
   SET_AUTOSTART_COMMAND,
   SET_CALENDAR_OVERRIDE_COMMAND,
@@ -137,6 +138,12 @@ export async function recordArrival(): Promise<ReviewSnapshotDto> {
   ensureDesktopRuntime();
   const raw = await invokeReviewCommand(RECORD_ARRIVAL_COMMAND);
   return parseReviewSnapshot(raw);
+}
+
+/** 用户主动退出应用；退出后提醒与后台线程完全停止。 */
+export async function quitApp(): Promise<void> {
+  ensureDesktopRuntime();
+  await invokeReviewCommand(QUIT_APP_COMMAND);
 }
 
 /** 读取设置与 Windows 集成状态。 */

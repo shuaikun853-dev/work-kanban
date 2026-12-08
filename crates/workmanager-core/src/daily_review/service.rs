@@ -70,6 +70,8 @@ impl DailyReviewService {
             today,
         );
         let reminder_last_sent_at = repository::reminder_state(connection, database_path)?.0;
+        let previous_review_exists =
+            repository::find_review(connection, database_path, &previous_workday)?.is_some();
 
         Ok(ReviewSnapshot {
             business_date: today_text,
@@ -82,6 +84,7 @@ impl DailyReviewService {
             pending_review_count,
             reminder_active,
             reminder_last_sent_at,
+            can_start_previous_review: today_is_workday && !previous_review_exists,
         })
     }
 
@@ -155,9 +158,6 @@ impl DailyReviewService {
             return Err(ReviewError::NotDue);
         }
         let date_text = date.format("%Y-%m-%d").to_string();
-        if !CalendarService::is_workday(database, &date_text)? {
-            return Err(ReviewError::NotWorkday);
-        }
         let previous_workday =
             CalendarService::previous_workday(database, &today.format("%Y-%m-%d").to_string())?;
         let existing =
@@ -166,6 +166,10 @@ impl DailyReviewService {
             .as_ref()
             .map(|row| is_open_status(&row.status))
             .unwrap_or(false);
+        // 已有未完成复盘的日期即使后来改为休息日也必须可以续接；只有新开复盘要求工作日。
+        if !resumable && !CalendarService::is_workday(database, &date_text)? {
+            return Err(ReviewError::NotWorkday);
+        }
         if date_text != previous_workday && !resumable {
             return Err(ReviewError::NotDue);
         }
@@ -231,6 +235,10 @@ impl DailyReviewService {
                 .ok_or(ReviewError::NotFound)?;
             if !is_open_status(&review.status) {
                 return Err(ReviewError::NotOpen);
+            }
+            // 已确认结果只读：通用确认入口不能把补录或已完成/有推进改成“没做”。
+            if item.result.is_some() {
+                return Err(ReviewError::ItemAlreadyConfirmed);
             }
             repository::update_review_item_result(
                 transaction,
@@ -365,6 +373,9 @@ impl DailyReviewService {
             {
                 return Err(ReviewError::ItemsPending);
             }
+            if items.is_empty() {
+                return Err(ReviewError::EmptyReview);
+            }
             repository::mark_completed(transaction, &database_path, &date_text, false, &timestamp)?;
             let stored = repository::find_review(transaction, &database_path, &date_text)?
                 .ok_or(ReviewError::NotFound)?;
@@ -391,6 +402,18 @@ impl DailyReviewService {
                 .ok_or(ReviewError::NotFound)?;
             if !is_open_status(&review.status) {
                 return Err(ReviewError::NotOpen);
+            }
+            let items = repository::list_review_items(transaction, &database_path, &date_text)?;
+            // 已完成、有推进或计划外补录都代表用户已经确认过当天的事实，不能被整日改判。
+            let protected = items.iter().any(|row| {
+                row.source == REVIEW_ITEM_UNPLANNED
+                    || matches!(
+                        row.result.as_deref(),
+                        Some(REVIEW_RESULT_COMPLETED) | Some(REVIEW_RESULT_PROGRESSED)
+                    )
+            });
+            if protected {
+                return Err(ReviewError::NoWorkBlocked);
             }
             repository::mark_planned_items_not_executed(
                 transaction,

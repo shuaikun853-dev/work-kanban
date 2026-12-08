@@ -35,6 +35,18 @@ pub enum ReviewError {
     #[error("复盘条目不存在，请刷新后重试。")]
     ItemNotFound,
 
+    /// 已经确认过的结果保持只读，不能通过通用入口改写。
+    #[error("这条结果已经确认，不能再修改。")]
+    ItemAlreadyConfirmed,
+
+    /// 已有已完成/有推进/计划外补录时不能把整日改判为“昨天没有工作”。
+    #[error("已有确认结果或计划外补录，不能确认昨天没有工作。")]
+    NoWorkBlocked,
+
+    /// 空复盘必须补录计划外工作或确认“昨天没有工作”才能完成。
+    #[error("这次复盘没有计划项，请先补录计划外工作或确认昨天没有工作。")]
+    EmptyReview,
+
     /// 结果不是已完成/有推进/没做。
     #[error("复盘结果无效，请选择已完成、有推进或没做。")]
     ItemResultInvalid,
@@ -90,6 +102,9 @@ impl ReviewError {
             Self::NotFound => "review-not-found",
             Self::NotOpen => "review-not-open",
             Self::ItemNotFound => "review-item-not-found",
+            Self::ItemAlreadyConfirmed => "review-item-already-confirmed",
+            Self::NoWorkBlocked => "review-no-work-blocked",
+            Self::EmptyReview => "review-empty",
             Self::ItemResultInvalid => "review-item-result-invalid",
             Self::ItemsPending => "review-items-pending",
             Self::UnplannedInvalid => "review-unplanned-invalid",

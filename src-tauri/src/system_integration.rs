@@ -1,9 +1,15 @@
-//! Windows 系统集成：开机启动注册项与 Toast 授权状态。
+//! Windows 系统集成：开机启动注册项与 Toast 快捷方式身份。
 //!
-//! - 开机启动写入当前用户 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` 的
-//!   `WorkManager` 值，数据仅为带引号的当前 EXE 路径，不传任何业务参数；关闭时删除该值。
-//!   启动时若值存在但与当前 EXE 不一致（便携目录移动），自动修复为当前路径。
-//! - Toast 开始菜单快捷方式路径固定、只由用户明确授权后创建；清理时只删除该文件。
+//! 正式版与 Debug/测试构建使用**不同的注册表值名、安装标记、快捷方式文件名和
+//! AppUserModelID**，因此操作 Debug 实例不会覆盖正式配置；反过来也成立。
+//!
+//! - 开机启动写入当前用户 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` 中
+//!   本构建通道的值，命令仅为带引号的当前 EXE；同时写入本安装的稳定安装 ID 标记。
+//!   启动时只为“标记与当前安装一致”的启动项修复路径（便携目录移动）；标记缺失或属于
+//!   其他安装时一律保留原值，不猜测、不覆盖。
+//! - Toast 开始菜单快捷方式同样按构建通道使用固定且不同的文件名；替换/关闭清理前先
+//!   核对快捷方式的 AppUserModelID 归属，遇到同名但非本通道管理的文件时保留原文件并
+//!   返回失败。
 
 use std::path::{Path, PathBuf};
 
@@ -15,17 +21,73 @@ use windows_sys::Win32::System::Registry::{
 
 /// 当前用户开机启动注册表键。
 const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
-/// 开机启动值名称。
-const RUN_VALUE: &str = "WorkManager";
-/// Toast 使用的 AppUserModelID；与开始菜单快捷方式保持一致。
-pub const TOAST_APP_ID: &str = "WorkManager.Portable";
-/// Toast 创建的开始菜单快捷方式文件名。
-pub const TOAST_SHORTCUT_NAME: &str = "WorkManager.lnk";
+
+/// 当前构建通道的系统集成身份。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SystemChannel {
+    /// 正式 Release：沿用正式版的值名、快捷方式名与 AUMID。
+    Formal,
+    /// Debug/测试构建：独立值名、安装标记、快捷方式名与 AUMID。
+    DebugTest,
+}
+
+impl SystemChannel {
+    /// 当前进程所属通道；Debug 构建只会以隔离测试模式运行。
+    pub fn current() -> Self {
+        if cfg!(debug_assertions) {
+            Self::DebugTest
+        } else {
+            Self::Formal
+        }
+    }
+
+    /// 开机启动值名称。
+    pub fn run_value_name(self) -> &'static str {
+        match self {
+            Self::Formal => "WorkManager",
+            Self::DebugTest => "WorkManager.Debug",
+        }
+    }
+
+    /// 本安装授权的标记值名称。
+    pub fn run_marker_name(self) -> &'static str {
+        match self {
+            Self::Formal => "WorkManager.Install",
+            Self::DebugTest => "WorkManager.Debug.Install",
+        }
+    }
+
+    /// Toast 开始菜单快捷方式文件名。
+    pub fn toast_shortcut_name(self) -> &'static str {
+        match self {
+            Self::Formal => "WorkManager.lnk",
+            Self::DebugTest => "WorkManager.Debug.lnk",
+        }
+    }
+
+    /// Toast 使用的 AppUserModelID；与开始菜单快捷方式保持一致。
+    pub fn toast_app_id(self) -> &'static str {
+        match self {
+            Self::Formal => "WorkManager.Portable",
+            Self::DebugTest => "WorkManager.Portable.Debug",
+        }
+    }
+
+    /// 用户可读的通道名称，用于错误消息。
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Formal => "正式版",
+            Self::DebugTest => "Debug/测试实例",
+        }
+    }
+}
 
 /// 开机启动状态。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AutostartStatus {
+    /// 仅当启动项存在且属于当前安装时为 `true`。
     pub enabled: bool,
+    /// 仅返回本安装的命令；其他安装或未知归属时返回 `None`。
     pub command: Option<String>,
 }
 
@@ -34,57 +96,155 @@ pub fn autostart_command(exe: &Path) -> String {
     format!("\"{}\"", exe.display())
 }
 
-/// 读取开机启动状态；值不存在表示未启用。
-pub fn autostart_status() -> Result<AutostartStatus, String> {
+/// 读取本安装的开机启动状态；值不存在或属于其他安装时表示未启用。
+pub fn autostart_status(install_id: &str) -> Result<AutostartStatus, String> {
+    autostart_status_with(SystemChannel::current(), install_id)
+}
+
+fn autostart_status_with(
+    channel: SystemChannel,
+    install_id: &str,
+) -> Result<AutostartStatus, String> {
     let Some(key) = open_run_key(KEY_QUERY_VALUE)? else {
         return Ok(AutostartStatus {
             enabled: false,
             command: None,
         });
     };
-    let value = query_run_value(key);
+    let command = query_value(key, channel.run_value_name());
+    let marker = query_value(key, channel.run_marker_name());
     unsafe {
         RegCloseKey(key);
     }
-    let command = value?;
+    let command = command?;
+    let marker = marker?;
+    let Some(command) = command else {
+        return Ok(AutostartStatus {
+            enabled: false,
+            command: None,
+        });
+    };
+    let owned = marker.as_deref() == Some(install_id);
     Ok(AutostartStatus {
-        enabled: command.is_some(),
-        command,
+        enabled: owned,
+        command: owned.then_some(command),
     })
 }
 
-/// 开启或关闭当前用户开机启动。
-pub fn set_autostart(enabled: bool, exe: &Path) -> Result<AutostartStatus, String> {
+/// 开启或关闭当前安装的开机启动；不会覆盖其他安装的启动项。
+pub fn set_autostart(
+    enabled: bool,
+    exe: &Path,
+    install_id: &str,
+) -> Result<AutostartStatus, String> {
+    set_autostart_with(SystemChannel::current(), enabled, exe, install_id)
+}
+
+fn set_autostart_with(
+    channel: SystemChannel,
+    enabled: bool,
+    exe: &Path,
+    install_id: &str,
+) -> Result<AutostartStatus, String> {
     let key = create_run_key()?;
-    let result = if enabled {
-        let command = autostart_command(exe);
-        write_run_value(key, &command)
-    } else {
-        delete_run_value(key)
-    };
+    let result = (|| -> Result<(), String> {
+        let current_command = query_value(key, channel.run_value_name())?;
+        let marker = query_value(key, channel.run_marker_name())?;
+        if enabled {
+            if let Some(owner) = marker.as_deref() {
+                if owner != install_id {
+                    return Err(format!(
+                        "{}的开机启动项属于另一个 WorkManager 安装，已保留原设置。",
+                        channel.label()
+                    ));
+                }
+            } else if let Some(command) = current_command.as_deref() {
+                // 无标记的历史值：只有明确指向当前 EXE 时才可接管，未知路径不覆盖。
+                if command != autostart_command(exe) {
+                    return Err(format!(
+                        "{}的开机启动项来源不明，已保留原设置；请先在系统中删除该启动项。",
+                        channel.label()
+                    ));
+                }
+            }
+            write_value(key, channel.run_value_name(), &autostart_command(exe))?;
+            write_value(key, channel.run_marker_name(), install_id)?;
+        } else {
+            let owned = marker.as_deref() == Some(install_id)
+                || (marker.is_none()
+                    && current_command
+                        .as_deref()
+                        .is_some_and(|command| command == autostart_command(exe)));
+            if !owned && (current_command.is_some() || marker.is_some()) {
+                return Err(format!(
+                    "{}的开机启动项不属于当前安装，已保留原设置。",
+                    channel.label()
+                ));
+            }
+            delete_value(key, channel.run_value_name())?;
+            delete_value(key, channel.run_marker_name())?;
+        }
+        Ok(())
+    })();
     unsafe {
         RegCloseKey(key);
     }
     result?;
-    autostart_status()
+    autostart_status_with(channel, install_id)
 }
 
-/// 便携目录移动后修复启动路径：值存在且与当前 EXE 不一致时重写。
-pub fn repair_autostart(exe: &Path) -> Result<bool, String> {
-    let status = autostart_status()?;
-    if !status.enabled {
-        return Ok(false);
-    }
-    let expected = autostart_command(exe);
-    if status.command.as_deref() == Some(expected.as_str()) {
-        return Ok(false);
-    }
-    set_autostart(true, exe)?;
-    Ok(true)
+/// 便携目录移动后修复启动路径：只处理标记与当前安装一致的启动项。
+pub fn repair_autostart(exe: &Path, install_id: &str) -> Result<bool, String> {
+    repair_autostart_with(SystemChannel::current(), exe, install_id)
 }
 
-/// Toast 授权后创建的开始菜单快捷方式路径。
+fn repair_autostart_with(
+    channel: SystemChannel,
+    exe: &Path,
+    install_id: &str,
+) -> Result<bool, String> {
+    let Some(key) = open_run_key(KEY_QUERY_VALUE | KEY_SET_VALUE)? else {
+        return Ok(false);
+    };
+    let result = (|| -> Result<bool, String> {
+        let command = query_value(key, channel.run_value_name())?;
+        let marker = query_value(key, channel.run_marker_name())?;
+        let Some(command) = command else {
+            return Ok(false);
+        };
+        let expected = autostart_command(exe);
+        match marker.as_deref() {
+            Some(owner) if owner == install_id => {
+                if command == expected {
+                    return Ok(false);
+                }
+                // 只有本安装已授权的启动项才跟随便携目录移动修复路径。
+                write_value(key, channel.run_value_name(), &expected)?;
+                Ok(true)
+            }
+            Some(_) => Ok(false),
+            None => {
+                // 历史值没有安装标记：只有已经指向当前 EXE 时才补写标记，绝不改写未知路径。
+                if command == expected {
+                    write_value(key, channel.run_marker_name(), install_id)?;
+                }
+                Ok(false)
+            }
+        }
+    })();
+    unsafe {
+        RegCloseKey(key);
+    }
+    result
+}
+
+/// 当前通道的 Toast 开始菜单快捷方式路径。
 pub fn toast_shortcut_path() -> Result<PathBuf, String> {
+    toast_shortcut_path_for(SystemChannel::current())
+}
+
+/// 指定通道的 Toast 快捷方式路径（测试与诊断使用）。
+pub fn toast_shortcut_path_for(channel: SystemChannel) -> Result<PathBuf, String> {
     let appdata = std::env::var_os("APPDATA")
         .ok_or_else(|| "无法读取 APPDATA，不能确定开始菜单快捷方式路径".to_string())?;
     Ok(PathBuf::from(appdata)
@@ -92,7 +252,7 @@ pub fn toast_shortcut_path() -> Result<PathBuf, String> {
         .join("Windows")
         .join("Start Menu")
         .join("Programs")
-        .join(TOAST_SHORTCUT_NAME))
+        .join(channel.toast_shortcut_name()))
 }
 
 fn open_run_key(access: u32) -> Result<Option<HKEY>, String> {
@@ -128,8 +288,8 @@ fn create_run_key() -> Result<HKEY, String> {
     Ok(key)
 }
 
-fn query_run_value(key: HKEY) -> Result<Option<String>, String> {
-    let name = wide(RUN_VALUE);
+fn query_value(key: HKEY, name: &str) -> Result<Option<String>, String> {
+    let name = wide(name);
     let mut kind = REG_SZ;
     let mut size = 0u32;
     let status = unsafe {
@@ -176,9 +336,9 @@ fn query_run_value(key: HKEY) -> Result<Option<String>, String> {
     Ok(Some(command))
 }
 
-fn write_run_value(key: HKEY, command: &str) -> Result<(), String> {
-    let name = wide(RUN_VALUE);
-    let data = wide(command);
+fn write_value(key: HKEY, name: &str, value: &str) -> Result<(), String> {
+    let name = wide(name);
+    let data = wide(value);
     let bytes = (data.len() * std::mem::size_of::<u16>()) as u32;
     let status = unsafe {
         RegSetValueExW(
@@ -196,8 +356,8 @@ fn write_run_value(key: HKEY, command: &str) -> Result<(), String> {
     Ok(())
 }
 
-fn delete_run_value(key: HKEY) -> Result<(), String> {
-    let name = wide(RUN_VALUE);
+fn delete_value(key: HKEY, name: &str) -> Result<(), String> {
+    let name = wide(name);
     let status = unsafe { RegDeleteValueW(key, name.as_ptr()) };
     if status == ERROR_SUCCESS || status == ERROR_FILE_NOT_FOUND {
         Ok(())
@@ -215,4 +375,27 @@ fn registry_error(context: &str, status: u32) -> String {
 
 fn wide(value: &str) -> Vec<u16> {
     value.encode_utf16().chain(std::iter::once(0)).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::SystemChannel;
+
+    #[test]
+    fn formal_and_debug_channels_do_not_share_system_identities() {
+        let formal = SystemChannel::Formal;
+        let debug = SystemChannel::DebugTest;
+        for (formal_value, debug_value) in [
+            (formal.run_value_name(), debug.run_value_name()),
+            (formal.run_marker_name(), debug.run_marker_name()),
+            (formal.toast_shortcut_name(), debug.toast_shortcut_name()),
+            (formal.toast_app_id(), debug.toast_app_id()),
+        ] {
+            assert_ne!(formal_value, debug_value);
+        }
+        assert_eq!(formal.run_value_name(), "WorkManager");
+        assert_eq!(debug.run_value_name(), "WorkManager.Debug");
+        assert_eq!(formal.toast_shortcut_name(), "WorkManager.lnk");
+        assert_eq!(debug.toast_shortcut_name(), "WorkManager.Debug.lnk");
+    }
 }

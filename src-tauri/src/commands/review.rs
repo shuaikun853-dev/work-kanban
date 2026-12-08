@@ -269,10 +269,13 @@ pub async fn set_autostart(
             code: "system-autostart-failed".to_string(),
             message: format!("读取当前 EXE 路径失败：{error}"),
         })?;
-        system_integration::set_autostart(input.enabled, &exe).map_err(|message| CommandError {
-            code: "system-autostart-failed".to_string(),
-            message,
-        })?;
+        let installation_id = context.installation_id().map_err(CommandError::from)?;
+        system_integration::set_autostart(input.enabled, &exe, &installation_id).map_err(
+            |message| CommandError {
+                code: "system-autostart-failed".to_string(),
+                message,
+            },
+        )?;
         app_settings_dto(&context)
     })
     .await
@@ -280,6 +283,13 @@ pub async fn set_autostart(
         code: "settings-task-failed".to_string(),
         message: format!("保存开机启动任务执行失败：{error}"),
     })?
+}
+
+#[tauri::command]
+pub async fn quit_app(app: tauri::AppHandle) -> Result<(), CommandError> {
+    // 与托盘“退出”走同一个 Tauri 退出路径：停止调度线程并触发 RunEvent::Exit 清理。
+    app.exit(0);
+    Ok(())
 }
 
 #[tauri::command]
@@ -317,10 +327,12 @@ pub async fn clear_calendar_override(
 
 fn app_settings_dto(context: &ReviewContext) -> Result<AppSettingsDto, CommandError> {
     let settings: AppSettings = context.settings().map_err(CommandError::from)?;
-    let autostart = system_integration::autostart_status().map_err(|message| CommandError {
-        code: "system-autostart-failed".to_string(),
-        message,
-    })?;
+    let installation_id = context.installation_id().map_err(CommandError::from)?;
+    let autostart =
+        system_integration::autostart_status(&installation_id).map_err(|message| CommandError {
+            code: "system-autostart-failed".to_string(),
+            message,
+        })?;
     let shortcut = system_integration::toast_shortcut_path().map_err(|message| CommandError {
         code: "system-toast-path-failed".to_string(),
         message,

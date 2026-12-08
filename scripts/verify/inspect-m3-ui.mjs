@@ -16,9 +16,13 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 
 const TEST_ROOT = 'D:\\WorkManager-test-data';
 const REMINDER_TEXT = '有一项上一工作日复盘待处理';
+const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
+const GUARD_SCRIPT = path.join(SCRIPT_DIR, 'guard-t1-04-path.ps1');
 
 const args = process.argv.slice(2);
 function arg(name, fallback = '') {
@@ -30,10 +34,70 @@ const port = Number(arg('port', '9361'));
 const stage = arg('stage', 'first');
 const evidenceDir = path.resolve(arg('evidence', ''));
 const clockFile = arg('clock', '');
+const dataRoot = path.resolve(arg('data-root', ''));
+const database = path.resolve(arg('database', ''));
+// M3 隔离布局固定为 <uat-root>\app\data；证据文件守卫需要 UAT 根目录。
+const uatRoot = path.resolve(dataRoot, '..', '..');
 
 function failClosed(message) {
   console.error(`INSPECT_M3_FAIL ${message}`);
   process.exit(2);
+}
+
+function normalizeWinPath(value) {
+  return path.win32.resolve(value).toLowerCase();
+}
+
+function runGuard(kind, parameters) {
+  const command = [
+    '-NoProfile',
+    '-NonInteractive',
+    '-ExecutionPolicy',
+    'Bypass',
+    '-File',
+    GUARD_SCRIPT,
+    '-Kind',
+    kind,
+    ...parameters
+  ];
+  const completed = spawnSync('powershell.exe', command, {
+    encoding: 'utf8',
+    timeout: 90_000
+  });
+  const output = `${completed.stdout ?? ''}\n${completed.stderr ?? ''}`;
+  let parsed = null;
+  for (const line of output.split(/\r?\n/).reverse()) {
+    const trimmed = line.trim();
+    if (!trimmed.startsWith('{')) continue;
+    try {
+      parsed = JSON.parse(trimmed);
+      break;
+    } catch {
+      // 继续查找结构化结果。
+    }
+  }
+  if (completed.status !== 0 || parsed === null || parsed.ok !== true) {
+    const detail = parsed?.message ?? output.trim().slice(0, 400);
+    failClosed(`native path guard rejected ${kind}: ${detail}`);
+  }
+  return parsed;
+}
+
+function writeEvidenceJson(target, payload) {
+  runGuard('evidence-file', [
+    '-UatRoot',
+    uatRoot,
+    '-EvidenceDirectory',
+    path.dirname(target),
+    '-Path',
+    target
+  ]);
+  fs.writeFileSync(target, JSON.stringify(payload, null, 2), 'utf8');
+}
+
+function writeScreenshot(target, bytes) {
+  runGuard('screenshot-file', ['-UatRoot', path.dirname(target), '-Path', target]);
+  fs.writeFileSync(target, bytes);
 }
 
 function assertUnderTestRoot(target) {
@@ -48,14 +112,24 @@ function assertUnderTestRoot(target) {
 if (!evidenceDir) {
   failClosed('--evidence is required');
 }
+if (!dataRoot || !database) {
+  failClosed('--data-root and --database are required to verify this round instance');
+}
 assertUnderTestRoot(evidenceDir);
+assertUnderTestRoot(clockFile);
+assertUnderTestRoot(dataRoot);
+assertUnderTestRoot(database);
 if (!fs.existsSync(evidenceDir) || !fs.statSync(evidenceDir).isDirectory()) {
   failClosed('evidence directory must already exist');
 }
 if (clockFile === '') {
   failClosed('--clock is required');
 }
-assertUnderTestRoot(clockFile);
+
+runGuard('test-root', ['-Path', TEST_ROOT]);
+runGuard('evidence-dir', ['-DatabasePath', database, '-Path', evidenceDir]);
+runGuard('uat-root', ['-Path', path.dirname(clockFile)]);
+
 
 const checks = [];
 const skipped = [];
@@ -79,9 +153,18 @@ async function findPageTarget() {
       const response = await fetch(`http://127.0.0.1:${port}/json/list`);
       if (response.ok) {
         const targets = await response.json();
-        const page = targets.find(
-          (target) => target.type === 'page' && !target.url.startsWith('devtools://')
+        const pages = targets.filter(
+          (target) =>
+            target.type === 'page' &&
+            typeof target.webSocketDebuggerUrl === 'string' &&
+            !(typeof target.url === 'string' && target.url.startsWith('devtools://'))
         );
+        const page =
+          pages.find((target) =>
+            /^https?:\/\/(tauri\.localhost|localhost)(:|\/|$)/.test(
+              typeof target.url === 'string' ? target.url : ''
+            )
+          ) ?? pages[0];
         if (page) {
           return page;
         }
@@ -232,7 +315,7 @@ async function screenshot(name) {
   const result = await send('Page.captureScreenshot', { format: 'png' });
   const target = path.join(evidenceDir, name);
   assertUnderTestRoot(target);
-  fs.writeFileSync(target, Buffer.from(result.data, 'base64'));
+  writeScreenshot(target, Buffer.from(result.data, 'base64'));
 }
 
 function setClock(value) {
@@ -278,7 +361,7 @@ async function writeResult() {
   };
   const target = path.join(evidenceDir, `m3-ui-${stage}.json`);
   assertUnderTestRoot(target);
-  fs.writeFileSync(target, JSON.stringify(payload, null, 2), 'utf8');
+  writeEvidenceJson(target, payload);
   console.log(`INSPECT_M3_RESULT stage=${stage} passed=${passed} total=${total}`);
   socket.close();
   process.exit(passed === total ? 0 : 1);
@@ -423,6 +506,177 @@ async function stageResume() {
   await writeResult();
 }
 
+async function stageShortResume() {
+  if (!(await waitBanner('短睡眠恢复补发一次提醒', 15_000))) {
+    return writeResult();
+  }
+  const bannerText = (await textOf('[data-reminder-banner]')) ?? '';
+  check('短睡眠补发使用通用文案', bannerText.includes(REMINDER_TEXT), bannerText);
+  await dismissReminder();
+  await ensureNoBanner('关闭短睡眠提醒横幅');
+  await writeResult();
+}
+
+async function stageEmptyReview() {
+  if (!(await waitFor(`document.querySelector('[data-workspace-page="overview"]') !== null`, '总览页加载'))) {
+    return writeResult();
+  }
+  if (!(await waitFor(`document.querySelector('[data-review-panel]') !== null`, '复盘面板加载'))) {
+    return writeResult();
+  }
+  const panelText = (await textOf('[data-review-panel]')) ?? '';
+  check('无计划时显示没有需要复盘的计划', panelText.includes('没有需要复盘的计划'), panelText.slice(0, 120));
+  const emptyButton = await evaluate(
+    `document.querySelector('[data-action="start-empty-review"]') !== null`
+  );
+  check('总览提供开始空复盘入口', emptyButton === true);
+  const clicked = await click('[data-action="start-empty-review"]');
+  check('点击开始空复盘', clicked);
+  if (!clicked) {
+    return writeResult();
+  }
+  if (!(await waitFor(`document.querySelector('[data-dialog="review"]')?.open === true`, '空复盘对话框打开'))) {
+    return writeResult();
+  }
+  const itemCount = await evaluate(`document.querySelectorAll('[data-review-item-id]').length`);
+  check('空复盘没有计划项', itemCount === 0, `items=${itemCount}`);
+  const completeDisabled = await evaluate(
+    `document.querySelector('[data-action="complete-review"]')?.disabled === true`
+  );
+  check('空复盘未补录前不能完成', completeDisabled === true);
+  const noWorkDisabled = await evaluate(
+    `document.querySelector('[data-action="no-work"]')?.disabled === true`
+  );
+  check('空复盘可以直接确认昨天没有工作', noWorkDisabled === false);
+
+  await click('[data-action="no-work"]');
+  const finished = await waitFor(
+    `document.querySelector('[data-dialog="review"]')?.open !== true`,
+    '空复盘确认无工作后关闭',
+    10_000
+  );
+  check('空复盘可确认昨天没有工作', finished);
+  await waitFor(
+    `document.querySelector('[data-action="start-empty-review"]') === null`,
+    '已完成的日期不再提供空复盘入口',
+    10_000
+  );
+  const panelAfter = (await textOf('[data-review-panel]')) ?? '';
+  check('已完成日期不重复创建空复盘', !panelAfter.includes('待复盘') && !panelAfter.includes('继续复盘'), panelAfter.slice(0, 120));
+  await writeResult();
+}
+
+async function stageEmptyReviewRestart() {
+  if (!(await waitFor(`document.querySelector('[data-workspace-page="overview"]') !== null`, '重启后总览页'))) {
+    return writeResult();
+  }
+  const emptyButton = await evaluate(
+    `document.querySelector('[data-action="start-empty-review"]') !== null`
+  );
+  check('重启后已完成日期仍不提供空复盘入口', emptyButton === false);
+  const panelText = (await textOf('[data-review-panel]')) ?? '';
+  check('重启后没有活动复盘', !panelText.includes('待复盘') && !panelText.includes('继续复盘'), panelText.slice(0, 120));
+  await writeResult();
+}
+
+async function setCalendarRestDay(dateText) {
+  await clickByText('.nav-item', '设置');
+  if (!(await waitFor(`document.querySelector('[data-field="work-start-time"]') !== null`, '设置页加载', 10_000))) {
+    return false;
+  }
+  await click('[data-action="open-calendar"]');
+  if (!(await waitFor(`document.querySelector('[data-calendar-page]') !== null`, '工作日历页加载', 10_000))) {
+    return false;
+  }
+  if (!(await waitFor(`document.querySelector('[data-calendar-date="${dateText}"]') !== null`, '日历日期加载', 10_000))) {
+    return false;
+  }
+  await click(`[data-calendar-date="${dateText}"]`);
+  if (!(await waitFor(`document.querySelector('[data-calendar-editor]') !== null`, '日历编辑器加载', 5_000))) {
+    return false;
+  }
+  await setSelect('[data-field="calendar-day-type"]', 'restday');
+  await setInput('[data-field="calendar-note"]', '公司临时调整');
+  await click('[data-action="set-override"]');
+  return waitFor(
+    `document.querySelector('[data-calendar-date="${dateText}"]')?.getAttribute('data-day-type') === 'restday'`,
+    '保存休息日覆盖',
+    10_000
+  );
+}
+
+async function stageCalendarPartial() {
+  if (!(await waitFor(`document.querySelector('[data-workspace-page="overview"]') !== null`, '总览页加载'))) {
+    return writeResult();
+  }
+  if (!(await waitFor(`document.querySelector('[data-action="start-review"]') !== null`, '复盘入口加载'))) {
+    return writeResult();
+  }
+  await click('[data-action="start-review"]');
+  if (!(await waitFor(`document.querySelector('[data-dialog="review"]')?.open === true`, '复盘对话框打开'))) {
+    return writeResult();
+  }
+  const firstClicked = await evaluate(`(() => {
+    const first = document.querySelector('[data-review-item-id]');
+    const button = first?.querySelector('[data-result="progressed"]');
+    if (!button) return false;
+    button.click();
+    return true;
+  })()`);
+  check('修改日历前先保存一项有推进', firstClicked);
+  await waitFor(
+    `document.querySelector('[data-review-item-id] [data-result="progressed"]')?.getAttribute('aria-pressed') === 'true'`,
+    '第一项结果已保存',
+    10_000
+  );
+  await click('[data-action="cancel-dialog"]');
+  await sleep(400);
+  const calendarChanged = await setCalendarRestDay('2026-12-04');
+  check('把已有未完成复盘的日期改为休息日', calendarChanged);
+  await clickByText('.nav-item', '工作总览');
+  await waitFor(`document.querySelector('[data-workspace-page="overview"]') !== null`, '返回工作总览', 10_000);
+  await writeResult();
+}
+
+async function stageCalendarResume() {
+  if (!(await waitFor(`document.querySelector('[data-workspace-page="overview"]') !== null`, '重启后总览页'))) {
+    return writeResult();
+  }
+  const panelText = (await textOf('[data-review-panel]')) ?? '';
+  check('日历改为休息日后仍显示未完成复盘', panelText.includes('继续复盘'), panelText.slice(0, 140));
+  await click('[data-action="start-review"]');
+  if (!(await waitFor(`document.querySelector('[data-dialog="review"]')?.open === true`, '续接复盘对话框打开'))) {
+    return writeResult();
+  }
+  const restored = await evaluate(`(() => {
+    const first = document.querySelector('[data-review-item-id]');
+    return first?.querySelector('[data-result="progressed"]')?.getAttribute('aria-pressed') === 'true';
+  })()`);
+  check('续接后保留已确认的有推进结果', restored === true);
+  const secondClicked = await evaluate(`(() => {
+    const items = document.querySelectorAll('[data-review-item-id]');
+    if (items.length < 2) return false;
+    const button = items[1].querySelector('[data-result="completed"]');
+    if (!button) return false;
+    button.click();
+    return true;
+  })()`);
+  check('续接后保存第二项已完成', secondClicked);
+  await waitFor(
+    `document.querySelector('[data-action="complete-review"]')?.disabled === false`,
+    '复盘可以完成',
+    10_000
+  );
+  await click('[data-action="complete-review"]');
+  const finished = await waitFor(
+    `document.querySelector('[data-dialog="review"]')?.open !== true`,
+    '复盘完成并关闭',
+    10_000
+  );
+  check('改日历后仍能完成原复盘', finished);
+  await writeResult();
+}
+
 async function stageTrayReminder() {
   if (!(await waitBanner('窗口隐藏后提醒重新显示', 20_000))) {
     return writeResult();
@@ -507,7 +761,7 @@ async function stageSettings() {
 
   const settingsText = (await textOf('.settings-groups')) ?? '';
   check('Toast 默认关闭', settingsText.includes('状态：关闭（未创建任何快捷方式）'), '');
-  check('Toast 关闭时展示快捷方式路径', settingsText.includes('WorkManager.lnk'), '');
+  check('Toast 关闭时展示快捷方式路径', settingsText.includes('WorkManager.Debug.lnk'), '');
 
   await waitFor(
     `document.querySelector('[data-action="enable-toast"]:not([disabled])') !== null`,
@@ -527,7 +781,7 @@ async function stageSettings() {
       const disclosure = (await textOf('[data-toast-disclosure]')) ?? '';
       check(
         '开启前说明路径与用途',
-        disclosure.includes('WorkManager.lnk') && disclosure.includes('用途：'),
+        disclosure.includes('WorkManager.Debug.lnk') && disclosure.includes('用途：'),
         disclosure.slice(0, 160)
       );
       await screenshot('m3-toast-disclosure.png');
@@ -765,11 +1019,93 @@ async function stageToastSmoke() {
   await writeResult();
 }
 
+async function assertRoundIdentity() {
+  const deadline = Date.now() + 45_000;
+  let lastDetail = 'no attempt';
+  while (Date.now() < deadline) {
+    try {
+      const page = await evaluate(`(() => ({
+        href: String(location.href),
+        hasShell: document.querySelector('.app-shell') !== null,
+        hasInternals:
+          typeof window.__TAURI_INTERNALS__ === 'object' &&
+          window.__TAURI_INTERNALS__ !== null &&
+          typeof window.__TAURI_INTERNALS__.invoke === 'function'
+      }))()`);
+      if (page && page.hasShell === true && page.hasInternals === true) {
+        const healthResult = await evaluate(`(async () => {
+          try {
+            const value = await window.__TAURI_INTERNALS__.invoke('get_database_health');
+            return { ok: true, value };
+          } catch (error) {
+            return { ok: false, error: String(error) };
+          }
+        })()`);
+        if (healthResult && healthResult.ok === true && typeof healthResult.value === 'object') {
+          const health = healthResult.value;
+          if (health.runtimeMode !== 'debug-test') {
+            failClosed(`runtimeMode=${JSON.stringify(health.runtimeMode)} 不是 debug-test`);
+          }
+          if (
+            typeof health.dataRoot !== 'string' ||
+            normalizeWinPath(health.dataRoot) !== normalizeWinPath(dataRoot) ||
+            typeof health.databasePath !== 'string' ||
+            normalizeWinPath(health.databasePath) !== normalizeWinPath(database)
+          ) {
+            failClosed(
+              `实例身份不匹配：dataRoot=${JSON.stringify(
+                health.dataRoot
+              )} databasePath=${JSON.stringify(health.databasePath)}`
+            );
+          }
+          console.log(
+            `IDENTITY_VERIFIED=true dataRoot=${health.dataRoot} databasePath=${health.databasePath}`
+          );
+          return;
+        }
+        lastDetail = JSON.stringify(healthResult);
+      } else {
+        lastDetail = JSON.stringify(page);
+      }
+    } catch (error) {
+      lastDetail = String(error);
+    }
+    await sleep(300);
+  }
+  failClosed(`无法确认本轮 Debug 实例身份：${lastDetail}`);
+}
+
+async function ensureAppEntry() {
+  let href = '';
+  try {
+    href = String(await evaluate('location.href'));
+  } catch {
+    href = '';
+  }
+  if (!/^https?:\/\/(tauri\.localhost|localhost)(:|\/|$)/.test(href)) {
+    await send('Page.navigate', { url: 'http://tauri.localhost/' }, 15_000);
+    await sleep(1500);
+  }
+}
+
+await ensureAppEntry();
+await assertRoundIdentity();
+
 try {
   if (stage === 'first') {
     await stageFirst();
   } else if (stage === 'resume') {
     await stageResume();
+  } else if (stage === 'empty-review') {
+    await stageEmptyReview();
+  } else if (stage === 'empty-review-restart') {
+    await stageEmptyReviewRestart();
+  } else if (stage === 'calendar-partial') {
+    await stageCalendarPartial();
+  } else if (stage === 'calendar-resume') {
+    await stageCalendarResume();
+  } else if (stage === 'short-resume') {
+    await stageShortResume();
   } else if (stage === 'tray-reminder') {
     await stageTrayReminder();
   } else if (stage === 'restart') {

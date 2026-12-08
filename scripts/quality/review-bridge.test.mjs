@@ -82,6 +82,7 @@ function snapshot(overrides = {}) {
     pendingReviewCount: 1,
     reminderActive: true,
     reminderLastSentAt: null,
+    canStartPreviousReview: false,
     ...overrides
   };
 }
@@ -125,10 +126,42 @@ test('valid snapshot parses and keeps generic counts', () => {
   assert.equal(parsed.todayAttendance?.plannedStartAt, '2026-12-07T01:00:00.000Z');
 });
 
+test('快照允许无计划的上个工作日主动开始空复盘', () => {
+  const parsed = parseReviewSnapshot(
+    snapshot({
+      activeReview: null,
+      pendingReviewCount: 0,
+      reminderActive: false,
+      canStartPreviousReview: true
+    })
+  );
+  assert.equal(parsed.activeReview, null);
+  assert.equal(parsed.canStartPreviousReview, true);
+  // 休息日不提供空复盘入口；类型错误和未知字段仍然拒绝。
+  expectContractError(() =>
+    parseReviewSnapshot(
+      snapshot({
+        todayIsWorkday: false,
+        activeReview: null,
+        pendingReviewCount: 0,
+        reminderActive: false,
+        canStartPreviousReview: true
+      })
+    )
+  );
+  expectContractError(() =>
+    parseReviewSnapshot(snapshot({ canStartPreviousReview: 'yes' }))
+  );
+});
+
 test('snapshot rejects missing, extra and wrong-typed fields', () => {
   const missing = snapshot();
   delete missing.todayIsWorkday;
   expectContractError(() => parseReviewSnapshot(missing));
+
+  const missingCanStart = snapshot();
+  delete missingCanStart.canStartPreviousReview;
+  expectContractError(() => parseReviewSnapshot(missingCanStart));
 
   expectContractError(() =>
     parseReviewSnapshot(snapshot({ extraField: true }))

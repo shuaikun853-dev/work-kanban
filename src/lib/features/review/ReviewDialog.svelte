@@ -62,10 +62,20 @@
   let projectsError = $state<string | null>(null);
 
   const activeProjects = $derived(projects.filter((project) => !project.isArchived));
+  const hasProtectedResults = $derived(
+    review !== null &&
+      review.items.some(
+        (item) =>
+          item.source === 'unplanned' ||
+          item.result === 'completed' ||
+          item.result === 'progressed'
+      )
+  );
   const canComplete = $derived(
     review !== null &&
-      review.planItemCount > 0 &&
       review.confirmedCount === review.planItemCount &&
+      (review.planItemCount > 0 ||
+        review.items.some((item) => item.source === 'unplanned')) &&
       !submitting
   );
   const canBackfill = $derived(
@@ -231,7 +241,9 @@
                   class={resultClass(item, option.value)}
                   data-result={option.value}
                   aria-pressed={item.result === option.value}
-                  disabled={submitting}
+                  aria-disabled={item.result !== null}
+                  title={item.result !== null ? '已确认结果只读' : undefined}
+                  disabled={submitting || item.result !== null}
                   onclick={() => onConfirm(item.id, option.value)}
                 >
                   {option.label}
@@ -242,8 +254,14 @@
         {/each}
       </div>
 
-      {#if review.planItemCount === 0}
-        <p class="empty-hint">当天没有计划项。可以直接选择“昨天没有工作”或“整日跳过”。</p>
+      {#if review.planItemCount === 0 && review.items.length === 0}
+        <p class="empty-hint">当天没有计划项。可以补录计划外工作，或确认“昨天没有工作”。</p>
+      {/if}
+
+      {#if hasProtectedResults}
+        <p class="empty-hint" data-no-work-blocked>
+          已有确认结果或计划外补录，不能把这一天改判为“昨天没有工作”。
+        </p>
       {/if}
 
       {#if backfillOpen}
@@ -317,7 +335,7 @@
           <Button variant="secondary" size="sm" actionName="toggle-unplanned" disabled={submitting} onclick={toggleBackfill}>
             {backfillOpen ? '收起补录' : '补录计划外工作'}
           </Button>
-          <Button variant="secondary" size="sm" actionName="no-work" disabled={submitting} onclick={onNoWork}>
+          <Button variant="secondary" size="sm" actionName="no-work" disabled={submitting || hasProtectedResults} onclick={onNoWork}>
             昨天没有工作
           </Button>
           <Button variant="danger" size="sm" actionName="skip-review" disabled={submitting} onclick={onSkip}>

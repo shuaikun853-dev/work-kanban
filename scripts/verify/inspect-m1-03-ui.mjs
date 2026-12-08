@@ -628,8 +628,8 @@ async function assertIsolatedDebugInstance() {
   if (typeof health.value.dataRoot !== 'string' || typeof health.value.databasePath !== 'string') {
     failClosed('数据库健康信息缺少数据根目录或数据库路径。已在创建测试数据和写入前停止。');
   }
-  if (health.value.database?.schemaVersion !== 11) {
-    failClosed(`数据库不是 schema 11：${health.value.database?.schemaVersion}。已停止。`);
+  if (health.value.database?.schemaVersion !== 12) {
+    failClosed(`数据库不是 schema 12：${health.value.database?.schemaVersion}。已停止。`);
   }
   const dataRootIdentity = identityOf(guard('uat-root', { Path: health.value.dataRoot }));
   if (!dataRootIdentity || !outputIdentity || !sameIdentity(dataRootIdentity, outputIdentity)) {

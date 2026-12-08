@@ -1,11 +1,13 @@
 //! 复盘提醒后台调度线程。
 //!
 //! - 默认 20 秒检查一次；工作日 `[上班时间, 18:30)` 内存在待复盘时，按 5 分钟节奏提醒；
-//! - 首次检查（应用启动）与睡眠恢复后的首次检查各补发一次；
+//! - 首次检查（应用启动）、Windows 睡眠恢复信号、以及 90 秒间隔兜底各补发一次；
+//! - 恢复信号由 `power_monitor` 的 message-only 窗口接收，短睡眠也能触发补发；
 //! - 提醒只使用通用文案；启用 Toast 且快捷方式存在时发 Toast，否则显示主窗口并发出
 //!   `review-reminder` 事件，由前端显示通用横幅；
 //! - 调度器与命令共用 `AppState` 的同一把数据库锁，不另开数据库连接。
 
+use std::sync::mpsc::{self, Receiver};
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
@@ -13,13 +15,14 @@ use tauri::{AppHandle, Emitter, Manager};
 use workmanager_core::{ReminderMode, now_utc};
 
 use crate::app_state::AppState;
+use crate::power_monitor;
 use crate::toast;
 use crate::tray;
 
 /// 通用提醒文案；不包含工作标题、项目或客户信息。
 const GENERIC_REMINDER: &str = "有一项上一工作日复盘待处理";
 
-/// 睡眠恢复判定阈值；被测环境可通过调试变量缩短。
+/// 睡眠恢复判定兜底阈值；收不到系统恢复消息时按调度间隔推断。
 const DEFAULT_RESUME_GAP_MS: u64 = 90_000;
 /// 常规检查间隔。
 const DEFAULT_TICK_MS: u64 = 20_000;
@@ -32,23 +35,29 @@ struct ReminderPayload {
 
 /// 启动后台提醒线程。
 pub fn spawn(app: AppHandle) {
+    let (resume_sender, resume_receiver) = mpsc::channel();
+    if let Err(error) = power_monitor::start(resume_sender) {
+        eprintln!("[WorkManager][power] resume_monitor_unavailable: {error}");
+    }
     let _ = std::thread::Builder::new()
         .name("workmanager-reminder".to_string())
-        .spawn(move || run(app));
+        .spawn(move || run(app, resume_receiver));
 }
 
-fn run(app: AppHandle) {
+fn run(app: AppHandle, resume_receiver: Receiver<()>) {
     // 等主窗口与前端完成首帧，避免启动补发事件早于监听器注册。
     std::thread::sleep(Duration::from_millis(1500));
     let mut startup = true;
     let mut last_cycle = Instant::now();
+    let mut resume_pending = false;
 
     loop {
         let gap = last_cycle.elapsed();
         let now = now_utc();
+        let resuming = std::mem::take(&mut resume_pending);
         let mode = if startup {
             ReminderMode::Startup
-        } else if gap >= Duration::from_millis(resume_gap_ms()) {
+        } else if resuming || gap >= Duration::from_millis(resume_gap_ms()) {
             ReminderMode::Resume
         } else {
             ReminderMode::Regular
@@ -60,6 +69,12 @@ fn run(app: AppHandle) {
             Ok(tick) => {
                 tray::update_tooltip(&app, tick.pending_review_count);
                 if tick.notify {
+                    eprintln!(
+                        "[WorkManager][reminder] notify reason={} mode={} pending={}",
+                        tick.reason.code(),
+                        reminder_mode_code(mode),
+                        tick.pending_review_count
+                    );
                     deliver(&app, &context, tick.pending_review_count);
                 }
             }
@@ -72,7 +87,10 @@ fn run(app: AppHandle) {
         }
 
         last_cycle = Instant::now();
-        std::thread::sleep(Duration::from_millis(tick_interval_ms()));
+        resume_pending = power_monitor::wait_for_resume(
+            &resume_receiver,
+            Duration::from_millis(tick_interval_ms()),
+        );
     }
 }
 
@@ -98,6 +116,14 @@ fn deliver(
             pending_review_count,
         },
     );
+}
+
+fn reminder_mode_code(mode: ReminderMode) -> &'static str {
+    match mode {
+        ReminderMode::Startup => "startup",
+        ReminderMode::Resume => "resume",
+        ReminderMode::Regular => "regular",
+    }
 }
 
 fn tick_interval_ms() -> u64 {

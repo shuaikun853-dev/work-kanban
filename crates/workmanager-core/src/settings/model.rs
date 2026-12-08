@@ -9,6 +9,8 @@ use serde::Serialize;
 pub const WORK_START_TIME_KEY: &str = "work_start_time";
 /// Windows Toast 授权设置键。
 pub const TOAST_ENABLED_KEY: &str = "windows_toast_enabled";
+/// 本便携安装的稳定标识：随数据目录移动，用于区分同一构建通道下的不同安装。
+pub const INSTALLATION_ID_KEY: &str = "installation_id";
 /// 提醒时段固定截止时刻（PRD 7.2 / DEC-014）。
 pub const REMINDER_WINDOW_END: &str = "18:30";
 

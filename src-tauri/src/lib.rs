@@ -10,6 +10,7 @@
 
 mod app_state;
 mod commands;
+mod power_monitor;
 mod scheduler;
 mod startup_error;
 mod system_integration;
@@ -19,7 +20,9 @@ mod tray;
 use std::error::Error;
 
 use tauri::Manager;
-use workmanager_core::{CalendarService, DailyReviewService, Database, PortablePaths};
+use workmanager_core::{
+    CalendarService, DailyReviewService, Database, PortablePaths, SettingsService,
+};
 
 use app_state::AppState;
 
@@ -93,11 +96,23 @@ fn setup_app(app: &mut tauri::App) -> Result<(), Box<dyn Error>> {
         due_review_created
     );
 
-    // 3.3 便携目录移动后修复开机启动路径（未启用开机启动时不写入任何注册项）。
-    match system_integration::repair_autostart(&paths.exe_path) {
-        Ok(true) => println!("[WorkManager][startup] autostart_path_repaired"),
-        Ok(false) => {}
-        Err(error) => eprintln!("[WorkManager][startup] autostart_repair_failed: {error}"),
+    // 3.3 便携目录移动后修复本安装已授权的开机启动路径；其他安装的启动项保持原样。
+    let installation_id = match SettingsService::ensure_installation_id(&mut database) {
+        Ok(value) => Some(value),
+        Err(error) => {
+            eprintln!(
+                "[WorkManager][startup] installation_id_failed code={}",
+                error.code()
+            );
+            None
+        }
+    };
+    if let Some(installation_id) = installation_id.as_deref() {
+        match system_integration::repair_autostart(&paths.exe_path, installation_id) {
+            Ok(true) => println!("[WorkManager][startup] autostart_path_repaired"),
+            Ok(false) => {}
+            Err(error) => eprintln!("[WorkManager][startup] autostart_repair_failed: {error}"),
+        }
     }
 
     let webview2_data_dir = paths.webview2_dir.clone();
@@ -224,6 +239,7 @@ pub fn run() {
             commands::review::set_work_start_time,
             commands::review::set_toast_enabled,
             commands::review::set_autostart,
+            commands::review::quit_app,
             commands::review::get_calendar_month,
             commands::review::set_calendar_override,
             commands::review::clear_calendar_override,

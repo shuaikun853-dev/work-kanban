@@ -47,8 +47,8 @@ pub use portable_paths::{
 };
 pub use projects::{Project, ProjectError, ProjectService};
 pub use settings::{
-    AppSettings, REMINDER_WINDOW_END, SettingsError, SettingsService, TOAST_ENABLED_KEY,
-    WORK_START_TIME_KEY,
+    AppSettings, INSTALLATION_ID_KEY, REMINDER_WINDOW_END, SettingsError, SettingsService,
+    TOAST_ENABLED_KEY, WORK_START_TIME_KEY,
 };
 pub use work_items::{
     CreatedWorkItemCopies, PendingWorkItem, StatusNeutralEvent, Subtask, WORK_ITEM_EVENT_ABANDONED,

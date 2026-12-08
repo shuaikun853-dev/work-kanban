@@ -34,7 +34,9 @@
   const progressText = $derived(
     activeReview === null
       ? ''
-      : `已确认 ${activeReview.confirmedCount} / ${activeReview.planItemCount} 项`
+      : activeReview.planItemCount === 0
+        ? '尚无计划项'
+        : `已确认 ${activeReview.confirmedCount} / ${activeReview.planItemCount} 项`
   );
 </script>
 
@@ -106,7 +108,11 @@
     {#if activeReview !== null}
       <p class="review-description">
         {#if activeReview.status === 'pending'}
-          读取上个工作日的真实计划，逐项确认后完成复盘。
+          {#if activeReview.planItemCount === 0}
+            上个工作日没有计划；可以补录计划外工作，或确认“昨天没有工作”。
+          {:else}
+            读取上个工作日的真实计划，逐项确认后完成复盘。
+          {/if}
         {:else}
           上次确认的内容已保存，将从第一个未确认项继续。
         {/if}
@@ -127,6 +133,19 @@
       </Button>
     {:else if snapshot?.todayIsWorkday === true}
       <p class="review-description">上个工作日没有需要复盘的计划。</p>
+      {#if snapshot.canStartPreviousReview}
+        <p class="review-backfill-hint">
+          可以主动开始一次空复盘，补录计划外完成的工作，或确认“昨天没有工作”。
+        </p>
+        <Button
+          variant="secondary"
+          actionName="start-empty-review"
+          disabled={busy}
+          onclick={() => onStartReview(previousWorkday)}
+        >
+          开始空复盘
+        </Button>
+      {/if}
     {:else}
       <p class="review-description">今天是休息日，不生成复盘，也不发送复盘提醒。</p>
     {/if}
@@ -243,6 +262,13 @@
     margin-top: var(--space-1);
     color: var(--color-warning-text);
     font-size: var(--font-size-caption);
+  }
+
+  .review-backfill-hint {
+    margin-top: var(--space-1);
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-caption);
+    line-height: 1.6;
   }
 
   .review-body :global(.button) {

@@ -671,6 +671,18 @@ impl ReviewContext {
         SettingsService::load(database)
     }
 
+    /// 读取（必要时生成）本安装的稳定标识，用于开机启动项归属校验。
+    pub fn installation_id(&self) -> Result<String, SettingsError> {
+        let mut guard = self.lock_database_settings()?;
+        let database = guard.as_mut().ok_or_else(|| {
+            SettingsError::Database(DatabaseError::Sqlite {
+                context: "读取安装标识",
+                detail: "数据库连接已关闭（应用正在退出）".to_string(),
+            })
+        })?;
+        SettingsService::ensure_installation_id(database)
+    }
+
     /// 保存/清除上班时间。
     pub fn set_work_start_time(&self, time: Option<&str>) -> Result<AppSettings, SettingsError> {
         let mut guard = self.lock_database_settings()?;

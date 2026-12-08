@@ -19,6 +19,9 @@ import sqlite3
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from t1_04_path_guard import PathGuardError, assert_guarded_path  # noqa: E402
+
 TEST_ROOT = Path(r"D:\WorkManager-test-data")
 SCHEMA_VERSION = 12
 WORK_DATE = "2026-12-04"
@@ -66,6 +69,11 @@ def main() -> None:
     database = guarded_path(args.database)
     if args.work_date != WORK_DATE:
         fail("unsupported-work-date", "本种子只支持真实历史计划日期 2026-12-04")
+    try:
+        assert_guarded_path("test-root", TEST_ROOT)
+        assert_guarded_path("database", database)
+    except PathGuardError as error:
+        fail("native-path-guard", str(error))
 
     connection = sqlite3.connect(f"{database.as_uri()}?mode=rw", uri=True)
     try:

@@ -4,6 +4,7 @@
   import {
     ReviewIpcError,
     getAppSettings,
+    quitApp,
     setAutostart,
     setToastEnabled,
     setWorkStartTime
@@ -32,6 +33,7 @@
   let toastConfirmOpen = $state(false);
   let toastBusy = $state(false);
   let autostartBusy = $state(false);
+  let quitBusy = $state(false);
 
   const timeInvalid = $derived(
     timeInput.trim().length > 0 && !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(timeInput.trim())
@@ -138,6 +140,20 @@
       actionError = describeFailure(cause);
     } finally {
       autostartBusy = false;
+    }
+  }
+
+  async function quitWorkManager(): Promise<void> {
+    if (quitBusy) {
+      return;
+    }
+    quitBusy = true;
+    actionError = null;
+    try {
+      await quitApp();
+    } catch (cause: unknown) {
+      quitBusy = false;
+      actionError = describeFailure(cause);
     }
   }
 
@@ -316,6 +332,23 @@
           <span>{settings?.autostartEnabled === true ? '已开启开机启动' : '开机启动关闭'}</span>
         </label>
       </div>
+    </div>
+    <div class="setting-row" data-quit-row>
+      <div class="setting-copy">
+        <p class="setting-name">退出 WorkManager</p>
+        <p class="setting-description">
+          关闭窗口只会隐藏到托盘；这里会完全退出并停止后台提醒。下次启动后继续使用已保存数据。
+        </p>
+      </div>
+      <Button
+        variant="secondary"
+        actionName="quit-app"
+        disabled={quitBusy}
+        loading={quitBusy}
+        onclick={() => void quitWorkManager()}
+      >
+        退出 WorkManager
+      </Button>
     </div>
   </section>
 

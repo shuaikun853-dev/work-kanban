@@ -75,9 +75,14 @@ pub struct Review {
 }
 
 impl Review {
-    /// 全部计划项都已确认。
+    /// 全部计划项都已确认，且空复盘至少补录了一项计划外工作。
     pub fn ready_to_complete(&self) -> bool {
-        self.plan_item_count > 0 && self.confirmed_count == self.plan_item_count
+        self.confirmed_count == self.plan_item_count
+            && (self.plan_item_count > 0
+                || self
+                    .items
+                    .iter()
+                    .any(|item| item.source == REVIEW_ITEM_UNPLANNED))
     }
 }
 
@@ -98,9 +103,11 @@ pub struct ReviewSnapshot {
     pub reminder_active: bool,
     /// 最近一次实际发送提醒的 UTC 时间；用于前端区分“已关闭的旧提醒”和新的提醒。
     pub reminder_last_sent_at: Option<String>,
+    /// 上个工作日没有任何复盘记录（含已完成/已跳过）时，总览可主动开始一次空复盘。
+    pub can_start_previous_review: bool,
 }
 
-/// 提醒检查模式。
+/// 提醒模式：启动/睡眠恢复在有效时段内各补发一次。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ReminderMode {
     /// 应用启动后的首次检查：在有效时段内补发一次。

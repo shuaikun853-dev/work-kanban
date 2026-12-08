@@ -16,6 +16,9 @@ import sqlite3
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from t1_04_path_guard import PathGuardError, assert_guarded_path  # noqa: E402
+
 TEST_ROOT = Path(r"D:\WorkManager-test-data")
 SCHEMA_VERSION = 12
 
@@ -57,6 +60,11 @@ def main() -> None:
     args = parser.parse_args()
 
     database = guarded_path(args.database)
+    try:
+        assert_guarded_path("test-root", TEST_ROOT)
+        assert_guarded_path("database", database)
+    except PathGuardError as error:
+        fail("native-path-guard", str(error))
     connection = sqlite3.connect(f"{database.as_uri()}?mode=ro", uri=True)
     try:
         version = connection.execute("PRAGMA user_version").fetchone()[0]

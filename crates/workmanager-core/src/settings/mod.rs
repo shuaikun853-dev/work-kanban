@@ -10,5 +10,7 @@ pub(crate) mod repository;
 mod service;
 
 pub use error::SettingsError;
-pub use model::{AppSettings, REMINDER_WINDOW_END, TOAST_ENABLED_KEY, WORK_START_TIME_KEY};
+pub use model::{
+    AppSettings, INSTALLATION_ID_KEY, REMINDER_WINDOW_END, TOAST_ENABLED_KEY, WORK_START_TIME_KEY,
+};
 pub use service::SettingsService;
