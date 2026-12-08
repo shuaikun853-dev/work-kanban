@@ -21,6 +21,18 @@ const port = Number(process.argv[2] ?? '9356');
 const outputDir = process.argv[3] ?? `D:\\WorkManager-test-data\\t1-04-ui-min-${Date.now()}`;
 fs.mkdirSync(outputDir, { recursive: true });
 
+const nativeWindow = process.env.T1_MIN_NATIVE_WINDOW ?? '';
+const nativeRect = process.env.T1_MIN_NATIVE_RECT ?? '';
+const nativeClient = process.env.T1_MIN_NATIVE_CLIENT ?? '';
+const nativeDpi = process.env.T1_MIN_NATIVE_DPI ?? '';
+const nativeVisible = process.env.T1_MIN_NATIVE_VISIBLE ?? '';
+let nativeViewport = null;
+try {
+  nativeViewport = process.env.T1_MIN_VIEWPORT ? JSON.parse(process.env.T1_MIN_VIEWPORT) : null;
+} catch {
+  nativeViewport = null;
+}
+
 const EXPECTED_ROWS = 14;
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -226,6 +238,12 @@ function buildEvidence(extra = {}) {
     port,
     target: { id: pageTarget.id, title: pageTarget.title, url: pageTarget.url },
     viewport,
+    nativeWindow,
+    nativeRect,
+    nativeClient,
+    nativeDpi,
+    nativeVisible,
+    nativeViewport,
     dialogLayout,
     checks,
     failed,
@@ -254,12 +272,27 @@ try {
     innerWidth: window.innerWidth,
     innerHeight: window.innerHeight,
     outerWidth: window.outerWidth,
-    outerHeight: window.outerHeight
+    outerHeight: window.outerHeight,
+    devicePixelRatio: window.devicePixelRatio,
+    screenWidth: window.screen.width,
+    screenHeight: window.screen.height,
+    screenAvailWidth: window.screen.availWidth,
+    screenAvailHeight: window.screen.availHeight,
+    visualViewportWidth: window.visualViewport ? window.visualViewport.width : null,
+    visualViewportHeight: window.visualViewport ? window.visualViewport.height : null
   })`);
   check(
     'minWindow.sizeNear860x640',
     viewport.innerWidth >= 840 && viewport.innerWidth <= 900 && viewport.innerHeight >= 600,
-    JSON.stringify(viewport)
+    JSON.stringify({
+      viewport,
+      nativeWindow,
+      nativeRect,
+      nativeClient,
+      nativeDpi,
+      nativeVisible,
+      nativeViewport
+    })
   );
 
   check('minWindow.navigateToday', (await clickByText('nav.sidebar', '今日工作', false)) === true);

@@ -8,10 +8,10 @@
  * - 可选 --runtime-mode 与健康检查的 runtimeMode 相等（Debug 用 debug-test）。
  *
  * 用法：
- *   node scripts/verify/request-app-exit.mjs <port> --data-root <dir> --database <file> [--pid <pid>] [--runtime-mode <mode>]
+ *   node scripts/verify/request-app-exit.mjs <port> --data-root <dir> --database <file> [--pid <pid>] [--runtime-mode <mode>] [--verify-only]
  *
  * 退出码：
- *   0 = 已调用退出命令（进程是否结束由调用方 WaitForExit 断言）；
+ *   0 = 身份已确认（`--verify-only`），或已调用退出命令（进程是否结束由调用方 WaitForExit 断言）；
  *   2 = CDP/页面/IPC 不可用；
  *   3 = 身份不匹配。
  */
@@ -19,7 +19,7 @@
 import path from 'node:path';
 
 const USAGE =
-  'usage: node scripts/verify/request-app-exit.mjs <port> --data-root <dir> --database <file> [--pid <pid>] [--runtime-mode <mode>]';
+  'usage: node scripts/verify/request-app-exit.mjs <port> --data-root <dir> --database <file> [--pid <pid>] [--runtime-mode <mode>] [--verify-only]';
 
 function fail(code, message) {
   console.error(message);
@@ -35,9 +35,13 @@ const port = Number(args[0] ?? '');
 if (!Number.isInteger(port) || port <= 0 || port > 65535) {
   fail(2, `INVALID_ARGUMENT: invalid CDP port. ${USAGE}`);
 }
-const options = { dataRoot: '', database: '', pid: null, runtimeMode: '' };
+const options = { dataRoot: '', database: '', pid: null, runtimeMode: '', verifyOnly: false };
 for (let index = 1; index < args.length; index += 1) {
   const arg = args[index];
+  if (arg === '--verify-only') {
+    options.verifyOnly = true;
+    continue;
+  }
   const value = args[index + 1];
   if (!['--data-root', '--database', '--pid', '--runtime-mode'].includes(arg)) {
     fail(2, `INVALID_ARGUMENT: unknown argument "${arg}". ${USAGE}`);
@@ -196,6 +200,14 @@ if (options.runtimeMode !== '' && health.runtimeMode !== options.runtimeMode) {
       options.runtimeMode
     )}.`
   );
+}
+
+if (options.verifyOnly) {
+  console.log(
+    `IDENTITY_VERIFIED=true runtimeMode=${health.runtimeMode} dataRoot=${health.dataRoot} databasePath=${health.databasePath}`
+  );
+  socket.close();
+  process.exit(0);
 }
 
 let invokeResult;
