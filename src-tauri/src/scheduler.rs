@@ -1,8 +1,8 @@
 //! 复盘提醒后台调度线程。
 //!
 //! - 默认 20 秒检查一次；工作日 `[上班时间, 18:30)` 内存在待复盘时，按 5 分钟节奏提醒；
-//! - 首次检查（应用启动）、Windows 睡眠恢复信号、以及 90 秒间隔兜底各补发一次；
-//! - 恢复信号由 `power_monitor` 的 message-only 窗口接收，短睡眠也能触发补发；
+//! - 首次检查（应用启动）补发一次，Windows 睡眠恢复信号与 90 秒间隔兜底共用恢复状态；
+//! - 恢复信号由 `power_monitor` 的隐藏窗口接收，短睡眠也能触发补发；
 //! - 提醒只使用通用文案；启用 Toast 且快捷方式存在时发 Toast，否则显示主窗口并发出
 //!   `review-reminder` 事件，由前端显示通用横幅；
 //! - 调度器与命令共用 `AppState` 的同一把数据库锁，不另开数据库连接。
@@ -49,15 +49,16 @@ fn run(app: AppHandle, resume_receiver: Receiver<()>) {
     std::thread::sleep(Duration::from_millis(1500));
     let mut startup = true;
     let mut last_cycle = Instant::now();
-    let mut resume_pending = false;
 
     loop {
-        let gap = last_cycle.elapsed();
+        let cycle_started = Instant::now();
+        let gap_elapsed = !startup
+            && cycle_started.duration_since(last_cycle) >= Duration::from_millis(resume_gap_ms());
+        let resuming = power_monitor::take_resume(gap_elapsed, cycle_started);
         let now = now_utc();
-        let resuming = std::mem::take(&mut resume_pending);
         let mode = if startup {
             ReminderMode::Startup
-        } else if resuming || gap >= Duration::from_millis(resume_gap_ms()) {
+        } else if resuming {
             ReminderMode::Resume
         } else {
             ReminderMode::Regular
@@ -87,10 +88,7 @@ fn run(app: AppHandle, resume_receiver: Receiver<()>) {
         }
 
         last_cycle = Instant::now();
-        resume_pending = power_monitor::wait_for_resume(
-            &resume_receiver,
-            Duration::from_millis(tick_interval_ms()),
-        );
+        power_monitor::wait_for_resume(&resume_receiver, Duration::from_millis(tick_interval_ms()));
     }
 }
 

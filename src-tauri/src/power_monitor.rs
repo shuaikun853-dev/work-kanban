@@ -48,8 +48,9 @@ static RESUME_EPISODE: OnceLock<Mutex<ResumeEpisode>> = OnceLock::new();
 /// 一次唤醒只补发一次；挂起消息开启新的唤醒周期。
 #[derive(Debug)]
 struct ResumeEpisode {
-    notified: bool,
     last_notified: Option<Instant>,
+    pending: bool,
+    suspend_observed: bool,
     episode_limit: Duration,
 }
 
@@ -62,8 +63,9 @@ impl Default for ResumeEpisode {
 impl ResumeEpisode {
     fn new(episode_limit: Duration) -> Self {
         Self {
-            notified: false,
             last_notified: None,
+            pending: false,
+            suspend_observed: false,
             episode_limit,
         }
     }
@@ -75,35 +77,40 @@ impl ResumeEpisode {
         }
         match wparam {
             PBT_APMSUSPEND => {
-                self.notified = false;
                 self.last_notified = None;
-                false
+                self.pending = false;
+                self.suspend_observed = true;
+                return false;
             }
             PBT_APMRESUMEAUTOMATIC => {
-                if self.notified {
-                    // 没有观察到挂起消息时，只有新的自动恢复才按间隔兜底开启下一次唤醒；
-                    // 同次唤醒晚到的键鼠 SUSPEND 永远不会走到这里。
-                    if self.last_notified.is_some_and(|last| {
+                // 已观察到挂起时，随后到达的自动恢复仍属于这一周期。
+                let same_wake_handled =
+                    std::mem::take(&mut self.suspend_observed) && self.last_notified.is_some();
+                if same_wake_handled
+                    || self.last_notified.is_some_and(|last| {
                         now.saturating_duration_since(last) < self.episode_limit
-                    }) {
-                        return false;
-                    }
-                }
-                self.notified = true;
-                self.last_notified = Some(now);
-                true
-            }
-            PBT_APMRESUMESUSPEND => {
-                // 自动恢复已经补发后，同次唤醒晚到的键鼠恢复消息不再补发，不论间隔多久。
-                if self.notified {
+                    })
+                {
                     return false;
                 }
-                self.notified = true;
-                self.last_notified = Some(now);
-                true
             }
-            _ => false,
+            // 已处理过的唤醒不能被晚到的键鼠消息重新打开。
+            PBT_APMRESUMESUSPEND if self.last_notified.is_none() => {}
+            _ => return false,
         }
+        self.last_notified = Some(now);
+        self.pending = true;
+        true
+    }
+
+    fn take_resume(&mut self, gap_elapsed: bool, now: Instant) -> bool {
+        if std::mem::take(&mut self.pending) {
+            return true;
+        }
+        if gap_elapsed {
+            self.last_notified = Some(now);
+        }
+        gap_elapsed
     }
 }
 
@@ -240,20 +247,22 @@ fn wide(value: &str) -> Vec<u16> {
     value.encode_utf16().chain(std::iter::once(0)).collect()
 }
 
-/// 测试/诊断用：等待一次恢复信号；正常调度器使用自己的接收端。
-pub fn wait_for_resume(receiver: &Receiver<()>, timeout: Duration) -> bool {
+/// 在同一个恢复状态内领取一次补发，优先领取已到达的系统消息。
+pub fn take_resume(gap_elapsed: bool, now: Instant) -> bool {
+    RESUME_EPISODE
+        .get()
+        .and_then(|episode| episode.lock().ok())
+        .map_or(gap_elapsed, |mut episode| {
+            episode.take_resume(gap_elapsed, now)
+        })
+}
+
+/// 通道只负责唤醒调度线程，是否补发由恢复状态决定。
+pub fn wait_for_resume(receiver: &Receiver<()>, timeout: Duration) {
     match receiver.recv_timeout(timeout) {
-        Ok(()) => {
-            // 同一次恢复可能还有后续消息；短暂合并，避免调度循环立即重复检查。
-            std::thread::sleep(Duration::from_millis(500));
-            while receiver.try_recv().is_ok() {}
-            true
-        }
-        Err(mpsc::RecvTimeoutError::Timeout) => false,
-        Err(mpsc::RecvTimeoutError::Disconnected) => {
-            std::thread::sleep(timeout);
-            false
-        }
+        Ok(()) => while receiver.try_recv().is_ok() {},
+        Err(mpsc::RecvTimeoutError::Timeout) => {}
+        Err(mpsc::RecvTimeoutError::Disconnected) => std::thread::sleep(timeout),
     }
 }
 
@@ -264,6 +273,46 @@ mod tests {
         ResumeEpisode, WM_POWERBROADCAST,
     };
     use std::time::{Duration, Instant};
+
+    #[test]
+    fn gap_resume_consumes_late_native_messages_for_the_same_wake() {
+        for delay in [Duration::from_secs(1), Duration::from_secs(11 * 60)] {
+            let mut episode = ResumeEpisode::default();
+            let sleep = Instant::now();
+            let wake = sleep + Duration::from_secs(95);
+            assert!(!episode.on_power_message(WM_POWERBROADCAST, PBT_APMSUSPEND, sleep));
+            assert!(episode.take_resume(true, wake));
+
+            let late = wake + delay;
+            assert!(!episode.on_power_message(WM_POWERBROADCAST, PBT_APMRESUMEAUTOMATIC, late));
+            assert!(!episode.on_power_message(WM_POWERBROADCAST, PBT_APMRESUMESUSPEND, late));
+            assert!(!episode.take_resume(false, late));
+
+            let next_wake = late + Duration::from_secs(10);
+            assert!(!episode.on_power_message(WM_POWERBROADCAST, PBT_APMSUSPEND, late));
+            assert!(episode.on_power_message(WM_POWERBROADCAST, PBT_APMRESUMEAUTOMATIC, next_wake));
+            assert!(episode.take_resume(false, next_wake));
+        }
+    }
+
+    #[test]
+    fn pending_native_resume_also_satisfies_the_gap_fallback() {
+        let mut episode = ResumeEpisode::default();
+        let wake = Instant::now();
+        assert!(episode.on_power_message(WM_POWERBROADCAST, PBT_APMRESUMEAUTOMATIC, wake));
+        assert!(episode.take_resume(true, wake));
+        assert!(!episode.take_resume(false, wake));
+    }
+
+    #[test]
+    fn gap_without_suspend_preserves_the_next_independent_automatic_resume() {
+        let mut episode = ResumeEpisode::default();
+        let wake = Instant::now();
+        assert!(episode.take_resume(true, wake));
+        let next_wake = wake + RESUME_EPISODE_LIMIT + Duration::from_secs(1);
+        assert!(episode.on_power_message(WM_POWERBROADCAST, PBT_APMRESUMEAUTOMATIC, next_wake));
+        assert!(episode.take_resume(false, next_wake));
+    }
 
     #[test]
     fn automatic_resume_then_late_user_resume_notifies_only_once() {
