@@ -38,6 +38,26 @@ const dataRoot = path.resolve(arg('data-root', ''));
 const database = path.resolve(arg('database', ''));
 // M3 隔离布局固定为 <uat-root>\app\data；证据文件守卫需要 UAT 根目录。
 const uatRoot = path.resolve(dataRoot, '..', '..');
+const REPO_ROOT = path.resolve(SCRIPT_DIR, '..', '..');
+
+function sanitizeText(value) {
+  let text = String(value);
+  text = text.split(REPO_ROOT).join('<repo>');
+  text = text.split(TEST_ROOT).join('<test-root>');
+  if (process.env.APPDATA) text = text.split(process.env.APPDATA).join('%APPDATA%');
+  if (process.env.USERPROFILE) text = text.split(process.env.USERPROFILE).join('%USERPROFILE%');
+  text = text.split('C:\\WorkManagerFormalSentinel').join('<formal-sentinel>');
+  return text;
+}
+
+function sanitizeValue(value) {
+  if (typeof value === 'string') return sanitizeText(value);
+  if (Array.isArray(value)) return value.map(sanitizeValue);
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, sanitizeValue(item)]));
+  }
+  return value;
+}
 
 function failClosed(message) {
   console.error(`INSPECT_M3_FAIL ${message}`);
@@ -92,7 +112,7 @@ function writeEvidenceJson(target, payload) {
     '-Path',
     target
   ]);
-  fs.writeFileSync(target, JSON.stringify(payload, null, 2), 'utf8');
+  fs.writeFileSync(target, JSON.stringify(sanitizeValue(payload), null, 2), 'utf8');
 }
 
 function writeScreenshot(target, bytes) {
@@ -1024,6 +1044,85 @@ async function stageToastSmoke() {
   await writeResult();
 }
 
+async function invokeCommand(command, args) {
+  return evaluate(`(async () => {
+    try {
+      const value = await window.__TAURI_INTERNALS__.invoke(${JSON.stringify(command)}, ${JSON.stringify(args)});
+      return { ok: true, value };
+    } catch (error) {
+      return { ok: false, error: typeof error === 'string' ? error : JSON.stringify(error) };
+    }
+  })()`);
+}
+
+async function readSettings() {
+  return invokeCommand('get_app_settings', {});
+}
+
+async function stageToastEnable() {
+  if (!(await waitFor(`document.querySelector('[data-workspace-page="overview"]') !== null`, '总览页加载'))) {
+    return writeResult();
+  }
+  const result = await invokeCommand('set_toast_enabled', { input: { enabled: true } });
+  check('安装 A 开启 Toast 并创建归属快捷方式', result.ok === true, String(result.error ?? ''));
+  await writeResult();
+}
+
+async function stageToastDisable() {
+  if (!(await waitFor(`document.querySelector('[data-workspace-page="overview"]') !== null`, '总览页加载'))) {
+    return writeResult();
+  }
+  const result = await invokeCommand('set_toast_enabled', { input: { enabled: false } });
+  check('安装 A 关闭 Toast 并删除归属快捷方式', result.ok === true, String(result.error ?? ''));
+  await writeResult();
+}
+
+async function stageToastConflict() {
+  if (!(await waitFor(`document.querySelector('[data-workspace-page="overview"]') !== null`, '总览页加载'))) {
+    return writeResult();
+  }
+  const result = await invokeCommand('set_toast_enabled', { input: { enabled: true } });
+  check(
+    '同通道其他安装的快捷方式被拒绝替换',
+    result.ok === false && /保留原文件|不是当前 WorkManager 安装/.test(result.error ?? ''),
+    String(result.error ?? '').slice(0, 240)
+  );
+  const settings = await readSettings();
+  check(
+    '拒绝后本安装 Toast 设置保持关闭',
+    settings.ok === true && settings.value?.toastEnabled === false,
+    JSON.stringify(settings.value ?? settings.error)
+  );
+  await writeResult();
+}
+
+async function stageToastTimeout() {
+  if (!(await waitFor(`document.querySelector('[data-workspace-page="overview"]') !== null`, '总览页加载'))) {
+    return writeResult();
+  }
+  const result = await invokeCommand('set_toast_enabled', { input: { enabled: true } });
+  check(
+    '界面收到快捷方式超时失败',
+    result.ok === false && /超时/.test(result.error ?? ''),
+    String(result.error ?? '').slice(0, 240)
+  );
+  // 等后台任务原本的延迟结束，确认它没有在失败返回后发布快捷方式。
+  await sleep(4_000);
+  const settings = await readSettings();
+  check(
+    '超时后本安装 Toast 设置保持关闭',
+    settings.ok === true && settings.value?.toastEnabled === false,
+    JSON.stringify(settings.value ?? settings.error)
+  );
+  const shortcutPath = settings.ok === true ? settings.value?.toastShortcutPath ?? '' : '';
+  check(
+    '超时后后台任务未发布快捷方式',
+    shortcutPath !== '' && !fs.existsSync(shortcutPath),
+    String(shortcutPath)
+  );
+  await writeResult();
+}
+
 async function assertRoundIdentity() {
   const deadline = Date.now() + 45_000;
   let lastDetail = 'no attempt';
@@ -1119,6 +1218,14 @@ try {
     await stageSettingsCleanup();
   } else if (stage === 'toast-smoke') {
     await stageToastSmoke();
+  } else if (stage === 'toast-enable') {
+    await stageToastEnable();
+  } else if (stage === 'toast-disable') {
+    await stageToastDisable();
+  } else if (stage === 'toast-conflict') {
+    await stageToastConflict();
+  } else if (stage === 'toast-timeout') {
+    await stageToastTimeout();
   } else if (stage === 'cutoff') {
     await stageCutoff();
   } else {

@@ -47,6 +47,12 @@ def guarded_path(raw: str) -> Path:
     path = Path(raw)
     if not path.is_absolute():
         fail("relative-path", "数据库路径必须是绝对路径")
+    # 原始绝对路径先交给原生守卫；守卫自己解析重解析点/最终路径，不在这里提前 resolve。
+    try:
+        assert_guarded_path("test-root", TEST_ROOT)
+        assert_guarded_path("database", path)
+    except PathGuardError as error:
+        fail("native-path-guard", str(error))
     try:
         resolved = path.resolve(strict=True)
     except FileNotFoundError:
@@ -57,7 +63,7 @@ def guarded_path(raw: str) -> Path:
         fail("outside-test-root", "数据库不在 D:\\WorkManager-test-data 下")
     if not resolved.is_file():
         fail("not-a-file", "数据库路径不是文件")
-    return resolved
+    return path
 
 
 def main() -> None:
@@ -69,12 +75,6 @@ def main() -> None:
     database = guarded_path(args.database)
     if args.work_date != WORK_DATE:
         fail("unsupported-work-date", "本种子只支持真实历史计划日期 2026-12-04")
-    try:
-        assert_guarded_path("test-root", TEST_ROOT)
-        assert_guarded_path("database", database)
-    except PathGuardError as error:
-        fail("native-path-guard", str(error))
-
     connection = sqlite3.connect(f"{database.as_uri()}?mode=rw", uri=True)
     try:
         version = connection.execute("PRAGMA user_version").fetchone()[0]

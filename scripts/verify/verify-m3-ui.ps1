@@ -26,6 +26,8 @@ if ($Exe -eq '') {
     $Exe = Join-Path $script:M3RepoRoot 'target\debug\workmanager.exe'
 }
 $Exe = (Resolve-Path $Exe).Path
+$ExeSha256 = (Get-FileHash -LiteralPath $Exe -Algorithm SHA256).Hash
+$ExeSizeBytes = (Get-Item -LiteralPath $Exe).Length
 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
 if ($Root -eq '') {
     $Root = Join-Path $TestRoot "m3-e2e-$stamp"
@@ -37,6 +39,8 @@ $DataRoot = Join-Path $AppDir 'data'
 $EvidenceDir = Join-Path $Root 'evidence'
 $ClockFile = Join-Path $Root 'clock.txt'
 $Database = Join-Path $DataRoot 'database\work.db'
+# 本轮 Debug EXE 复制到隔离目录后再启动（不直接运行仓库 target 下的构建产物）。
+$RunExe = Join-Path $AppDir 'workmanager.exe'
 
 $CutoffRoot = Join-Path $TestRoot "m3-cutoff-$stamp"
 $CutoffAppDir = Join-Path $CutoffRoot 'app'
@@ -65,13 +69,17 @@ $FormalShortcut = Get-M3ShortcutPath $script:M3FormalShortcutName
 $script:Checks = New-Object System.Collections.Generic.List[object]
 $script:StartedApps = New-Object System.Collections.Generic.List[object]
 $script:AppDataRoots = @{}
+$script:AppStartTimes = @{}
 $script:CurrentApp = $null
 $script:CurrentErrLog = ''
 $script:CleanupDone = $false
+$script:FailClosed = $false
+$script:FailClosedReason = ''
+$script:PreflightComplete = $false
 $script:FormalRunCreated = $false
 $script:FormalShortcutCreated = $false
 $script:DebugShortcutCreated = $false
-$script:AutostartOwnedByRun = $false
+$runExeSha256 = $null
 
 function Add-Check([string]$Name, [bool]$Pass, [string]$Detail = '') {
     $script:Checks.Add([pscustomobject]@{ name = $Name; pass = $Pass; detail = $Detail })
@@ -147,7 +155,7 @@ function Start-M3App([string]$ClockValue, [int]$Port, [string]$DataPath, [string
     $logBase = Join-Path (Split-Path $ClockPath -Parent) "app-$Port"
     $workingDir = Join-Path (Split-Path (Split-Path $DataPath -Parent) -Parent) 'app'
     try {
-        $process = Start-Process -FilePath $Exe -WorkingDirectory $workingDir -PassThru `
+        $process = Start-Process -FilePath $script:RunExe -WorkingDirectory $workingDir -PassThru `
             -RedirectStandardOutput "$logBase-out.log" `
             -RedirectStandardError "$logBase-err.log"
     } finally {
@@ -159,6 +167,7 @@ function Start-M3App([string]$ClockValue, [int]$Port, [string]$DataPath, [string
     }
     $script:StartedApps.Add($process)
     $script:AppDataRoots[$process.Id] = $DataPath
+    $script:AppStartTimes[$process.Id] = $process.StartTime
     $script:CurrentApp = $process
     $script:CurrentErrLog = "$logBase-err.log"
     return $process
@@ -190,14 +199,26 @@ function Invoke-NodeStage([string]$Stage, [int]$Port, [string]$Evidence, [string
         Focus-M3Window $script:CurrentApp
         Start-Sleep -Milliseconds 300
     }
-    & $node @arguments | Out-Host
-    return [int]$LASTEXITCODE
+    $previousErrorAction = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        & $node @arguments | Out-Host
+        return [int]$LASTEXITCODE
+    } finally {
+        $ErrorActionPreference = $previousErrorAction
+    }
 }
 
 function Invoke-Probe([string]$DatabasePath, [string]$Stage) {
     $python = (Get-Command python).Source
     $probeScript = Join-Path $PSScriptRoot 'probe-m3-db.py'
-    $output = & $python $probeScript --database $DatabasePath --stage $Stage 2>&1
+    $previousErrorAction = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        $output = & $python $probeScript --database $DatabasePath --stage $Stage 2>&1
+    } finally {
+        $ErrorActionPreference = $previousErrorAction
+    }
     $line = $output | Where-Object { $_ -like 'PROBE_M3_OK=*' } | Select-Object -First 1
     if (-not $line) {
         Add-Check "DB 探针可读取（$Stage）" $false (($output | Out-String).Trim())
@@ -209,6 +230,20 @@ function Invoke-Probe([string]$DatabasePath, [string]$Stage) {
 function Stop-M3App($Process) {
     if ($null -eq $Process) { return }
     $dataPath = $script:AppDataRoots[$Process.Id]
+    $expectedStart = $script:AppStartTimes[$Process.Id]
+    $owned = ($null -ne $dataPath)
+    if ($owned -and $null -ne $expectedStart) {
+        try {
+            $Process.Refresh()
+            $owned = (-not $Process.HasExited) -and ($Process.StartTime -eq $expectedStart)
+        } catch {
+            $owned = $false
+        }
+    }
+    if (-not $owned) {
+        Write-Host ('CLEANUP_KEEP_PROCESS pid=' + [string]$Process.Id + ' reason=not-this-round')
+        return
+    }
     try {
         if (-not $Process.HasExited) {
             Stop-Process -Id $Process.Id -Force -ErrorAction SilentlyContinue
@@ -231,6 +266,7 @@ function Stop-M3App($Process) {
             }
         }
         [void]$script:AppDataRoots.Remove($Process.Id)
+        [void]$script:AppStartTimes.Remove($Process.Id)
         [void]$script:StartedApps.Remove($Process)
         if ($script:CurrentApp -eq $Process) { $script:CurrentApp = $null }
     }
@@ -270,11 +306,12 @@ function Start-RoundApp([string]$ClockValue, [string]$DataPath, [string]$Databas
 
 function Assert-DebugChannelClean {
     $existingRun = Get-M3RunValue $script:M3DebugRunValue
-    $existingMarker = Get-M3RunValue $script:M3DebugRunMarker
-    Add-Check 'Debug 开机启动值前置隔离' ($null -eq $existingRun -and $null -eq $existingMarker) (
-        'run=' + [string]$existingRun + ' marker=' + [string]$existingMarker
-    )
-    if ($null -ne $existingRun -or $null -ne $existingMarker) {
+    $existingLegacy = Get-M3RunValue $script:M3DebugRunMarker
+    $existingOwner = Get-M3InstallOwner 'Debug'
+    Add-Check 'Debug 开机启动值前置隔离' (
+        $null -eq $existingRun -and $null -eq $existingLegacy -and $null -eq $existingOwner
+    ) ('run=' + [string]$existingRun + ' legacy=' + [string]$existingLegacy + ' owner=' + [string]$existingOwner)
+    if ($null -ne $existingRun -or $null -ne $existingLegacy -or $null -ne $existingOwner) {
         throw '检测到其他 Debug 实例的开机启动配置，拒绝覆盖；请先手动确认并清理。'
     }
     $shortcutExists = Test-Path -LiteralPath $ToastShortcut
@@ -286,7 +323,7 @@ function Assert-DebugChannelClean {
     $script:DebugShortcutCreated = $true
 }
 
-function Send-PowerResume($Process, [string]$Label) {
+function Send-PowerResume($Process, [string]$Label, [switch]$NewWake) {
     $window = [IntPtr]::Zero
     $deadline = (Get-Date).AddSeconds(10)
     while ((Get-Date) -lt $deadline) {
@@ -304,10 +341,16 @@ function Send-PowerResume($Process, [string]$Label) {
         Add-Check ($Label + '恢复信号窗口属于本轮进程') $false ('windowPid=' + [string]$windowPid + ' expected=' + [string]$Process.Id)
         return $false
     }
-    # 一次 Windows 恢复通常会连续发送 SUSPEND 与 AUTOMATIC，验证只补发一次。
-    [void][M3Native]::PostMessageW($window, 0x0218, [System.UIntPtr]::new([uint64]0x0007), [IntPtr]::Zero)
-    Start-Sleep -Milliseconds 50
+    if ($NewWake) {
+        # 下一次独立唤醒：先进入睡眠（PBT_APMSUSPEND），再自动恢复。
+        [void][M3Native]::PostMessageW($window, 0x0218, [System.UIntPtr]::new([uint64]0x0004), [IntPtr]::Zero)
+        Start-Sleep -Milliseconds 300
+    }
+    # 真实顺序：自动恢复（PBT_APMRESUMEAUTOMATIC）在前，键鼠输入后的
+    # PBT_APMRESUMESUSPEND 在后；同一次唤醒只补发一次。
     [void][M3Native]::PostMessageW($window, 0x0218, [System.UIntPtr]::new([uint64]0x0012), [IntPtr]::Zero)
+    Start-Sleep -Seconds 3
+    [void][M3Native]::PostMessageW($window, 0x0218, [System.UIntPtr]::new([uint64]0x0007), [IntPtr]::Zero)
     return $true
 }
 
@@ -325,7 +368,20 @@ function Invoke-M3Cleanup {
     }
     $script:StartedApps.Clear()
     $script:AppDataRoots.Clear()
+    $script:AppStartTimes.Clear()
     $script:CurrentApp = $null
+
+    $installId = $null
+    if (Test-Path -LiteralPath $Database -PathType Leaf) {
+        try {
+            $cleanupProbe = Invoke-Probe $Database 'cleanup'
+            if ($null -ne $cleanupProbe -and $null -ne $cleanupProbe.settings) {
+                $installId = [string]$cleanupProbe.settings.installation_id
+            }
+        } catch {
+            $installId = $null
+        }
+    }
     try {
         $cleared = Clear-M3OwnedAutostart $Database { param($db, $stage) Invoke-Probe $db $stage }
         if ($cleared) { Write-Host 'CLEANUP_AUTOSTART=removed-owned' }
@@ -333,12 +389,13 @@ function Invoke-M3Cleanup {
         Write-Host ('CLEANUP_AUTOSTART_ERROR=' + $_.Exception.Message)
     }
     if ($script:DebugShortcutCreated -and (Test-Path -LiteralPath $ToastShortcut)) {
-        Remove-Item -LiteralPath $ToastShortcut -Force -ErrorAction SilentlyContinue
-    }
-    if ($script:AutostartOwnedByRun) {
-        # 前置检查已证明没有其他 Debug 实例的启动项；本轮创建/篡改的值直接恢复为空。
-        Remove-ItemProperty -Path $script:M3RunKey -Name $script:M3DebugRunValue -ErrorAction SilentlyContinue
-        Remove-ItemProperty -Path $script:M3RunKey -Name $script:M3DebugRunMarker -ErrorAction SilentlyContinue
+        $shortcutInfo = Get-M3ShortcutInfo $ToastShortcut
+        if (Test-M3ShortcutOwnedBy $shortcutInfo $installId) {
+            Remove-Item -LiteralPath $ToastShortcut -Force -ErrorAction SilentlyContinue
+            Write-Host 'CLEANUP_SHORTCUT=removed-owned'
+        } else {
+            Write-Host ('CLEANUP_KEEP_SHORTCUT owner=' + [string]$shortcutInfo.description + ' installId=' + [string]$installId)
+        }
     }
     if ($script:FormalRunCreated) {
         Remove-ItemProperty -Path $script:M3RunKey -Name $script:M3FormalRunValue -ErrorAction SilentlyContinue
@@ -401,6 +458,17 @@ try {
     }
     Add-Check '原生路径守卫：证据目录创建目标' $true '四个隔离证据目录'
 
+    # 启动前把本轮 EXE 复制到隔离目录：后续启动、Toast 目标和开机启动命令都指向副本。
+    Copy-Item -LiteralPath $Exe -Destination $RunExe -Force
+    $runExeSha256 = (Get-FileHash -LiteralPath $RunExe -Algorithm SHA256).Hash
+    Add-Check '本轮 EXE 已复制到隔离环境' ((Test-Path -LiteralPath $RunExe -PathType Leaf) -and ($runExeSha256 -eq $ExeSha256)) (
+        (Get-M3DisplayExePath $RunExe) + ' sha=' + $runExeSha256
+    )
+    if (-not (Test-Path -LiteralPath $RunExe -PathType Leaf)) {
+        throw '本轮 EXE 复制失败，拒绝启动仓库外构建产物。'
+    }
+    $script:PreflightComplete = $true
+
     # -----------------------------------------------------------------------
     # 1. 主用例：首次启动建库、seed、09:00 链路。
     # -----------------------------------------------------------------------
@@ -450,6 +518,24 @@ try {
     }
     $shortExit = Invoke-NodeStage 'short-resume' $first.Port $EvidenceDir $ClockFile $DataRoot $Database
     Add-Check '短睡眠提醒横幅可见且可关闭' ($shortExit -eq 0) "exit=$shortExit"
+
+    # 下一次独立唤醒：先进入睡眠，再自动恢复；同次唤醒的键鼠 SUSPEND 仍只算一次。
+    Set-M3Clock $ClockFile '2026-12-07T09:09:00+08:00'
+    $nextWakeBefore = Count-NotifyLines $script:CurrentErrLog 'resume'
+    $nextWakeSent = Send-PowerResume $first.Process '下一次独立唤醒' -NewWake
+    Add-Check '下一次独立唤醒信号已发送且属于本轮进程' $nextWakeSent ''
+    Start-Sleep -Seconds 2
+    $nextWakeAfter = Count-NotifyLines $script:CurrentErrLog 'resume'
+    Add-Check '下一次独立唤醒仍补发一次' (($nextWakeAfter - $nextWakeBefore) -eq 1) (
+        'delta=' + [string]($nextWakeAfter - $nextWakeBefore)
+    )
+    $nextWakeProbe = Invoke-Probe $Database 'next-wake'
+    if ($null -ne $nextWakeProbe) {
+        Add-Check '下一次独立唤醒更新提醒时间' (
+            $null -ne $nextWakeProbe.reminder.lastSentAt -and
+            $nextWakeProbe.reminder.lastSentAt.StartsWith('2026-12-07T01:09')
+        ) "$($nextWakeProbe.reminder.lastSentAt)"
+    }
 
     # 模拟睡眠：挂起进程 6 秒后恢复；调度器按恢复间隔兜底补发一次。
     $suspendResult = [M3Native]::NtSuspendProcess($first.Process.Handle)
@@ -532,15 +618,21 @@ try {
     }
 
     $debugRunValue = Get-M3RunValue $script:M3DebugRunValue
-    $debugMarker = Get-M3RunValue $script:M3DebugRunMarker
-    $expectedRun = '"' + $Exe + '"'
-    Add-Check 'Debug 开机启动注册项指向当前 EXE' ($debugRunValue -eq $expectedRun) "$debugRunValue"
-    Add-Check 'Debug 开机启动标记属于本安装' ($debugMarker -eq $installId) "$debugMarker"
-    if ($debugRunValue -eq $expectedRun -and $debugMarker -eq $installId) {
-        $script:AutostartOwnedByRun = $true
-    }
-    if (Test-Path -LiteralPath $ToastShortcut) { $script:DebugShortcutCreated = $true }
-    Add-Check 'Debug Toast 快捷方式存在' (Test-Path -LiteralPath $ToastShortcut -PathType Leaf) $ToastShortcut
+    $debugLegacy = Get-M3RunValue $script:M3DebugRunMarker
+    $debugOwner = Get-M3InstallOwner 'Debug'
+    $expectedRun = '"' + $RunExe + '"'
+    Add-Check 'Debug 开机启动注册项指向隔离环境 EXE' ($debugRunValue -eq $expectedRun) (
+        (Get-M3SanitizedText $debugRunValue)
+    )
+    Add-Check 'HKCU Run 不再保存安装归属标记' ($null -eq $debugLegacy) ([string]$debugLegacy)
+    Add-Check '安装归属保存在应用注册表键且属于本安装' ($debugOwner -eq $installId) ([string]$debugOwner)
+    $toastInfo = Get-M3ShortcutInfo $ToastShortcut
+    Add-Check 'Debug Toast 快捷方式存在且按安装归属' (Test-M3ShortcutOwnedBy $toastInfo $installId) (
+        (Get-M3SanitizedText ([string]$toastInfo.description))
+    )
+    Add-Check 'Debug Toast 快捷方式目标指向隔离环境 EXE' (
+        $null -ne $toastInfo -and [System.IO.Path]::GetFullPath($toastInfo.target) -eq [System.IO.Path]::GetFullPath($RunExe)
+    ) (Get-M3DisplayExePath ([string]$toastInfo.target))
 
     $formalDuring = Get-M3FormalConfigSnapshot
     foreach ($check in (Compare-M3FormalConfig $formalBaseline $formalDuring)) {
@@ -551,32 +643,58 @@ try {
     Add-Check '设置检查后重启实例仍在运行' (-not $second.Process.HasExited) "pid=$($second.Process.Id)"
     Stop-M3App $second.Process
 
-    # 便携目录移动：篡改本安装已授权的启动项路径，下一次启动应自动修复。
+    # 便携目录移动：篡改本安装已授权的启动项路径，下一次启动应自动修复（归属在 Run 之外）。
     Set-ItemProperty -Path $script:M3RunKey -Name $script:M3DebugRunValue -Value '"C:\fake\WorkManager.exe"'
     $cleanup = Start-RoundApp '2026-12-07T09:30:00+08:00' $DataRoot $Database
     Start-Sleep -Milliseconds 800
     $repairedRunValue = Get-M3RunValue $script:M3DebugRunValue
-    Add-Check '启动修复便携移动后的开机启动路径' ($repairedRunValue -eq $expectedRun) "$repairedRunValue"
-
-    # 非本安装授权：标记不匹配时不得改写路径。
-    Set-ItemProperty -Path $script:M3RunKey -Name $script:M3DebugRunMarker -Value '00000000-0000-4000-8000-000000000000'
-    Set-ItemProperty -Path $script:M3RunKey -Name $script:M3DebugRunValue -Value '"C:\fake\OtherInstance.exe"'
+    Add-Check '启动修复便携移动后的开机启动路径' ($repairedRunValue -eq $expectedRun) (Get-M3SanitizedText $repairedRunValue)
     Stop-M3App $cleanup.Process
-    $cleanup2 = Start-RoundApp '2026-12-07T09:31:00+08:00' $DataRoot $Database
-    Start-Sleep -Milliseconds 800
-    $untouchedRunValue = Get-M3RunValue $script:M3DebugRunValue
-    Add-Check '非本安装授权的启动项路径不被改写' ($untouchedRunValue -eq '"C:\fake\OtherInstance.exe"') "$untouchedRunValue"
-    Set-ItemProperty -Path $script:M3RunKey -Name $script:M3DebugRunValue -Value $expectedRun
-    Set-ItemProperty -Path $script:M3RunKey -Name $script:M3DebugRunMarker -Value $installId
 
+    # 旧版本 Run 标记与当前安装 ID 一致：只迁移这一条，修复路径并清理旧标记。
+    Remove-M3InstallOwner 'Debug'
+    Set-ItemProperty -Path $script:M3RunKey -Name $script:M3DebugRunValue -Value '"C:\fake\Legacy.exe"'
+    Set-ItemProperty -Path $script:M3RunKey -Name $script:M3DebugRunMarker -Value $installId
+    $legacy = Start-RoundApp '2026-12-07T09:32:00+08:00' $DataRoot $Database
+    Start-Sleep -Milliseconds 800
+    $legacyRun = Get-M3RunValue $script:M3DebugRunValue
+    $legacyMarker = Get-M3RunValue $script:M3DebugRunMarker
+    $legacyOwner = Get-M3InstallOwner 'Debug'
+    Add-Check '可确认归属的旧标记被迁移并修复路径' (
+        $legacyRun -eq $expectedRun -and $null -eq $legacyMarker -and $legacyOwner -eq $installId
+    ) ((Get-M3SanitizedText $legacyRun) + ' legacy=' + [string]$legacyMarker + ' owner=' + [string]$legacyOwner)
+    Stop-M3App $legacy.Process
+
+    # 无法确认归属的旧标记与命令：不得迁移、清理或改写。
+    Remove-M3InstallOwner 'Debug'
+    Set-ItemProperty -Path $script:M3RunKey -Name $script:M3DebugRunValue -Value '"C:\fake\OtherInstance.exe"'
+    Set-ItemProperty -Path $script:M3RunKey -Name $script:M3DebugRunMarker -Value '00000000-0000-4000-8000-000000000000'
+    $unknown = Start-RoundApp '2026-12-07T09:34:00+08:00' $DataRoot $Database
+    Start-Sleep -Milliseconds 800
+    $unknownRun = Get-M3RunValue $script:M3DebugRunValue
+    $unknownMarker = Get-M3RunValue $script:M3DebugRunMarker
+    $unknownOwner = Get-M3InstallOwner 'Debug'
+    Add-Check '无法确认归属的旧标记与启动项保持原样' (
+        $unknownRun -eq '"C:\fake\OtherInstance.exe"' -and
+        $unknownMarker -eq '00000000-0000-4000-8000-000000000000' -and
+        $null -eq $unknownOwner
+    ) ((Get-M3SanitizedText $unknownRun) + ' legacy=' + [string]$unknownMarker + ' owner=' + [string]$unknownOwner)
+    Stop-M3App $unknown.Process
+
+    Remove-ItemProperty -Path $script:M3RunKey -Name $script:M3DebugRunMarker -ErrorAction SilentlyContinue
+    Set-ItemProperty -Path $script:M3RunKey -Name $script:M3DebugRunValue -Value $expectedRun
+    Set-M3InstallOwner $installId 'Debug'
+
+    $cleanup2 = Start-RoundApp '2026-12-07T09:31:00+08:00' $DataRoot $Database
     $cleanupExit = Invoke-NodeStage 'settings-cleanup' $cleanup2.Port $EvidenceDir $ClockFile $DataRoot $Database
     Add-Check '关闭 Toast/开机启动并恢复日历默认' ($cleanupExit -eq 0) "exit=$cleanupExit"
     Add-Check 'Debug Toast 快捷方式已清理' (-not (Test-Path -LiteralPath $ToastShortcut)) $ToastShortcut
     $runValueAfter = Get-M3RunValue $script:M3DebugRunValue
     $markerAfter = Get-M3RunValue $script:M3DebugRunMarker
-    Add-Check 'Debug 开机启动注册项已清理' ($null -eq $runValueAfter -and $null -eq $markerAfter) (
-        'run=' + [string]$runValueAfter + ' marker=' + [string]$markerAfter
-    )
+    $ownerAfter = Get-M3InstallOwner 'Debug'
+    Add-Check 'Debug 开机启动注册项与安装归属已清理' (
+        $null -eq $runValueAfter -and $null -eq $markerAfter -and $null -eq $ownerAfter
+    ) ('run=' + [string]$runValueAfter + ' legacy=' + [string]$markerAfter + ' owner=' + [string]$ownerAfter)
 
     $cleanupProbe = Invoke-Probe $Database 'cleanup'
     if ($null -ne $cleanupProbe) {
@@ -674,16 +792,35 @@ try {
         Add-Check ('最终：' + $check.name) $check.pass $check.detail
     }
 } catch {
+    # 预检阶段的原生守卫拒绝：不清理、不写证据目录，只在终端输出汇总。
+    if ($_.Exception.Data['M3GuardRejected'] -eq $true -and -not $script:PreflightComplete) {
+        $script:FailClosed = $true
+        $script:FailClosedReason = $_.Exception.Message
+        Write-Host ('M3_E2E_FAIL_CLOSED=' + $script:FailClosedReason)
+    }
     Add-Check '编排未抛出异常' $false $_.Exception.Message
 } finally {
-    Invoke-M3Cleanup
+    if ($script:FailClosed) {
+        Write-Host 'M3_E2E_CLEANUP=skipped-fail-closed'
+    }
+    else {
+        Invoke-M3Cleanup
+    }
 }
 
 $passed = ($script:Checks | Where-Object { $_.pass }).Count
 $total = $script:Checks.Count
 $summary = [pscustomobject]@{
-    root = $Root
-    exe = $Exe
+    root = (Get-M3DisplayPath $Root '<rejected-root>')
+    exe = (Get-M3DisplayExePath $Exe)
+    runExe = (Get-M3DisplayPath $RunExe '<not-launched>')
+    build = [pscustomobject]@{
+        sourceSha256 = $ExeSha256
+        sourceSizeBytes = $ExeSizeBytes
+        isolatedSha256 = $runExeSha256
+    }
+    failClosed = $script:FailClosed
+    failClosedReason = $script:FailClosedReason
     startedAt = $startedAt.ToString('o')
     finishedAt = (Get-Date).ToString('o')
     passed = $passed
@@ -692,12 +829,19 @@ $summary = [pscustomobject]@{
     checks = $script:Checks
 }
 $summaryPath = Join-Path $EvidenceDir 'm3-e2e-summary.json'
-if (Test-Path -LiteralPath $EvidenceDir -PathType Container) {
-    $summary | ConvertTo-Json -Depth 5 | Set-Content -Path $summaryPath -Encoding utf8
+if ($script:FailClosed) {
+    $terminalJson = (ConvertTo-M3SanitizedValue $summary) | ConvertTo-Json -Depth 12
+    Write-Host "M3_E2E_SUMMARY=terminal-only passed=$passed total=$total"
+    Write-Host $terminalJson
+}
+elseif (Test-Path -LiteralPath $EvidenceDir -PathType Container) {
+    Write-M3SanitizedSummary $summary $summaryPath | Out-Null
     Write-Host "M3_E2E_SUMMARY=$summaryPath passed=$passed total=$total"
 }
 else {
-    Write-Host "M3_E2E_SUMMARY=not-written (evidence dir absent after fail-closed) passed=$passed total=$total"
+    $terminalJson = (ConvertTo-M3SanitizedValue $summary) | ConvertTo-Json -Depth 12
+    Write-Host "M3_E2E_SUMMARY=terminal-only (evidence dir absent) passed=$passed total=$total"
+    Write-Host $terminalJson
 }
 if ($passed -ne $total) {
     exit 1
