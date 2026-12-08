@@ -1,60 +1,69 @@
-﻿{
-    "root":  "D:\\WorkManager-test-data\\m3-toast-20261208-085005",
-    "exe":  "D:\\工作事项看板\\target\\debug\\workmanager.exe",
-    "startedAt":  "2026-12-08T08:50:19.4843177+08:00",
-    "passed":  10,
-    "total":  10,
-    "failed":  0,
-    "checks":  [
-                   {
-                       "name":  "原生路径守卫：测试根信任锚",
-                       "pass":  true,
-                       "detail":  "D:\\WorkManager-test-data"
-                   },
-                   {
-                       "name":  "正式配置哨兵已建立",
-                       "pass":  true,
-                       "detail":  ""
-                   },
-                   {
-                       "name":  "Debug 开机启动值前置隔离",
-                       "pass":  true,
-                       "detail":  "run= marker="
-                   },
-                   {
-                       "name":  "Debug Toast 快捷方式前置隔离",
-                       "pass":  true,
-                       "detail":  "C:\\Users\\13013\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\WorkManager.Debug.lnk"
-                   },
-                   {
-                       "name":  "Toast 实例身份（Debug/数据库）",
-                       "pass":  true,
-                       "detail":  ""
-                   },
-                   {
-                       "name":  "Toast 开启/关闭流程返回",
-                       "pass":  true,
-                       "detail":  "exit=0"
-                   },
-                   {
-                       "name":  "关闭 Toast 后 Debug 快捷方式已清理",
-                       "pass":  true,
-                       "detail":  "C:\\Users\\13013\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\WorkManager.Debug.lnk"
-                   },
-                   {
-                       "name":  "Toast 专项未创建 Debug 开机启动项",
-                       "pass":  true,
-                       "detail":  ""
-                   },
-                   {
-                       "name":  "正式版开机启动值未被 Debug 实例修改",
-                       "pass":  true,
-                       "detail":  "before=\"C:\\WorkManagerFormalSentinel\\WorkManager.exe\" after=\"C:\\WorkManagerFormalSentinel\\WorkManager.exe\""
-                   },
-                   {
-                       "name":  "正式版 Toast 快捷方式未被 Debug 实例替换或删除",
-                       "pass":  true,
-                       "detail":  "exists True-\u003eTrue sha EE96876FE09E98AE1A910F80179534B1B2E3F94B17D1F1F35B010C251C905939-\u003eEE96876FE09E98AE1A910F80179534B1B2E3F94B17D1F1F35B010C251C905939"
-                   }
-               ]
+{
+    "root": "<test-root>\\m3-toast-20261208-085005",
+    "exe": "target/debug/workmanager.exe",
+    "startedAt": "2026-12-08T08:50:19.4843177+08:00",
+    "passed": 10,
+    "total": 10,
+    "failed": 0,
+    "checks": [
+        {
+            "name": "原生路径守卫：测试根信任锚",
+            "pass": true,
+            "detail": "<test-root>"
+        },
+        {
+            "name": "正式配置哨兵已建立",
+            "pass": true,
+            "detail": ""
+        },
+        {
+            "name": "Debug 开机启动值前置隔离",
+            "pass": true,
+            "detail": "run= marker="
+        },
+        {
+            "name": "Debug Toast 快捷方式前置隔离",
+            "pass": true,
+            "detail": "%APPDATA%\\Microsoft\\Windows\\Start Menu\\Programs\\WorkManager.Debug.lnk"
+        },
+        {
+            "name": "Toast 实例身份（Debug/数据库）",
+            "pass": true,
+            "detail": ""
+        },
+        {
+            "name": "Toast 开启/关闭流程返回",
+            "pass": true,
+            "detail": "exit=0"
+        },
+        {
+            "name": "关闭 Toast 后 Debug 快捷方式已清理",
+            "pass": true,
+            "detail": "%APPDATA%\\Microsoft\\Windows\\Start Menu\\Programs\\WorkManager.Debug.lnk"
+        },
+        {
+            "name": "Toast 专项未创建 Debug 开机启动项",
+            "pass": true,
+            "detail": ""
+        },
+        {
+            "name": "正式版开机启动值未被 Debug 实例修改",
+            "pass": true,
+            "detail": "before=\"<external>\\WorkManager.exe\" after=\"<external>\\WorkManager.exe\""
+        },
+        {
+            "name": "正式版 Toast 快捷方式未被 Debug 实例替换或删除",
+            "pass": true,
+            "detail": "exists True->True sha EE96876FE09E98AE1A910F80179534B1B2E3F94B17D1F1F35B010C251C905939->EE96876FE09E98AE1A910F80179534B1B2E3F94B17D1F1F35B010C251C905939"
+        }
+    ],
+    "redaction": {
+        "applied": true,
+        "repo": "<repo>",
+        "test_root": "<test-root>",
+        "user_profile": "%USERPROFILE%",
+        "appdata": "%APPDATA%",
+        "external_exe": "<external-exe>",
+        "note": "只替换本机路径；测试结果、计数、构建 SHA 与检查明细保持不变。"
+    }
 }

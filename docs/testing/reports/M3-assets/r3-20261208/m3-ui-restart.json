@@ -1,95 +1,104 @@
 {
-  "stage": "restart",
-  "generatedAt": "2026-12-08T00:47:59.833Z",
-  "passed": 17,
-  "total": 17,
-  "failed": 0,
-  "skipped": [],
-  "checks": [
-    {
-      "name": "重启后复盘进度保留",
-      "pass": true,
-      "detail": "继续复盘 · 已确认 2 / 2 项"
-    },
-    {
-      "name": "重启后逐项结果回显",
-      "pass": true,
-      "detail": "{\"count\":3,\"progressed\":\"true\",\"completed\":\"true\",\"backfilled\":\"true\"}"
-    },
-    {
-      "name": "完成复盘按钮可用",
-      "pass": true,
-      "detail": ""
-    },
-    {
-      "name": "完成后不再有活动复盘",
-      "pass": true,
-      "detail": "上个工作日复盘 12月4日 星期五  上班时间 计划 09:00 到岗 实际 09:00 计划 09:00  上个工作日没有需要复盘的计划。"
-    },
-    {
-      "name": "完成后提醒停止",
-      "pass": true,
-      "detail": ""
-    },
-    {
-      "name": "5 分钟后仍未再次提醒",
-      "pass": true,
-      "detail": ""
-    },
-    {
-      "name": "进入设置页",
-      "pass": true,
-      "detail": ""
-    },
-    {
-      "name": "上班时间读取为 09:00",
-      "pass": true,
-      "detail": "09:00"
-    },
-    {
-      "name": "Toast 默认关闭",
-      "pass": true,
-      "detail": ""
-    },
-    {
-      "name": "Toast 关闭时展示快捷方式路径",
-      "pass": true,
-      "detail": ""
-    },
-    {
-      "name": "点击开启 Toast",
-      "pass": true,
-      "detail": ""
-    },
-    {
-      "name": "开启前说明路径与用途",
-      "pass": true,
-      "detail": "开启后会创建以下开始菜单快捷方式： C:\\Users\\13013\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\WorkManager.Debug.lnk 用途：让 Windows 识别 WorkManager，并在复盘提醒时显示通用系统通知。关闭该设置时会"
-    },
-    {
-      "name": "开机启动默认关闭",
-      "pass": true,
-      "detail": "false"
-    },
-    {
-      "name": "打开工作日历页",
-      "pass": true,
-      "detail": ""
-    },
-    {
-      "name": "2026 年 12 月显示 31 天",
-      "pass": true,
-      "detail": "days=31"
-    },
-    {
-      "name": "普通工作日来源为默认推断",
-      "pass": true,
-      "detail": "default"
-    },
-    {
-      "name": "手动把周末覆盖为工作日",
-      "pass": true,
-      "detail": "workday"
+    "stage": "restart",
+    "generatedAt": "2026-12-08T00:47:59.833Z",
+    "passed": 17,
+    "total": 17,
+    "failed": 0,
+    "skipped": [],
+    "checks": [
+        {
+            "name": "重启后复盘进度保留",
+            "pass": true,
+            "detail": "继续复盘 · 已确认 2 / 2 项"
+        },
+        {
+            "name": "重启后逐项结果回显",
+            "pass": true,
+            "detail": "{\"count\":3,\"progressed\":\"true\",\"completed\":\"true\",\"backfilled\":\"true\"}"
+        },
+        {
+            "name": "完成复盘按钮可用",
+            "pass": true,
+            "detail": ""
+        },
+        {
+            "name": "完成后不再有活动复盘",
+            "pass": true,
+            "detail": "上个工作日复盘 12月4日 星期五  上班时间 计划 09:00 到岗 实际 09:00 计划 09:00  上个工作日没有需要复盘的计划。"
+        },
+        {
+            "name": "完成后提醒停止",
+            "pass": true,
+            "detail": ""
+        },
+        {
+            "name": "5 分钟后仍未再次提醒",
+            "pass": true,
+            "detail": ""
+        },
+        {
+            "name": "进入设置页",
+            "pass": true,
+            "detail": ""
+        },
+        {
+            "name": "上班时间读取为 09:00",
+            "pass": true,
+            "detail": "09:00"
+        },
+        {
+            "name": "Toast 默认关闭",
+            "pass": true,
+            "detail": ""
+        },
+        {
+            "name": "Toast 关闭时展示快捷方式路径",
+            "pass": true,
+            "detail": ""
+        },
+        {
+            "name": "点击开启 Toast",
+            "pass": true,
+            "detail": ""
+        },
+        {
+            "name": "开启前说明路径与用途",
+            "pass": true,
+            "detail": "开启后会创建以下开始菜单快捷方式： %APPDATA%\\Microsoft\\Windows\\Start Menu\\Programs\\WorkManager.Debug.lnk 用途：让 Windows 识别 WorkManager，并在复盘提醒时显示通用系统通知。关闭该设置时会"
+        },
+        {
+            "name": "开机启动默认关闭",
+            "pass": true,
+            "detail": "false"
+        },
+        {
+            "name": "打开工作日历页",
+            "pass": true,
+            "detail": ""
+        },
+        {
+            "name": "2026 年 12 月显示 31 天",
+            "pass": true,
+            "detail": "days=31"
+        },
+        {
+            "name": "普通工作日来源为默认推断",
+            "pass": true,
+            "detail": "default"
+        },
+        {
+            "name": "手动把周末覆盖为工作日",
+            "pass": true,
+            "detail": "workday"
+        }
+    ],
+    "redaction": {
+        "applied": true,
+        "repo": "<repo>",
+        "test_root": "<test-root>",
+        "user_profile": "%USERPROFILE%",
+        "appdata": "%APPDATA%",
+        "external_exe": "<external-exe>",
+        "note": "只替换本机路径；测试结果、计数、构建 SHA 与检查明细保持不变。"
     }
-  ]
 }
