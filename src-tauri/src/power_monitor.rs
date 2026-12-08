@@ -1,15 +1,19 @@
 //! Windows 睡眠恢复信号监听。
 //!
-//! 用消息窗口接收 `WM_POWERBROADCAST` 的 `PBT_APMRESUMESUSPEND` /
-//! `PBT_APMRESUMEAUTOMATIC`，通知提醒调度器立即补发一次。该信号覆盖不足 90 秒的
+//! 用消息窗口接收 `WM_POWERBROADCAST` 的 `PBT_APMRESUMEAUTOMATIC` /
+//! `PBT_APMRESUMESUSPEND`，通知提醒调度器立即补发一次。该信号覆盖不足 90 秒的
 //! 短睡眠；保留调度器原有的 90 秒间隔兜底，避免个别环境收不到系统通知时漏发。
+//!
+//! 同一次唤醒会先收到 `PBT_APMRESUMEAUTOMATIC`，用户键鼠输入后还可能收到
+//! `PBT_APMRESUMESUSPEND`。恢复通知按 Windows 事件语义去重：一次唤醒只补发一次，
+//! 下一次进入睡眠（`PBT_APMSUSPEND`）后重新允许补发。
 //!
 //! 窗口是不显示的隐藏工具窗口（无 `WS_VISIBLE`，`WS_EX_TOOLWINDOW`），不接收用户输入；
 //! 线程随进程退出结束。
 
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Mutex, OnceLock};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use windows_sys::Win32::Foundation::{
     ERROR_CLASS_ALREADY_EXISTS, GetLastError, HWND, LPARAM, LRESULT, WPARAM,
@@ -22,10 +26,14 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
 
 /// `WM_POWERBROADCAST`（winuser.h）。
 const WM_POWERBROADCAST: u32 = 0x0218;
+/// 系统即将挂起（powrprof.h）。
+const PBT_APMSUSPEND: usize = 0x0004;
 /// 从挂起恢复（powrprof.h）。
 const PBT_APMRESUMESUSPEND: usize = 0x0007;
 /// 系统自动从睡眠恢复（powrprof.h）。
 const PBT_APMRESUMEAUTOMATIC: usize = 0x0012;
+/// 未观察到挂起消息时，超过该间隔的恢复消息视为新一次唤醒（兜底）。
+const RESUME_EPISODE_LIMIT: Duration = Duration::from_secs(600);
 /// `WS_EX_TOOLWINDOW`：隐藏工具窗口，不出现在任务栏/Alt+Tab（winuser.h）。
 const WS_EX_TOOLWINDOW: u32 = 0x0000_0080;
 /// 内部窗口类名。
@@ -33,6 +41,45 @@ pub const POWER_WINDOW_CLASS: &str = "WorkManagerPowerMonitor";
 
 /// 当前进程的恢复通知发送端；只允许一个监听线程。
 static RESUME_NOTIFY: OnceLock<Mutex<Option<Sender<()>>>> = OnceLock::new();
+/// 当前恢复事件状态机。
+static RESUME_EPISODE: OnceLock<Mutex<ResumeEpisode>> = OnceLock::new();
+
+/// 一次唤醒只补发一次；挂起消息开启新的唤醒周期。
+#[derive(Debug, Default)]
+struct ResumeEpisode {
+    notified: bool,
+    last_notified: Option<Instant>,
+}
+
+impl ResumeEpisode {
+    /// 返回是否应触发一次补发。
+    fn on_power_message(&mut self, message: u32, wparam: usize, now: Instant) -> bool {
+        if message != WM_POWERBROADCAST {
+            return false;
+        }
+        match wparam {
+            PBT_APMSUSPEND => {
+                self.notified = false;
+                self.last_notified = None;
+                false
+            }
+            PBT_APMRESUMEAUTOMATIC | PBT_APMRESUMESUSPEND => {
+                if self.notified {
+                    // 同一次唤醒的后续消息（通常是键鼠输入后的 SUSPEND）不再补发。
+                    if self.last_notified.is_some_and(|last| {
+                        now.saturating_duration_since(last) < RESUME_EPISODE_LIMIT
+                    }) {
+                        return false;
+                    }
+                }
+                self.notified = true;
+                self.last_notified = Some(now);
+                true
+            }
+            _ => false,
+        }
+    }
+}
 
 /// 启动恢复信号监听；`sender` 收到消息表示发生了一次系统恢复。
 pub fn start(sender: Sender<()>) -> Result<(), String> {
@@ -43,6 +90,7 @@ pub fn start(sender: Sender<()>) -> Result<(), String> {
             .map_err(|_| "恢复信号监听状态已损坏".to_string())?;
         *guard = Some(sender);
     }
+    let _ = RESUME_EPISODE.get_or_init(|| Mutex::new(ResumeEpisode::default()));
 
     let (ready_sender, ready_receiver) = mpsc::channel();
     std::thread::Builder::new()
@@ -55,12 +103,6 @@ pub fn start(sender: Sender<()>) -> Result<(), String> {
         Ok(false) => Err("创建 Windows 恢复信号窗口失败".to_string()),
         Err(_) => Err("创建 Windows 恢复信号窗口超时".to_string()),
     }
-}
-
-/// 是否是需要补发的恢复消息（供单元测试与消息处理共用）。
-pub fn is_resume_message(message: u32, wparam: usize) -> bool {
-    message == WM_POWERBROADCAST
-        && (wparam == PBT_APMRESUMESUSPEND || wparam == PBT_APMRESUMEAUTOMATIC)
 }
 
 fn run_message_loop(ready: Sender<bool>) {
@@ -130,9 +172,15 @@ unsafe extern "system" fn window_proc(
     wparam: WPARAM,
     lparam: LPARAM,
 ) -> LRESULT {
-    if is_resume_message(message, wparam) {
-        notify_resume();
-        return 1;
+    if message == WM_POWERBROADCAST {
+        let notify = RESUME_EPISODE
+            .get()
+            .and_then(|episode| episode.lock().ok())
+            .is_some_and(|mut episode| episode.on_power_message(message, wparam, Instant::now()));
+        if notify {
+            notify_resume();
+            return 1;
+        }
     }
     unsafe { DefWindowProcW(window, message, wparam, lparam) }
 }
@@ -157,7 +205,7 @@ fn wide(value: &str) -> Vec<u16> {
 pub fn wait_for_resume(receiver: &Receiver<()>, timeout: Duration) -> bool {
     match receiver.recv_timeout(timeout) {
         Ok(()) => {
-            // 同一次恢复通常会连续送达 SUSPEND + AUTOMATIC；短暂合并为一个信号。
+            // 同一次恢复可能还有后续消息；短暂合并，避免调度循环立即重复检查。
             std::thread::sleep(Duration::from_millis(500));
             while receiver.try_recv().is_ok() {}
             true
@@ -172,14 +220,93 @@ pub fn wait_for_resume(receiver: &Receiver<()>, timeout: Duration) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::is_resume_message;
+    use super::{
+        PBT_APMRESUMEAUTOMATIC, PBT_APMRESUMESUSPEND, PBT_APMSUSPEND, RESUME_EPISODE_LIMIT,
+        ResumeEpisode, WM_POWERBROADCAST,
+    };
+    use std::time::{Duration, Instant};
 
     #[test]
-    fn only_resume_power_broadcasts_are_accepted() {
-        assert!(is_resume_message(0x0218, 0x0007));
-        assert!(is_resume_message(0x0218, 0x0012));
-        assert!(!is_resume_message(0x0218, 0x0004)); // PBT_APMSUSPEND
-        assert!(!is_resume_message(0x0218, 0x000A)); // PBT_APMPOWERSTATUSCHANGE
-        assert!(!is_resume_message(0x0010, 0x0007)); // WM_CLOSE
+    fn automatic_resume_then_user_resume_notifies_only_once() {
+        let start = Instant::now();
+        let mut episode = ResumeEpisode::default();
+        assert!(episode.on_power_message(WM_POWERBROADCAST, PBT_APMRESUMEAUTOMATIC, start));
+        // 键鼠输入后 3 秒到达的 PBT_APMRESUMESUSPEND 不得触发第二次补发。
+        assert!(!episode.on_power_message(
+            WM_POWERBROADCAST,
+            PBT_APMRESUMESUSPEND,
+            start + Duration::from_secs(3)
+        ));
+        assert!(!episode.on_power_message(
+            WM_POWERBROADCAST,
+            PBT_APMRESUMESUSPEND,
+            start + Duration::from_secs(30)
+        ));
+    }
+
+    #[test]
+    fn next_independent_wake_notifies_again_after_suspend() {
+        let start = Instant::now();
+        let mut episode = ResumeEpisode::default();
+        assert!(episode.on_power_message(WM_POWERBROADCAST, PBT_APMRESUMEAUTOMATIC, start));
+        assert!(!episode.on_power_message(
+            WM_POWERBROADCAST,
+            PBT_APMRESUMESUSPEND,
+            start + Duration::from_secs(3)
+        ));
+        assert!(!episode.on_power_message(
+            WM_POWERBROADCAST,
+            PBT_APMSUSPEND,
+            start + Duration::from_secs(60)
+        ));
+        assert!(episode.on_power_message(
+            WM_POWERBROADCAST,
+            PBT_APMRESUMEAUTOMATIC,
+            start + Duration::from_secs(600)
+        ));
+    }
+
+    #[test]
+    fn suspend_only_environments_still_notify_once_per_wake() {
+        let start = Instant::now();
+        let mut episode = ResumeEpisode::default();
+        assert!(episode.on_power_message(WM_POWERBROADCAST, PBT_APMRESUMESUSPEND, start));
+        assert!(!episode.on_power_message(
+            WM_POWERBROADCAST,
+            PBT_APMRESUMESUSPEND,
+            start + Duration::from_secs(2)
+        ));
+        assert!(!episode.on_power_message(
+            WM_POWERBROADCAST,
+            PBT_APMSUSPEND,
+            start + Duration::from_secs(10)
+        ));
+        assert!(episode.on_power_message(
+            WM_POWERBROADCAST,
+            PBT_APMRESUMESUSPEND,
+            start + Duration::from_secs(20)
+        ));
+    }
+
+    #[test]
+    fn unrelated_power_messages_are_ignored() {
+        let start = Instant::now();
+        let mut episode = ResumeEpisode::default();
+        assert!(!episode.on_power_message(WM_POWERBROADCAST, 0x000A, start));
+        assert!(!episode.on_power_message(0x0010, PBT_APMRESUMEAUTOMATIC, start));
+        // 未知恢复类消息同样不触发。
+        assert!(!episode.on_power_message(WM_POWERBROADCAST, 0x0013, start));
+    }
+
+    #[test]
+    fn long_gap_without_suspend_still_allows_next_wake() {
+        let start = Instant::now();
+        let mut episode = ResumeEpisode::default();
+        assert!(episode.on_power_message(WM_POWERBROADCAST, PBT_APMRESUMEAUTOMATIC, start));
+        assert!(episode.on_power_message(
+            WM_POWERBROADCAST,
+            PBT_APMRESUMEAUTOMATIC,
+            start + RESUME_EPISODE_LIMIT + Duration::from_secs(1)
+        ));
     }
 }

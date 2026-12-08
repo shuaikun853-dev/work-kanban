@@ -213,17 +213,19 @@ pub async fn set_toast_enabled(
 ) -> Result<AppSettingsDto, CommandError> {
     let context = app.state::<AppState>().review_context();
     tauri::async_runtime::spawn_blocking(move || {
+        let installation_id = context.installation_id().map_err(CommandError::from)?;
         if input.enabled {
             eprintln!("[WorkManager][toast] enable_start");
-            let shortcut = toast::ensure_shortcut().map_err(|message| CommandError {
-                code: "system-toast-shortcut-failed".to_string(),
-                message,
-            })?;
+            let shortcut =
+                toast::ensure_shortcut(&installation_id).map_err(|message| CommandError {
+                    code: "system-toast-shortcut-failed".to_string(),
+                    message,
+                })?;
             eprintln!("[WorkManager][toast] shortcut_ready");
             if let Err(message) = toast::send_generic(
                 "Windows 系统通知已开启：有一项上一工作日复盘待处理时，将通过系统通知提醒。",
             ) {
-                let _ = toast::remove_shortcut();
+                let _ = toast::remove_shortcut(&installation_id);
                 return Err(CommandError {
                     code: "system-toast-failed".to_string(),
                     message: format!(
@@ -234,13 +236,13 @@ pub async fn set_toast_enabled(
             }
             eprintln!("[WorkManager][toast] test_sent");
             if let Err(error) = context.set_toast_enabled(true) {
-                let _ = toast::remove_shortcut();
+                let _ = toast::remove_shortcut(&installation_id);
                 return Err(CommandError::from(error));
             }
             eprintln!("[WorkManager][toast] enabled_saved");
         } else {
             eprintln!("[WorkManager][toast] disable_start");
-            toast::remove_shortcut().map_err(|message| CommandError {
+            toast::remove_shortcut(&installation_id).map_err(|message| CommandError {
                 code: "system-toast-shortcut-failed".to_string(),
                 message,
             })?;

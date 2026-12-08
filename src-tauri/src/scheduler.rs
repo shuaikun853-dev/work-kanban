@@ -103,8 +103,10 @@ fn deliver(
         .settings()
         .map(|settings| settings.toast_enabled)
         .unwrap_or(false);
-    let toast_sent =
-        toast_enabled && toast::shortcut_present() && toast::send_generic(GENERIC_REMINDER).is_ok();
+    let toast_sent = toast_enabled
+        && context.installation_id().is_ok_and(|install_id| {
+            toast::shortcut_present(&install_id) && toast::send_generic(GENERIC_REMINDER).is_ok()
+        });
 
     if !toast_sent {
         // 纯便携模式的可见提醒：显示主窗口，由前端展示通用提醒横幅。

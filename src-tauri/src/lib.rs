@@ -177,11 +177,16 @@ fn setup_app(app: &mut tauri::App) -> Result<(), Box<dyn Error>> {
     // 7. Toast 仅在此前已由用户授权时确保快捷方式存在；失败只记录，调度器会回退到窗口提醒。
     if let Some(state) = app.try_state::<AppState>() {
         match state.review_context().settings() {
-            Ok(settings) if settings.toast_enabled => {
-                if let Err(error) = toast::ensure_shortcut() {
-                    eprintln!("[WorkManager][startup] toast_shortcut_failed: {error}");
+            Ok(settings) if settings.toast_enabled => match installation_id.as_deref() {
+                Some(installation_id) => {
+                    if let Err(error) = toast::ensure_shortcut(installation_id) {
+                        eprintln!("[WorkManager][startup] toast_shortcut_failed: {error}");
+                    }
                 }
-            }
+                None => {
+                    eprintln!("[WorkManager][startup] toast_shortcut_skipped: missing_install_id")
+                }
+            },
             Ok(_) => {}
             Err(error) => eprintln!(
                 "[WorkManager][startup] settings_read_failed code={}",
