@@ -82,6 +82,7 @@ R8 三项问题均已复现、修复并完成回归：
   - `M3_TEST_CONFIG_ISOLATION=PASS reason=existing-toast`
   - 三个场景 exit 均为 1。日志：[r8-01-markers.json](r8-01-markers.json)。
 - 正常环境完整隔离：**97/97**。日志：[r8-isolation-normal.txt](r8-isolation-normal.txt)。
+- 未知预检异常（复用非空用例根）exit 1，只输出 `M3_E2E_FAIL_CLOSED=` 中文原因，不输出 `M3_TEST_FAIL_CLOSED=PASS`；证据：[r8-unknown-preflight.json](r8-unknown-preflight.json)。
 
 ---
 
@@ -167,6 +168,7 @@ autostart.disabled === false &&
 | `powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\verify\test-m3-isolation.ps1`（正常环境，最终重跑） | 97/97 PASS；内嵌 E2E 82/82；设置清理 4/4 | 0 | [r8-isolation-normal.txt](r8-isolation-normal.txt)、[m3-isolation-summary.json](m3-isolation-summary.json)、[m3-e2e-summary.json](m3-e2e-summary.json) |
 | 同一隔离专项，父进程 GBK 捕获（修复前） | 93/97 PASS | 1 | [r8-01-before-936.txt](r8-01-before-936.txt) |
 | 同一隔离专项，父进程 GBK 捕获（修复后） | 97/97 PASS | 0 | [r8-01-after-936.txt](r8-01-after-936.txt) |
+| `verify-m3-ui.ps1` 未知预检异常（复用非空用例根） | exit 1，无 PASS 标记 | 1 | [r8-unknown-preflight.json](r8-unknown-preflight.json) |
 | `powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\verify\verify-m3-toast.ps1` | 32/32 PASS | 0 | [m3-toast-summary.json](m3-toast-summary.json)、[r8-toast-raw.txt](r8-toast-raw.txt) |
 | PowerShell Parser（4 个 M3 脚本） | 0 错误；UTF-8 BOM 均为 True | 0 | [powershell-parser.txt](powershell-parser.txt) |
 | `node --check`（3 个 M3 Node 脚本） | 0 失败 | 0 | [node-check.txt](node-check.txt) |

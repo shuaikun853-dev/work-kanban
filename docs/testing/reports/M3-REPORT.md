@@ -523,6 +523,7 @@ E2E 仍使用 R5 构建的 Debug EXE（SHA-256 `9B7CB7DA303B2FC3CAEB849845F8F75B
 | `powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\verify\test-m3-isolation.ps1`（正常环境，最终重跑） | **97/97 PASS**（含 E2E **82/82**、设置清理 **4/4**） | 0 |
 | 同一隔离专项，GBK 捕获（修复前） | **93/97** | 1 |
 | 同一隔离专项，GBK 捕获（修复后） | **97/97** | 0 |
+| `verify-m3-ui.ps1` 未知预检异常（复用非空用例根） | exit 1；只输出中文 fail-closed 原因，无 `M3_TEST_*` PASS 标记 | 1 |
 | `powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\verify\verify-m3-toast.ps1` | **32/32 PASS** | 0 |
 | PowerShell Parser（4 个 M3 脚本） | 0 错误；UTF-8 BOM 保留 | 0 |
 | `node --check`（3 个 M3 Node 脚本） | 0 失败 | 0 |

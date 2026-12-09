@@ -13,6 +13,7 @@
 | `r8-01-before-936.txt` | 修复前 GBK 捕获完整隔离，93/97，4 项中文断言失败 |
 | `r8-01-after-936.txt` | 修复后同一 GBK 捕获完整隔离，97/97 |
 | `r8-01-markers.json` | 三个 fail-closed 场景的 ASCII 标记实捕 |
+| `r8-unknown-preflight.json` | 未知预检异常只输出中文 fail-closed 原因，不误发 PASS 标记 |
 | `r8-isolation-normal.txt` | 正常环境最终完整隔离日志，97/97 |
 | `m3-isolation-summary.json` | 正常环境隔离汇总，97/97 |
 | `m3-e2e-summary.json` | 内嵌 Debug E2E 汇总，82/82 |
