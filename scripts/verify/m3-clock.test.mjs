@@ -252,6 +252,75 @@ test('R7-T04 首次创建 closeSync EIO 拒绝且真实关闭描述符', (t) => 
   );
 });
 
+test('R7-T04 后续更新 fstatSync EIO 拒绝且不截断不写入', (t) => {
+  const round = makeRound('eio-update-fstat');
+  t.after(() => round.cleanup());
+  const originalValue = '2026-12-07T09:00:00+08:00';
+  createRoundClock(round.clockFile, round.dataRoot, originalValue);
+  const originals = {
+    openSync: fs.openSync,
+    fstatSync: fs.fstatSync,
+    ftruncateSync: fs.ftruncateSync,
+    writeSync: fs.writeSync
+  };
+  let openedFd = null;
+  let truncateCalls = 0;
+  let writeCalls = 0;
+  const restores = [];
+  const restoreAll = () => {
+    while (restores.length > 0) restores.pop()();
+  };
+  t.after(restoreAll);
+
+  restores.push(
+    patchFs('openSync', (original) => {
+      return function (...args) {
+        const fd = original.apply(fs, args);
+        openedFd = fd;
+        return fd;
+      };
+    })
+  );
+  restores.push(
+    patchFs('ftruncateSync', (original) => {
+      return function (...args) {
+        truncateCalls += 1;
+        return original.apply(fs, args);
+      };
+    })
+  );
+  restores.push(
+    patchFs('writeSync', (original) => {
+      return function (...args) {
+        writeCalls += 1;
+        return original.apply(fs, args);
+      };
+    })
+  );
+  restores.push(patchFs('fstatSync', () => () => { throw eio(); }));
+
+  captureRejection(
+    () => writeRoundClock(round.clockFile, round.dataRoot, '2026-12-07T09:02:00+08:00'),
+    /fstatSync.*EIO/
+  );
+
+  assert.notEqual(openedFd, null, '应已打开本轮时钟描述符');
+  assert.equal(truncateCalls, 0, 'fstatSync 失败后不得继续 ftruncateSync');
+  assert.equal(writeCalls, 0, 'fstatSync 失败后不得继续 writeSync');
+  assert.equal(fs.readFileSync(round.clockFile, 'utf8'), originalValue);
+  assert.equal(fs.lstatSync(round.clockFile).nlink, 1);
+  assert.throws(
+    () => originals.fstatSync.call(fs, openedFd),
+    (error) => error.code === 'EBADF',
+    '拒绝后必须关闭原始文件描述符'
+  );
+
+  restoreAll();
+  for (const [method, original] of Object.entries(originals)) {
+    assert.equal(fs[method], original, `${method} 替身未恢复`);
+  }
+});
+
 test('R7-T04 后续更新 ftruncateSync EIO 拒绝且保留原内容', (t) => {
   const round = makeRound('eio-update-truncate');
   t.after(() => round.cleanup());

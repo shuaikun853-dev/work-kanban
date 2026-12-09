@@ -187,6 +187,7 @@ function Invoke-ToastStage([int]$Port, [string]$Stage, [string]$EvidenceDir, [st
     if ($text -match 'INSPECT_M3_CLOCK_REJECTED') {
         $reason = (($text -split "`r?`n") | Where-Object { $_ -match 'INSPECT_M3_CLOCK_REJECTED' } | Select-Object -First 1)
         Write-Host ('TOAST_CLOCK_HALTED=' + [string]$reason)
+        Write-Host 'M3_TEST_CLOCK_HALTED=PASS'
         throw ('时钟检查器拒绝后终止本轮后续写入：' + [string]$reason)
     }
     if ($exitCode -ne 0) {
@@ -338,9 +339,11 @@ try {
         [string]$probeA.settings.windows_toast_enabled
     )
     $shortcutA = Get-M3ShortcutInfo $ToastShortcut
-    Add-Check '安装 A 的快捷方式存在且归属正确' (Test-M3ShortcutOwnedBy $shortcutA $installIdA) (
+    $shortcutAOwned = Test-M3ShortcutOwnedBy $shortcutA $installIdA
+    Add-Check '安装 A 的快捷方式存在且归属正确' $shortcutAOwned (
         (Get-M3SanitizedText ([string]$shortcutA.description))
     )
+    if ($shortcutAOwned) { Write-Host 'TOAST_STAGE=PASS stage=install-a' }
     Add-Check '安装 A 的快捷方式目标指向本轮隔离 EXE' (
         $null -ne $shortcutA -and [System.IO.Path]::GetFullPath($shortcutA.target) -eq [System.IO.Path]::GetFullPath($RunExeA)
     ) (Get-M3DisplayExePath ([string]$shortcutA.target))
@@ -364,6 +367,7 @@ try {
     }
     $conflictExit = Invoke-ToastStage $appB.Port 'toast-conflict' $EvidenceB $ClockB $DataB $DatabaseB
     Add-Check '安装 B 覆盖/关闭被拒绝且流程返回' ($conflictExit -eq 0) ('exit=' + [string]$conflictExit)
+    if ($conflictExit -eq 0) { Write-Host 'TOAST_STAGE=PASS stage=install-b' }
     $installIdB = Get-InstallId $DatabaseB
     Add-Check '安装 B 是不同安装 ID' (
         -not [string]::IsNullOrWhiteSpace($installIdB) -and $installIdB -ne $installIdA
@@ -410,6 +414,7 @@ try {
     }
     $timeoutExit = Invoke-ToastStage $appC.Port 'toast-timeout' $EvidenceC $ClockC $DataC $DatabaseC
     Add-Check '超时专项界面收到失败且返回' ($timeoutExit -eq 0) ('exit=' + [string]$timeoutExit)
+    if ($timeoutExit -eq 0) { Write-Host 'TOAST_STAGE=PASS stage=install-c' }
     Start-Sleep -Seconds 2
     Add-Check '超时后后台任务未发布快捷方式' (-not (Test-Path -LiteralPath $ToastShortcut)) $ToastShortcut
     $probeC = Invoke-Probe $DatabaseC

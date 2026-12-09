@@ -121,6 +121,7 @@ $script:CurrentErrLog = ''
 $script:CleanupDone = $false
 $script:FailClosed = $false
 $script:FailClosedReason = ''
+$script:FailClosedCode = ''
 $script:PreflightComplete = $false
 $script:RoundInstallId = $null
 $script:RoundAutostartExpected = $false
@@ -267,6 +268,7 @@ function Invoke-NodeStage([string]$Stage, [int]$Port, [string]$Evidence, [string
     if ($text -match 'INSPECT_M3_CLOCK_REJECTED') {
         $reason = (($text -split "`r?`n") | Where-Object { $_ -match 'INSPECT_M3_CLOCK_REJECTED' } | Select-Object -First 1)
         Write-Host ('M3_E2E_CLOCK_HALTED=' + [string]$reason)
+        Write-Host 'M3_TEST_CLOCK_HALTED=PASS'
         throw ('时钟检查器拒绝后终止本轮后续写入：' + [string]$reason)
     }
     if ($exitCode -ne 0) {
@@ -358,8 +360,9 @@ function Start-RoundApp([string]$ClockValue, [string]$DataPath, [string]$Databas
             return [pscustomobject]@{ Process = $process; Port = $port }
         } catch {
             $lastError = $_.Exception.Message
+            $identityMismatch = [bool]$_.Exception.Data['M3IdentityMismatch']
             Stop-M3App $process
-            if ($lastError -like '*身份不匹配*') { throw $lastError }
+            if ($identityMismatch) { throw $lastError }
             # 页面首帧未就绪：停掉本轮实例后重置其 WebView2 缓存再试一次。
             if (Test-Path -LiteralPath $cachePath) {
                 Remove-Item -LiteralPath $cachePath -Recurse -Force -ErrorAction SilentlyContinue
@@ -490,20 +493,29 @@ try {
     }
     Add-Check '四个用例根均为新建或空目录' $true '拒绝复用旧数据库/旧证据/旧时钟'
 
-    # Debug 系统配置必须干净，避免覆盖其他实例；正式配置快照用于最终比对。
-    Assert-DebugChannelClean
     if ($useTestConfig) {
-        # 隔离测试配置只用于“已有系统配置→拒绝”场景。未检测到任何已有配置时，
-        # 拒绝运行真实产品联测，避免产品进程写入真实用户配置而脚本只核对测试键。
+        # 隔离测试配置只用于“已有系统配置→拒绝”场景。先按测试键核对实际已有配置，
+        # 为拒绝原因写入稳定 ASCII 代码；外层测试不再匹配中文异常文本。
         $isolatedRun = Get-M3RunValue $script:M3DebugRunValue
         $isolatedLegacy = Get-M3RunValue $script:M3DebugRunMarker
         $isolatedOwner = Get-M3InstallOwner 'Debug'
         $isolatedShortcut = Test-Path -LiteralPath $ToastShortcut
         if ($null -eq $isolatedRun -and $null -eq $isolatedLegacy -and
             $null -eq $isolatedOwner -and -not $isolatedShortcut) {
+            $script:FailClosedCode = 'no-existing-config'
             throw '隔离测试配置模式未检测到任何已有系统配置；拒绝运行真实产品联测，避免写入真实用户配置。'
         }
+        if ($null -ne $isolatedRun -or $null -ne $isolatedLegacy -or $null -ne $isolatedOwner) {
+            $script:FailClosedCode = 'existing-autostart'
+            throw '检测到其他 Debug 实例的开机启动配置，拒绝覆盖；请先手动确认并清理。'
+        }
+        if ($isolatedShortcut) {
+            $script:FailClosedCode = 'existing-toast'
+            throw '检测到其他 Debug 实例的 Toast 快捷方式，拒绝替换；请先手动确认并清理。'
+        }
     }
+    # Debug 系统配置必须干净，避免覆盖其他实例；正式配置快照用于最终比对。
+    Assert-DebugChannelClean
     $formalBefore = Get-M3FormalConfigSnapshot
 
     # -----------------------------------------------------------------------
@@ -599,6 +611,7 @@ try {
     }
     $firstExit = Invoke-NodeStage 'first' $first.Port $EvidenceDir $ClockFile $DataRoot $Database
     Add-Check '首轮 UI 检查（入口/提醒/到岗/5 分钟）' ($firstExit -eq 0) "exit=$firstExit"
+    if ($firstExit -eq 0) { Write-Host 'M3_TEST_STAGE=PASS stage=first' }
 
     # 短睡眠：不经过 90 秒间隔，直接用 Windows 恢复消息触发一次补发。
     $first.Process.Refresh()
@@ -623,6 +636,7 @@ try {
     }
     $shortExit = Invoke-NodeStage 'short-resume' $first.Port $EvidenceDir $ClockFile $DataRoot $Database
     Add-Check '短睡眠提醒横幅可见且可关闭' ($shortExit -eq 0) "exit=$shortExit"
+    if ($shortExit -eq 0) { Write-Host 'M3_TEST_STAGE=PASS stage=short-resume' }
 
     # 下一次独立唤醒：先进入睡眠，再自动恢复；同次唤醒的键鼠 SUSPEND 仍只算一次。
     Set-M3Clock $Root $ClockFile '2026-12-07T09:09:00+08:00'
@@ -701,6 +715,7 @@ try {
     $second = Start-RoundApp '2026-12-07T09:15:00+08:00' $DataRoot $Database $Root
     $restartExit = Invoke-NodeStage 'restart' $second.Port $EvidenceDir $ClockFile $DataRoot $Database
     Add-Check '重启续接、完成复盘与设置页 UI' ($restartExit -eq 0) "exit=$restartExit"
+    if ($restartExit -eq 0) { Write-Host 'M3_TEST_STAGE=PASS stage=restart' }
 
     $completedProbe = Invoke-Probe $Database 'completed'
     $installId = $null
@@ -922,6 +937,12 @@ try {
             Write-Host ('M3_E2E_SENTINEL_ROLLBACK_ERROR=' + $_.Exception.Message)
         }
         Write-Host ('M3_E2E_FAIL_CLOSED=' + $script:FailClosedReason)
+        $failClosedCode = if ($script:FailClosedCode -ne '') { $script:FailClosedCode } else { 'preflight' }
+        Write-Host ('M3_E2E_FAIL_CLOSED_CODE=' + $failClosedCode)
+        Write-Host ('M3_TEST_FAIL_CLOSED=PASS reason=' + $failClosedCode)
+        if ($useTestConfig -and $script:FailClosedCode -ne '') {
+            Write-Host ('M3_TEST_CONFIG_ISOLATION=PASS reason=' + $script:FailClosedCode)
+        }
     }
     Add-Check '编排未抛出异常' $false $_.Exception.Message
 } finally {

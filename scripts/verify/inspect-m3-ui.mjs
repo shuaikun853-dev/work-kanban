@@ -950,8 +950,27 @@ async function stageSettingsCleanup() {
   if (!(await waitFor(`document.querySelector('[data-field="work-start-time"]') !== null`, '设置页加载'))) {
     return writeResult();
   }
+  // 设置页先渲染空表单，再异步填充 get_app_settings。必须等数据真正落地：
+  // autostart 在 settings === null 时禁用，且加载完成前 Toast 仍显示“读取中…”。
+  const settingsLoaded = await waitFor(
+    `(() => {
+      const autostart = document.querySelector('[data-field="autostart"]');
+      const time = document.querySelector('[data-field="work-start-time"]');
+      const groups = document.querySelector('.settings-groups');
+      return autostart !== null &&
+        autostart.disabled === false &&
+        time !== null &&
+        time.value.length === 5 &&
+        !(groups?.textContent ?? '').includes('读取中…');
+    })()`,
+    '设置页异步数据加载完成',
+    10_000
+  );
+  if (!settingsLoaded) {
+    return writeResult();
+  }
   const settingsText = (await textOf('.settings-groups')) ?? '';
-  check('清理前 Toast 为已开启', settingsText.includes('状态：已开启'), '');
+  check('清理前 Toast 为已开启', settingsText.includes('状态：已开启'), 'settings-loaded=true');
   if (settingsText.includes('状态：已开启')) {
     await click('[data-action="disable-toast"]');
     await waitFor(
@@ -964,7 +983,7 @@ async function stageSettingsCleanup() {
   const autostartChecked = await evaluate(
     `document.querySelector('[data-field="autostart"]')?.checked ?? null`
   );
-  check('清理前开机启动为开启', autostartChecked === true, String(autostartChecked));
+  check('清理前开机启动为开启', autostartChecked === true, `checked=${autostartChecked}; settings-loaded=true`);
   if (autostartChecked === true) {
     await click('[data-field="autostart"]');
     await waitFor(

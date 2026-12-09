@@ -279,7 +279,7 @@ try {
         $afterNames = ($afterTree | ForEach-Object { $_.path }) -join '|'
         $beforeHash = ($beforeTree | Where-Object { $_.path -eq '\evidence\m3-e2e-summary.json' }).sha256
         $afterHash = ($afterTree | Where-Object { $_.path -eq '\evidence\m3-e2e-summary.json' }).sha256
-        Add-Check '联接根目录被原生守卫拒绝' ($junctionResult.ExitCode -ne 0 -and $junctionResult.Output -match '原生路径守卫拒绝|uat-root-target|path-rejected') ('exit=' + [string]$junctionResult.ExitCode)
+        Add-Check '联接根目录被原生守卫拒绝' ($junctionResult.ExitCode -ne 0 -and $junctionResult.Output -match 't1-04-path-rejected') ('exit=' + [string]$junctionResult.ExitCode)
         Add-Check '拒绝后未创建任何新文件/目录' ($beforeNames -eq $afterNames) ('before=' + $beforeTree.Count + ' after=' + $afterTree.Count)
         Add-Check '拒绝后已有旧汇总内容不变' ($beforeHash -eq $afterHash -and
             [System.IO.File]::ReadAllText($oldSummaryPath) -eq $oldSummaryText) ([string]$afterHash)
@@ -355,8 +355,8 @@ try {
         $noFixtureResult = Invoke-VerifyM3Ui (@('-Exe', $Exe, '-Root', $refuseRoot0) + $isolatedArgs)
         Add-Check '无已有配置时隔离测试配置模式 fail-closed' (
             $noFixtureResult.ExitCode -ne 0 -and
-            $noFixtureResult.Output -match 'M3_E2E_FAIL_CLOSED=' -and
-            $noFixtureResult.Output -match '未检测到任何已有系统配置'
+            $noFixtureResult.Output -match 'M3_TEST_FAIL_CLOSED=PASS reason=no-existing-config' -and
+            $noFixtureResult.Output -match 'M3_TEST_CONFIG_ISOLATION=PASS reason=no-existing-config'
         ) ('exit=' + [string]$noFixtureResult.ExitCode)
         Add-Check '无已有配置时未创建本轮目录' (-not (Test-Path -LiteralPath $refuseRoot0)) $refuseRoot0
         Assert-RealConfigUnchanged '无夹具拒绝后'
@@ -378,8 +378,8 @@ try {
         ) ''
         Add-Check '已有自启：编排拒绝且 fail-closed' (
             $refuseAutostartResult.ExitCode -ne 0 -and
-            $refuseAutostartResult.Output -match 'M3_E2E_FAIL_CLOSED=' -and
-            $refuseAutostartResult.Output -match 'Debug 开机启动值前置隔离'
+            $refuseAutostartResult.Output -match 'M3_TEST_FAIL_CLOSED=PASS reason=existing-autostart' -and
+            $refuseAutostartResult.Output -match 'M3_TEST_CONFIG_ISOLATION=PASS reason=existing-autostart'
         ) ('exit=' + [string]$refuseAutostartResult.ExitCode)
         Add-Check '已有自启：拒绝后原值逐项保留' (
             $fixtureAfterAutostart.run -eq $fixtureBeforeAutostart.run -and
@@ -401,8 +401,8 @@ try {
         $fixtureAfterToast = Get-IsolationFixtureSnapshot
         Add-Check '已有 Toast：编排拒绝且 fail-closed' (
             $refuseToastResult.ExitCode -ne 0 -and
-            $refuseToastResult.Output -match 'M3_E2E_FAIL_CLOSED=' -and
-            $refuseToastResult.Output -match 'Debug Toast 快捷方式前置隔离'
+            $refuseToastResult.Output -match 'M3_TEST_FAIL_CLOSED=PASS reason=existing-toast' -and
+            $refuseToastResult.Output -match 'M3_TEST_CONFIG_ISOLATION=PASS reason=existing-toast'
         ) ('exit=' + [string]$refuseToastResult.ExitCode)
         Add-Check '已有 Toast：拒绝后快捷方式字节不变' (
             $fixtureAfterToast.shortcutExists -and
@@ -670,12 +670,14 @@ try {
             $tamperResult.ExitCode -ne 0 -and
             $tamperResult.Output -match 'M3_E2E_CLOCK_TAMPERED=hardlink' -and
             $tamperResult.Output -match 'INSPECT_M3_CLOCK_REJECTED' -and
-            $tamperResult.Output -match 'M3_E2E_CLOCK_HALTED='
+            $tamperResult.Output -match 'M3_E2E_CLOCK_HALTED=' -and
+            $tamperResult.Output -match 'M3_TEST_CLOCK_HALTED=PASS'
         ) ('exit=' + [string]$tamperResult.ExitCode)
         Add-Check '检查器拒绝后编排未再写其他轮次时钟' $tamperTargetUnchanged (Get-M3DisplayPath $tamperTargetFile)
         Add-Check '检查器拒绝后未继续后续联测阶段' (
-            $tamperResult.Output -notmatch 'PASS 短睡眠恢复信号已发送且属于本轮进程' -and
-            $tamperResult.Output -notmatch 'PASS 重启续接、完成复盘与设置页 UI'
+            $tamperResult.Output -notmatch 'M3_TEST_STAGE=PASS stage=first' -and
+            $tamperResult.Output -notmatch 'M3_TEST_STAGE=PASS stage=short-resume' -and
+            $tamperResult.Output -notmatch 'M3_TEST_STAGE=PASS stage=restart'
         ) ''
         Assert-RealConfigUnchanged '时钟中止用例后'
 
@@ -693,15 +695,16 @@ try {
             $denyResult.Output -match 'INSPECT_M3_CLOCK_REJECTED' -and
             $denyResult.Output -match 'openSync' -and
             $denyResult.Output -match 'EPERM' -and
-            $denyResult.Output -match 'M3_E2E_CLOCK_HALTED='
+            $denyResult.Output -match 'M3_E2E_CLOCK_HALTED=' -and
+            $denyResult.Output -match 'M3_TEST_CLOCK_HALTED=PASS'
         ) ('exit=' + [string]$denyResult.ExitCode)
         Add-Check '普通 I/O 拒绝后时钟未被截断或改写' (
             $denyClockText -eq '2026-12-07T09:00:00+08:00'
         ) ('content=' + [string]$denyClockText)
         Add-Check '普通 I/O 拒绝后未继续当前阶段或后续阶段' (
-            $denyResult.Output -notmatch 'PASS 每 5 分钟再次提醒' -and
-            $denyResult.Output -notmatch 'PASS 短睡眠恢复信号已发送且属于本轮进程' -and
-            $denyResult.Output -notmatch 'PASS 重启续接、完成复盘与设置页 UI'
+            $denyResult.Output -notmatch 'M3_TEST_STAGE=PASS stage=first' -and
+            $denyResult.Output -notmatch 'M3_TEST_STAGE=PASS stage=short-resume' -and
+            $denyResult.Output -notmatch 'M3_TEST_STAGE=PASS stage=restart'
         ) ''
         Assert-RealConfigUnchanged '普通 I/O 拒绝用例后'
         if (Test-Path -LiteralPath $denyClockFile -PathType Leaf) {
@@ -736,12 +739,13 @@ try {
             $toastHaltResult.ExitCode -ne 0 -and
             $toastHaltResult.Output -match 'TOAST_CLOCK_TAMPERED=hardlink stage=toast-conflict' -and
             $toastHaltResult.Output -match 'INSPECT_M3_CLOCK_REJECTED' -and
-            $toastHaltResult.Output -match 'TOAST_CLOCK_HALTED='
+            $toastHaltResult.Output -match 'TOAST_CLOCK_HALTED=' -and
+            $toastHaltResult.Output -match 'M3_TEST_CLOCK_HALTED=PASS'
         ) ('exit=' + [string]$toastHaltResult.ExitCode)
         Add-Check 'Toast 拒绝发生在安装 A 完成后且未执行安装 B/C 阶段' (
-            $toastHaltResult.Output -match 'PASS 安装 A 的快捷方式存在且归属正确' -and
-            $toastHaltResult.Output -notmatch 'PASS 安装 B 覆盖/关闭被拒绝' -and
-            $toastHaltResult.Output -notmatch 'PASS 超时专项界面收到失败且返回'
+            $toastHaltResult.Output -match 'TOAST_STAGE=PASS stage=install-a' -and
+            $toastHaltResult.Output -notmatch 'TOAST_STAGE=PASS stage=install-b' -and
+            $toastHaltResult.Output -notmatch 'TOAST_STAGE=PASS stage=install-c'
         ) ''
         Add-Check 'Toast 拒绝后未创建安装 C 时钟' (
             (Test-Path -LiteralPath $toastClockA -PathType Leaf) -and
@@ -894,10 +898,10 @@ try {
             }
             $afterDbHash = (Get-FileHash -LiteralPath $e2eDatabase -Algorithm SHA256).Hash
             Add-Check '探针把原始 Junction 路径交给原生守卫并拒绝' (
-                $probeExit -eq 2 -and $probeOutput -match 'native-path-guard|path-rejected|重解析|reparse'
+                $probeExit -eq 2 -and $probeOutput -match 'PROBE_M3_ERROR=native-path-guard'
             ) ('exit=' + [string]$probeExit + ' ' + $probeOutput.Trim())
             Add-Check '种子把原始 Junction 路径交给原生守卫并拒绝' (
-                $seedExit -eq 2 -and $seedOutput -match 'native-path-guard|path-rejected|重解析|reparse'
+                $seedExit -eq 2 -and $seedOutput -match 'SEED_M3_ERROR=native-path-guard'
             ) ('exit=' + [string]$seedExit + ' ' + $seedOutput.Trim())
             Add-Check '被拒绝后数据库内容未变化' ($beforeDbHash -eq $afterDbHash) ([string]$afterDbHash)
             try { [System.IO.Directory]::Delete($dbLink, $false) } catch { }

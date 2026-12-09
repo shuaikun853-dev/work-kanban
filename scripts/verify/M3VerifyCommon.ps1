@@ -106,7 +106,9 @@ function Assert-M3InstanceIdentity([int]$Port, [int]$ProcessId, [string]$DataRoo
             return
         }
         if ($code -eq 3) {
-            throw ('实例身份不匹配（exit=3）：' + $output.Trim())
+            $exception = New-Object System.Exception ('实例身份不匹配（exit=3）：' + $output.Trim())
+            $exception.Data.Add('M3IdentityMismatch', $true)
+            throw $exception
         }
         $lastOutput = $output.Trim()
         Start-Sleep -Milliseconds 400
