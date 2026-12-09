@@ -3,7 +3,7 @@
 **任务：** R8 定向补正（不新开发、不启动 M4）\
 **分支：** `task/M3-daily-review-reminders`\
 **修复前基线：** `e11107dfad55b6043878308d610154ab0e36674f`（R7 文档提交；本地与远端一致，工作区 clean）\
-**R8 代码/测试提交：** `75dd9e37f1057074d8b0ead6e222316ed7ac5110`\
+**R8 代码/测试提交：** `75dd9e37f1057074d8b0ead6e222316ed7ac5110`；复核自检修正 `993c68f09a4673cc54a42918b20c73dfac97ce7b`\
 **PR：** [#24](https://github.com/shuaikun853-dev/work-kanban/pull/24)，保持 OPEN，未合并\
 **状态：** R8 已完成，待独立复核。本报告只记录开发自测，不代表独立审计或用户验收通过。
 
