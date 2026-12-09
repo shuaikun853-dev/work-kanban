@@ -17,10 +17,63 @@ import { fileURLToPath } from 'node:url';
 
 const TEST_ROOT = 'D:\\WorkManager-test-data';
 
-export class ClockRejectedError extends Error {}
+export class ClockRejectedError extends Error {
+  constructor(message) {
+    super(message);
+    this.name = 'ClockRejectedError';
+  }
+}
 
 function reject(message) {
   throw new ClockRejectedError(message);
+}
+
+function ioRejected(operation, target, error) {
+  const detail = error?.code ?? error?.message ?? String(error);
+  return new ClockRejectedError(`clock ${operation} failed for ${target}: ${detail}`);
+}
+
+function runClockIo(operation, target, action) {
+  try {
+    return action();
+  } catch (error) {
+    if (error instanceof ClockRejectedError) throw error;
+    throw ioRejected(operation, target, error);
+  }
+}
+
+// 部分写入是合法结果；只有每一次都取得有效进展，才允许报告完整写入成功。
+function writeAllSync(fd, buffer, target) {
+  let offset = 0;
+  while (offset < buffer.length) {
+    const remaining = buffer.length - offset;
+    let written;
+    try {
+      written = fs.writeSync(fd, buffer, offset, remaining, offset);
+    } catch (error) {
+      throw ioRejected('writeSync', target, error);
+    }
+    if (!Number.isInteger(written) || written <= 0 || written > remaining) {
+      throw new ClockRejectedError(
+        `clock writeSync made no valid progress for ${target}: offset=${offset} remaining=${remaining} written=${String(written)}`
+      );
+    }
+    offset += written;
+  }
+}
+
+// 关闭失败不能吞掉，也不能覆盖已经发生的主错误。
+function closeClockFd(fd, target, primaryError) {
+  try {
+    fs.closeSync(fd);
+  } catch (error) {
+    const closeError = ioRejected('closeSync', target, error);
+    if (primaryError) {
+      primaryError.message = `${primaryError.message}; ${closeError.message}`;
+      return;
+    }
+    throw closeError;
+  }
 }
 
 export function normalizeWinPath(value) {
@@ -121,12 +174,17 @@ export function createRoundClock(clockFile, dataRoot, value) {
   try {
     fd = fs.openSync(round.clockFile, 'wx');
   } catch (error) {
-    reject(`clock file cannot be created exclusively: ${round.clockFile} (${error.code ?? error.message})`);
+    throw ioRejected('openSync', round.clockFile, error);
   }
+  let failure = null;
   try {
-    fs.writeSync(fd, Buffer.from(value, 'utf8'), 0, Buffer.byteLength(value, 'utf8'));
+    writeAllSync(fd, Buffer.from(value, 'utf8'), round.clockFile);
+    runClockIo('fsyncSync', round.clockFile, () => fs.fsyncSync(fd));
+  } catch (error) {
+    failure = error;
+    throw error;
   } finally {
-    fs.closeSync(fd);
+    closeClockFd(fd, round.clockFile, failure);
   }
 }
 
@@ -144,10 +202,11 @@ export function writeRoundClock(clockFile, dataRoot, value) {
   try {
     fd = fs.openSync(expectedClockFile, 'r+');
   } catch (error) {
-    reject(`clock file cannot be opened for write: ${expectedClockFile} (${error.code ?? error.message})`);
+    throw ioRejected('openSync', expectedClockFile, error);
   }
+  let failure = null;
   try {
-    const opened = fs.fstatSync(fd);
+    const opened = runClockIo('fstatSync', expectedClockFile, () => fs.fstatSync(fd));
     if (
       !opened.isFile() ||
       opened.nlink !== 1 ||
@@ -165,12 +224,14 @@ export function writeRoundClock(clockFile, dataRoot, value) {
     if (normalizeWinPath(realAfterOpen) !== normalizeWinPath(expectedClockFile)) {
       reject(`clock target real path changed after open: ${realAfterOpen}`);
     }
-    fs.ftruncateSync(fd, 0);
-    const bytes = Buffer.from(value, 'utf8');
-    fs.writeSync(fd, bytes, 0, bytes.length);
-    fs.fsyncSync(fd);
+    runClockIo('ftruncateSync', expectedClockFile, () => fs.ftruncateSync(fd, 0));
+    writeAllSync(fd, Buffer.from(value, 'utf8'), expectedClockFile);
+    runClockIo('fsyncSync', expectedClockFile, () => fs.fsyncSync(fd));
+  } catch (error) {
+    failure = error;
+    throw error;
   } finally {
-    fs.closeSync(fd);
+    closeClockFd(fd, expectedClockFile, failure);
   }
 }
 

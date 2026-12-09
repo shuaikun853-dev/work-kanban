@@ -9,7 +9,13 @@
 # 2. 同通道安装 B 尝试覆盖/关闭：A 的文件哈希、A 的数据库授权状态原样保留；
 # 3. 安装 A 关闭 Toast：只删除 A 的快捷方式；
 # 4. 快捷方式后台写入超时：界面收到失败后，后台任务即使随后完成也不发布/删除文件。
-param([string]$Exe = '')
+param(
+    [string]$Exe = '',
+    # 仅隔离专项使用：指定本轮 A 用例根；B/C 使用同名前缀加 -b/-c 后缀。
+    [string]$CaseRoot = '',
+    # 仅隔离专项使用：安装 B 启动后把 ClockB 换成硬链接，验证 Toast 编排遇时钟拒绝立即停止。
+    [switch]$TamperClockBeforeConflict
+)
 
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'M3VerifyCommon.ps1')
@@ -19,9 +25,19 @@ if ($Exe -eq '') { $Exe = Join-Path $script:M3RepoRoot 'target\debug\workmanager
 $Exe = (Resolve-Path $Exe).Path
 $ExeSha256 = (Get-FileHash -LiteralPath $Exe -Algorithm SHA256).Hash
 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
-$RootA = Join-Path $TestRoot "m3-toast-a-$stamp"
-$RootB = Join-Path $TestRoot "m3-toast-b-$stamp"
-$RootC = Join-Path $TestRoot "m3-toast-timeout-$stamp"
+if ($CaseRoot -eq '') {
+    $RootA = Join-Path $TestRoot "m3-toast-a-$stamp"
+    $RootB = Join-Path $TestRoot "m3-toast-b-$stamp"
+    $RootC = Join-Path $TestRoot "m3-toast-timeout-$stamp"
+} else {
+    $RootA = [System.IO.Path]::GetFullPath($CaseRoot)
+    if (-not $RootA.StartsWith($TestRoot + '\', [System.StringComparison]::OrdinalIgnoreCase) -or
+        $RootA.Length -le ($TestRoot.Length + 1)) {
+        throw ('隔离 Toast A 用例根必须是测试根下的独立目录：' + $RootA)
+    }
+    $RootB = $RootA + '-b'
+    $RootC = $RootA + '-c'
+}
 $RunExeA = Join-Path $RootA 'app\workmanager.exe'
 $RunExeB = Join-Path $RootB 'app\workmanager.exe'
 $RunExeC = Join-Path $RootC 'app\workmanager.exe'
@@ -172,6 +188,10 @@ function Invoke-ToastStage([int]$Port, [string]$Stage, [string]$EvidenceDir, [st
         $reason = (($text -split "`r?`n") | Where-Object { $_ -match 'INSPECT_M3_CLOCK_REJECTED' } | Select-Object -First 1)
         Write-Host ('TOAST_CLOCK_HALTED=' + [string]$reason)
         throw ('时钟检查器拒绝后终止本轮后续写入：' + [string]$reason)
+    }
+    if ($exitCode -ne 0) {
+        $detail = (($text -split "`r?`n") | Where-Object { $_.Trim() -ne '' } | Select-Object -Last 1)
+        throw ('Toast 检查器非零退出，终止后续阶段（exit=' + [string]$exitCode + '）：' + [string]$detail)
     }
     return $exitCode
 }
@@ -334,6 +354,14 @@ try {
     # B：同通道不同安装，尝试覆盖/关闭 A 的快捷方式。
     # ------------------------------------------------------------------
     $appB = Start-ToastApp '安装 B' $RootB $DataB $DatabaseB $EvidenceB
+    if ($TamperClockBeforeConflict) {
+        # 隔离专项故障注入：Toast 检查器必须在写入前拒绝，编排不得继续安装 C。
+        $tamperTarget = Join-Path $RootB 'clock-other-round.txt'
+        [System.IO.File]::WriteAllText($tamperTarget, '2026-12-07T10:30:00+08:00', [System.Text.UTF8Encoding]::new($false))
+        Remove-Item -LiteralPath $ClockB -Force
+        New-Item -ItemType HardLink -Path $ClockB -Target $tamperTarget | Out-Null
+        Write-Host 'TOAST_CLOCK_TAMPERED=hardlink stage=toast-conflict'
+    }
     $conflictExit = Invoke-ToastStage $appB.Port 'toast-conflict' $EvidenceB $ClockB $DataB $DatabaseB
     Add-Check '安装 B 覆盖/关闭被拒绝且流程返回' ($conflictExit -eq 0) ('exit=' + [string]$conflictExit)
     $installIdB = Get-InstallId $DatabaseB

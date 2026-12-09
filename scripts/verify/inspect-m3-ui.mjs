@@ -20,8 +20,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import {
   assertRoundClockFile,
-  writeRoundClock,
-  ClockRejectedError
+  writeRoundClock
 } from './m3-clock.mjs';
 
 const TEST_ROOT = 'D:\\WorkManager-test-data';
@@ -144,17 +143,15 @@ function clockRejectedMessage(message) {
 }
 
 function clockRejected(error) {
-  clockRejectedMessage(error.message);
+  clockRejectedMessage(error instanceof Error ? error.message : String(error));
 }
 
+// 不区分错误来源：任何时钟相关异常都必须走统一拒绝出口，普通 I/O 异常不能绕过。
 function assertClockFileTarget() {
   try {
     assertRoundClockFile(clockFile, dataRoot);
   } catch (error) {
-    if (error instanceof ClockRejectedError) {
-      clockRejected(error);
-    }
-    throw error;
+    clockRejected(error);
   }
 }
 
@@ -382,10 +379,7 @@ function setClock(value) {
   try {
     writeRoundClock(clockFile, dataRoot, value);
   } catch (error) {
-    if (error instanceof ClockRejectedError) {
-      clockRejected(error);
-    }
-    throw error;
+    clockRejected(error);
   }
 }
 

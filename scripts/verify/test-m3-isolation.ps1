@@ -79,6 +79,18 @@ function Invoke-VerifyM3Ui([string[]]$Arguments) {
     return [pscustomobject]@{ Output = $output; ExitCode = $exitCode }
 }
 
+function Invoke-VerifyM3Toast([string[]]$Arguments) {
+    $previousErrorAction = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        $output = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'verify-m3-toast.ps1') @Arguments 2>&1 | Out-String
+        $exitCode = [int]$LASTEXITCODE
+    } finally {
+        $ErrorActionPreference = $previousErrorAction
+    }
+    return [pscustomobject]@{ Output = $output; ExitCode = $exitCode }
+}
+
 function Test-OutputTerminalOnly([string]$Output) {
     return ($Output -match 'M3_E2E_SUMMARY=terminal-only') -and
         ($Output -notmatch 'M3_E2E_SUMMARY=[A-Za-z]:\\')
@@ -581,6 +593,25 @@ try {
             [System.IO.File]::ReadAllText($guardClockFile) -eq '2026-12-07T09:02:00+08:00'
         ) ('exit=' + [string]$updateExit)
 
+        # R7-T01～T04：真实部分写入、零字节进度和 I/O 异常注入。
+        $clockTestLog = Join-Path $TestRoot "m3-clock-tests-$stamp.txt"
+        $previousErrorAction = $ErrorActionPreference
+        $ErrorActionPreference = 'Continue'
+        try {
+            $clockTestOutput = & $node --test (Join-Path $PSScriptRoot 'm3-clock.test.mjs') 2>&1 | Out-String
+            $clockTestExit = [int]$LASTEXITCODE
+        } finally {
+            $ErrorActionPreference = $previousErrorAction
+        }
+        [System.IO.File]::WriteAllText($clockTestLog, $clockTestOutput, [System.Text.UTF8Encoding]::new($false))
+        $clockTestPass = [regex]::Match($clockTestOutput, '(?m)^# pass (\d+)')
+        $clockTestFail = [regex]::Match($clockTestOutput, '(?m)^# fail (\d+)')
+        Add-Check 'R7 时钟写入回归测试（T01～T04）通过' (
+            $clockTestExit -eq 0 -and $clockTestPass.Success -and
+            [int]$clockTestPass.Groups[1].Value -ge 15 -and
+            $clockTestFail.Success -and [int]$clockTestFail.Groups[1].Value -eq 0
+        ) ('exit=' + [string]$clockTestExit + ' pass=' + [string]$clockTestPass.Groups[1].Value + ' fail=' + [string]$clockTestFail.Groups[1].Value + ' log=' + $clockTestLog)
+
         # PowerShell 编排只使用显式传入的本轮目录；首次创建独占，既有文件不得覆盖。
         $psClockRoot = Join-Path $TestRoot "m3-iso-clock-ps-$stamp"
         Assert-M3PathGuard -Kind 'uat-root-target' -Arguments @{ Path = $psClockRoot } -Label 'PowerShell 时钟用例根' | Out-Null
@@ -647,6 +678,36 @@ try {
             $tamperResult.Output -notmatch 'PASS 重启续接、完成复盘与设置页 UI'
         ) ''
         Assert-RealConfigUnchanged '时钟中止用例后'
+
+        # R7-T05：普通 I/O 拒绝（只读时钟导致 open r+ EPERM）也必须走统一拒绝出口。
+        $denyRoot = Join-Path $TestRoot "m3-iso-clock-deny-$stamp"
+        Assert-M3PathGuard -Kind 'uat-root-target' -Arguments @{ Path = $denyRoot } -Label '时钟 I/O 拒绝用例根' | Out-Null
+        $denyResult = Invoke-VerifyM3Ui @('-Exe', $Exe, '-Root', $denyRoot, '-DenyClockWriteBeforeInspector')
+        $denyClockFile = Join-Path $denyRoot 'clock.txt'
+        $denyClockText = if (Test-Path -LiteralPath $denyClockFile -PathType Leaf) {
+            [System.IO.File]::ReadAllText($denyClockFile)
+        } else { $null }
+        Add-Check '普通 I/O 拒绝进入检查器统一出口并终止编排' (
+            $denyResult.ExitCode -ne 0 -and
+            $denyResult.Output -match 'M3_E2E_CLOCK_WRITE_DENIED=readonly' -and
+            $denyResult.Output -match 'INSPECT_M3_CLOCK_REJECTED' -and
+            $denyResult.Output -match 'openSync' -and
+            $denyResult.Output -match 'EPERM' -and
+            $denyResult.Output -match 'M3_E2E_CLOCK_HALTED='
+        ) ('exit=' + [string]$denyResult.ExitCode)
+        Add-Check '普通 I/O 拒绝后时钟未被截断或改写' (
+            $denyClockText -eq '2026-12-07T09:00:00+08:00'
+        ) ('content=' + [string]$denyClockText)
+        Add-Check '普通 I/O 拒绝后未继续当前阶段或后续阶段' (
+            $denyResult.Output -notmatch 'PASS 每 5 分钟再次提醒' -and
+            $denyResult.Output -notmatch 'PASS 短睡眠恢复信号已发送且属于本轮进程' -and
+            $denyResult.Output -notmatch 'PASS 重启续接、完成复盘与设置页 UI'
+        ) ''
+        Assert-RealConfigUnchanged '普通 I/O 拒绝用例后'
+        if (Test-Path -LiteralPath $denyClockFile -PathType Leaf) {
+            (Get-Item -LiteralPath $denyClockFile -Force).IsReadOnly = $false
+        }
+        Remove-Item -LiteralPath $denyRoot -Force -Recurse -ErrorAction SilentlyContinue
         Remove-Item -LiteralPath $tamperRoot -Force -Recurse -ErrorAction SilentlyContinue
         Remove-Item -LiteralPath $clockRoot -Force -Recurse -ErrorAction SilentlyContinue
         Remove-Item -LiteralPath $otherClockRoot -Force -Recurse -ErrorAction SilentlyContinue
@@ -654,6 +715,52 @@ try {
         Remove-Item -LiteralPath $psClockRoot -Force -Recurse -ErrorAction SilentlyContinue
         Remove-Item -LiteralPath $psExistingRoot -Force -Recurse -ErrorAction SilentlyContinue
         Remove-Item -LiteralPath $psHardlinkRoot -Force -Recurse -ErrorAction SilentlyContinue
+
+        # ------------------------------------------------------------------
+        # 2b-2. R7-T06：Toast 编排收到时钟拒绝后必须立即停止，安装 C 不得启动。
+        # ------------------------------------------------------------------
+        $toastHaltRoot = Join-Path $TestRoot "m3-iso-toast-halt-$stamp"
+        Assert-M3PathGuard -Kind 'uat-root-target' -Arguments @{ Path = $toastHaltRoot } -Label 'Toast 时钟中止用例根' | Out-Null
+        New-Item -ItemType Directory -Force -Path $toastHaltRoot | Out-Null
+        $toastHaltResult = Invoke-VerifyM3Toast @(
+            '-Exe', $Exe, '-CaseRoot', $toastHaltRoot, '-TamperClockBeforeConflict'
+        )
+        $toastClockA = Join-Path $toastHaltRoot 'clock.txt'
+        $toastClockB = Join-Path ($toastHaltRoot + '-b') 'clock.txt'
+        $toastClockC = Join-Path ($toastHaltRoot + '-c') 'clock.txt'
+        $toastCanary = Join-Path ($toastHaltRoot + '-b') 'clock-other-round.txt'
+        $toastCanaryText = if (Test-Path -LiteralPath $toastCanary -PathType Leaf) {
+            [System.IO.File]::ReadAllText($toastCanary)
+        } else { $null }
+        Add-Check 'Toast 检查器拒绝时钟后输出拒绝标记并终止编排' (
+            $toastHaltResult.ExitCode -ne 0 -and
+            $toastHaltResult.Output -match 'TOAST_CLOCK_TAMPERED=hardlink stage=toast-conflict' -and
+            $toastHaltResult.Output -match 'INSPECT_M3_CLOCK_REJECTED' -and
+            $toastHaltResult.Output -match 'TOAST_CLOCK_HALTED='
+        ) ('exit=' + [string]$toastHaltResult.ExitCode)
+        Add-Check 'Toast 拒绝发生在安装 A 完成后且未执行安装 B/C 阶段' (
+            $toastHaltResult.Output -match 'PASS 安装 A 的快捷方式存在且归属正确' -and
+            $toastHaltResult.Output -notmatch 'PASS 安装 B 覆盖/关闭被拒绝' -and
+            $toastHaltResult.Output -notmatch 'PASS 超时专项界面收到失败且返回'
+        ) ''
+        Add-Check 'Toast 拒绝后未创建安装 C 时钟' (
+            (Test-Path -LiteralPath $toastClockA -PathType Leaf) -and
+            (Test-Path -LiteralPath $toastClockB -PathType Leaf) -and
+            -not (Test-Path -LiteralPath $toastClockC)
+        ) ('a=' + [string](Test-Path -LiteralPath $toastClockA) + ' b=' + [string](Test-Path -LiteralPath $toastClockB) + ' c=' + [string](Test-Path -LiteralPath $toastClockC))
+        Add-Check 'Toast 硬链接 Canary 内容未被写穿' (
+            $toastCanaryText -eq '2026-12-07T10:30:00+08:00'
+        ) ('content=' + [string]$toastCanaryText)
+        Add-Check 'Toast 时钟中止后未留下 Test Debug 系统资源' (
+            -not (Test-Path -LiteralPath $ToastShortcut) -and
+            $null -eq (Get-M3RunValue $script:M3DebugRunValue) -and
+            $null -eq (Get-M3RunValue $script:M3DebugRunMarker) -and
+            $null -eq (Get-M3InstallOwner 'Debug')
+        ) ('shortcut=' + [string](Test-Path -LiteralPath $ToastShortcut))
+        Assert-RealConfigUnchanged 'Toast 时钟中止用例后'
+        foreach ($caseRoot in @($toastHaltRoot, ($toastHaltRoot + '-b'), ($toastHaltRoot + '-c'))) {
+            Remove-Item -LiteralPath $caseRoot -Force -Recurse -ErrorAction SilentlyContinue
+        }
 
         # ------------------------------------------------------------------
         # 2c. 故障清理：先证明本轮已创建资源，再触发失败并核对按归属清理。

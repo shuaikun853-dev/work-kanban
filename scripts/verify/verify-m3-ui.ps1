@@ -20,6 +20,8 @@ param(
     [switch]$FaultAfterSettings,
     # 仅隔离专项使用：启动后把本轮 clock.txt 换成硬链接，验证时钟检查器拒绝后编排立即停止写入。
     [switch]$TamperClockBeforeInspector,
+    # 仅隔离专项使用：启动后把本轮 clock.txt 设为只读，注入普通 I/O 拒绝。
+    [switch]$DenyClockWriteBeforeInspector,
     # 仅隔离专项使用：把 Debug 系统配置重定向到隔离测试键与替身目录，不触碰真实用户配置。
     [string]$TestRunKey = '',
     [string]$TestAppKey = '',
@@ -27,6 +29,9 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+if ($TamperClockBeforeInspector -and $DenyClockWriteBeforeInspector) {
+    throw '同一轮只能选择一种时钟故障注入。'
+}
 . (Join-Path $PSScriptRoot 'M3VerifyCommon.ps1')
 
 $TestRoot = $script:M3TestRoot
@@ -263,6 +268,10 @@ function Invoke-NodeStage([string]$Stage, [int]$Port, [string]$Evidence, [string
         $reason = (($text -split "`r?`n") | Where-Object { $_ -match 'INSPECT_M3_CLOCK_REJECTED' } | Select-Object -First 1)
         Write-Host ('M3_E2E_CLOCK_HALTED=' + [string]$reason)
         throw ('时钟检查器拒绝后终止本轮后续写入：' + [string]$reason)
+    }
+    if ($exitCode -ne 0) {
+        $detail = (($text -split "`r?`n") | Where-Object { $_.Trim() -ne '' } | Select-Object -Last 1)
+        throw ('Node 检查器非零退出，终止后续阶段（exit=' + [string]$exitCode + '）：' + [string]$detail)
     }
     return $exitCode
 }
@@ -582,6 +591,11 @@ try {
         Remove-Item -LiteralPath $ClockFile -Force
         New-Item -ItemType HardLink -Path $ClockFile -Target $tamperTarget | Out-Null
         Write-Host 'M3_E2E_CLOCK_TAMPERED=hardlink'
+    }
+    if ($DenyClockWriteBeforeInspector) {
+        # 普通 I/O 故障：检查器打开 r+ 时收到 EPERM，必须进入统一时钟拒绝路径。
+        (Get-Item -LiteralPath $ClockFile -Force).IsReadOnly = $true
+        Write-Host 'M3_E2E_CLOCK_WRITE_DENIED=readonly'
     }
     $firstExit = Invoke-NodeStage 'first' $first.Port $EvidenceDir $ClockFile $DataRoot $Database
     Add-Check '首轮 UI 检查（入口/提醒/到岗/5 分钟）' ($firstExit -eq 0) "exit=$firstExit"
