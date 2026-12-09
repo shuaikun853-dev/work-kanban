@@ -189,6 +189,6 @@ src/lib/presentation/workItemLifecycle.ts   # progressed 历史事件标签
 - **实际交付：** Rust Core 工作日历/设置/复盘模块、migration 0012、15 个 typed IPC、托盘/后台调度/开机启动/Toast、工作总览复盘面板与对话框、提醒横幅、工作日历页与设置项、Bridge 契约测试和 M3 阶段联测脚本。
 - **实测：** `cargo test --workspace` 270 passed / 0 failed / 2 ignored；`npm run check`、`npm run build`、`cargo fmt --all -- --check`、`git diff --check` 退出码 0；M3 Debug E2E 46/46 PASS；Toast 专项 3/3 PASS；schema 11→12 专项 2/2 PASS。
 - **Skill：** 已实际读取 Ponytail（上游 `ebd8654c`，full）与 Matt Pocock Implement（上游 `3744ea92`）；宿主未提供对应 Skill，按 AGENTS.md 读取 GitHub 原文并遵循。
-- **分支/PR：** `task/M3-daily-review-reminders`；实现提交 `f812dd2`，最终自测与文档提交在 PR 中；[PR #24](https://github.com/shuaikun853-dev/work-kanban/pull/24) 已创建，等待独立审计。
-- **独立审计 / 用户验收 / 合并：** 均未开始；当前交接为**待独立审计**。
+- **分支/PR：** `task/M3-daily-review-reminders`；实现提交 `f812dd2`，R8 代码/测试提交 `75dd9e3`、复核自检 `993c68f`，后续文档提交均在现有 PR #24；R8 独立复核与用户验收已通过，等待用户明确授权合并。
+- **独立审计 / 用户验收 / 合并：** R8 独立复核通过（代码/测试基线 8d1247b1c7a7679d0ff2838dca279e7cc8adc4f7）；用户于 2026-12-10 明确确认全部 M3 用户验收通过；PR #24 保持 OPEN、尚未合并，等待用户明确授权；M4 未启动。
 - **遗留：** 托盘菜单真实点击未自动化；Toast 桌面视觉显示未截图确认；Release 未验证；M1/M2/T1-04/Release 的既有 UI 验证脚本仍有 schema 11 机械断言，未在 schema 12 上重跑；详见 [M3-REPORT.md](../../testing/reports/M3-REPORT.md) 第 8 节。
