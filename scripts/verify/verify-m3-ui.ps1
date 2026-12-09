@@ -17,13 +17,52 @@ param(
     [string]$Exe = '',
     [string]$Root = '',
     # 仅隔离专项使用：在设置页创建 Toast/开机启动后注入失败，验证按本轮归属清理。
-    [switch]$FaultAfterSettings
+    [switch]$FaultAfterSettings,
+    # 仅隔离专项使用：启动后把本轮 clock.txt 换成硬链接，验证时钟检查器拒绝后编排立即停止写入。
+    [switch]$TamperClockBeforeInspector,
+    # 仅隔离专项使用：把 Debug 系统配置重定向到隔离测试键与替身目录，不触碰真实用户配置。
+    [string]$TestRunKey = '',
+    [string]$TestAppKey = '',
+    [string]$TestShortcutDir = ''
 )
 
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'M3VerifyCommon.ps1')
 
 $TestRoot = $script:M3TestRoot
+$useTestConfig = ($TestRunKey -ne '') -or ($TestAppKey -ne '') -or ($TestShortcutDir -ne '')
+if ($useTestConfig) {
+    if ($TestRunKey -eq '' -or $TestAppKey -eq '' -or $TestShortcutDir -eq '') {
+        throw '隔离测试配置必须同时提供 -TestRunKey、-TestAppKey、-TestShortcutDir。'
+    }
+    if ($TestRunKey -notmatch '^HKCU:\\Software\\WorkManager\\M3Isolation-[^\\]+\\Run$') {
+        throw ('隔离测试 Run 键必须位于 M3Isolation 测试命名空间：' + $TestRunKey)
+    }
+    if ($TestAppKey -notmatch '^HKCU:\\Software\\WorkManager\\M3Isolation-[^\\]+\\App$') {
+        throw ('隔离测试归属键必须位于 M3Isolation 测试命名空间：' + $TestAppKey)
+    }
+    $shortcutDirFull = [System.IO.Path]::GetFullPath($TestShortcutDir)
+    if (-not $shortcutDirFull.StartsWith($TestRoot + '\', [System.StringComparison]::OrdinalIgnoreCase)) {
+        throw ('隔离测试 Toast 替身目录必须位于测试根内：' + $shortcutDirFull)
+    }
+    if (-not (Test-Path -LiteralPath $shortcutDirFull -PathType Container)) {
+        throw ('隔离测试 Toast 替身目录不存在：' + $shortcutDirFull)
+    }
+    $shortcutDirItem = Get-Item -LiteralPath $shortcutDirFull -Force -ErrorAction Stop
+    if (($shortcutDirItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+        throw ('隔离测试 Toast 替身目录不能是重解析点：' + $shortcutDirFull)
+    }
+    # 只补建缺失的隔离测试键；New-Item -Force 会重建已存在键并清空值，必须避免。
+    foreach ($keyPath in @($TestRunKey, $TestAppKey)) {
+        if (-not (Test-Path -LiteralPath $keyPath)) {
+            New-Item -Path $keyPath -Force | Out-Null
+        }
+    }
+    $script:M3RunKey = $TestRunKey
+    $script:M3AppKey = $TestAppKey
+    $script:M3ShortcutDir = $shortcutDirFull
+    Write-Host 'M3_E2E_TEST_CONFIG=isolated'
+}
 if ($Exe -eq '') {
     $Exe = Join-Path $script:M3RepoRoot 'target\debug\workmanager.exe'
 }
@@ -79,6 +118,8 @@ $script:FailClosed = $false
 $script:FailClosedReason = ''
 $script:PreflightComplete = $false
 $script:RoundInstallId = $null
+$script:RoundAutostartExpected = $false
+$script:RoundAutostartRunValue = ''
 $script:FormalRunCreated = $false
 $script:FormalShortcutCreated = $false
 $script:FormalRunWrittenValue = '"C:\WorkManagerFormalSentinel\WorkManager.exe"'
@@ -102,9 +143,8 @@ function Get-FreePort {
     }
 }
 
-function Set-M3Clock([string]$Path, [string]$Value) {
-    $root = Split-Path $Path -Parent
-    Set-M3RoundClock $root $Path $Value
+function Set-M3Clock([string]$RoundRoot, [string]$Path, [string]$Value) {
+    Set-M3RoundClock $RoundRoot $Path $Value
 }
 
 Add-Type -TypeDefinition @"
@@ -151,8 +191,8 @@ function Focus-M3Window($Process) {
     }
 }
 
-function Start-M3App([string]$ClockValue, [int]$Port, [string]$DataPath, [string]$ClockPath) {
-    Set-M3Clock $ClockPath $ClockValue
+function Start-M3App([string]$ClockValue, [int]$Port, [string]$DataPath, [string]$ClockPath, [string]$RoundRoot) {
+    Set-M3Clock $RoundRoot $ClockPath $ClockValue
     $env:WORKMANAGER_TEST_PORTABLE_ROOT = $DataPath
     $env:WORKMANAGER_TEST_CLOCK_FILE = $ClockPath
     $env:WORKMANAGER_TEST_REMINDER_TICK_MS = '2000'
@@ -212,11 +252,19 @@ function Invoke-NodeStage([string]$Stage, [int]$Port, [string]$Evidence, [string
     $previousErrorAction = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'
     try {
-        & $node @arguments | Out-Host
-        return [int]$LASTEXITCODE
+        $nodeOutput = @()
+        & $node @arguments 2>&1 | Tee-Object -Variable nodeOutput | Out-Host
+        $exitCode = [int]$LASTEXITCODE
     } finally {
         $ErrorActionPreference = $previousErrorAction
     }
+    $text = ($nodeOutput | Out-String)
+    if ($text -match 'INSPECT_M3_CLOCK_REJECTED') {
+        $reason = (($text -split "`r?`n") | Where-Object { $_ -match 'INSPECT_M3_CLOCK_REJECTED' } | Select-Object -First 1)
+        Write-Host ('M3_E2E_CLOCK_HALTED=' + [string]$reason)
+        throw ('时钟检查器拒绝后终止本轮后续写入：' + [string]$reason)
+    }
+    return $exitCode
 }
 
 function Invoke-Probe([string]$DatabasePath, [string]$Stage) {
@@ -282,15 +330,14 @@ function Stop-M3App($Process) {
     }
 }
 
-function Start-RoundApp([string]$ClockValue, [string]$DataPath, [string]$DatabasePath) {
+function Start-RoundApp([string]$ClockValue, [string]$DataPath, [string]$DatabasePath, [string]$RoundRoot) {
     $port = Get-FreePort
-    $root = Split-Path (Split-Path $DataPath -Parent) -Parent
-    $clockPath = Join-Path $root 'clock.txt'
+    $clockPath = Join-Path $RoundRoot 'clock.txt'
     $cachePath = Join-Path $DataPath 'cache\webview2'
     $lastError = '未启动'
     for ($attempt = 1; $attempt -le 3; $attempt++) {
         Start-Sleep -Seconds 3
-        $process = Start-M3App $ClockValue $port $DataPath $clockPath
+        $process = Start-M3App $ClockValue $port $DataPath $clockPath $RoundRoot
         if (-not (Wait-Cdp $port 60)) {
             Stop-M3App $process
             $lastError = 'CDP 不可用'
@@ -383,7 +430,7 @@ function Invoke-M3Cleanup {
 
     $installId = $script:RoundInstallId
     try {
-        $cleared = Clear-M3OwnedAutostart $installId
+        $cleared = Clear-M3OwnedAutostart -InstallId $installId -RoundCreated $script:RoundAutostartExpected -ExpectedRunValue $script:RoundAutostartRunValue
         if ($cleared) { Write-Host 'CLEANUP_AUTOSTART=removed-owned' }
     } catch {
         Write-Host ('CLEANUP_AUTOSTART_ERROR=' + $_.Exception.Message)
@@ -470,6 +517,10 @@ try {
     if (-not (Test-Path -LiteralPath $RunExe -PathType Leaf)) {
         throw '本轮 EXE 复制失败，拒绝启动仓库外构建产物。'
     }
+    # 本轮创建记录：本轮 E2E 只可能写入指向隔离副本的 Debug 启动命令；清理时按当前归属
+    # 与当前值核对后才删除。
+    $script:RoundAutostartExpected = $true
+    $script:RoundAutostartRunValue = '"' + $RunExe + '"'
 
     # -----------------------------------------------------------------------
     # 0.2 最后写正式配置哨兵：记录创建前状态和本轮实际写入，守卫拒绝时可安全撤回。
@@ -491,7 +542,7 @@ try {
     # -----------------------------------------------------------------------
     # 1. 主用例：首次启动建库、seed、09:00 链路。
     # -----------------------------------------------------------------------
-    $init = Start-RoundApp '2026-12-07T08:00:00+08:00' $DataRoot $Database
+    $init = Start-RoundApp '2026-12-07T08:00:00+08:00' $DataRoot $Database $Root
     Add-Check '首次启动实例身份（Debug/数据库）' $true ''
     Start-Sleep -Seconds 2
     Stop-M3App $init.Process
@@ -511,7 +562,15 @@ try {
         $script:RoundInstallId = [string]$initialProbe.settings.installation_id
     }
 
-    $first = Start-RoundApp '2026-12-07T09:00:00+08:00' $DataRoot $Database
+    $first = Start-RoundApp '2026-12-07T09:00:00+08:00' $DataRoot $Database $Root
+    if ($TamperClockBeforeInspector) {
+        # 隔离专项故障注入：把本轮 clock.txt 换成硬链接，检查器必须拒绝，编排必须停止后续写入。
+        $tamperTarget = Join-Path $Root 'clock-other-round.txt'
+        [System.IO.File]::WriteAllText($tamperTarget, '2026-12-07T09:00:00+08:00', [System.Text.UTF8Encoding]::new($false))
+        Remove-Item -LiteralPath $ClockFile -Force
+        New-Item -ItemType HardLink -Path $ClockFile -Target $tamperTarget | Out-Null
+        Write-Host 'M3_E2E_CLOCK_TAMPERED=hardlink'
+    }
     $firstExit = Invoke-NodeStage 'first' $first.Port $EvidenceDir $ClockFile $DataRoot $Database
     Add-Check '首轮 UI 检查（入口/提醒/到岗/5 分钟）' ($firstExit -eq 0) "exit=$firstExit"
 
@@ -521,7 +580,7 @@ try {
     $windowHandle = Get-MainWindowHandle $firstPid
     Add-Check '主窗口初始可见' ($windowHandle -ne [IntPtr]::Zero -and [M3Native]::IsWindowVisible($windowHandle)) "hwnd=$windowHandle"
 
-    Set-M3Clock $ClockFile '2026-12-07T09:08:00+08:00'
+    Set-M3Clock $Root $ClockFile '2026-12-07T09:08:00+08:00'
     $resumeBefore = Count-NotifyLines $script:CurrentErrLog 'resume'
     $signalSent = Send-PowerResume $first.Process '短睡眠'
     Add-Check '短睡眠恢复信号已发送且属于本轮进程' $signalSent ''
@@ -540,7 +599,7 @@ try {
     Add-Check '短睡眠提醒横幅可见且可关闭' ($shortExit -eq 0) "exit=$shortExit"
 
     # 下一次独立唤醒：先进入睡眠，再自动恢复；同次唤醒的键鼠 SUSPEND 仍只算一次。
-    Set-M3Clock $ClockFile '2026-12-07T09:09:00+08:00'
+    Set-M3Clock $Root $ClockFile '2026-12-07T09:09:00+08:00'
     $nextWakeBefore = Count-NotifyLines $script:CurrentErrLog 'resume'
     $nextWakeSent = Send-PowerResume $first.Process '下一次独立唤醒' -NewWake
     Add-Check '下一次独立唤醒信号已发送且属于本轮进程' $nextWakeSent ''
@@ -572,7 +631,7 @@ try {
     $hidden = $windowHandle -ne [IntPtr]::Zero -and -not [M3Native]::IsWindowVisible($windowHandle)
     Add-Check '点击关闭后主窗口隐藏' $hidden "hwnd=$windowHandle"
 
-    Set-M3Clock $ClockFile '2026-12-07T09:14:00+08:00'
+    Set-M3Clock $Root $ClockFile '2026-12-07T09:14:00+08:00'
     Start-Sleep -Seconds 6
     $first.Process.Refresh()
     $visibleAfterReminder = $windowHandle -ne [IntPtr]::Zero -and [M3Native]::IsWindowVisible($windowHandle)
@@ -613,7 +672,7 @@ try {
     # -----------------------------------------------------------------------
     # 2. 09:15 重启：启动补发、断点续接、完成复盘、设置页。
     # -----------------------------------------------------------------------
-    $second = Start-RoundApp '2026-12-07T09:15:00+08:00' $DataRoot $Database
+    $second = Start-RoundApp '2026-12-07T09:15:00+08:00' $DataRoot $Database $Root
     $restartExit = Invoke-NodeStage 'restart' $second.Port $EvidenceDir $ClockFile $DataRoot $Database
     Add-Check '重启续接、完成复盘与设置页 UI' ($restartExit -eq 0) "exit=$restartExit"
 
@@ -662,6 +721,12 @@ try {
     $second.Process.Refresh()
     Add-Check '设置检查后重启实例仍在运行' (-not $second.Process.HasExited) "pid=$($second.Process.Id)"
     if ($FaultAfterSettings) {
+        # 先证明本轮确实创建了正式可核对资源，再注入失败，随后由异常清理核对结果。
+        $faultCreatedRun = Get-M3RunValue $script:M3DebugRunValue
+        $faultCreatedLegacy = Get-M3RunValue $script:M3DebugRunMarker
+        $faultCreatedOwner = Get-M3InstallOwner 'Debug'
+        $faultCreatedShortcut = Test-Path -LiteralPath $ToastShortcut
+        Write-Host ('M3_E2E_FAULT_CREATED run=' + [string]$faultCreatedRun + ' legacy=' + [string]$faultCreatedLegacy + ' owner=' + [string]$faultCreatedOwner + ' shortcut=' + [string]$faultCreatedShortcut + ' expectedRun=' + $script:RoundAutostartRunValue)
         Write-Host 'M3_E2E_FAULT_INJECTED=after-settings'
         throw '隔离专项注入失败：设置页创建 Toast/开机启动后中止。'
     }
@@ -669,7 +734,7 @@ try {
 
     # 便携目录移动：篡改本安装已授权的启动项路径，下一次启动应自动修复（归属在 Run 之外）。
     Set-ItemProperty -Path $script:M3RunKey -Name $script:M3DebugRunValue -Value '"C:\fake\WorkManager.exe"'
-    $cleanup = Start-RoundApp '2026-12-07T09:30:00+08:00' $DataRoot $Database
+    $cleanup = Start-RoundApp '2026-12-07T09:30:00+08:00' $DataRoot $Database $Root
     Start-Sleep -Milliseconds 800
     $repairedRunValue = Get-M3RunValue $script:M3DebugRunValue
     Add-Check '启动修复便携移动后的开机启动路径' ($repairedRunValue -eq $expectedRun) (Get-M3SanitizedText $repairedRunValue)
@@ -679,7 +744,7 @@ try {
     Remove-M3InstallOwner 'Debug'
     Set-ItemProperty -Path $script:M3RunKey -Name $script:M3DebugRunValue -Value '"C:\fake\Legacy.exe"'
     Set-ItemProperty -Path $script:M3RunKey -Name $script:M3DebugRunMarker -Value $installId
-    $legacy = Start-RoundApp '2026-12-07T09:32:00+08:00' $DataRoot $Database
+    $legacy = Start-RoundApp '2026-12-07T09:32:00+08:00' $DataRoot $Database $Root
     Start-Sleep -Milliseconds 800
     $legacyRun = Get-M3RunValue $script:M3DebugRunValue
     $legacyMarker = Get-M3RunValue $script:M3DebugRunMarker
@@ -693,7 +758,7 @@ try {
     Remove-M3InstallOwner 'Debug'
     Set-ItemProperty -Path $script:M3RunKey -Name $script:M3DebugRunValue -Value '"C:\fake\OtherInstance.exe"'
     Set-ItemProperty -Path $script:M3RunKey -Name $script:M3DebugRunMarker -Value '00000000-0000-4000-8000-000000000000'
-    $unknown = Start-RoundApp '2026-12-07T09:34:00+08:00' $DataRoot $Database
+    $unknown = Start-RoundApp '2026-12-07T09:34:00+08:00' $DataRoot $Database $Root
     Start-Sleep -Milliseconds 800
     $unknownRun = Get-M3RunValue $script:M3DebugRunValue
     $unknownMarker = Get-M3RunValue $script:M3DebugRunMarker
@@ -709,7 +774,7 @@ try {
     Set-ItemProperty -Path $script:M3RunKey -Name $script:M3DebugRunValue -Value $expectedRun
     Set-M3InstallOwner $installId 'Debug'
 
-    $cleanup2 = Start-RoundApp '2026-12-07T09:31:00+08:00' $DataRoot $Database
+    $cleanup2 = Start-RoundApp '2026-12-07T09:31:00+08:00' $DataRoot $Database $Root
     $cleanupExit = Invoke-NodeStage 'settings-cleanup' $cleanup2.Port $EvidenceDir $ClockFile $DataRoot $Database
     Add-Check '关闭 Toast/开机启动并恢复日历默认' ($cleanupExit -eq 0) "exit=$cleanupExit"
     Add-Check 'Debug Toast 快捷方式已清理' (-not (Test-Path -LiteralPath $ToastShortcut)) $ToastShortcut
@@ -730,13 +795,13 @@ try {
     # -----------------------------------------------------------------------
     # 3. 18:29/18:31 截止。
     # -----------------------------------------------------------------------
-    $cutoffInit = Start-RoundApp '2026-12-07T18:00:00+08:00' $CutoffDataRoot $CutoffDatabase
+    $cutoffInit = Start-RoundApp '2026-12-07T18:00:00+08:00' $CutoffDataRoot $CutoffDatabase $CutoffRoot
     Start-Sleep -Seconds 2
     Stop-M3App $cutoffInit.Process
     $cutoffSeed = & $python (Join-Path $PSScriptRoot 'seed-m3.py') --database $CutoffDatabase 2>&1
     Add-Check '18:30 用例写入种子' (($LASTEXITCODE -eq 0) -and (($cutoffSeed | Out-String) -match 'SEED_M3_OK')) ''
 
-    $cutoff = Start-RoundApp '2026-12-07T18:29:00+08:00' $CutoffDataRoot $CutoffDatabase
+    $cutoff = Start-RoundApp '2026-12-07T18:29:00+08:00' $CutoffDataRoot $CutoffDatabase $CutoffRoot
     $cutoffExit = Invoke-NodeStage 'cutoff' $cutoff.Port $CutoffEvidence $CutoffClock $CutoffDataRoot $CutoffDatabase
     Add-Check '18:29 提醒与 18:30 截止' ($cutoffExit -eq 0) "exit=$cutoffExit"
     Start-Sleep -Seconds 2
@@ -761,7 +826,7 @@ try {
     # -----------------------------------------------------------------------
     # 4. 无计划日手动空复盘 + 重启不重复创建。
     # -----------------------------------------------------------------------
-    $empty = Start-RoundApp '2026-12-07T09:00:00+08:00' $EmptyDataRoot $EmptyDatabase
+    $empty = Start-RoundApp '2026-12-07T09:00:00+08:00' $EmptyDataRoot $EmptyDatabase $EmptyRoot
     $emptyExit = Invoke-NodeStage 'empty-review' $empty.Port $EmptyEvidence $EmptyClock $EmptyDataRoot $EmptyDatabase
     Add-Check '无计划日可从总览开始空复盘并确认无工作' ($emptyExit -eq 0) "exit=$emptyExit"
     $emptyProbe = Invoke-Probe $EmptyDatabase 'empty-review'
@@ -775,7 +840,7 @@ try {
     }
     Stop-M3App $empty.Process
 
-    $emptyRestart = Start-RoundApp '2026-12-07T09:30:00+08:00' $EmptyDataRoot $EmptyDatabase
+    $emptyRestart = Start-RoundApp '2026-12-07T09:30:00+08:00' $EmptyDataRoot $EmptyDatabase $EmptyRoot
     $emptyRestartExit = Invoke-NodeStage 'empty-review-restart' $emptyRestart.Port $EmptyEvidence $EmptyClock $EmptyDataRoot $EmptyDatabase
     Add-Check '重启后已完成日期不重复创建空复盘' ($emptyRestartExit -eq 0) "exit=$emptyRestartExit"
     Stop-M3App $emptyRestart.Process
@@ -783,18 +848,18 @@ try {
     # -----------------------------------------------------------------------
     # 5. 改日历后断点续接。
     # -----------------------------------------------------------------------
-    $calendarInit = Start-RoundApp '2026-12-07T08:00:00+08:00' $CalendarDataRoot $CalendarDatabase
+    $calendarInit = Start-RoundApp '2026-12-07T08:00:00+08:00' $CalendarDataRoot $CalendarDatabase $CalendarRoot
     Start-Sleep -Seconds 2
     Stop-M3App $calendarInit.Process
     $calendarSeed = & $python (Join-Path $PSScriptRoot 'seed-m3.py') --database $CalendarDatabase 2>&1
     Add-Check '改日历用例写入种子' (($LASTEXITCODE -eq 0) -and (($calendarSeed | Out-String) -match 'SEED_M3_OK')) ''
 
-    $calendar = Start-RoundApp '2026-12-07T09:00:00+08:00' $CalendarDataRoot $CalendarDatabase
+    $calendar = Start-RoundApp '2026-12-07T09:00:00+08:00' $CalendarDataRoot $CalendarDatabase $CalendarRoot
     $calendarExit = Invoke-NodeStage 'calendar-partial' $calendar.Port $CalendarEvidence $CalendarClock $CalendarDataRoot $CalendarDatabase
     Add-Check '保存一项后把日期改为休息日' ($calendarExit -eq 0) "exit=$calendarExit"
     Stop-M3App $calendar.Process
 
-    $calendarRestart = Start-RoundApp '2026-12-07T09:10:00+08:00' $CalendarDataRoot $CalendarDatabase
+    $calendarRestart = Start-RoundApp '2026-12-07T09:10:00+08:00' $CalendarDataRoot $CalendarDatabase $CalendarRoot
     $calendarResumeExit = Invoke-NodeStage 'calendar-resume' $calendarRestart.Port $CalendarEvidence $CalendarClock $CalendarDataRoot $CalendarDatabase
     Add-Check '改日历后重启仍能续接并完成原复盘' ($calendarResumeExit -eq 0) "exit=$calendarResumeExit"
     $calendarProbe = Invoke-Probe $CalendarDatabase 'calendar-resume'

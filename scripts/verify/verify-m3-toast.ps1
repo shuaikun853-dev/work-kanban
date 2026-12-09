@@ -160,12 +160,20 @@ function Invoke-ToastStage([int]$Port, [string]$Stage, [string]$EvidenceDir, [st
     $previousErrorAction = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'
     try {
+        $nodeOutput = @()
         & $node (Join-Path $PSScriptRoot 'inspect-m3-ui.mjs') --port $Port --stage $Stage --evidence $EvidenceDir `
-            --clock $Clock --data-root $DataRoot --database $Database | Out-Host
-        return [int]$LASTEXITCODE
+            --clock $Clock --data-root $DataRoot --database $Database 2>&1 | Tee-Object -Variable nodeOutput | Out-Host
+        $exitCode = [int]$LASTEXITCODE
     } finally {
         $ErrorActionPreference = $previousErrorAction
     }
+    $text = ($nodeOutput | Out-String)
+    if ($text -match 'INSPECT_M3_CLOCK_REJECTED') {
+        $reason = (($text -split "`r?`n") | Where-Object { $_ -match 'INSPECT_M3_CLOCK_REJECTED' } | Select-Object -First 1)
+        Write-Host ('TOAST_CLOCK_HALTED=' + [string]$reason)
+        throw ('时钟检查器拒绝后终止本轮后续写入：' + [string]$reason)
+    }
+    return $exitCode
 }
 
 function Invoke-Probe([string]$Database) {

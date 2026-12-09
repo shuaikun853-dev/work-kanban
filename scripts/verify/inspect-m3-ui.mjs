@@ -18,6 +18,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import {
+  assertRoundClockFile,
+  writeRoundClock,
+  ClockRejectedError
+} from './m3-clock.mjs';
 
 const TEST_ROOT = 'D:\\WorkManager-test-data';
 const REMINDER_TEXT = '有一项上一工作日复盘待处理';
@@ -131,30 +136,25 @@ function assertUnderTestRoot(target) {
   return resolved;
 }
 
+// 时钟拒绝单独标记：PowerShell 编排看到该标记后必须结束本轮后续时钟写入。
+function clockRejectedMessage(message) {
+  console.error(`INSPECT_M3_CLOCK_REJECTED ${message}`);
+  console.error(`INSPECT_M3_FAIL ${message}`);
+  process.exit(2);
+}
+
+function clockRejected(error) {
+  clockRejectedMessage(error.message);
+}
+
 function assertClockFileTarget() {
-  if (normalizeWinPath(clockFile) !== normalizeWinPath(expectedClockFile)) {
-    failClosed(`clock path is not this round's ${expectedClockFile}`);
-  }
-  let info;
   try {
-    info = fs.lstatSync(clockFile);
-  } catch {
-    failClosed(`clock file is missing: ${clockFile}`);
-  }
-  if (!info.isFile() || info.isSymbolicLink()) {
-    failClosed(`clock target is not a regular file: ${clockFile}`);
-  }
-  if (info.nlink !== 1) {
-    failClosed(`clock target has ${info.nlink} hard links: ${clockFile}`);
-  }
-  let real;
-  try {
-    real = fs.realpathSync.native(clockFile);
-  } catch {
-    failClosed(`clock target cannot be resolved: ${clockFile}`);
-  }
-  if (normalizeWinPath(real) !== normalizeWinPath(expectedClockFile)) {
-    failClosed(`clock target resolves outside this round: ${real}`);
+    assertRoundClockFile(clockFile, dataRoot);
+  } catch (error) {
+    if (error instanceof ClockRejectedError) {
+      clockRejected(error);
+    }
+    throw error;
   }
 }
 
@@ -172,10 +172,10 @@ assertUnderTestRoot(uatRoot);
 assertUnderTestRoot(dataRoot);
 assertUnderTestRoot(database);
 if (normalizeWinPath(dataRoot) !== normalizeWinPath(expectedDataRoot)) {
-  failClosed(`--data-root must be this round's <uat-root>\\app\\data: ${dataRoot}`);
+  clockRejectedMessage(`--data-root must be this round's <uat-root>\\app\\data: ${dataRoot}`);
 }
 if (normalizeWinPath(clockFile) !== normalizeWinPath(expectedClockFile)) {
-  failClosed(`clock path is not this round's <uat-root>\\clock.txt: ${clockFile}`);
+  clockRejectedMessage(`clock path is not this round's <uat-root>\\clock.txt: ${clockFile}`);
 }
 if (!fs.existsSync(evidenceDir) || !fs.statSync(evidenceDir).isDirectory()) {
   failClosed('evidence directory must already exist');
@@ -379,22 +379,13 @@ function setClock(value) {
   if (!roundIdentityVerified) {
     failClosed('refuse to write clock before round instance identity is verified');
   }
-  assertClockFileTarget();
-  const before = fs.lstatSync(clockFile);
-  const fd = fs.openSync(clockFile, 'r+');
   try {
-    const opened = fs.fstatSync(fd);
-    if (!opened.isFile() || opened.nlink !== 1 || opened.ino !== before.ino || opened.dev !== before.dev) {
-      failClosed('clock target changed, gained a hard link, or was replaced before write');
+    writeRoundClock(clockFile, dataRoot, value);
+  } catch (error) {
+    if (error instanceof ClockRejectedError) {
+      clockRejected(error);
     }
-    if (normalizeWinPath(fs.realpathSync.native(clockFile)) !== normalizeWinPath(expectedClockFile)) {
-      failClosed('clock target real path changed before write');
-    }
-    const bytes = Buffer.from(value, 'utf8');
-    fs.ftruncateSync(fd, 0);
-    fs.writeSync(fd, bytes, 0, bytes.length);
-  } finally {
-    fs.closeSync(fd);
+    throw error;
   }
 }
 
