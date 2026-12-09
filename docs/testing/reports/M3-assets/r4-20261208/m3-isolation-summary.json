@@ -1,0 +1,92 @@
+{
+    "startedAt": "2026-12-08T19:07:10.2705362+08:00",
+    "passed": 15,
+    "total": 15,
+    "failed": 0,
+    "checks": [
+        {
+            "name": "原生路径守卫：测试根信任锚",
+            "pass": true,
+            "detail": "<test-root>"
+        },
+        {
+            "name": "已创建真实目录联接",
+            "pass": true,
+            "detail": "<test-root>\\m3-iso-link-20261208-190246"
+        },
+        {
+            "name": "联接根目录被原生守卫拒绝",
+            "pass": true,
+            "detail": "exit=1"
+        },
+        {
+            "name": "拒绝后未创建任何新文件/目录",
+            "pass": true,
+            "detail": "before=3 after=3"
+        },
+        {
+            "name": "拒绝后已有旧汇总内容不变",
+            "pass": true,
+            "detail": "DD311FF9AD31E175E8A6E2397B405B99DA6CBCEC79F0C54A7AACBD0DECE4CF65"
+        },
+        {
+            "name": "拒绝后汇总只输出到终端",
+            "pass": true,
+            "detail": ""
+        },
+        {
+            "name": "拒绝后未创建应用目录或时钟文件",
+            "pass": true,
+            "detail": ""
+        },
+        {
+            "name": "联接删除后目标旧文件仍存在",
+            "pass": true,
+            "detail": ""
+        },
+        {
+            "name": "对照实例已启动并建库",
+            "pass": true,
+            "detail": "pid=35340"
+        },
+        {
+            "name": "正式 M3 联测通过",
+            "pass": true,
+            "detail": "exit=0"
+        },
+        {
+            "name": "同一 EXE 的对照实例仍存活",
+            "pass": true,
+            "detail": "pid=35340"
+        },
+        {
+            "name": "对照实例数据库仍可读",
+            "pass": true,
+            "detail": "<test-root>\\m3-iso-decoy-20261208-190246\\app\\data\\database\\work.db"
+        },
+        {
+            "name": "探针把原始 Junction 路径交给原生守卫并拒绝",
+            "pass": true,
+            "detail": "exit=2 python.exe : PROBE_M3_ERROR=native-path-guard ���Ŀ¼·�����ʧ�ܣ�·�������δ����׼�� Windows �ؽ����㣨Junction / Symbolic Link /\r\n ���� reparse point�����ؽ�����ǩ=0xA0000003��<test-root>\\m3-iso-dblink-20261208-190246��������δ��׼�κ��ؽ����\r\n㣬�Ѱ� fail-closed �ܾ��������ר�ò��Ը�Ŀ¼�ڵ���ͨ��Ŀ¼��\r\nAt <repo>\\scripts\\verify\\test-m3-isolation.ps1:144 char:28\r\n+ ... obeOutput = & $python (Join-Path $PSScriptRoot 'probe-m3-db.py') --da ...\r\n+                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\r\n    + CategoryInfo          : NotSpecified: (PROBE_M3_ERROR=...�Ŀ¼�ڵ���ͨ��Ŀ¼��:String) [], RemoteException\r\n    + FullyQualifiedErrorId : NativeCommandError"
+        },
+        {
+            "name": "种子把原始 Junction 路径交给原生守卫并拒绝",
+            "pass": true,
+            "detail": "exit=2 python.exe : SEED_M3_ERROR=native-path-guard ���Ŀ¼·�����ʧ�ܣ�·�������δ����׼�� Windows �ؽ����㣨Junction / Symbolic Link / \r\n���� reparse point�����ؽ�����ǩ=0xA0000003��<test-root>\\m3-iso-dblink-20261208-190246��������δ��׼�κ��ؽ����㣬\r\n�Ѱ� fail-closed �ܾ��������ר�ò��Ը�Ŀ¼�ڵ���ͨ��Ŀ¼��\r\nAt <repo>\\scripts\\verify\\test-m3-isolation.ps1:146 char:27\r\n+ ... eedOutput = & $python (Join-Path $PSScriptRoot 'seed-m3.py') --databa ...\r\n+                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\r\n    + CategoryInfo          : NotSpecified: (SEED_M3_ERROR=n...�Ŀ¼�ڵ���ͨ��Ŀ¼��:String) [], RemoteException\r\n    + FullyQualifiedErrorId : NativeCommandError"
+        },
+        {
+            "name": "被拒绝后数据库内容未变化",
+            "pass": true,
+            "detail": "7F40BE0B9C9BCFE318DDC02F7FFF3E5FE8F6F7B4C16EC9C659E7B511C854B7EB"
+        }
+    ],
+    "redaction": {
+        "applied": true,
+        "repo": "<repo>",
+        "test_root": "<test-root>",
+        "user_profile": "%USERPROFILE%",
+        "appdata": "%APPDATA%",
+        "external_exe": "<external-exe>",
+        "note": "只替换本机路径；测试结果、计数、构建 SHA 与检查明细保持不变。"
+    }
+}

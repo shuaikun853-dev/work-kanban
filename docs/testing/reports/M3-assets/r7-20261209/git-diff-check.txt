@@ -1,0 +1,3 @@
+COMMAND=git diff --check
+EXIT_CODE=0
+NOTE=only Git line-ending normalization warnings; no whitespace errors

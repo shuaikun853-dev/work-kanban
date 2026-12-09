@@ -13,8 +13,10 @@
 //!   schema 字段）；每个工作事项副本 ID 仍由 Rust Core 生成，二者不得混淆。
 
 use std::collections::{HashMap, HashSet};
+use std::path::Path;
 
 use chrono::{NaiveDate, SecondsFormat, Utc};
+use rusqlite::Transaction;
 use uuid::Uuid;
 
 use crate::database::Database;
@@ -22,10 +24,10 @@ use crate::database::Database;
 use super::error::WorkItemError;
 use super::model::{
     CreatedWorkItemCopies, PendingWorkItem, StatusNeutralEvent, Subtask, WORK_ITEM_EVENT_ABANDONED,
-    WORK_ITEM_EVENT_COMPLETED, WORK_ITEM_EVENT_RESTORED, WORK_ITEM_STATUS_ABANDONED,
-    WORK_ITEM_STATUS_COMPLETED, WORK_ITEM_STATUS_IN_PROGRESS, WORK_ITEM_STATUS_NOT_STARTED,
-    WORK_ITEM_STATUS_PENDING, WorkItem, WorkItemAction, WorkItemHistory, WorkItemUpdate,
-    normalize_title, parse_lifecycle_status,
+    WORK_ITEM_EVENT_COMPLETED, WORK_ITEM_EVENT_PROGRESSED, WORK_ITEM_EVENT_RESTORED,
+    WORK_ITEM_STATUS_ABANDONED, WORK_ITEM_STATUS_COMPLETED, WORK_ITEM_STATUS_IN_PROGRESS,
+    WORK_ITEM_STATUS_NOT_STARTED, WORK_ITEM_STATUS_PENDING, WorkItem, WorkItemAction,
+    WorkItemHistory, WorkItemUpdate, normalize_title, parse_lifecycle_status,
 };
 use super::repository;
 
@@ -46,8 +48,38 @@ impl WorkItemService {
         raw_title: &str,
         project_id: Option<&str>,
     ) -> Result<WorkItem, WorkItemError> {
-        let title = normalize_title(raw_title)?;
         let timestamp = now_utc();
+        let database_path = database.database_path().to_path_buf();
+
+        database.write_transaction(move |transaction| {
+            Self::insert_new_in_transaction(
+                transaction,
+                &database_path,
+                raw_title,
+                project_id,
+                &timestamp,
+            )
+        })
+    }
+
+    /// 在已有事务内创建一个待安排工作事项（M3 复盘补录复用）。
+    ///
+    /// 与 [`Self::create`] 使用完全相同的标题规范化、项目归档校验（DEC-033）与读回验证。
+    pub(crate) fn insert_new_in_transaction(
+        transaction: &Transaction<'_>,
+        database_path: &Path,
+        raw_title: &str,
+        project_id: Option<&str>,
+        timestamp: &str,
+    ) -> Result<WorkItem, WorkItemError> {
+        let title = normalize_title(raw_title)?;
+        if let Some(project_id) = project_id {
+            match repository::project_is_archived(transaction, database_path, project_id)? {
+                None => return Err(WorkItemError::ProjectNotFound),
+                Some(true) => return Err(WorkItemError::ProjectArchived),
+                Some(false) => {}
+            }
+        }
         let work_item = WorkItem {
             id: Uuid::new_v4().to_string(),
             project_id: project_id.map(str::to_string),
@@ -58,26 +90,12 @@ impl WorkItemService {
             due_date: None,
             description: None,
             work_link: None,
-            created_at: timestamp.clone(),
-            updated_at: timestamp,
+            created_at: timestamp.to_string(),
+            updated_at: timestamp.to_string(),
         };
-        let database_path = database.database_path().to_path_buf();
-
-        database.write_transaction(move |transaction| {
-            // DEC-033：项目校验与插入必须在同一个 IMMEDIATE 写事务中完成。
-            // 项目在用户点击保存前被另一个操作归档时，这里看到的是事务内最新状态。
-            if let Some(project_id) = work_item.project_id.as_deref() {
-                match repository::project_is_archived(transaction, &database_path, project_id)? {
-                    None => return Err(WorkItemError::ProjectNotFound),
-                    Some(true) => return Err(WorkItemError::ProjectArchived),
-                    Some(false) => {}
-                }
-            }
-
-            repository::insert(transaction, &database_path, &work_item)?;
-            repository::find(transaction, &database_path, &work_item.id)?
-                .ok_or(WorkItemError::PersistenceVerificationFailed)
-        })
+        repository::insert(transaction, database_path, &work_item)?;
+        repository::find(transaction, database_path, &work_item.id)?
+            .ok_or(WorkItemError::PersistenceVerificationFailed)
     }
 
     /// 按稳定 ID 读取一项工作的完整字段。
@@ -350,55 +368,121 @@ impl WorkItemService {
         let work_item_id = work_item_id.to_string();
 
         database.write_transaction(move |transaction| {
-            let existing = repository::find(transaction, &database_path, &work_item_id)?
-                .ok_or(WorkItemError::NotFound)?;
-            let (event_type, new_status) = apply_action(&existing.lifecycle_status, action)?;
-            repository::update_lifecycle(
+            Self::apply_action_in_transaction(
                 transaction,
                 &database_path,
-                &existing.id,
-                &existing.lifecycle_status,
-                new_status,
+                &work_item_id,
+                action,
                 &timestamp,
-            )?;
-            let history = WorkItemHistory {
-                id: Uuid::new_v4().to_string(),
-                work_item_id: existing.id.clone(),
-                event_type: event_type.to_string(),
-                old_status: existing.lifecycle_status.clone(),
-                new_status: new_status.to_string(),
-                occurred_at: timestamp.clone(),
-            };
-            repository::insert_history(transaction, &database_path, &history)?;
-            // M2 联动：完成/放弃时清除手动置顶、必要时清空当前工作指针并追加结束事件；
-            // 待补充进度事件保留，事项结束后仍可从待跟进补录；全部与状态更新处于同一事务。
-            if new_status == WORK_ITEM_STATUS_COMPLETED || new_status == WORK_ITEM_STATUS_ABANDONED
-            {
-                crate::daily_work::on_work_item_closed(
-                    transaction,
-                    &database_path,
-                    &existing.id,
-                    &timestamp,
-                )?;
-            }
-
-            let stored = repository::find(transaction, &database_path, &existing.id)?
-                .ok_or(WorkItemError::PersistenceVerificationFailed)?;
-            if stored.lifecycle_status != new_status
-                || stored.updated_at != timestamp
-                || stored.created_at != existing.created_at
-                || stored.title != existing.title
-                || stored.project_id != existing.project_id
-            {
-                return Err(WorkItemError::PersistenceVerificationFailed);
-            }
-            let stored_history =
-                repository::list_history(transaction, &database_path, &existing.id)?;
-            if !stored_history.iter().any(|row| row == &history) {
-                return Err(WorkItemError::PersistenceVerificationFailed);
-            }
-            Ok(stored)
+            )
         })
+    }
+
+    /// 在已有事务内应用一次完成/放弃/恢复动作（M3 复盘确认完成时复用）。
+    ///
+    /// 校验、状态更新、历史追加、M2 置顶/当前工作联动与事务内读回验证与
+    /// [`Self::transition`] 完全一致。
+    pub(crate) fn apply_action_in_transaction(
+        transaction: &Transaction<'_>,
+        database_path: &Path,
+        work_item_id: &str,
+        action: WorkItemAction,
+        timestamp: &str,
+    ) -> Result<WorkItem, WorkItemError> {
+        let existing = repository::find(transaction, database_path, work_item_id)?
+            .ok_or(WorkItemError::NotFound)?;
+        let (event_type, new_status) = apply_action(&existing.lifecycle_status, action)?;
+        repository::update_lifecycle(
+            transaction,
+            database_path,
+            &existing.id,
+            &existing.lifecycle_status,
+            new_status,
+            timestamp,
+        )?;
+        let history = WorkItemHistory {
+            id: Uuid::new_v4().to_string(),
+            work_item_id: existing.id.clone(),
+            event_type: event_type.to_string(),
+            old_status: existing.lifecycle_status.clone(),
+            new_status: new_status.to_string(),
+            occurred_at: timestamp.to_string(),
+        };
+        repository::insert_history(transaction, database_path, &history)?;
+        // M2 联动：完成/放弃时清除手动置顶、必要时清空当前工作指针并追加结束事件；
+        // 待补充进度事件保留，事项结束后仍可从待跟进补录；全部与状态更新处于同一事务。
+        if new_status == WORK_ITEM_STATUS_COMPLETED || new_status == WORK_ITEM_STATUS_ABANDONED {
+            crate::daily_work::on_work_item_closed(
+                transaction,
+                database_path,
+                &existing.id,
+                timestamp,
+            )?;
+        }
+
+        let stored = repository::find(transaction, database_path, &existing.id)?
+            .ok_or(WorkItemError::PersistenceVerificationFailed)?;
+        if stored.lifecycle_status != new_status
+            || stored.updated_at != timestamp
+            || stored.created_at != existing.created_at
+            || stored.title != existing.title
+            || stored.project_id != existing.project_id
+        {
+            return Err(WorkItemError::PersistenceVerificationFailed);
+        }
+        let stored_history = repository::list_history(transaction, database_path, &existing.id)?;
+        if !stored_history.iter().any(|row| row == &history) {
+            return Err(WorkItemError::PersistenceVerificationFailed);
+        }
+        Ok(stored)
+    }
+
+    /// 复盘确认“有推进”时把待安排/未开始事项更新为进行中，并追加 `progressed` 历史。
+    ///
+    /// 已经是进行中/已完成/已放弃时保持原状；不清理置顶、不改变当前工作指针。
+    pub(crate) fn mark_progressed_in_transaction(
+        transaction: &Transaction<'_>,
+        database_path: &Path,
+        work_item_id: &str,
+        timestamp: &str,
+    ) -> Result<WorkItem, WorkItemError> {
+        let existing = repository::find(transaction, database_path, work_item_id)?
+            .ok_or(WorkItemError::NotFound)?;
+        if !matches!(
+            existing.lifecycle_status.as_str(),
+            WORK_ITEM_STATUS_PENDING | WORK_ITEM_STATUS_NOT_STARTED
+        ) {
+            return Ok(existing);
+        }
+        repository::update_lifecycle(
+            transaction,
+            database_path,
+            &existing.id,
+            &existing.lifecycle_status,
+            WORK_ITEM_STATUS_IN_PROGRESS,
+            timestamp,
+        )?;
+        let history = WorkItemHistory {
+            id: Uuid::new_v4().to_string(),
+            work_item_id: existing.id.clone(),
+            event_type: WORK_ITEM_EVENT_PROGRESSED.to_string(),
+            old_status: existing.lifecycle_status.clone(),
+            new_status: WORK_ITEM_STATUS_IN_PROGRESS.to_string(),
+            occurred_at: timestamp.to_string(),
+        };
+        repository::insert_history(transaction, database_path, &history)?;
+
+        let stored = repository::find(transaction, database_path, &existing.id)?
+            .ok_or(WorkItemError::PersistenceVerificationFailed)?;
+        if stored.lifecycle_status != WORK_ITEM_STATUS_IN_PROGRESS || stored.updated_at != timestamp
+        {
+            return Err(WorkItemError::PersistenceVerificationFailed);
+        }
+        let stored_history = repository::list_history(transaction, database_path, &existing.id)?;
+        if !stored_history.iter().any(|row| row == &history) {
+            return Err(WorkItemError::PersistenceVerificationFailed);
+        }
+        Ok(stored)
     }
 
     /// 读取一项工作的状态历史。事项不存在时返回 `work-item-not-found`，不返回空列表冒充成功。

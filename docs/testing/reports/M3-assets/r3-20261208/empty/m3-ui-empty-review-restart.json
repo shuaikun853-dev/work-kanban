@@ -1,0 +1,20 @@
+{
+  "stage": "empty-review-restart",
+  "generatedAt": "2026-12-08T00:14:24.159Z",
+  "passed": 2,
+  "total": 2,
+  "failed": 0,
+  "skipped": [],
+  "checks": [
+    {
+      "name": "重启后已完成日期仍不提供空复盘入口",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "重启后没有活动复盘",
+      "pass": true,
+      "detail": "上个工作日复盘 12月4日 星期五  上班时间 未设置（复盘提醒未启用） 去设置 到岗 今日未记录  我已到工位  上个工作日没有需要复盘的计划。"
+    }
+  ]
+}

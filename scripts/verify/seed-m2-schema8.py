@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""M2 schema 8 升级夹具（A10：从 schema 8 升级到 schema 11）。
+"""M2 schema 8 升级夹具（A10：从 schema 8 升级到 schema 12）。
 
 在专用测试根目录 `D:\\WorkManager-test-data` 下新建一个隔离数据根目录，按仓库真实
 migration 0001～0008 SQL 创建 schema 8 SQLite 数据库，并写入虚构数据：

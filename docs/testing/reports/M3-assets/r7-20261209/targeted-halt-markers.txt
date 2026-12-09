@@ -1,0 +1,4 @@
+M3_E2E_CLOCK_WRITE_DENIED=readonly
+M3_E2E_CLOCK_HALTED=node.exe : INSPECT_M3_CLOCK_REJECTED clock openSync failed for <test-root>\m3-r7-ui-deny-20261209-181629\c
+TOAST_CLOCK_TAMPERED=hardlink stage=toast-conflict
+TOAST_CLOCK_HALTED=node.exe : INSPECT_M3_CLOCK_REJECTED clock target has 2 hard links: <test-root>\m3-r7-toast-halt-20261209-

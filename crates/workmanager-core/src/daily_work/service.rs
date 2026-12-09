@@ -9,9 +9,10 @@
 
 use std::collections::HashSet;
 
-use chrono::{Days, Duration, FixedOffset, NaiveDate, SecondsFormat, Utc};
+use chrono::{Days, Duration, NaiveDate, SecondsFormat};
 use uuid::Uuid;
 
+use crate::business_time;
 use crate::database::Database;
 use crate::work_items::{
     WORK_ITEM_STATUS_IN_PROGRESS, WORK_ITEM_STATUS_NOT_STARTED, WORK_ITEM_STATUS_PENDING, WorkItem,
@@ -24,8 +25,6 @@ use super::model::{
 };
 use super::repository;
 
-/// 业务时区固定为 Asia/Shanghai（UTC+8，无夏令时）。
-const BUSINESS_UTC_OFFSET_SECONDS: i32 = 8 * 3600;
 /// “未来 7 天”包含今天之后的 7 个自然日。
 const UPCOMING_DAYS: u64 = 7;
 
@@ -35,12 +34,12 @@ pub struct DailyWorkService;
 impl DailyWorkService {
     /// 当前业务日期（Asia/Shanghai，`YYYY-MM-DD`）。
     pub fn business_today() -> String {
-        business_today().format("%Y-%m-%d").to_string()
+        business_time::today().format("%Y-%m-%d").to_string()
     }
 
     /// 读取四个页面共用的权威快照。
     pub fn snapshot(database: &Database) -> Result<WorkspaceSnapshot, DailyWorkError> {
-        Self::build_snapshot(database, business_today())
+        Self::build_snapshot(database, business_time::today())
     }
 
     /// 把一项工作安排到某个工作日期。
@@ -59,11 +58,11 @@ impl DailyWorkService {
         work_date: &str,
     ) -> Result<WorkspaceSnapshot, DailyWorkError> {
         let date = parse_business_date(work_date)?;
-        if date < business_today() {
+        if date < business_time::today() {
             return Err(DailyWorkError::InvalidWorkDate);
         }
         let work_date = date.format("%Y-%m-%d").to_string();
-        let timestamp = now_utc();
+        let timestamp = business_time::now_utc_string();
         let database_path = database.database_path().to_path_buf();
         let work_item_id = work_item_id.to_string();
 
@@ -167,7 +166,7 @@ impl DailyWorkService {
         let date = parse_business_date(work_date)?;
         let work_date = date.format("%Y-%m-%d").to_string();
         let item_ids = item_ids.to_vec();
-        let timestamp = now_utc();
+        let timestamp = business_time::now_utc_string();
         let database_path = database.database_path().to_path_buf();
 
         database.write_transaction(move |transaction| {
@@ -286,7 +285,7 @@ impl DailyWorkService {
         work_item_id: &str,
     ) -> Result<WorkspaceSnapshot, DailyWorkError> {
         let work_item_id = work_item_id.to_string();
-        let timestamp = now_utc();
+        let timestamp = business_time::now_utc_string();
         let database_path = database.database_path().to_path_buf();
 
         database.write_transaction(move |transaction| {
@@ -353,7 +352,7 @@ impl DailyWorkService {
         expected_work_item_id: &str,
     ) -> Result<WorkspaceSnapshot, DailyWorkError> {
         let expected_work_item_id = expected_work_item_id.to_string();
-        let timestamp = now_utc();
+        let timestamp = business_time::now_utc_string();
         let database_path = database.database_path().to_path_buf();
 
         database.write_transaction(move |transaction| {
@@ -393,7 +392,7 @@ impl DailyWorkService {
         draft: &WorkLogDraft,
     ) -> Result<WorkLog, DailyWorkError> {
         let work_item_id = draft.work_item_id.clone();
-        let timestamp = now_utc();
+        let timestamp = business_time::now_utc_string();
         let work_date = Self::business_today();
         let log = WorkLog {
             id: Uuid::new_v4().to_string(),
@@ -581,20 +580,16 @@ fn parse_business_date(raw: &str) -> Result<NaiveDate, DailyWorkError> {
     NaiveDate::parse_from_str(raw, "%Y-%m-%d").map_err(|_| DailyWorkError::InvalidWorkDate)
 }
 
-/// 业务时区“今天”。
-fn business_today() -> NaiveDate {
-    let offset = FixedOffset::east_opt(BUSINESS_UTC_OFFSET_SECONDS).expect("业务时区偏移固定有效");
-    Utc::now().with_timezone(&offset).date_naive()
-}
-
 /// 某业务日期的 UTC 时间范围 `[start, end)`，用于“今日已完成”历史查询。
 fn business_day_utc_bounds(date: NaiveDate) -> (String, String) {
     let start_local = date.and_hms_opt(0, 0, 0).expect("每天 00:00:00 有效");
     let end_local = (date + Days::new(1))
         .and_hms_opt(0, 0, 0)
         .expect("每天 00:00:00 有效");
-    let start_utc = start_local - Duration::seconds(i64::from(BUSINESS_UTC_OFFSET_SECONDS));
-    let end_utc = end_local - Duration::seconds(i64::from(BUSINESS_UTC_OFFSET_SECONDS));
+    let start_utc =
+        start_local - Duration::seconds(i64::from(business_time::BUSINESS_UTC_OFFSET_SECONDS));
+    let end_utc =
+        end_local - Duration::seconds(i64::from(business_time::BUSINESS_UTC_OFFSET_SECONDS));
     (
         start_utc
             .and_utc()
@@ -651,9 +646,29 @@ fn blank_to_none(raw: Option<&str>) -> Option<String> {
     }
 }
 
-/// M2 时间戳统一使用 UTC RFC3339（毫秒精度），展示时由前端转换为业务时区。
-fn now_utc() -> String {
-    Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true)
+/// 追加一条归属于指定业务日期的进度记录（仅供 M3 复盘补录复用）。
+///
+/// 只追加，不改变事项状态；`work_date` 是实际发生日期，而不是当前日期。
+pub(crate) fn insert_work_log_for_date(
+    transaction: &rusqlite::Transaction<'_>,
+    database_path: &std::path::Path,
+    work_item_id: &str,
+    work_date: &str,
+    what_done: &str,
+    timestamp: &str,
+) -> Result<(), DailyWorkError> {
+    let log = WorkLog {
+        id: Uuid::new_v4().to_string(),
+        work_item_id: work_item_id.to_string(),
+        work_date: work_date.to_string(),
+        what_done: what_done.to_string(),
+        current_progress: None,
+        problem: None,
+        solution: None,
+        next_step: None,
+        created_at: timestamp.to_string(),
+    };
+    repository::insert_work_log(transaction, database_path, &log)
 }
 
 impl WorkspaceSnapshot {

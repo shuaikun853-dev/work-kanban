@@ -106,12 +106,18 @@ async function findPageTarget() {
       const response = await fetch(`http://127.0.0.1:${port}/json/list`);
       if (response.ok) {
         const targets = await response.json();
-        const page = targets.find(
+        const pages = targets.filter(
           (target) =>
             target.type === 'page' &&
             typeof target.webSocketDebuggerUrl === 'string' &&
             !(typeof target.url === 'string' && target.url.startsWith('devtools://'))
         );
+        const page =
+          pages.find((target) =>
+            /^https?:\/\/(tauri\.localhost|localhost)(:|\/|$)/.test(
+              typeof target.url === 'string' ? target.url : ''
+            )
+          ) ?? pages[0];
         if (page) {
           return page;
         }
@@ -206,6 +212,25 @@ async function evaluate(expression) {
     throw new Error(`Runtime.evaluate failed: ${JSON.stringify(result.exceptionDetails).slice(0, 400)}`);
   }
   return result.result.value;
+}
+
+// verify-only 身份核对时，WebView2 偶发停留在 about:blank；显式导航到应用入口后再核对，
+// 不改变任何应用状态（页面本来就要加载同一入口）。正式点击关闭路径不做导航。
+if (options.verifyOnly) {
+  let currentUrl = '';
+  try {
+    currentUrl = String(await evaluate('location.href'));
+  } catch {
+    currentUrl = '';
+  }
+  if (!/^https?:\/\/(tauri\.localhost|localhost)(:|\/|$)/.test(currentUrl)) {
+    try {
+      await send('Page.navigate', { url: 'http://tauri.localhost/' }, 15000);
+      await sleep(1500);
+    } catch {
+      // 导航失败由后续页面状态检查 fail-closed。
+    }
+  }
 }
 
 // 页面仍是 WorkManager 应用页面才允许继续：避免在刷新页/错误页/devtools 上误点击。

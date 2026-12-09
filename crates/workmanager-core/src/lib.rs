@@ -11,13 +11,28 @@
 //!
 //! Tauri 适配层（`src-tauri`）只负责命令、窗口和 IPC DTO，不在此 crate 内出现。
 
+pub mod business_time;
+pub mod calendar;
+pub mod daily_review;
 pub mod daily_work;
 pub mod database;
 pub mod error;
 pub mod portable_paths;
 pub mod projects;
+pub mod settings;
 pub mod work_items;
 
+pub use business_time::{
+    BUSINESS_UTC_OFFSET_SECONDS, business_offset, now_local, now_utc, now_utc_string, today,
+};
+pub use calendar::{
+    CalendarDay, CalendarError, CalendarMonth, CalendarService, DAY_TYPE_RESTDAY, DAY_TYPE_WORKDAY,
+    SOURCE_DEFAULT, SOURCE_MANUAL, SOURCE_OFFICIAL,
+};
+pub use daily_review::{
+    Attendance, DailyReviewService, ReminderMode, ReminderReason, ReminderTick, Review,
+    ReviewError, ReviewItem, ReviewSnapshot,
+};
 pub use daily_work::{
     CompletedTodayItem, CurrentWork, DailyPlanItem, DailyWorkError, DailyWorkService, FollowUpItem,
     GlobalPriorityItem, UpcomingDay, WorkLog, WorkLogDraft, WorkspaceSnapshot,
@@ -31,11 +46,15 @@ pub use portable_paths::{
     FORMAL_RELEASE_ROOT, PortablePathError, PortablePaths, RuntimeMode, TEST_PORTABLE_ROOT_ENV,
 };
 pub use projects::{Project, ProjectError, ProjectService};
+pub use settings::{
+    AppSettings, INSTALLATION_ID_KEY, REMINDER_WINDOW_END, SettingsError, SettingsService,
+    TOAST_ENABLED_KEY, WORK_START_TIME_KEY,
+};
 pub use work_items::{
     CreatedWorkItemCopies, PendingWorkItem, StatusNeutralEvent, Subtask, WORK_ITEM_EVENT_ABANDONED,
-    WORK_ITEM_EVENT_COMPLETED, WORK_ITEM_EVENT_PLANNED, WORK_ITEM_EVENT_RESTORED,
-    WORK_ITEM_EVENT_STARTED, WORK_ITEM_STATUS_ABANDONED, WORK_ITEM_STATUS_COMPLETED,
-    WORK_ITEM_STATUS_IN_PROGRESS, WORK_ITEM_STATUS_NOT_STARTED, WORK_ITEM_STATUS_PENDING, WorkItem,
-    WorkItemAction, WorkItemError, WorkItemHistory, WorkItemService, WorkItemUpdate,
-    participates_in_automatic_order,
+    WORK_ITEM_EVENT_COMPLETED, WORK_ITEM_EVENT_PLANNED, WORK_ITEM_EVENT_PROGRESSED,
+    WORK_ITEM_EVENT_RESTORED, WORK_ITEM_EVENT_STARTED, WORK_ITEM_STATUS_ABANDONED,
+    WORK_ITEM_STATUS_COMPLETED, WORK_ITEM_STATUS_IN_PROGRESS, WORK_ITEM_STATUS_NOT_STARTED,
+    WORK_ITEM_STATUS_PENDING, WorkItem, WorkItemAction, WorkItemError, WorkItemHistory,
+    WorkItemService, WorkItemUpdate, participates_in_automatic_order,
 };

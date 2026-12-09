@@ -1,0 +1,30 @@
+{
+  "stage": "settings-cleanup",
+  "generatedAt": "2026-12-09T00:19:28.848Z",
+  "passed": 4,
+  "total": 4,
+  "failed": 0,
+  "skipped": [],
+  "checks": [
+    {
+      "name": "进入设置页清理",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "清理前 Toast 为已开启",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "清理前开机启动为开启",
+      "pass": true,
+      "detail": "true"
+    },
+    {
+      "name": "清理前手动覆盖存在",
+      "pass": true,
+      "detail": "manual"
+    }
+  ]
+}

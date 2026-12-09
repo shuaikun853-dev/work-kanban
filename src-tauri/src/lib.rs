@@ -10,12 +10,19 @@
 
 mod app_state;
 mod commands;
+mod power_monitor;
+mod scheduler;
 mod startup_error;
+mod system_integration;
+mod toast;
+mod tray;
 
 use std::error::Error;
 
 use tauri::Manager;
-use workmanager_core::{Database, PortablePaths};
+use workmanager_core::{
+    CalendarService, DailyReviewService, Database, PortablePaths, SettingsService,
+};
 
 use app_state::AppState;
 
@@ -45,7 +52,7 @@ fn setup_app(app: &mut tauri::App) -> Result<(), Box<dyn Error>> {
     };
 
     // 3. 初始化或打开普通 SQLite 数据库；失败时保留原文件并停止启动。
-    let database = match Database::initialize(&paths) {
+    let mut database = match Database::initialize(&paths) {
         Ok(database) => database,
         Err(error) => startup_error::fatal(&format!(
             "数据库初始化失败，已停止启动，原始数据库未被删除或覆盖。\n\n错误码：{}\n{}",
@@ -54,17 +61,59 @@ fn setup_app(app: &mut tauri::App) -> Result<(), Box<dyn Error>> {
         )),
     };
 
+    // 3.1 导入内置中国大陆工作日历（官方数据 + 手动覆盖分层存储）。
+    let official_days = match CalendarService::import_builtin(&mut database) {
+        Ok(count) => count,
+        Err(error) => startup_error::fatal(&format!(
+            "内置工作日历数据不可用，已停止启动。\n\n错误码：{}\n{}",
+            error.code(),
+            error
+        )),
+    };
+    // 3.2 若今天为工作日且上个工作日有计划，创建待复盘记录。
+    let due_review_created = match DailyReviewService::ensure_due_review(&mut database) {
+        Ok(created) => created,
+        Err(error) => {
+            eprintln!(
+                "[WorkManager][startup] ensure_due_review_failed code={}",
+                error.code()
+            );
+            false
+        }
+    };
+
     let schema_version = database.schema_version().unwrap_or(-1);
     println!(
-        "[WorkManager][startup] mode={} source={} exe={} data_root={} database={} schema_version={} created_new={}",
+        "[WorkManager][startup] mode={} source={} exe={} data_root={} database={} schema_version={} created_new={} official_calendar_days={} due_review_created={}",
         paths.mode.as_str(),
         paths.data_source,
         paths.exe_path.display(),
         paths.data_root.display(),
         paths.database_file.display(),
         schema_version,
-        database.created_new()
+        database.created_new(),
+        official_days,
+        due_review_created
     );
+
+    // 3.3 便携目录移动后修复本安装已授权的开机启动路径；其他安装的启动项保持原样。
+    let installation_id = match SettingsService::ensure_installation_id(&mut database) {
+        Ok(value) => Some(value),
+        Err(error) => {
+            eprintln!(
+                "[WorkManager][startup] installation_id_failed code={}",
+                error.code()
+            );
+            None
+        }
+    };
+    if let Some(installation_id) = installation_id.as_deref() {
+        match system_integration::repair_autostart(&paths.exe_path, installation_id) {
+            Ok(true) => println!("[WorkManager][startup] autostart_path_repaired"),
+            Ok(false) => {}
+            Err(error) => eprintln!("[WorkManager][startup] autostart_repair_failed: {error}"),
+        }
+    }
 
     let webview2_data_dir = paths.webview2_dir.clone();
     app.manage(AppState::new(paths, database));
@@ -109,6 +158,46 @@ fn setup_app(app: &mut tauri::App) -> Result<(), Box<dyn Error>> {
         webview2_data_dir.display()
     );
 
+    // 5. 关闭按钮隐藏到托盘；只有托盘“退出”才完全停止进程与提醒。
+    if let Some(window) = app.get_webview_window("main") {
+        let window_for_event = window.clone();
+        window.on_window_event(move |event| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                api.prevent_close();
+                let _ = window_for_event.hide();
+            }
+        });
+    }
+
+    // 6. 托盘菜单：打开、立即复盘、我已到工位、退出。
+    if let Err(error) = tray::setup(app.handle()) {
+        eprintln!("[WorkManager][startup] tray_setup_failed: {error}");
+    }
+
+    // 7. Toast 仅在此前已由用户授权时确保快捷方式存在；失败只记录，调度器会回退到窗口提醒。
+    if let Some(state) = app.try_state::<AppState>() {
+        match state.review_context().settings() {
+            Ok(settings) if settings.toast_enabled => match installation_id.as_deref() {
+                Some(installation_id) => {
+                    if let Err(error) = toast::ensure_shortcut(installation_id) {
+                        eprintln!("[WorkManager][startup] toast_shortcut_failed: {error}");
+                    }
+                }
+                None => {
+                    eprintln!("[WorkManager][startup] toast_shortcut_skipped: missing_install_id")
+                }
+            },
+            Ok(_) => {}
+            Err(error) => eprintln!(
+                "[WorkManager][startup] settings_read_failed code={}",
+                error.code()
+            ),
+        }
+    }
+
+    // 8. 后台提醒线程与此后的命令共用同一数据库锁。
+    scheduler::spawn(app.handle().clone());
+
     Ok(())
 }
 
@@ -143,6 +232,22 @@ pub fn run() {
             commands::daily_work::skip_focus_work_item,
             commands::daily_work::append_work_log,
             commands::daily_work::list_work_logs,
+            commands::review::get_review_snapshot,
+            commands::review::start_review,
+            commands::review::confirm_review_item,
+            commands::review::add_unplanned_review_item,
+            commands::review::complete_review,
+            commands::review::confirm_no_work,
+            commands::review::skip_review,
+            commands::review::record_arrival,
+            commands::review::get_app_settings,
+            commands::review::set_work_start_time,
+            commands::review::set_toast_enabled,
+            commands::review::set_autostart,
+            commands::review::quit_app,
+            commands::review::get_calendar_month,
+            commands::review::set_calendar_override,
+            commands::review::clear_calendar_override,
         ])
         .setup(|app| {
             setup_app(app)?;

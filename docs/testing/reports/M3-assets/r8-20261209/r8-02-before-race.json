@@ -1,0 +1,74 @@
+{
+  "throttle": 20,
+  "setup": {
+    "before": {
+      "workStartTime": "09:00",
+      "reminderWindowEnd": "18:30",
+      "toastEnabled": false,
+      "toastShortcutPath": "%USERPROFILE%\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\WorkManager.Debug.lnk",
+      "autostartEnabled": false,
+      "autostartCommand": null
+    }
+  },
+  "raced": {
+    "states": [
+      {
+        "ms": 6278,
+        "value": "",
+        "checked": false,
+        "disabled": true,
+        "toastText": "disabled"
+      },
+      {
+        "ms": 6390,
+        "value": "",
+        "checked": false,
+        "disabled": true,
+        "toastText": "disabled"
+      },
+      {
+        "ms": 8001,
+        "value": "09:00",
+        "checked": true,
+        "disabled": false,
+        "toastText": "enabled"
+      },
+      {
+        "ms": 8050,
+        "value": "09:00",
+        "checked": true,
+        "disabled": false,
+        "toastText": "enabled"
+      },
+      {
+        "ms": 8134,
+        "value": "09:00",
+        "checked": true,
+        "disabled": false,
+        "toastText": "enabled"
+      },
+      {
+        "ms": 8274,
+        "value": "09:00",
+        "checked": true,
+        "disabled": false,
+        "toastText": "enabled"
+      },
+      {
+        "ms": 8424,
+        "value": "09:00",
+        "checked": true,
+        "disabled": false,
+        "toastText": "enabled"
+      },
+      {
+        "ms": 8579,
+        "value": "09:00",
+        "checked": true,
+        "disabled": false,
+        "toastText": "enabled"
+      }
+    ]
+  },
+  "error": null
+}

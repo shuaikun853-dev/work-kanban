@@ -227,11 +227,16 @@ fn latest_schema_creates_only_authorized_business_tables() {
     assert_eq!(
         tables,
         vec![
+            "attendance_records".to_string(),
+            "calendar_days".to_string(),
             "daily_plan_items".to_string(),
             "daily_plans".to_string(),
+            "daily_review_items".to_string(),
+            "daily_reviews".to_string(),
             "focus_state".to_string(),
             "focus_switch_events".to_string(),
             "projects".to_string(),
+            "reminder_state".to_string(),
             "schema_migrations".to_string(),
             "settings".to_string(),
             "subtasks".to_string(),
@@ -241,13 +246,13 @@ fn latest_schema_creates_only_authorized_business_tables() {
             "work_items".to_string(),
             "work_logs".to_string()
         ],
-        "当前 schema 包含 M1/M2 已实现业务表，不得提前创建其余业务表"
+        "当前 schema 包含 M1～M3 已实现业务表，不得提前创建其余业务表"
     );
 
-    for business_table in ["daily_reviews", "daily_review_entries", "attachments"] {
+    for business_table in ["attachments", "daily_reports", "work_item_archives"] {
         assert!(
             !tables.contains(&business_table.to_string()),
-            "M2 不得提前创建后续阶段业务表 {business_table}"
+            "M3 不得提前创建后续阶段业务表 {business_table}"
         );
     }
 }

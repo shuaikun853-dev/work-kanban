@@ -266,7 +266,7 @@ const assertions = {
   ipcAppName: ipcResult !== null && ipcResult.appName === 'WorkManager',
   ipcAppVersion: ipcResult !== null && ipcResult.appVersion === '0.1.0',
   ipcRuntimeModeRelease: ipcResult !== null && ipcResult.runtimeMode === 'release',
-  ipcSchemaVersion: database !== null && database.schemaVersion === 11,
+  ipcSchemaVersion: database !== null && database.schemaVersion === 12,
   ipcIntegrityOk: database !== null && database.integrityCheck === 'ok',
   ipcJournalModeWal: database !== null && String(database.journalMode).toLowerCase() === 'wal',
   ipcForeignKeysEnabled: database !== null && database.foreignKeys === true,
@@ -297,7 +297,9 @@ const assertions = {
     database.appliedMigrations[9].version === 10 &&
     database.appliedMigrations[9].name === '0010_work_item_history_daily_events' &&
     database.appliedMigrations[10].version === 11 &&
-    database.appliedMigrations[10].name === '0011_daily_plan_restore_watermark',
+    database.appliedMigrations[10].name === '0011_daily_plan_restore_watermark' &&
+    database.appliedMigrations[11].version === 12 &&
+    database.appliedMigrations[11].name === '0012_daily_review_and_calendar',
   ipcDatabasePathPortable:
     database !== null &&
     String(database.databasePath).toLowerCase().endsWith('\\app\\data\\database\\work.db'),

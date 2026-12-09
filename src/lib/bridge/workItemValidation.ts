@@ -99,10 +99,18 @@ const HISTORY_KEYS = [
 const SUBTASK_KEYS = ['id', 'workItemId', 'title', 'isCompleted'] as const;
 
 /**
- * 状态历史事件类型：M1 的完成/放弃/恢复，以及 M2 migration 0010 增加的
- * `planned`（安排日期）与 `started`（开始处理）。
+ * 状态历史事件类型：M1 的完成/放弃/恢复，M2 migration 0010 增加的
+ * `planned`（安排日期）与 `started`（开始处理），M3 migration 0012 增加的
+ * `progressed`（复盘确认有推进）。未知事件仍然拒绝。
  */
-const HISTORY_EVENT_TYPES = new Set(['planned', 'started', 'completed', 'abandoned', 'restored']);
+const HISTORY_EVENT_TYPES = new Set([
+  'planned',
+  'started',
+  'progressed',
+  'completed',
+  'abandoned',
+  'restored'
+]);
 
 /** 规范 UUID 文本（8-4-4-4-12 十六进制，大小写不敏感）；Rust Core 生成的工作事项 ID 与客户端 requestId 均应是此类文本。 */
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -338,7 +346,7 @@ function parseHistoryAt(raw: unknown, path: string, workItemId: string): WorkIte
   if (!HISTORY_EVENT_TYPES.has(eventType)) {
     throw contractViolation(
       `${path}.eventType`,
-      'planned、started、completed、abandoned 或 restored',
+      'planned、started、progressed、completed、abandoned 或 restored',
       eventType
     );
   }

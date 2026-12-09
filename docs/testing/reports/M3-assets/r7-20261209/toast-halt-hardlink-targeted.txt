@@ -1,0 +1,25 @@
+PASS ԭ��·�����������Ը�����ê - <test-root>
+PASS ������������Ϊ�½����Ŀ¼ - �ܾ����þ����ݿ�/��֤��/��ʱ��
+PASS Debug ϵͳ����ǰ�ø��� - run= legacy= owner=
+PASS ԭ��·��������Ŀ¼��ݡ����ݿ���֤�ݴ���Ŀ�� - A/B/C ������������
+PASS ��ʽ�����ڱ��ѽ���
+IDENTITY_VERIFIED=true
+VERIFY_ONLY=true
+PASS ��װ A ʵ����ݣ�Debug/���ݿ�/PID��
+IDENTITY_VERIFIED=true dataRoot=<test-root>\m3-r7-toast-halt-20261209-181929\app\data databasePath=<test-root>\m3-r7-toast-halt-20261209-181929\app\data\database\work.db
+PASS 安装 A 开�?Toast 并创建归属快捷方�?INSPECT_M3_RESULT stage=toast-enable passed=1 total=1
+PASS ��װ A ���� Toast ���̷��� - exit=0
+PASS ��װ A �����ɰ�װ ID - ed1c1b12-0c3b-4817-bbf9-2cd7e5893d1a
+PASS ��װ A �� Toast ��Ȩ�ѱ��� - True
+PASS ��װ A �Ŀ�ݷ�ʽ�����ҹ�����ȷ - WorkManager ��������|install=ed1c1b12-0c3b-4817-bbf9-2cd7e5893d1a
+PASS ��װ A �Ŀ�ݷ�ʽĿ��ָ���ָ��� EXE - <test-root>/m3-r7-toast-halt-20261209-181929/app/workmanager.exe
+PASS HKCU Run δд�밲װ������
+IDENTITY_VERIFIED=true
+VERIFY_ONLY=true
+PASS ��װ B ʵ����ݣ�Debug/���ݿ�/PID��
+TOAST_CLOCK_TAMPERED=hardlink stage=toast-conflict
+TOAST_CLOCK_HALTED=node.exe : INSPECT_M3_CLOCK_REJECTED clock target has 2 hard links: <test-root>\m3-r7-toast-halt-20261209-
+FAIL Toast ר��δ�׳��쳣 - ʱ�Ӽ�����ܾ�����ֹ���ֺ���д�룺node.exe : INSPECT_M3_CLOCK_REJECTED clock target has 2 hard links: <test-root>\m3-r7-toast-halt-20261209-
+CLEANUP_SHORTCUT=removed-owned
+CLEANUP_KEEP_AUTOSTART reason=no-round-creation-record
+TOAST_SMOKE_ROOT=<test-root>\m3-r7-toast-halt-20261209-181929

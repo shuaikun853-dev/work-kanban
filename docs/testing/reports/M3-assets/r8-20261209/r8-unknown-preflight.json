@@ -1,0 +1,8 @@
+{
+    "exit":  1,
+    "root":  "<test-root>\\r8-unknown-preflight-20261209-214430",
+    "markers":  [
+                    "M3_E2E_FAIL_CLOSED=主用例 已存在且非空，拒绝复用旧数据库/旧证据/旧时钟：<test-root>\\r8-unknown-preflight-20261209-214430"
+                ],
+    "hasPassMarker":  false
+}

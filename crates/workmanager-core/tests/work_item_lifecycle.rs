@@ -454,7 +454,7 @@ fn schema_six_rows_upgrade_without_invented_history() {
     }
 
     let database = Database::initialize(&paths).expect("升级到最新 schema");
-    assert_eq!(LATEST_SCHEMA_VERSION, 11);
+    assert_eq!(LATEST_SCHEMA_VERSION, 12);
     assert_eq!(
         database.schema_version().expect("升级后版本"),
         LATEST_SCHEMA_VERSION
@@ -524,6 +524,7 @@ fn schema_six_rows_upgrade_without_invented_history() {
             "0009_daily_work_management".to_string(),
             "0010_work_item_history_daily_events".to_string(),
             "0011_daily_plan_restore_watermark".to_string(),
+            "0012_daily_review_and_calendar".to_string(),
         ]
     );
     let rejected = database.connection().execute(

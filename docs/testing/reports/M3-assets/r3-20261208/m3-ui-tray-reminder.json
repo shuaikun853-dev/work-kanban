@@ -1,0 +1,20 @@
+{
+  "stage": "tray-reminder",
+  "generatedAt": "2026-12-08T00:47:34.365Z",
+  "passed": 2,
+  "total": 2,
+  "failed": 0,
+  "skipped": [],
+  "checks": [
+    {
+      "name": "隐藏窗口后的提醒仍是通用文案",
+      "pass": true,
+      "detail": "有一项上一工作日复盘待处理 从工作总览进入复盘，逐项确认即可停止提醒。 去复盘 ×"
+    },
+    {
+      "name": "复盘进度未丢失",
+      "pass": true,
+      "detail": "继续复盘 · 已确认 2 / 2 项"
+    }
+  ]
+}

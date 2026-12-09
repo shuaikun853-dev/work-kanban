@@ -14,11 +14,14 @@
 
 pub mod daily_work;
 pub mod projects;
+pub mod review;
 pub mod work_items;
 
 use serde::Serialize;
 use tauri::Manager;
-use workmanager_core::{DailyWorkError, DatabaseError, ProjectError, WorkItemError};
+use workmanager_core::{
+    DailyWorkError, DatabaseError, ProjectError, ReviewError, SettingsError, WorkItemError,
+};
 
 use crate::app_state::{AppState, DatabaseHealthResponse};
 
@@ -59,6 +62,24 @@ impl From<WorkItemError> for CommandError {
 
 impl From<DailyWorkError> for CommandError {
     fn from(error: DailyWorkError) -> Self {
+        Self {
+            code: error.code().to_string(),
+            message: error.to_string(),
+        }
+    }
+}
+
+impl From<ReviewError> for CommandError {
+    fn from(error: ReviewError) -> Self {
+        Self {
+            code: error.code().to_string(),
+            message: error.to_string(),
+        }
+    }
+}
+
+impl From<SettingsError> for CommandError {
+    fn from(error: SettingsError) -> Self {
         Self {
             code: error.code().to_string(),
             message: error.to_string(),

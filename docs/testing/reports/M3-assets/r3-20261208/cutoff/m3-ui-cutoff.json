@@ -1,0 +1,25 @@
+{
+  "stage": "cutoff",
+  "generatedAt": "2026-12-08T00:13:53.636Z",
+  "passed": 3,
+  "total": 3,
+  "failed": 0,
+  "skipped": [],
+  "checks": [
+    {
+      "name": "18:30 后不再提醒",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "18:30 后复盘仍保留待处理",
+      "pass": true,
+      "detail": "待复盘 · 已确认 0 / 2 项"
+    },
+    {
+      "name": "昨天没有工作可完成复盘",
+      "pass": true,
+      "detail": ""
+    }
+  ]
+}

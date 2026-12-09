@@ -1,0 +1,25 @@
+{
+  "stage": "toast-smoke",
+  "generatedAt": "2026-12-07T11:56:29.275Z",
+  "passed": 3,
+  "total": 3,
+  "failed": 0,
+  "skipped": [],
+  "checks": [
+    {
+      "name": "Toast 开启流程返回",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "开启 Toast 后界面仍响应",
+      "pass": true,
+      "detail": "true"
+    },
+    {
+      "name": "点击关闭 Toast",
+      "pass": true,
+      "detail": ""
+    }
+  ]
+}

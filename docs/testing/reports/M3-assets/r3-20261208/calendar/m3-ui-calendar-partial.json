@@ -1,0 +1,20 @@
+{
+  "stage": "calendar-partial",
+  "generatedAt": "2026-12-08T00:14:57.626Z",
+  "passed": 2,
+  "total": 2,
+  "failed": 0,
+  "skipped": [],
+  "checks": [
+    {
+      "name": "修改日历前先保存一项有推进",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "把已有未完成复盘的日期改为休息日",
+      "pass": true,
+      "detail": ""
+    }
+  ]
+}

@@ -6,7 +6,17 @@
     setFocusWorkItem,
     skipFocusWorkItem
   } from '../../bridge/dailyWork';
+  import {
+    addUnplannedReviewItem,
+    completeReview,
+    confirmNoWork,
+    confirmReviewItem,
+    recordArrival,
+    skipReview,
+    startReview
+  } from '../../bridge/review';
   import type { AppendWorkLogInput } from '../../contracts/dailyWork';
+  import type { AddUnplannedReviewItemInput, ReviewResult } from '../../contracts/review';
   import { formatBusinessDateWithWeekday, todayBusinessDate } from '../../presentation/businessDate';
   import Button from '../../ui/components/Button.svelte';
   import PageHeader from '../../ui/components/PageHeader.svelte';
@@ -21,14 +31,19 @@
     workspace,
     type WorkspaceFailure
   } from '../daily-work/workspace.svelte';
+  import ReviewDialog from '../review/ReviewDialog.svelte';
+  import ReviewPanel from '../review/ReviewPanel.svelte';
+  import { review, type ReviewFailure } from '../review/review.svelte';
   import WorkItemDetailDialog from '../work-items/WorkItemDetailDialog.svelte';
 
   interface Props {
     /** 进入今日工作页（UI 规范：今日列表可进入今日工作页）。 */
     onOpenToday?: () => void;
+    /** 进入设置页（未设置上班时间时）。 */
+    onOpenSettings?: () => void;
   }
 
-  let { onOpenToday }: Props = $props();
+  let { onOpenToday, onOpenSettings }: Props = $props();
 
   const snapshot = $derived(workspace.snapshot);
   const loading = $derived(workspace.loading);
@@ -45,8 +60,15 @@
   const completedToday = $derived(snapshot?.completedToday ?? []);
   const followUps = $derived(snapshot?.followUps ?? []);
 
+  const reviewSnapshot = $derived(review.snapshot);
+  const activeReview = $derived(reviewSnapshot?.activeReview ?? null);
+
   let actionBusy = $state(false);
   let actionError = $state<WorkspaceFailure | null>(null);
+
+  let reviewDialogOpen = $state(false);
+  let reviewBusy = $state(false);
+  let reviewError = $state<ReviewFailure | null>(null);
 
   let switchOpen = $state(false);
   let switchSubmitting = $state(false);
@@ -180,8 +202,115 @@
     detailWorkItemId = null;
   }
 
+  async function runReviewCommand(
+    action: () => Promise<import('../../contracts/review').ReviewSnapshotDto>
+  ): Promise<boolean> {
+    if (reviewBusy) {
+      return false;
+    }
+    reviewBusy = true;
+    reviewError = null;
+    try {
+      const result = await review.runCommand(action);
+      if (!result.ok) {
+        reviewError = result.failure;
+        return false;
+      }
+      return true;
+    } finally {
+      reviewBusy = false;
+    }
+  }
+
+  async function recordArrivalNow(): Promise<void> {
+    await runReviewCommand(() => recordArrival());
+  }
+
+  async function openActiveReview(workDate: string): Promise<void> {
+    const ok = await runReviewCommand(() => startReview(workDate));
+    if (ok) {
+      reviewDialogOpen = true;
+    }
+  }
+
+  async function confirmReviewResult(
+    reviewItemId: string,
+    result: ReviewResult
+  ): Promise<void> {
+    const ok = await runReviewCommand(() => confirmReviewItem(reviewItemId, result));
+    if (ok) {
+      // 已完成/有推进可能改变今日已完成与当前工作，刷新 M2 权威快照。
+      await workspace.refreshWorkspace();
+    }
+  }
+
+  async function addUnplannedItem(input: AddUnplannedReviewItemInput): Promise<boolean> {
+    const ok = await runReviewCommand(() => addUnplannedReviewItem(input));
+    if (ok) {
+      await workspace.refreshWorkspace();
+    }
+    return ok;
+  }
+
+  async function completeActiveReview(): Promise<void> {
+    const target = activeReview;
+    if (target === null) {
+      return;
+    }
+    const ok = await runReviewCommand(() => completeReview(target.workDate));
+    if (ok) {
+      reviewDialogOpen = false;
+      await workspace.refreshWorkspace();
+    }
+  }
+
+  async function confirmNoWorkToday(): Promise<void> {
+    const target = activeReview;
+    if (target === null) {
+      return;
+    }
+    const ok = await runReviewCommand(() => confirmNoWork(target.workDate));
+    if (ok) {
+      reviewDialogOpen = false;
+    }
+  }
+
+  async function skipActiveReview(): Promise<void> {
+    const target = activeReview;
+    if (target === null) {
+      return;
+    }
+    const ok = await runReviewCommand(() => skipReview(target.workDate));
+    if (ok) {
+      reviewDialogOpen = false;
+    }
+  }
+
+  function closeReviewDialog(): void {
+    if (!reviewBusy) {
+      reviewDialogOpen = false;
+      reviewError = null;
+    }
+  }
+
+  $effect(() => {
+    if (!review.openRequested) {
+      return;
+    }
+    review.consumeOpenReviewRequest();
+    void (async () => {
+      if (review.snapshot === null) {
+        await review.load(false);
+      }
+      if (review.snapshot?.activeReview != null) {
+        reviewDialogOpen = true;
+      }
+    })();
+  });
+
   onMount(() => {
     void workspace.load(workspace.snapshot === null);
+    void review.load(review.snapshot === null);
   });
 </script>
 
@@ -277,6 +406,24 @@
       </div>
     </div>
 
+    {#if review.commandFailure !== null}
+      <div class="error-panel error-panel--compact" role="alert">
+        <div class="error-body">
+          <p class="error-message">{review.commandFailure.message}</p>
+          <p class="error-code">错误码：{review.commandFailure.code}</p>
+        </div>
+      </div>
+    {/if}
+
+    <ReviewPanel
+      snapshot={reviewSnapshot}
+      busy={reviewBusy}
+      error={reviewError}
+      onStartReview={(workDate) => void openActiveReview(workDate)}
+      onRecordArrival={() => void recordArrivalNow()}
+      onOpenSettings={onOpenSettings}
+    />
+
     {#if followUps.length > 0}
       <FollowUpPanel
         {followUps}
@@ -317,6 +464,19 @@
   workItemId={detailWorkItemId}
   onCancel={closeDetail}
   onMutated={() => void workspace.refreshWorkspace()}
+/>
+
+<ReviewDialog
+  open={reviewDialogOpen}
+  review={activeReview}
+  submitting={reviewBusy}
+  error={reviewError}
+  onConfirm={(reviewItemId, result) => void confirmReviewResult(reviewItemId, result)}
+  onAddUnplanned={addUnplannedItem}
+  onComplete={() => void completeActiveReview()}
+  onNoWork={() => void confirmNoWorkToday()}
+  onSkip={() => void skipActiveReview()}
+  onClose={closeReviewDialog}
 />
 
 <style>

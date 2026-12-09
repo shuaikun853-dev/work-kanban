@@ -37,8 +37,59 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+Add-Type -TypeDefinition @"
+using System;
+using System.Text;
+using System.Runtime.InteropServices;
+public static class T1CloseNative {
+    [DllImport("user32.dll", SetLastError=true)]
+    public static extern bool IsWindowVisible(IntPtr hWnd);
+    [DllImport("user32.dll", SetLastError=true)]
+    public static extern bool PostMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
+}
+public static class T1WindowFinder {
+    public delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
+    [DllImport("user32.dll")] public static extern bool EnumWindows(EnumWindowsProc cb, IntPtr lParam);
+    [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint pid);
+    [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr hWnd);
+    [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetClassNameW(IntPtr hWnd, StringBuilder sb, int max);
+    [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetWindowTextW(IntPtr hWnd, StringBuilder sb, int max);
+}
+"@
 $script:Failed = $false
 $script:DbChecks = New-Object System.Collections.ArrayList
+$script:MinWindowResizeOk = $false
+$script:MinWindowNative = $null
+$script:MinWindowViewport = $null
+$script:MinWindowIdentityVerified = $false
+$script:MinWindowAttempts = 0
+
+function Get-FreeCdpPort {
+    $listener = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, 0)
+    $listener.Start()
+    try { return ([System.Net.IPEndPoint]$listener.LocalEndpoint).Port } finally { $listener.Stop() }
+}
+
+function Test-CdpPortFree([int]$Candidate) {
+    if ($Candidate -le 0 -or $Candidate -gt 65535) { return $false }
+    $listener = $null
+    try {
+        $listener = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, $Candidate)
+        $listener.Start()
+        return $true
+    } catch {
+        return $false
+    } finally {
+        if ($null -ne $listener) { $listener.Stop() }
+    }
+}
+
+# 固定端口可能被上次异常退出的实例占用；CDP 端口被占用时不能把旧实例当成新实例验证。
+if (-not (Test-CdpPortFree $Port)) {
+    $newPort = Get-FreeCdpPort
+    Write-Host ("PORT_REASSIGNED requested=$Port actual=$newPort reason=occupied")
+    $Port = $newPort
+}
 
 . (Join-Path $PSScriptRoot 'T1-04UatPath.ps1')
 
@@ -116,6 +167,34 @@ function Get-EvidenceFileList([string]$Directory) {
     return @(Get-ChildItem $Directory -File | Sort-Object Name | Select-Object -ExpandProperty Name)
 }
 
+function Get-T104SanitizedText([string]$Text) {
+    if ([string]::IsNullOrEmpty($Text)) { return $Text }
+    $value = $Text.Replace($repoRoot, '<repo>')
+    if (-not [string]::IsNullOrWhiteSpace($env:USERPROFILE)) {
+        $value = $value.Replace($env:USERPROFILE, '%USERPROFILE%')
+    }
+    if (-not [string]::IsNullOrWhiteSpace($env:APPDATA)) {
+        $value = $value.Replace($env:APPDATA, '%APPDATA%')
+    }
+    if (-not [string]::IsNullOrWhiteSpace($script:T103UatTestRoot)) {
+        $value = $value.Replace($script:T103UatTestRoot, '<test-root>')
+    }
+    return $value
+}
+
+function Get-T104DisplayPath([string]$Path, [string]$Fallback = '<path>') {
+    if ([string]::IsNullOrWhiteSpace($Path)) { return $Fallback }
+    $full = [System.IO.Path]::GetFullPath($Path)
+    if ($full.StartsWith($repoRoot + '\', [System.StringComparison]::OrdinalIgnoreCase)) {
+        return (Get-T104SanitizedText ($full.Substring($repoRoot.Length + 1)))
+    }
+    if (-not [string]::IsNullOrWhiteSpace($script:T103UatTestRoot) -and
+        $full.StartsWith($script:T103UatTestRoot + '\', [System.StringComparison]::OrdinalIgnoreCase)) {
+        return ('<test-root>/' + ($full.Substring($script:T103UatTestRoot.Length + 1) -replace '\\', '/'))
+    }
+    return '<external-path>'
+}
+
 function Add-DbCheck([string]$Name, [bool]$Pass, [string]$Detail) {
     [void]$script:DbChecks.Add([pscustomobject]@{ name = $Name; pass = $Pass; detail = $Detail })
     if ($Pass) {
@@ -127,18 +206,83 @@ function Add-DbCheck([string]$Name, [bool]$Pass, [string]$Detail) {
     }
 }
 
+function Find-AppMainWindow([int]$ProcessId) {
+    $script:FindWindowTargetPid = $ProcessId
+    $script:FindWindowResult = [IntPtr]::Zero
+    $callback = [T1WindowFinder+EnumWindowsProc]{
+        param($hWnd, $lParam)
+        $windowPid = [uint32]0
+        [void][T1WindowFinder]::GetWindowThreadProcessId($hWnd, [ref]$windowPid)
+        if ($windowPid -ne $script:FindWindowTargetPid) { return $true }
+        if (-not [T1WindowFinder]::IsWindowVisible($hWnd)) { return $true }
+        $class = New-Object System.Text.StringBuilder 256
+        [void][T1WindowFinder]::GetClassNameW($hWnd, $class, 256)
+        $title = New-Object System.Text.StringBuilder 256
+        [void][T1WindowFinder]::GetWindowTextW($hWnd, $title, 256)
+        if ($class.ToString() -eq 'Tauri Window' -and $title.ToString() -eq 'WorkManager') {
+            $script:FindWindowResult = $hWnd
+            return $false
+        }
+        return $true
+    }
+    [void][T1WindowFinder]::EnumWindows($callback, [IntPtr]::Zero)
+    return $script:FindWindowResult
+}
+
 function Wait-MainWindow([System.Diagnostics.Process]$Process, [int]$TimeoutSeconds) {
     $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
     while ((Get-Date) -lt $deadline) {
         try { $Process.Refresh() } catch { return [IntPtr]::Zero }
         if ($Process.HasExited) { return [IntPtr]::Zero }
-        if ($Process.MainWindowHandle -ne [IntPtr]::Zero) { return $Process.MainWindowHandle }
+        # 必须按真实 Tauri 主窗口类/标题查找：MainWindowHandle 可能先返回同进程的
+        # 隐藏辅助窗口，导致尺寸检查改错窗口（视口不变化）。
+        $main = Find-AppMainWindow $Process.Id
+        if ($main -ne [IntPtr]::Zero) { return $main }
         Start-Sleep -Milliseconds 250
     }
     return [IntPtr]::Zero
 }
 
-function Start-ReleaseApp([string]$AppExe, [string]$WorkingDirectory, [int]$DebugPort) {
+function Wait-Cdp([int]$Port, [int]$TimeoutSeconds = 60) {
+    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    while ((Get-Date) -lt $deadline) {
+        try {
+            $response = Invoke-WebRequest -Uri "http://127.0.0.1:$Port/json/list" -TimeoutSec 2 -UseBasicParsing
+            if ($response.StatusCode -eq 200 -and $response.Content -match 'webSocketDebuggerUrl') { return $true }
+        } catch {
+            Start-Sleep -Milliseconds 300
+        }
+    }
+    return $false
+}
+
+function Assert-ReleaseIdentity([int]$Port, [System.Diagnostics.Process]$Process, [string]$DataRoot, [string]$Database) {
+    $helper = Join-Path $PSScriptRoot 'request-app-exit.mjs'
+    $deadline = (Get-Date).AddSeconds(45)
+    $lastOutput = ''
+    while ((Get-Date) -lt $deadline) {
+        $previousErrorAction = $ErrorActionPreference
+        $ErrorActionPreference = 'Continue'
+        try {
+            $output = & node $helper $Port --data-root $DataRoot --database $Database --pid $Process.Id --runtime-mode release --verify-only 2>&1 | Out-String
+            $code = $LASTEXITCODE
+        } finally {
+            $ErrorActionPreference = $previousErrorAction
+        }
+        if ($code -eq 0) {
+            Write-Host ($output.Trim())
+            return
+        }
+        if ($code -eq 3) {
+            throw ('CDP 实例身份不匹配（exit=3）：' + $output.Trim())
+        }
+        $lastOutput = $output.Trim()
+        Start-Sleep -Milliseconds 500
+    }
+    throw ('CDP 实例身份核对失败（exit=2）：端口 ' + [string]$Port + ' 不是本轮 Release 实例。' + $lastOutput)
+}
+
+function Start-ReleaseApp([string]$AppExe, [string]$WorkingDirectory, [int]$DebugPort, [string]$DataRoot, [string]$Database) {
     $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = "--remote-debugging-port=$DebugPort"
     try {
         $process = Start-Process -FilePath $AppExe -WorkingDirectory $WorkingDirectory -PassThru
@@ -147,7 +291,13 @@ function Start-ReleaseApp([string]$AppExe, [string]$WorkingDirectory, [int]$Debu
         Remove-Item Env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS -ErrorAction SilentlyContinue
     }
     $hwnd = Wait-MainWindow -Process $process -TimeoutSeconds 40
-    return [pscustomobject]@{ Process = $process; Hwnd = $hwnd }
+    if ($hwnd -ne [IntPtr]::Zero) {
+        if (-not (Wait-Cdp $DebugPort 60)) {
+            throw ('CDP 不可用：端口 ' + [string]$DebugPort)
+        }
+        Assert-ReleaseIdentity $DebugPort $process $DataRoot $Database
+    }
+    return [pscustomobject]@{ Process = $process; Hwnd = $hwnd; IdentityVerified = ($hwnd -ne [IntPtr]::Zero) }
 }
 
 function Set-WindowSize([IntPtr]$Hwnd, [int]$Width, [int]$Height) {
@@ -161,9 +311,21 @@ public static class Win32Window {
     [DllImport("user32.dll", SetLastError=true)]
     public static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
     [DllImport("user32.dll", SetLastError=true)]
+    public static extern bool GetClientRect(IntPtr hWnd, out RECT lpRect);
+    [DllImport("user32.dll", SetLastError=true)]
     public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
     [DllImport("user32.dll", SetLastError=true)]
     public static extern bool SetForegroundWindow(IntPtr hWnd);
+    [DllImport("user32.dll", SetLastError=true)]
+    public static extern bool IsWindowVisible(IntPtr hWnd);
+    [DllImport("user32.dll", SetLastError=true)]
+    public static extern bool IsIconic(IntPtr hWnd);
+    [DllImport("user32.dll", SetLastError=true)]
+    public static extern bool IsZoomed(IntPtr hWnd);
+    [DllImport("user32.dll", SetLastError=true)]
+    public static extern uint GetDpiForWindow(IntPtr hWnd);
+    [DllImport("user32.dll", SetLastError=true)]
+    public static extern bool PostMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
     [StructLayout(LayoutKind.Sequential)]
     public struct RECT { public int Left; public int Top; public int Right; public int Bottom; }
 }
@@ -176,17 +338,38 @@ public static class Win32Window {
     # 再调整尺寸，避免最小窗口检查读到旧视口（不是跳过检查）。
     [void][Win32Window]::ShowWindow($Hwnd, $SW_RESTORE)
     [void][Win32Window]::SetForegroundWindow($Hwnd)
+    $attempts = 0
+    $result = $null
     for ($attempt = 0; $attempt -lt 5; $attempt++) {
+        $attempts = $attempt + 1
         $ok = [Win32Window]::SetWindowPos($Hwnd, [IntPtr]::Zero, 40, 40, $Width, $Height, ($SWP_NOZORDER -bor $SWP_SHOWWINDOW))
         Start-Sleep -Milliseconds 300
         if ($ok) {
             $rect = New-Object Win32Window+RECT
+            $client = New-Object Win32Window+RECT
             [void][Win32Window]::GetWindowRect($Hwnd, [ref]$rect)
+            [void][Win32Window]::GetClientRect($Hwnd, [ref]$client)
             $actualWidth = $rect.Right - $rect.Left
             $actualHeight = $rect.Bottom - $rect.Top
+            $result = [pscustomobject]@{
+                ok = $false
+                hwnd = ('0x{0:X}' -f $Hwnd.ToInt64())
+                windowClass = 'Tauri Window'
+                windowTitle = 'WorkManager'
+                requested = ('{0}x{1}' -f $Width, $Height)
+                window = ('{0}x{1}' -f $actualWidth, $actualHeight)
+                rect = ('{0},{1},{2},{3}' -f $rect.Left, $rect.Top, $rect.Right, $rect.Bottom)
+                client = ('{0}x{1}' -f ($client.Right - $client.Left), ($client.Bottom - $client.Top))
+                dpi = [Win32Window]::GetDpiForWindow($Hwnd)
+                visible = [Win32Window]::IsWindowVisible($Hwnd)
+                iconic = [Win32Window]::IsIconic($Hwnd)
+                zoomed = [Win32Window]::IsZoomed($Hwnd)
+                attempts = $attempts
+            }
             if ([Math]::Abs($actualWidth - $Width) -le 4 -and [Math]::Abs($actualHeight - $Height) -le 4) {
-                Write-Host ("min window resize verified: {0}x{1}" -f $actualWidth, $actualHeight)
-                return $true
+                $result.ok = $true
+                Write-Host ("min window resize verified: {0}x{1} dpi={2}" -f $actualWidth, $actualHeight, $result.dpi)
+                return $result
             }
             Write-Host ("min window resize attempt {0}: got {1}x{2}" -f $attempt, $actualWidth, $actualHeight)
         }
@@ -194,18 +377,85 @@ public static class Win32Window {
             Write-Host ("min window resize attempt {0}: SetWindowPos returned false" -f $attempt)
         }
     }
-    return $false
-}
-
-function Close-ReleaseApp([System.Diagnostics.Process]$Process) {
-    if (-not $Process.HasExited) {
-        if (-not $Process.WaitForExit(20000)) {
-            try { $Process.Kill() } catch { }
-            try { $Process.WaitForExit(5000) | Out-Null } catch { }
-            return $null
+    if ($null -eq $result) {
+        $result = [pscustomobject]@{
+            ok = $false; hwnd = ('0x{0:X}' -f $Hwnd.ToInt64()); windowClass = 'Tauri Window'; windowTitle = 'WorkManager';
+            requested = ('{0}x{1}' -f $Width, $Height); window = 'unknown'; rect = 'unknown';
+            client = 'unknown'; dpi = 0; visible = $false; iconic = $false; zoomed = $false; attempts = $attempts
         }
     }
-    return $Process.ExitCode
+    return $result
+}
+
+function Get-ViewportMetrics([int]$Port) {
+    $reader = Join-Path $PSScriptRoot 'read-window-metrics.mjs'
+    $previousErrorAction = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        $output = & node $reader $Port 2>&1 | Out-String
+        $exitCode = $LASTEXITCODE
+    } finally {
+        $ErrorActionPreference = $previousErrorAction
+    }
+    if ($exitCode -ne 0) { return $null }
+    $line = ($output -split "`r?`n" | Where-Object { $_.Trim().StartsWith('{') } | Select-Object -Last 1)
+    if ([string]::IsNullOrWhiteSpace($line)) { return $null }
+    try { return ($line | ConvertFrom-Json) } catch { return $null }
+}
+
+function Wait-MinWindowViewport([int]$Port, [int]$TimeoutSeconds = 20) {
+    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    $last = $null
+    while ((Get-Date) -lt $deadline) {
+        $last = Get-ViewportMetrics $Port
+        if ($null -ne $last -and
+            $last.innerWidth -ge 840 -and $last.innerWidth -le 900 -and
+            $last.innerHeight -ge 600) {
+            return $last
+        }
+        Start-Sleep -Milliseconds 300
+    }
+    return $last
+}
+
+function Close-ReleaseApp([System.Diagnostics.Process]$Process, [int]$DebugPort = 0, [string]$DataRoot = '', [string]$Database = '', [IntPtr]$Hwnd = [IntPtr]::Zero) {
+    if ($Process.HasExited) { return $Process.ExitCode }
+    # 关闭按钮的真实语义是隐藏到托盘。
+    if ($Hwnd -ne [IntPtr]::Zero) {
+        [void][T1CloseNative]::PostMessage($Hwnd, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero)
+    }
+    else {
+        try { [void]$Process.CloseMainWindow() } catch { }
+    }
+    Start-Sleep -Seconds 1
+    $Process.Refresh()
+    $alive = -not $Process.HasExited
+    $hidden = $alive -and $Hwnd -ne [IntPtr]::Zero -and -not [T1CloseNative]::IsWindowVisible($Hwnd)
+    Add-DbCheck -Name ('window.close.alive_' + [string]$Process.Id) -Pass $alive -Detail '关闭后进程应继续运行'
+    Add-DbCheck -Name ('window.close.hidden_' + [string]$Process.Id) -Pass $hidden -Detail '关闭后主窗口应隐藏'
+    if (-not $alive) { return $Process.ExitCode }
+    if (-not $hidden) {
+        Add-DbCheck -Name ('window.close.notHidden_' + [string]$Process.Id) -Pass $false -Detail '关闭后窗口仍可见'
+        try { $Process.Kill() } catch { }
+        try { $Process.WaitForExit(5000) | Out-Null } catch { }
+        return $null
+    }
+    if ($DebugPort -gt 0 -and -not [string]::IsNullOrWhiteSpace($DataRoot) -and -not [string]::IsNullOrWhiteSpace($Database)) {
+        $exitHelper = Join-Path $PSScriptRoot 'request-app-exit.mjs'
+        & node $exitHelper $DebugPort --pid $Process.Id --data-root $DataRoot --database $Database --runtime-mode release | Out-Host
+        $helperExit = $LASTEXITCODE
+        if ($helperExit -eq 0 -and $Process.WaitForExit(15000)) {
+            Add-DbCheck -Name ('window.explicitExit.exited_' + [string]$Process.Id) -Pass ($Process.ExitCode -eq 0) -Detail ('exit_code=' + [string]$Process.ExitCode)
+            return $Process.ExitCode
+        }
+        Add-DbCheck -Name ('window.explicitExit.exited_' + [string]$Process.Id) -Pass $false -Detail ('helperExit=' + [string]$helperExit + '；明确退出后进程未结束')
+    }
+    else {
+        Add-DbCheck -Name ('window.explicitExit.exited_' + [string]$Process.Id) -Pass $false -Detail '缺少 CDP/身份参数'
+    }
+    try { $Process.Kill() } catch { }
+    try { $Process.WaitForExit(5000) | Out-Null } catch { }
+    return $null
 }
 
 function Invoke-DbProbe([string]$PythonPath, [string]$ProbeScript, [string]$DatabasePath, [string]$Stage, [string]$OutputDir) {
@@ -242,7 +492,7 @@ function Add-ProbeCommonChecks([string]$Prefix, $Probe) {
     Add-DbCheck -Name ($Prefix + '.readable') -Pass ($null -ne $Probe) -Detail 'probe JSON readable'
     if ($null -eq $Probe) { return }
     Add-DbCheck -Name ($Prefix + '.probeStatusOk') -Pass ([string]$Probe.status -eq 'ok' -and [string]$Probe.scope -eq 'uat') -Detail ('status=' + [string]$Probe.status + ' scope=' + [string]$Probe.scope)
-    Add-DbCheck -Name ($Prefix + '.schemaVersion11') -Pass ([int]$Probe.schema_version -eq 11) -Detail ('schema_version=' + [string]$Probe.schema_version)
+    Add-DbCheck -Name ($Prefix + '.schemaVersion12') -Pass ([int]$Probe.schema_version -eq 12) -Detail ('schema_version=' + [string]$Probe.schema_version)
     Add-DbCheck -Name ($Prefix + '.integrityOk') -Pass ([string]$Probe.integrity_check -eq 'ok') -Detail ([string]$Probe.integrity_check)
     Add-DbCheck -Name ($Prefix + '.journalModeWal') -Pass ([string]$Probe.journal_mode -eq 'wal') -Detail ([string]$Probe.journal_mode)
     Add-DbCheck -Name ($Prefix + '.foreignKeysEnabled') -Pass ([bool]$Probe.foreign_keys -eq $true) -Detail ('foreign_keys=' + [string]$Probe.foreign_keys)
@@ -260,17 +510,18 @@ function Add-ProbeCommonChecks([string]$Prefix, $Probe) {
         '0008_subtasks',
         '0009_daily_work_management',
         '0010_work_item_history_daily_events',
-        '0011_daily_plan_restore_watermark'
+        '0011_daily_plan_restore_watermark',
+        '0012_daily_review_and_calendar'
     )
-    $migrationListOk = ($migrationVersions.Count -eq 11 -and $migrationNames.Count -eq 11)
+    $migrationListOk = ($migrationVersions.Count -eq 12 -and $migrationNames.Count -eq 12)
     if ($migrationListOk) {
-        for ($migrationIndex = 0; $migrationIndex -lt 11; $migrationIndex++) {
+        for ($migrationIndex = 0; $migrationIndex -lt 12; $migrationIndex++) {
             if (([int]$migrationVersions[$migrationIndex] -ne ($migrationIndex + 1)) -or ([string]$migrationNames[$migrationIndex] -ne [string]$expectedMigrationNames[$migrationIndex])) {
                 $migrationListOk = $false
             }
         }
     }
-    Add-DbCheck -Name ($Prefix + '.migrations1To11') -Pass $migrationListOk -Detail (($migrationVersions -join ',') + ' ' + ($migrationNames -join ','))
+    Add-DbCheck -Name ($Prefix + '.migrations1To12') -Pass $migrationListOk -Detail (($migrationVersions -join ',') + ' ' + ($migrationNames -join ','))
     Add-DbCheck -Name ($Prefix + '.foreignKeyViolationsZero') -Pass ([int]$Probe.foreign_key_violations -eq 0) -Detail ('violations=' + [string]$Probe.foreign_key_violations)
     Add-DbCheck -Name ($Prefix + '.allRowsPending') -Pass ([int]$Probe.work_items_pending -eq [int]$Probe.work_items_total -and [int]$Probe.work_items_other_status -eq 0) -Detail ('total=' + [string]$Probe.work_items_total + ' pending=' + [string]$Probe.work_items_pending)
     Add-DbCheck -Name ($Prefix + '.noOrphanMembers') -Pass ([int]$Probe.orphan_creation_group_members -eq 0) -Detail ('orphan=' + [string]$Probe.orphan_creation_group_members)
@@ -360,7 +611,8 @@ $probeAfterRestart = $null
 # ---------------------------------------------------------------------------
 # 阶段 1：主 UI/IPC 检查 + 最小窗口/关闭按钮检查
 # ---------------------------------------------------------------------------
-$first = Start-ReleaseApp -AppExe $appExe -WorkingDirectory $appDir -DebugPort $Port
+$first = Start-ReleaseApp -AppExe $appExe -WorkingDirectory $appDir -DebugPort $Port -DataRoot (Join-Path $appDir 'data') -Database $databasePath
+$script:MinWindowIdentityVerified = [bool]$first.IdentityVerified
 if ($first.Hwnd -eq [IntPtr]::Zero) {
     Write-Host "PRECONDITION_FAILED: Release main window did not appear (exited=$($first.Process.HasExited))"
     if (-not $first.Process.HasExited) { try { $first.Process.Kill() } catch { } }
@@ -376,25 +628,44 @@ try {
 
     Write-Host '--- Resizing to minimum supported window 860x640 ---'
     Write-Host ("first app pid={0} hwnd={1} exited={2}" -f $first.Process.Id, $first.Hwnd, $first.Process.HasExited)
-    $script:MinWindowResizeOk = Set-WindowSize -Hwnd $first.Hwnd -Width 860 -Height 640
+    $script:MinWindowNative = Set-WindowSize -Hwnd $first.Hwnd -Width 860 -Height 640
+    $script:MinWindowResizeOk = [bool]$script:MinWindowNative.ok
     if (-not $script:MinWindowResizeOk) {
         $script:Failed = $true
-        Write-Host 'FAIL minWindow.setWindowPos'
+        Write-Host ('FAIL minWindow.setWindowPos ' + ($script:MinWindowNative | ConvertTo-Json -Compress))
     }
     else {
-        $resizeProbe = New-Object Win32Window+RECT
-        [void][Win32Window]::GetWindowRect($first.Hwnd, [ref]$resizeProbe)
-        Write-Host ("window rect after resize: {0},{1},{2},{3}" -f $resizeProbe.Left, $resizeProbe.Top, $resizeProbe.Right, $resizeProbe.Bottom)
-
+        Write-Host ("window rect after resize: " + [string]$script:MinWindowNative.rect + ' dpi=' + [string]$script:MinWindowNative.dpi)
     }
+    $script:MinWindowViewport = Wait-MinWindowViewport $Port 20
+    if ($null -eq $script:MinWindowViewport -or
+        $script:MinWindowViewport.innerWidth -lt 840 -or $script:MinWindowViewport.innerWidth -gt 900 -or
+        $script:MinWindowViewport.innerHeight -lt 600) {
+        # 第二次触发 WM_SIZE：最小化/还原后再设置一次尺寸，仅用于让 WebView2 传播布局。
+        Write-Host ('min window viewport not settled: ' + ($script:MinWindowViewport | ConvertTo-Json -Compress))
+        [void][Win32Window]::ShowWindow($first.Hwnd, 6)
+        Start-Sleep -Milliseconds 500
+        [void][Win32Window]::ShowWindow($first.Hwnd, 9)
+        Start-Sleep -Milliseconds 300
+        $script:MinWindowNative = Set-WindowSize -Hwnd $first.Hwnd -Width 860 -Height 640
+        $script:MinWindowResizeOk = [bool]$script:MinWindowNative.ok
+        $script:MinWindowViewport = Wait-MinWindowViewport $Port 20
+    }
+    $env:T1_MIN_NATIVE_WINDOW = [string]$script:MinWindowNative.window
+    $env:T1_MIN_NATIVE_RECT = [string]$script:MinWindowNative.rect
+    $env:T1_MIN_NATIVE_CLIENT = [string]$script:MinWindowNative.client
+    $env:T1_MIN_NATIVE_DPI = [string]$script:MinWindowNative.dpi
+    $env:T1_MIN_NATIVE_VISIBLE = [string]$script:MinWindowNative.visible
+    $env:T1_MIN_VIEWPORT = ($script:MinWindowViewport | ConvertTo-Json -Compress)
     Start-Sleep -Seconds 2
     Write-Host '--- Running minimum window / close button checks ---'
     & node (Join-Path $repoRoot 'scripts\verify\inspect-t1-04-min-window.mjs') $Port $outputFull
     $minExit = $LASTEXITCODE
+    Remove-Item Env:T1_MIN_NATIVE_WINDOW, Env:T1_MIN_NATIVE_RECT, Env:T1_MIN_NATIVE_CLIENT, Env:T1_MIN_NATIVE_DPI, Env:T1_MIN_NATIVE_VISIBLE, Env:T1_MIN_VIEWPORT -ErrorAction SilentlyContinue
     if ($minExit -ne 0) { $script:Failed = $true }
 }
 finally {
-    $firstExitCode = Close-ReleaseApp -Process $first.Process
+    $firstExitCode = Close-ReleaseApp -Process $first.Process -DebugPort $Port -DataRoot (Join-Path $appDir 'data') -Database $databasePath -Hwnd $first.Hwnd
     if ($null -eq $firstExitCode) {
         $script:Failed = $true
         Write-Host 'FAIL firstClose.processDidNotExit'
@@ -451,10 +722,10 @@ else {
     $dbIdentityAfterInstall = Assert-UatDatabasePathStillSafe -Stage 'after fault install before app start'
     Assert-SameDatabaseIdentity -Before $dbIdentityBeforeFault -After $dbIdentityAfterInstall -Stage 'after fault install'
 
-    $faultPort = $Port + 1
+    $faultPort = Get-FreeCdpPort
     Assert-UatOutputDirStillSafe -Directory $appDir -Stage 'before fault-phase app start (application copy)'
     [void](Assert-UatDatabasePathStillSafe -Stage 'before fault-phase app start (database write)')
-    $second = Start-ReleaseApp -AppExe $appExe -WorkingDirectory $appDir -DebugPort $faultPort
+    $second = Start-ReleaseApp -AppExe $appExe -WorkingDirectory $appDir -DebugPort $faultPort -DataRoot (Join-Path $appDir 'data') -Database $databasePath
     if ($second.Hwnd -eq [IntPtr]::Zero) {
         $script:Failed = $true
         Write-Host "FAIL fault.mainWindowMissing (exited=$($second.Process.HasExited))"
@@ -468,7 +739,7 @@ else {
             if ($faultExit -ne 0) { $script:Failed = $true }
         }
         finally {
-            $faultCloseExitCode = Close-ReleaseApp -Process $second.Process
+            $faultCloseExitCode = Close-ReleaseApp -Process $second.Process -DebugPort $faultPort -DataRoot (Join-Path $appDir 'data') -Database $databasePath -Hwnd $second.Hwnd
             if ($null -eq $faultCloseExitCode) {
                 $script:Failed = $true
                 Write-Host 'FAIL faultClose.processDidNotExit'
@@ -511,11 +782,11 @@ if (-not (Test-Path $prerequisitePath -PathType Leaf)) {
     Write-Host 'FAIL persistence.prerequisiteMissing — main check did not write t1-04-prerequisite.json'
 }
 else {
-    $persistPort = $Port + 2
+    $persistPort = Get-FreeCdpPort
     Write-Host "--- Restarting Release (port $persistPort) for persistence checks ---"
     Assert-UatOutputDirStillSafe -Directory $appDir -Stage 'before persistence-phase app start (application copy)'
     $dbIdentityBeforeRestart = Assert-UatDatabasePathStillSafe -Stage 'before persistence-phase app start (database write)'
-    $third = Start-ReleaseApp -AppExe $appExe -WorkingDirectory $appDir -DebugPort $persistPort
+    $third = Start-ReleaseApp -AppExe $appExe -WorkingDirectory $appDir -DebugPort $persistPort -DataRoot (Join-Path $appDir 'data') -Database $databasePath
     if ($third.Hwnd -eq [IntPtr]::Zero) {
         $script:Failed = $true
         Write-Host "FAIL persistence.restartMainWindowMissing (exited=$($third.Process.HasExited))"
@@ -529,7 +800,7 @@ else {
             if ($persistExit -ne 0) { $script:Failed = $true }
         }
         finally {
-            $persistCloseExitCode = Close-ReleaseApp -Process $third.Process
+            $persistCloseExitCode = Close-ReleaseApp -Process $third.Process -DebugPort $persistPort -DataRoot (Join-Path $appDir 'data') -Database $databasePath -Hwnd $third.Hwnd
             if ($null -eq $persistCloseExitCode) {
                 $script:Failed = $true
                 Write-Host 'FAIL persistenceClose.processDidNotExit'
@@ -599,12 +870,12 @@ if ($dbFailedCount -gt 0) { $script:Failed = $true }
 $summary = [ordered]@{
     task                        = 'T1-04'
     generatedAt                 = (Get-Date).ToUniversalTime().ToString('o')
-    exePath                     = $ExePath
+    exePath                     = (Get-T104DisplayPath $ExePath)
     exeSha256                   = $exeSha256
     exeSizeBytes                = $exeInfo.Length
-    outputDir                   = $outputFull
-    appDir                      = $appDir
-    databasePath                = $databasePath
+    outputDir                   = (Get-T104DisplayPath $outputFull)
+    appDir                      = (Get-T104DisplayPath $appDir)
+    databasePath                = (Get-T104DisplayPath $databasePath)
     remoteDebugPort             = $Port
     mainUiCheckExitCode         = $mainExit
     mainUiCheckCount            = $mainCheckCount
@@ -613,6 +884,9 @@ $summary = [ordered]@{
     minWindowCheckCount         = $minWindowCheckCount
     minWindowFailedCheckCount   = $minWindowFailedCount
     minWindowResizeOk           = $script:MinWindowResizeOk
+    minWindowIdentityVerified   = $script:MinWindowIdentityVerified
+    minWindowNative             = $script:MinWindowNative
+    minWindowViewport           = $script:MinWindowViewport
     firstCloseExitCode          = $firstExitCode
     faultCheckExitCode          = $faultExit
     faultCheckCount             = $faultCheckCount
@@ -624,8 +898,14 @@ $summary = [ordered]@{
     persistenceCloseExitCode    = $persistCloseExitCode
     dbCheckCount                = @($script:DbChecks).Count
     dbFailedCheckCount          = $dbFailedCount
-    dbChecks                    = @($script:DbChecks)
-    evidenceDir                 = $script:EvidenceDir
+    dbChecks                    = @($script:DbChecks | ForEach-Object {
+        [pscustomobject]@{
+            name = $_.name
+            pass = $_.pass
+            detail = (Get-T104SanitizedText ([string]$_.detail))
+        }
+    })
+    evidenceDir                 = (Get-T104DisplayPath $script:EvidenceDir)
     pathGuard                   = [ordered]@{
         trustAnchorVerified                  = $true
         databasePathAndAncestorsVerified     = $true
@@ -636,9 +916,9 @@ $summary = [ordered]@{
         staticReparsePointsRejected          = $true
         concurrentReplacementRisk            = 'DEC-029 / Issue #2 remains deferred and unresolved'
     }
-    dbProbeAfterMain            = $probeAfterMain.Path
-    dbProbeAfterFault           = if ($null -ne $probeAfterFault) { $probeAfterFault.Path } else { $null }
-    dbProbeAfterRestart         = if ($null -ne $probeAfterRestart) { $probeAfterRestart.Path } else { $null }
+    dbProbeAfterMain            = if ($null -ne $probeAfterMain) { Get-T104DisplayPath $probeAfterMain.Path } else { $null }
+    dbProbeAfterFault           = if ($null -ne $probeAfterFault) { Get-T104DisplayPath $probeAfterFault.Path } else { $null }
+    dbProbeAfterRestart         = if ($null -ne $probeAfterRestart) { Get-T104DisplayPath $probeAfterRestart.Path } else { $null }
     evidenceFiles               = Get-EvidenceFileList $outputFull
     screenshots                 = @(Get-EvidenceFileList $outputFull | Where-Object { $_ -like '*.png' })
     pass                        = (-not $script:Failed)

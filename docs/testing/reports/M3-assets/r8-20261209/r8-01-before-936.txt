@@ -1,0 +1,117 @@
+PASS 原生路径守卫：测试根信任锚 - <test-root>
+PASS 预检：真实 Debug 系统配置干净 - run= legacy= owner= shortcut=False
+PASS 已创建真实目录联接 - <test-root>\m3-iso-link-20261209-203439
+PASS 联接根目录被原生守卫拒绝 - exit=1
+PASS 拒绝后未创建任何新文件/目录 - before=3 after=3
+PASS 拒绝后已有旧汇总内容不变 - DD311FF9AD31E175E8A6E2397B405B99DA6CBCEC79F0C54A7AACBD0DECE4CF65
+PASS 拒绝后汇总只输出到终端
+PASS 拒绝后未创建应用目录或时钟文件
+PASS 联接根拒绝后：真实 Debug 配置未变化 - before= after=; before= after=; before= after=; exists False->False sha ->
+PASS 联接根拒绝后：真实正式版配置未变化 - before= after=; exists False->False sha ->; before= after=
+PASS 联接删除后目标旧文件仍存在
+PASS 旧目录（旧数据库/旧汇总/旧时钟）被预检拒绝 - exit=1
+PASS 拒绝后旧目录内容逐字不变 - before=7 after=7
+PASS 拒绝后旧数据库内容不变 - <test-root>/m3-iso-old-20261209-203439/app/data/database/work.db
+PASS 拒绝后旧汇总内容不变 - <test-root>/m3-iso-old-20261209-203439/evidence/m3-e2e-summary.json
+PASS 拒绝后旧目录未留下本轮系统配置
+PASS 拒绝后汇总只输出到终端
+PASS 旧目录拒绝后：真实 Debug 配置未变化 - before= after=; before= after=; before= after=; exists False->False sha ->
+PASS 旧目录拒绝后：真实正式版配置未变化 - before= after=; exists False->False sha ->; before= after=
+PASS 隔离测试配置命名空间运行前不存在 - HKCU:\Software\WorkManager\M3Isolation-20261209-203439 | <test-root>\m3-iso-config-20261209-203439
+FAIL 无已有配置时隔离测试配置模式 fail-closed - exit=1
+PASS 无已有配置时未创建本轮目录 - <test-root>\m3-iso-refuse-no-fixture-20261209-203439
+PASS 无夹具拒绝后：真实 Debug 配置未变化 - before= after=; before= after=; before= after=; exists False->False sha ->
+PASS 无夹具拒绝后：真实正式版配置未变化 - before= after=; exists False->False sha ->; before= after=
+PASS 已有自启：使用隔离测试键并标记隔离配置
+FAIL 已有自启：编排拒绝且 fail-closed - exit=1
+PASS 已有自启：拒绝后原值逐项保留 - {"run":"\"C:\\Foreign\\WorkManager.exe\"","legacy":"44444444-4444-4444-8444-444444444444","owner":"55555555-5555-4555-8555-555555555555","shortcutExists":false,"shortcutSha":null}
+PASS 已有自启：拒绝后未创建本轮目录 - <test-root>\m3-iso-refuse-autostart-20261209-203439
+PASS 已有自启：拒绝后汇总只输出到终端
+PASS 已有自启拒绝后：真实 Debug 配置未变化 - before= after=; before= after=; before= after=; exists False->False sha ->
+PASS 已有自启拒绝后：真实正式版配置未变化 - before= after=; exists False->False sha ->; before= after=
+FAIL 已有 Toast：编排拒绝且 fail-closed - exit=1
+PASS 已有 Toast：拒绝后快捷方式字节不变 - 5D1C67E7B8A02579B4FAE672DD4D21163014C04243EE5DDE375FB638C76D9DE8
+PASS 已有 Toast：拒绝后未创建自启配置
+PASS 已有 Toast：拒绝后未创建本轮目录 - <test-root>\m3-iso-refuse-toast-20261209-203439
+PASS 已有 Toast：拒绝后汇总只输出到终端
+PASS 已有 Toast 拒绝后：真实 Debug 配置未变化 - before= after=; before= after=; before= after=; exists False->False sha ->
+PASS 已有 Toast 拒绝后：真实正式版配置未变化 - before= after=; exists False->False sha ->; before= after=
+ISOLATION_FIXTURE_KEEP value=WorkManager.Debug reason=current-changed
+PASS 配置夹具哨兵只撤回仍属于本轮的值 - run=externally-changed-run legacy=
+PASS 隔离配置命名空间已清理 - HKCU:\Software\WorkManager\M3Isolation-20261209-203439
+PASS 对照实例已启动并建库 - pid=45196
+PASS 正式 M3 联测（含合法时钟多次更新）通过 - exit=0
+PASS 同一 EXE 的对照实例仍存活 - pid=45196
+PASS 对照实例数据库仍可读 - <test-root>\m3-iso-decoy-20261209-203439\app\data\database\work.db
+PASS 正式 M3 联测后：真实 Debug 配置未变化 - before= after=; before= after=; before= after=; exists False->False sha ->
+PASS 正式 M3 联测后：真实正式版配置未变化 - before= after=; exists False->False sha ->; before= after=
+PASS 其他用例的时钟路径被检查器拒绝 - exit=2
+PASS 其他用例时钟内容未被写入 - <test-root>/m3-iso-clock-other-20261209-203439/clock.txt
+PASS 本轮时钟未被其他用例路径写入 - <test-root>/m3-iso-clock-20261209-203439/clock.txt
+PASS 时钟重解析点目标被检查器拒绝 - exit=2 kind=junction
+PASS 时钟联接目标内容未被写入 - <test-root>/m3-iso-clock-20261209-203439/clock-target/keep.txt
+PASS 时钟硬链接目标被检查器拒绝 - exit=2
+PASS 时钟硬链接目标内容未被写入 - <test-root>/m3-iso-clock-20261209-203439/clock-target/keep.txt
+PASS 共享时钟守卫首次独占创建成功 - exit=0 content=2026-12-07T09:01:00+08:00
+PASS 共享时钟守卫合法更新成功 - exit=0
+PASS R7 时钟写入回归测试（T01～T04）通过 - exit=0 pass=15 fail=0 log=<test-root>\m3-clock-tests-20261209-203439.txt
+PASS 编排时钟首次创建成功
+PASS 编排时钟合法更新成功
+PASS 编排首次创建拒绝覆盖既有 clock.txt
+PASS 编排时钟更新拒绝硬链接写穿
+PASS 检查器拒绝时钟后编排退出失败 - exit=1
+PASS 检查器拒绝后编排未再写其他轮次时钟 - <test-root>/m3-iso-clock-tamper-20261209-203439/clock-other-round.txt
+PASS 检查器拒绝后未继续后续联测阶段
+PASS 时钟中止用例后：真实 Debug 配置未变化 - before= after=; before= after=; before= after=; exists False->False sha ->
+PASS 时钟中止用例后：真实正式版配置未变化 - before= after=; exists False->False sha ->; before= after=
+PASS 普通 I/O 拒绝进入检查器统一出口并终止编排 - exit=1
+PASS 普通 I/O 拒绝后时钟未被截断或改写 - content=2026-12-07T09:00:00+08:00
+PASS 普通 I/O 拒绝后未继续当前阶段或后续阶段
+PASS 普通 I/O 拒绝用例后：真实 Debug 配置未变化 - before= after=; before= after=; before= after=; exists False->False sha ->
+PASS 普通 I/O 拒绝用例后：真实正式版配置未变化 - before= after=; exists False->False sha ->; before= after=
+PASS Toast 检查器拒绝时钟后输出拒绝标记并终止编排 - exit=1
+FAIL Toast 拒绝发生在安装 A 完成后且未执行安装 B/C 阶段
+PASS Toast 拒绝后未创建安装 C 时钟 - a=True b=True c=False
+PASS Toast 硬链接 Canary 内容未被写穿 - content=2026-12-07T10:30:00+08:00
+PASS Toast 时钟中止后未留下 Test Debug 系统资源 - shortcut=False
+PASS Toast 时钟中止用例后：真实 Debug 配置未变化 - before= after=; before= after=; before= after=; exists False->False sha ->
+PASS Toast 时钟中止用例后：真实正式版配置未变化 - before= after=; exists False->False sha ->; before= after=
+PASS 故障清理：先证明本轮确实创建系统资源
+PASS 故障注入在设置页创建系统资源后中止 - exit=1
+PASS 故障后 Debug 开机启动按本轮归属清理 - run= owner=
+PASS 故障后 Debug Toast 快捷方式已清理 - %USERPROFILE%\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\WorkManager.Debug.lnk
+PASS 故障清理后：真实 Debug 配置未变化 - before= after=; before= after=; before= after=; exists False->False sha ->
+PASS 故障清理后：真实正式版配置未变化 - before= after=; exists False->False sha ->; before= after=
+PASS 故障后本轮数据库保留供诊断 - <test-root>/m3-iso-fault-20261209-203439
+CLEANUP_KEEP_AUTOSTART reason=current-owner-conflict owner=77777777-7777-4777-8777-777777777777 legacy=66666666-6666-4666-8666-666666666666 installId=66666666-6666-4666-8666-666666666666
+PASS 清理归属：当前归属是另一安装时保留其启动命令 - {"run":"\"C:\\Foreign\\WorkManager.exe\"","legacy":"66666666-6666-4666-8666-666666666666","owner":"77777777-7777-4777-8777-777777777777"}
+PASS 清理归属：当前归属为空时旧标记可作为辅助证据清理 - {"run":null,"legacy":null,"owner":""}
+PASS 清理归属：当前归属是本轮时按创建记录清理 - {"run":null,"legacy":"","owner":null}
+CLEANUP_KEEP_AUTOSTART reason=current-run-value-mismatch run="C:\Foreign\WorkManager.exe" expected="<test-root>\round\app\workmanager.exe"
+PASS 清理归属：当前 Run 值与本轮记录不一致时保留 - {"run":"\"C:\\Foreign\\WorkManager.exe\"","legacy":"66666666-6666-4666-8666-666666666666","owner":"66666666-6666-4666-8666-666666666666"}
+CLEANUP_KEEP_AUTOSTART reason=no-current-owner legacy= installId=66666666-6666-4666-8666-666666666666
+PASS 清理归属：归属与旧标记都无法确认时保留 - {"run":"\"<test-root>\\round\\app\\workmanager.exe\"","legacy":"","owner":""}
+CLEANUP_KEEP_AUTOSTART reason=no-round-creation-record
+PASS 清理归属：本轮没有创建记录时不清理 - {"run":"\"<test-root>\\round\\app\\workmanager.exe\"","legacy":"","owner":"66666666-6666-4666-8666-666666666666"}
+PASS 清理归属用例隔离键已删除 - HKCU:\Software\WorkManager\M3Isolation-Ownership-20261209-203439
+PASS 探针把原始 Junction 路径交给原生守卫并拒绝 - exit=2 python.exe : PROBE_M3_ERROR=native-path-guard 输出目录路径检查失败：路径组件是未获批准的 Windows 重解析点（Junction / Symbolic Link / 其他 reparse
+point），重解析标签=0xA0000003：<test-root>\m3-iso-dblink-20261209-203439。本任务未批准任何重解析点，已按 fail-closed 拒绝；请改用专用测试根目
+录内的普通新目录。
+所在位置 <repo>\scripts\verify\test-m3-isolation.ps1:888 字符: 32
++ ... obeOutput = & $python (Join-Path $PSScriptRoot 'probe-m3-db.py') --da ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (PROBE_M3_ERROR=...专用测试根目录内的普通新目录。:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+PASS 种子把原始 Junction 路径交给原生守卫并拒绝 - exit=2 python.exe : SEED_M3_ERROR=native-path-guard 输出目录路径检查失败：路径组件是未获批准的 Windows 重解析点（Junction / Symbolic Link / 其他 reparse p
+oint），重解析标签=0xA0000003：<test-root>\m3-iso-dblink-20261209-203439。本任务未批准任何重解析点，已按 fail-closed 拒绝；请改用专用测试根目录
+内的普通新目录。
+所在位置 <repo>\scripts\verify\test-m3-isolation.ps1:890 字符: 31
++ ... eedOutput = & $python (Join-Path $PSScriptRoot 'seed-m3.py') --databa ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (SEED_M3_ERROR=n...专用测试根目录内的普通新目录。:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+PASS 被拒绝后数据库内容未变化 - AE13ECB32B5ADBD280C883B3FC6BD598E729F5C422C089A7019A4F990DC4D1F6
+PASS 隔离专项结束：真实 Debug 配置未变化 - before= after=; before= after=; before= after=; exists False->False sha ->
+PASS 隔离专项结束：真实正式版配置未变化 - before= after=; exists False->False sha ->; before= after=
+PASS 真实 Debug 配置无测试残留
+M3_ISOLATION_SUMMARY=<test-root>\m3-isolation-20261209-203439\m3-isolation-summary.json passed=93 total=97

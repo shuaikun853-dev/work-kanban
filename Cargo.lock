@@ -4432,10 +4432,13 @@ checksum = "1ebf944e87a7c253233ad6766e082e3cd714b5d03812acc24c318f549614536e"
 name = "workmanager"
 version = "0.1.0"
 dependencies = [
+ "chrono",
  "serde",
  "serde_json",
  "tauri",
  "tauri-build",
+ "windows",
+ "windows-sys 0.61.2",
  "workmanager-core",
 ]
 
@@ -4446,6 +4449,7 @@ dependencies = [
  "chrono",
  "rusqlite",
  "serde",
+ "serde_json",
  "thiserror 2.0.21",
  "uuid",
  "windows-sys 0.61.2",

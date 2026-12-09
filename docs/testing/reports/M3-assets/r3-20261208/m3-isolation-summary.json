@@ -1,0 +1,57 @@
+{
+    "startedAt": "2026-12-08T08:58:51.2815543+08:00",
+    "passed": 8,
+    "total": 8,
+    "failed": 0,
+    "checks": [
+        {
+            "name": "原生路径守卫：测试根信任锚",
+            "pass": true,
+            "detail": "<test-root>"
+        },
+        {
+            "name": "已创建真实目录联接",
+            "pass": true,
+            "detail": "<test-root>\\m3-iso-link-20261208-085448"
+        },
+        {
+            "name": "联接根目录被原生守卫拒绝",
+            "pass": true,
+            "detail": "exit=1"
+        },
+        {
+            "name": "联接拒绝后未创建任何目录/文件",
+            "pass": true,
+            "detail": "entries=0"
+        },
+        {
+            "name": "对照实例已启动并建库",
+            "pass": true,
+            "detail": "pid=42868"
+        },
+        {
+            "name": "正式 M3 联测通过",
+            "pass": true,
+            "detail": "exit=0"
+        },
+        {
+            "name": "同一 EXE 的对照实例仍存活",
+            "pass": true,
+            "detail": "pid=42868"
+        },
+        {
+            "name": "对照实例数据库仍可读",
+            "pass": true,
+            "detail": "<test-root>\\m3-iso-decoy-20261208-085448\\app\\data\\database\\work.db"
+        }
+    ],
+    "redaction": {
+        "applied": true,
+        "repo": "<repo>",
+        "test_root": "<test-root>",
+        "user_profile": "%USERPROFILE%",
+        "appdata": "%APPDATA%",
+        "external_exe": "<external-exe>",
+        "note": "只替换本机路径；测试结果、计数、构建 SHA 与检查明细保持不变。"
+    }
+}

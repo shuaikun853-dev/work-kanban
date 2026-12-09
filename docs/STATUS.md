@@ -1,9 +1,9 @@
 # WorkManager 开发状态
 
-**更新日期** 2026-12-07（M2 独立复核、用户验收与合并收口）\
+**更新日期** 2026-12-10（M3 R8 独立复核与用户验收通过）\
 **开发计划：** [DEVELOPMENT_PLAN.md V3.1](development/DEVELOPMENT_PLAN.md)\
-**当前里程碑** M2 已完成独立复核、用户验收，并合入 main `4ac65db`；M3 待启动。\
-**总体状态** M1、M2 已完成并合入 main。M2-01～M2-05 在 `task/M2-daily-work-management` 完成实现、开发自测、独立审计六项修复与独立复核四项补正（schema 8 → 11）。独立复核基线 `2d69e608`：R1、R3、R4 通过，R2 发现阻塞 B1（晚执行写导致界面与数据库不一致）；修复 `ddaaede` 后，复核提交 `ad8725d` 上 R1～R4 全部通过。用户于 2026-12-07 实机验收通过；[PR #22](https://github.com/shuaikun853-dev/work-kanban/pull/22) 合并为 `4ac65db2f769976a76492408aab0e567d5566dbb`，main 已含 migration `0011` 与 `LATEST_SCHEMA_VERSION = 11`。最终 Debug E2E 338+37+48 项 PASS、DB 探针 77 项 PASS、关闭专项 35/35、Junction 守卫 25/25。M3 未启动。
+**当前里程碑** M2 已完成独立复核、用户验收并合入 main 4ac65db。M3 已在 [PR #24](https://github.com/shuaikun853-dev/work-kanban/pull/24) 完成 R3～R8 整改与独立复核，用户于 2026-12-10 明确确认 M3 用户验收全部通过；PR #24 保持 OPEN，等待用户明确授权合并；M4 未启动。
+**总体状态** M1、M2 已完成并合入 main。M3（schema 11 → 12）已完成开发自测、阶段联测、R3～R8 整改与 R8 独立复核；R8 独立 Windows 复测：时钟 16/16、隔离专项 97/97（含 E2E 82/82、设置清理 4/4）、Toast 32/32、Parser 4 个脚本零错误、Node 语法检查 2/2、git diff --check 零空白错误。用户于 2026-12-10 明确确认 M3 用户验收全部通过。PR #24 仍 OPEN、未合并，等待用户明确授权；M4 未启动。R8 证据 M3-assets/r8-20261209/，用户验收记录见 M3-REPORT.md 第 17 节。
 
 ---
 
@@ -19,6 +19,7 @@
 | M1-02 | 验收基线 `4f5aa8aaad291edb1d49483b2c206ad885a4c9f4` | 独立复核和 78 项 Debug 实机辅助验收通过。用户确认 M1 收口。[PR #19](https://github.com/shuaikun853-dev/work-kanban/pull/19) 已合入 `9d4835cb9bfba584fc99e7b0a019b33f86ee3eaa` |
 | M1-03 | 验收基线 `ff8ad383cfa32bee503fe41159bb3dd033905181`，整合复测 `dfd406f` | 独立复核与用户验收通过。[PR #20](https://github.com/shuaikun853-dev/work-kanban/pull/20) 已合入 `c6ff0d8e378b9b69389276c16dac8fe9c90fac11` |
 | M2 | main `4ac65db`（PR #22 合并提交）；复核基线 `2d69e608`、R2 修复 `ddaaede`、复核实测 `ad8725d`；验收版本 `ad8725d`，Debug EXE SHA-256 `5d39bea…` | **独立复核通过；用户验收通过；已合并 main。** M2-01～M2-05 实现 + schema 8 → 11；独立审计六项修复（`ed29cf6`/`08885ee`）；独立复核四项补正（`22ecf77`）；R2 阻塞 B1 修复（`ddaaede`：写命令串行化、A17 真实时序、取消测试回写）。最终 Debug E2E **338 + 37 + 48** 项 PASS、DB 探针 **77** 项 PASS、关闭隔离专项 **35/35**、Junction 守卫 **25/25**、`cargo test --workspace` 245 passed / 2 ignored；证据 `M2-assets/e2e-20261207-r2fix/`、`e2e-ext-20261207-r2fix/`，详见 [M2-REPORT.md](testing/reports/M2-REPORT.md) 第 10、11、12 节。遗留：Release 未验证、写链无超时、R2 传输层响应晚到分支未构造、R3 身份替换未做故障注入 |
+| M3 | 分支 task/M3-daily-review-reminders，R6 复核基线 9671e85，R7 基线 a20047d，R8 基线 e11107d；R6 修复提交 10b62b0、1b679cc；R7 代码/测试提交 646f2cd；R8 代码/测试提交 75dd9e3、复核自检 993c68f；最终文档同步提交见 PR #24 当前 HEAD | **R8 独立复核通过；用户于 2026-12-10 明确确认 M3 用户验收全部通过；等待用户明确授权合并。** R8：时钟 16/16、隔离 97/97（含 E2E 82/82、设置清理 4/4）、Toast 32/32；Parser/Node 语法/git diff --check 通过。验收基线代码 SHA 8d1247b1c7a7679d0ff2838dca279e7cc8adc4f7，验收使用隔离 Debug 环境和虚构数据；详细记录见 M3-REPORT.md 第 16、17 节。PR #24 保持 OPEN，未合并；M4 未启动。遗留未验证：真实托盘菜单点击、真实整机睡眠、Toast 桌面视觉、Release M3 提醒/托盘/Toast、M1/M2 检查器在 schema 12 上重跑；一次既有 short-resume 时序超时后重跑通过 |
 | PR #10 / #11 / #12 | `docs/m0-closeout-sync` / `docs/t1-04-acceptance-status-20261130` / `docs/p2-01-risk-acceptance` | 均 OPEN、CONFLICTING。用户要求保持 OPEN；本任务不关闭、不合并、不修改它们 |
 
 ### P2-01（2026-11-30 用户决定）
@@ -114,6 +115,23 @@
 
 ---
 
+### M3：每日复盘与提醒
+
+- 分支 `task/M3-daily-review-reminders`，开工基线 main `e30998149227759c477fd65a473bc46b4a21c2b9`（schema 11）；实现提交 `f812dd2`。
+- 用户 2026-12-07 确认 [DEC-037](decisions/DECISIONS.md)（内置年度官方日历 + 手动覆盖最高优先级；不联网、不虚构）与 DEC-038（上班时间不预填默认值；计划上班时间与实际到岗分别保存）。
+- 已实现：migration `0012_daily_review_and_calendar`（schema 11 → 12）与 `calendar_days` / `attendance_records` / `daily_reviews` / `daily_review_items` / `reminder_state`，状态历史新增 `progressed`；Rust Core 工作日历（2025～2027 官方数据、周历推断、手动覆盖、上个工作日）、到岗快照、待复盘队列与最早优先、逐项三态、补录、无工作/整日跳过、提醒策略；Tauri 15 个 typed IPC、托盘、关闭隐藏、后台调度、开机启动与路径修复、Toast 授权与快捷方式；前端复盘面板/对话框、提醒横幅、工作日历页、设置项与严格 Bridge。
+- R3 整改与自测：`cargo test --workspace` **280 passed / 0 failed / 2 ignored**；`npm run check`（svelte-check 0/0、Bridge/Design Token 全部通过）、`npm run build`、`cargo fmt --all -- --check`、`git diff --check` 退出码 0。
+- R4 复核整改（基线 `f6245e2`）：1）HKCU Run 只保存启动命令，安装归属迁移到 `HKCU\Software\WorkManager`，旧 `.Install` 只在确认属于本安装时迁移/清理；Toast 快捷方式说明带安装 ID，同通道安装 B 不能覆盖/关闭 A；快捷方式超时后取消未提交的后台写入。2）预检守卫拒绝后零写入、零清理、汇总仅终端输出；异常清理按本轮进程/安装归属逐项核对；`seed-m3.py`/`probe-m3-db.py` 将原始绝对路径交给原生守卫；EXE 启动前复制到隔离目录；证据生成器与已提交 JSON 递归脱敏。3）T1-04 最小窗口失败定位为脚本取错窗口句柄，按 `Tauri Window` + `WorkManager` 枚举真实主窗口后 11/11 PASS。4）同次唤醒 `PBT_APMRESUMEAUTOMATIC` 后 3 秒的 `PBT_APMRESUMESUSPEND` 不再补发；下一次独立唤醒仍补发。
+- 最终联测（R4）：`cargo test --workspace` **292 passed / 0 failed / 2 ignored**；`verify-m3-ui.ps1` **82/82 PASS**；Toast 汇总 **30/30** + CDP 阶段 **7/7**；隔离专项 **15/15**（Junction 拒绝 0 写入且旧汇总不变、对照实例存活、种子/探针原始 Junction 路径拒绝）；T1-04 Release 主链路 **107/107**、最小窗口 **11/11**、故障 **13/13**、持久化 **15/15**、DB 探针 **71/71**。Debug EXE SHA-256 `95BE2096…`，Release EXE SHA-256 `30F48647…`。证据 [M3-assets/r4-20261208](testing/reports/M3-assets/r4-20261208/) 与 [M3-REPORT.md](testing/reports/M3-REPORT.md) 第 11 节。
+- R5 三项复核修复（基线 `0ad1165`）：1）连续两次开启开机启动保留应用键归属，移动目录可修复路径，关闭只移除本安装配置；2）M3 UI/Toast 预检先只读校验用例根/数据库/证据目标与系统配置，再写测试配置；预检拒绝终端-only 且旧资源不变，运行失败只清理本轮安装 ID 归属的启动项/快捷方式；`inspect-m3-ui.mjs` 时钟写入绑定本轮实例与 `<uat-root>\clock.txt`，拒绝重解析点与硬链接；3）自动恢复补发后同次唤醒晚到的键鼠恢复消息不再补发，挂起消息开启下一周期。最终 `cargo test --workspace` **293 passed / 2 ignored**；Debug E2E **82/82**；Toast **32/32**；隔离专项 **35/35**；Debug EXE SHA-256 `9B7CB7DA…`；证据 [M3-assets/r5-20261208](testing/reports/M3-assets/r5-20261208/) 与 [M3-REPORT.md](testing/reports/M3-REPORT.md) 第 12 节。
+- R5 调度兜底补正（`b16c059`）：间隔兜底与 Windows 恢复消息共享补发状态，Windows 可提供唤醒时间时用于区分下一次独立短睡眠。实际 Windows 恢复模块专项 **10/10 PASS**，常规提醒策略 **1/1 PASS**。见 [M3-REPORT.md 第 13 节](testing/reports/M3-REPORT.md#13-r5-调度兜底补正2026-12-09)。
+- R6 三项测试隔离修复（复核基线 `9671e85`，修复提交 `10b62b0`、`1b679cc`）：1）`test-m3-isolation.ps1` 先预检真实 Debug 配置与原生路径，配置夹具改用隔离测试键/Toast 替身，不干净时保留原值、终端-only fail-closed；夹具哨兵记录创建前值与本轮写入值，只撤回仍属于本轮的内容；2）`Clear-M3OwnedAutostart` 当前安装归属优先，旧标记仅在归属为空时作辅助证据，清理前核对本轮创建记录与当前 Run 值；旧数据库安装 ID 不作为凭据；故障清理先证明本轮资源已创建再注入失败；3）时钟保护统一到 `scripts/verify/m3-clock.mjs`：首次独占创建，后续经实际路径/重解析点/链接数/打开后文件身份检查；检查器拒绝后编排立即终止后续写入；隔离测试配置模式未检测到任何已有配置时拒绝运行真实产品联测。定向结果（R6 历史）：隔离专项 **84/84**、内嵌 Debug E2E **82/82**、Toast **32/32**，四个 PowerShell 脚本解析错误 0、`node --check`、`git diff --check` 退出码 0。证据 [M3-assets/r6-20261209](testing/reports/M3-assets/r6-20261209/) 与 [M3-REPORT.md](testing/reports/M3-REPORT.md) 第 14 节。
+- R7 时钟完整写入与拒绝终止补正（基线 `a20047d`，代码/测试提交 `646f2cd`）：1）`m3-clock.mjs` 新增 `writeAllSync`，首次创建和后续更新都循环写入，校验每次返回字节数为 `1..remaining`，返回 0/非法进度立即 `ClockRejectedError`；完整写入后 `fsync`，首次创建也补上 `fsync`；2）`openSync`/`fstatSync`/`ftruncateSync`/`writeSync`/`fsyncSync`/`closeSync` 统一转换为 `ClockRejectedError`，错误信息保留操作名和 `EIO`/`EPERM` 等错误码；关闭失败不吞掉、不覆盖主错误；3）`inspect-m3-ui.mjs` 对任意时钟异常输出 `INSPECT_M3_CLOCK_REJECTED` 并退出 2，普通 I/O 异常不再绕过拒绝标记；4）`verify-m3-ui.ps1`/`verify-m3-toast.ps1` 的 `Invoke-NodeStage`/`Invoke-ToastStage` 对拒绝标记和任意非零退出立即抛错，后续时钟和后续阶段不执行。新增 R7-T01～T06：时钟回归 **15/15**（修复前 1/15）、隔离专项 **97/97**（含内嵌 Debug E2E **82/82**）、Toast **32/32**，两个故障注入均按预期 exit 1 并输出 `M3_E2E_CLOCK_HALTED`/`TOAST_CLOCK_HALTED`。证据 [M3-assets/r7-20261209](testing/reports/M3-assets/r7-20261209/) 与 [M3-REPORT.md](testing/reports/M3-REPORT.md) 第 15 节。
+- R8 独立复核问题定向补正（基线 `e11107d`，代码/测试提交 `75dd9e3`、复核自检 `993c68f`）：1）`test-m3-isolation.ps1` 跨进程断言改用 ASCII 标记 `M3_TEST_CONFIG_ISOLATION`/`M3_TEST_FAIL_CLOSED`/`M3_TEST_CLOCK_HALTED`/`M3_TEST_STAGE`/`TOAST_STAGE`，配置预检写入 `no-existing-config`/`existing-autostart`/`existing-toast` 原因码；Junction、探针/种子、实例身份检查也不再用中文输出作机器判断；GBK 捕获由 **93/97** 恢复 **97/97**，中文输出仍保留给人类阅读。2）`inspect-m3-ui.mjs` 的 `settings-cleanup` 等待 `get_app_settings` 真正落地（autostart 非禁用、无“读取中…”），10s 超时明确失败；20× CPU 节流复现默认值读取，10× 下真实阶段 **4/4**。3）新增后续更新 `fstatSync` EIO 回归，验证 `ClockRejectedError`、不执行 `ftruncateSync`/`writeSync`、原内容不变、描述符关闭、替身恢复；时钟 **16/16**。R8 最终隔离 **97/97**（含 E2E **82/82**、设置清理 **4/4**）、Toast **32/32**、Parser/`node --check`/`git diff --check` 为 0。证据 [M3-assets/r8-20261209](testing/reports/M3-assets/r8-20261209/) 与 [M3-REPORT.md](testing/reports/M3-REPORT.md) 第 16 节。
+- **当前状态：R8 独立复核通过；用户于 2026-12-10 明确确认 M3 用户验收全部通过；PR #24 OPEN，等待用户明确授权合并；M4 未启动。** 遗留未验证：真实托盘菜单点击、真实整机睡眠、Toast 桌面视觉、Release M3 提醒/托盘/Toast、M1/M2 检查器在 schema 12 上重跑；一次既有 short-resume 时序超时后重跑通过。
+
+---
+
 ## 4. M0～M6 新计划状态
 
 | 批次/任务 | 内容 | 当前状态 |
@@ -129,7 +147,7 @@
 | M1-02 | 生命周期状态与状态变化历史 | **已验收、已合并。** `4f5aa8a` 通过独立复核与实机辅助验收。[PR #19](https://github.com/shuaikun853-dev/work-kanban/pull/19) |
 | M1-03 | 轻量子任务 | **已验收、已合并。** `ff8ad38` 通过独立复核及用户验收。[PR #20](https://github.com/shuaikun853-dev/work-kanban/pull/20) |
 | M2 | 每日工作管理 | **已验收、已合并。** 复核基线 `2d69e608`，R2 修复 `ddaaede`，复核实测 `ad8725d`，用户验收 2026-12-07 通过；[PR #22](https://github.com/shuaikun853-dev/work-kanban/pull/22) 合入 `4ac65db`；schema 8 → 11，含 migration 0011。证据见 [M2-REPORT.md](testing/reports/M2-REPORT.md) 第 1～12 节 |
-| M3 | 每日复盘与提醒 | **待启动**（需用户另行启动；未开始业务代码） |
+| M3 | 分支 task/M3-daily-review-reminders，R6 复核基线 9671e85，R7 基线 a20047d，R8 基线 e11107d；R6 修复提交 10b62b0、1b679cc；R7 代码/测试提交 646f2cd；R8 代码/测试提交 75dd9e3、复核自检 993c68f；最终文档同步提交见 PR #24 当前 HEAD | **R8 独立复核通过；用户于 2026-12-10 明确确认 M3 用户验收全部通过；等待用户明确授权合并。** R8：时钟 16/16、隔离 97/97（含 E2E 82/82、设置清理 4/4）、Toast 32/32；Parser/Node 语法/git diff --check 通过。验收基线代码 SHA 8d1247b1c7a7679d0ff2838dca279e7cc8adc4f7，验收使用隔离 Debug 环境和虚构数据；详细记录见 M3-REPORT.md 第 16、17 节。PR #24 保持 OPEN，未合并；M4 未启动。遗留未验证：真实托盘菜单点击、真实整机睡眠、Toast 桌面视觉、Release M3 提醒/托盘/Toast、M1/M2 检查器在 schema 12 上重跑；一次既有 short-resume 时序超时后重跑通过 |
 | M4 | 历史查询与报表 | 未开始 |
 | M5 | 附件、清理与备份 | 未开始 |
 | M6 | 发布与最终验收 | 未开始 |
@@ -162,20 +180,26 @@
 22. **M2 写命令串行链无超时：** 后发写命令会等前一个写命令结束；若某个 IPC 永不 settle，后续所有页面的写命令会排队等待（读取仍可用）。本轮未观察到该情况，后续使用中如出现持续无响应需记录并处理。
 23. **M2 R2 传输层“后端已提交、响应晚到”分支未单独构造：** WebView2 自定义协议在响应交付时执行后端命令；修复用写命令串行化保证提交顺序等于发出顺序，A17 覆盖“B 在途、C 排队，释放后 C 才发送”的真实时序；纯响应延迟分支仍只有静态核对。
 24. **M2 R3 原始关闭日志未入库：** `.gitignore` 的 `*.log` 排除原始日志，报告已不链接或宣称其脱敏；R3 以 `summary.json`、脚本源码和新 EXE 下 35/25 复跑结果为证据。
+25. **M3 托盘菜单真实点击未自动化：** 已自动化验证关闭隐藏、进程存活、后台提醒重新显示窗口与进度保留；托盘菜单的打开/立即复盘/我已到工位/退出没有做 UI Automation 真实点击，退出路径仅代码审查。
+26. **M3 Toast 视觉显示未确认：** API 返回成功、快捷方式创建/清理和设置状态已验证；未截图确认 Windows 通知中心实际弹出。需在 M6 Windows 集成验收或后续实机使用中确认。
+27. **M3 只完成 Debug 联测：** 使用 Debug EXE、可控时钟和 2 秒提醒 tick；Release 便携提醒/托盘/Toast 未验证。E2E 未覆盖跨多日真实运行、系统时钟回拨、大量历史待复盘等场景。
+28. **M3 未在 schema 12 上重跑全部既有 UI 验证入口：** `verify-t1-04-ui.ps1` 已在 R4 重跑全 PASS；M1/M2 的 `inspect-m1-02-ui.mjs`、`inspect-m1-03-ui.mjs`、`inspect-m2-ui.mjs`、`inspect-m2-min-window.mjs`、`verify-m2-ui.ps1`、`probe-m2-db.py` 等仍只完成 schema 12 常量同步，不能写成这些入口已在 schema 12 通过。
+29. **M3 真实整机睡眠未实测：** R4 只向真实 `WorkManagerPowerMonitor` 窗口按真实顺序发送 `PBT_APMRESUMEAUTOMATIC` 与 `PBT_APMRESUMESUSPEND`，并用 NtSuspend 6 秒验证兜底；未让整机进入睡眠。
+30. **Toast 同通道安装冲突与超时只在 Debug 隔离环境验证：** Release 便携环境未重跑；Toast 桌面视觉仍未截图确认。
+31. **旧版本 Toast 快捷方式兼容：** R4 起快捷方式说明必须带安装 ID；没有安装 ID 的旧同名 `.lnk` 按“无法确认归属”保留并返回错误，需用户在开始菜单中手动删除后重新开启。旧 Run `.Install` 标记也只在值等于当前安装 ID 时迁移/清理。
+32. **已提交证据的截图未逐张脱敏：** JSON 已覆盖本机路径；PNG 截图未逐张复查是否包含路径文本。
 
 ### 待用户确认事项
 
-以下 5 类事项保持 OPEN，AI 不得自行决定；它们只阻塞依赖它们的任务，不阻塞其他已明确功能。
+以下 3 类事项保持 OPEN，AI 不得自行决定；它们只阻塞依赖它们的任务，不阻塞其他已明确功能。
 
 | 用户确认分组 | 待确认事项 | 对应编号 | 影响 |
 |---|---|---|---|
 | 1 | 备份方式、频率和轮转数量 | OPEN-001 | M5-03 |
 | 2 | 备份恢复确认流程及过期数据处理 | OPEN-002、OPEN-003 | M5-03 |
-| 3 | 上班时间默认值 | OPEN-004 | M3-04 |
-| 4 | 中国大陆节假日、调休日历数据来源和更新机制 | OPEN-006 | M3-01/M3-03 |
-| 5 | 三个月保留期限按自然月还是固定天数 | OPEN-007 | M5-02 |
+| 3 | 三个月保留期限按自然月还是固定天数 | OPEN-007 | M5-02 |
 
-内部状态：OPEN-005（重复/周期任务）已由用户 2026-11-25 明确为第一版排除，不在 V1 开发；OPEN-008（次级页面 UI 细节）沿用已确认 UI 设计系统，不属于阻塞性待确认项。
+内部状态：OPEN-004（上班时间默认值）与 OPEN-006（节假日/调休数据来源）已由用户 2026-12-07 确认，见 DEC-038 / DEC-037；OPEN-005（重复/周期任务）已由用户 2026-11-25 明确为第一版排除；OPEN-008（次级页面 UI 细节）沿用已确认 UI 设计系统，不属于阻塞性待确认项。
 
 未确认事项不得由 AI 自行决定，也不得阻塞与其无关的已明确功能。
 
@@ -183,10 +207,11 @@
 
 1. M2 已完成独立复核、用户验收与合并收口，状态为「验收完成」；[PR #22](https://github.com/shuaikun853-dev/work-kanban/pull/22) 合入 main `4ac65db2f769976a76492408aab0e567d5566dbb`，main 已包含 M2 代码、migration `0011` 与 schema 11。M1-01 [PR #18](https://github.com/shuaikun853-dev/work-kanban/pull/18)，M1-02 [PR #19](https://github.com/shuaikun853-dev/work-kanban/pull/19)（`9d4835c`），M1-03 [PR #20](https://github.com/shuaikun853-dev/work-kanban/pull/20)（`c6ff0d8`）均已合入。
 2. M2 复核与验收记录：独立复核基线 `2d69e608`；R2 阻塞修复 `ddaaede`；复核实测 `ad8725d`（R1～R4 全部通过）；用户验收 2026-12-07 通过。详见 [M2-REPORT.md](testing/reports/M2-REPORT.md) 第 11、12 节。
-3. M3 每日复盘与提醒**待启动**，需用户另行明确启动；M2 已合并后可由用户决定开始 M3，不由 AI 自动开始。
-4. M0-06-SUP-01 是否补做独立审计由用户决定；在补做并记录 PASS 之前保持待审计 / 待核实。
-5. M2-05 标题栏验收包括右上角最小化、最大化／还原、关闭图标按钮、扩大点击区域和调大 WorkManager 标题字号（DEC-036），已由 Debug 实机、最小窗口检查与用户验收覆盖。
-6. 后续任务仍按阶段取得独立复核、用户验收和合并授权；AI 不擅自合并 PR。
+3. M3 每日复盘与提醒已完成实现、开发自测、阶段联测、R3～R8 整改与 R8 独立复核；用户于 2026-12-10 明确确认 M3 用户验收全部通过。PR #24 保持 OPEN、未合并，等待用户明确授权；R8 时钟 16/16、隔离专项 97/97（含 E2E 82/82）、Toast 32/32。详细记录见 M3-REPORT.md 第 16、17 节。
+4. M3 整改后仍待留意：真实托盘菜单点击、真实整机睡眠、Toast 视觉未实测；一次既有 `short-resume` 时序超时后重跑通过；Release M3 提醒/托盘/Toast 未重跑；M1/M2 检查器未在 schema 12 重跑；T1-04 最小窗口已在 R4 复测 11/11 PASS（详见 [M3-REPORT.md](testing/reports/M3-REPORT.md) 第 11 节）。
+5. M0-06-SUP-01 是否补做独立审计由用户决定；在补做并记录 PASS 之前保持待审计 / 待核实。
+6. M2-05 标题栏验收包括右上角最小化、最大化／还原、关闭图标按钮、扩大点击区域和调大 WorkManager 标题字号（DEC-036），已由 Debug 实机、最小窗口检查与用户验收覆盖。
+7. 后续任务仍按阶段取得独立复核、用户验收和合并授权；AI 不擅自合并 PR。M4 待用户另行启动。
 
 ---
 
@@ -202,4 +227,4 @@
 - 未取得用户决定的方案只能标记为建议或待确认。
 - 所有状态变化必须同步更新 DEVELOPMENT_PLAN.md 和 STATUS.md，并保留历史证据。
 
-**当前结论** M1、M2 已完成并合入 main。M2-01～M2-05 已完成实现、开发自测、独立审计六项修复、独立复核四项补正与 R2 阻塞修复；独立复核在 `ad8725d` 上全部通过，用户 2026-12-07 验收通过，[PR #22](https://github.com/shuaikun853-dev/work-kanban/pull/22) 合入 main `4ac65db2f769976a76492408aab0e567d5566dbb`，main 已含 migration `0011` 与 schema 11。M3 每日复盘与提醒**待启动**。
+**当前结论** M1、M2 已完成并合入 main。M3 每日复盘与提醒已在 task/M3-daily-review-reminders 完成实现、开发自测、阶段联测、R3～R8 整改与 R8 独立复核；R8 实测时钟 16/16、隔离专项 97/97（含 Debug E2E 82/82、设置清理 4/4）、Toast 32/32，证据 M3-assets/r8-20261209/。用户于 2026-12-10 明确确认 M3 用户验收全部通过，记录见 M3-REPORT.md 第 17 节。PR #24 仍 OPEN、未合并，等待用户明确授权；M4 未启动。遗留未验证事项仍按 M3-REPORT 第 8、16、17 节披露。

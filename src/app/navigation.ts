@@ -15,7 +15,7 @@ export type PrimaryPageId =
   | 'settings';
 
 /** 应用当前可展示的全部页面标识。 */
-export type PageId = PrimaryPageId | 'projects' | 'diagnostics';
+export type PageId = PrimaryPageId | 'projects' | 'diagnostics' | 'calendar';
 
 /** 线性图标名称；图标由 Sidebar 使用内联 SVG 绘制，禁止混用 emoji。 */
 export type NavigationIcon = 'overview' | 'today' | 'upcoming' | 'history' | 'reports' | 'settings';
@@ -41,5 +41,7 @@ export const PRIMARY_NAVIGATION: readonly NavigationItem[] = [
  * `projects` / `diagnostics` 从“设置”进入。
  */
 export function activePrimaryPage(page: PageId): PrimaryPageId {
-  return page === 'projects' || page === 'diagnostics' ? 'settings' : page;
+  return page === 'projects' || page === 'diagnostics' || page === 'calendar'
+    ? 'settings'
+    : page;
 }

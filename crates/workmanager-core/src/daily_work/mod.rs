@@ -21,4 +21,4 @@ pub use model::{
 };
 pub use service::DailyWorkService;
 
-pub(crate) use service::on_work_item_closed;
+pub(crate) use service::{insert_work_log_for_date, on_work_item_closed};

@@ -1,0 +1,430 @@
+﻿{
+    "startedAt":  "2026-12-09T08:24:15.1180444+08:00",
+    "failClosed":  false,
+    "failClosedReason":  "",
+    "passed":  84,
+    "total":  84,
+    "failed":  0,
+    "checks":  [
+                   {
+                       "name":  "原生路径守卫：测试根信任锚",
+                       "pass":  true,
+                       "detail":  "\u003ctest-root\u003e"
+                   },
+                   {
+                       "name":  "预检：真实 Debug 系统配置干净",
+                       "pass":  true,
+                       "detail":  "run= legacy= owner= shortcut=False"
+                   },
+                   {
+                       "name":  "已创建真实目录联接",
+                       "pass":  true,
+                       "detail":  "\u003ctest-root\u003e\\m3-iso-link-20261209-081617"
+                   },
+                   {
+                       "name":  "联接根目录被原生守卫拒绝",
+                       "pass":  true,
+                       "detail":  "exit=1"
+                   },
+                   {
+                       "name":  "拒绝后未创建任何新文件/目录",
+                       "pass":  true,
+                       "detail":  "before=3 after=3"
+                   },
+                   {
+                       "name":  "拒绝后已有旧汇总内容不变",
+                       "pass":  true,
+                       "detail":  "DD311FF9AD31E175E8A6E2397B405B99DA6CBCEC79F0C54A7AACBD0DECE4CF65"
+                   },
+                   {
+                       "name":  "拒绝后汇总只输出到终端",
+                       "pass":  true,
+                       "detail":  ""
+                   },
+                   {
+                       "name":  "拒绝后未创建应用目录或时钟文件",
+                       "pass":  true,
+                       "detail":  ""
+                   },
+                   {
+                       "name":  "联接根拒绝后：真实 Debug 配置未变化",
+                       "pass":  true,
+                       "detail":  "before= after=; before= after=; before= after=; exists False-\u003eFalse sha -\u003e"
+                   },
+                   {
+                       "name":  "联接根拒绝后：真实正式版配置未变化",
+                       "pass":  true,
+                       "detail":  "before= after=; exists False-\u003eFalse sha -\u003e; before= after="
+                   },
+                   {
+                       "name":  "联接删除后目标旧文件仍存在",
+                       "pass":  true,
+                       "detail":  ""
+                   },
+                   {
+                       "name":  "旧目录（旧数据库/旧汇总/旧时钟）被预检拒绝",
+                       "pass":  true,
+                       "detail":  "exit=1"
+                   },
+                   {
+                       "name":  "拒绝后旧目录内容逐字不变",
+                       "pass":  true,
+                       "detail":  "before=7 after=7"
+                   },
+                   {
+                       "name":  "拒绝后旧数据库内容不变",
+                       "pass":  true,
+                       "detail":  "\u003ctest-root\u003e/m3-iso-old-20261209-081617/app/data/database/work.db"
+                   },
+                   {
+                       "name":  "拒绝后旧汇总内容不变",
+                       "pass":  true,
+                       "detail":  "\u003ctest-root\u003e/m3-iso-old-20261209-081617/evidence/m3-e2e-summary.json"
+                   },
+                   {
+                       "name":  "拒绝后旧目录未留下本轮系统配置",
+                       "pass":  true,
+                       "detail":  ""
+                   },
+                   {
+                       "name":  "拒绝后汇总只输出到终端",
+                       "pass":  true,
+                       "detail":  ""
+                   },
+                   {
+                       "name":  "旧目录拒绝后：真实 Debug 配置未变化",
+                       "pass":  true,
+                       "detail":  "before= after=; before= after=; before= after=; exists False-\u003eFalse sha -\u003e"
+                   },
+                   {
+                       "name":  "旧目录拒绝后：真实正式版配置未变化",
+                       "pass":  true,
+                       "detail":  "before= after=; exists False-\u003eFalse sha -\u003e; before= after="
+                   },
+                   {
+                       "name":  "隔离测试配置命名空间运行前不存在",
+                       "pass":  true,
+                       "detail":  "HKCU:\\Software\\WorkManager\\M3Isolation-20261209-081617 | \u003ctest-root\u003e\\m3-iso-config-20261209-081617"
+                   },
+                   {
+                       "name":  "无已有配置时隔离测试配置模式 fail-closed",
+                       "pass":  true,
+                       "detail":  "exit=1"
+                   },
+                   {
+                       "name":  "无已有配置时未创建本轮目录",
+                       "pass":  true,
+                       "detail":  "\u003ctest-root\u003e\\m3-iso-refuse-no-fixture-20261209-081617"
+                   },
+                   {
+                       "name":  "无夹具拒绝后：真实 Debug 配置未变化",
+                       "pass":  true,
+                       "detail":  "before= after=; before= after=; before= after=; exists False-\u003eFalse sha -\u003e"
+                   },
+                   {
+                       "name":  "无夹具拒绝后：真实正式版配置未变化",
+                       "pass":  true,
+                       "detail":  "before= after=; exists False-\u003eFalse sha -\u003e; before= after="
+                   },
+                   {
+                       "name":  "已有自启：使用隔离测试键并标记隔离配置",
+                       "pass":  true,
+                       "detail":  ""
+                   },
+                   {
+                       "name":  "已有自启：编排拒绝且 fail-closed",
+                       "pass":  true,
+                       "detail":  "exit=1"
+                   },
+                   {
+                       "name":  "已有自启：拒绝后原值逐项保留",
+                       "pass":  true,
+                       "detail":  "{\"run\":\"\\\"C:\\\\Foreign\\\\WorkManager.exe\\\"\",\"legacy\":\"44444444-4444-4444-8444-444444444444\",\"owner\":\"55555555-5555-4555-8555-555555555555\",\"shortcutExists\":false,\"shortcutSha\":null}"
+                   },
+                   {
+                       "name":  "已有自启：拒绝后未创建本轮目录",
+                       "pass":  true,
+                       "detail":  "\u003ctest-root\u003e\\m3-iso-refuse-autostart-20261209-081617"
+                   },
+                   {
+                       "name":  "已有自启：拒绝后汇总只输出到终端",
+                       "pass":  true,
+                       "detail":  ""
+                   },
+                   {
+                       "name":  "已有自启拒绝后：真实 Debug 配置未变化",
+                       "pass":  true,
+                       "detail":  "before= after=; before= after=; before= after=; exists False-\u003eFalse sha -\u003e"
+                   },
+                   {
+                       "name":  "已有自启拒绝后：真实正式版配置未变化",
+                       "pass":  true,
+                       "detail":  "before= after=; exists False-\u003eFalse sha -\u003e; before= after="
+                   },
+                   {
+                       "name":  "已有 Toast：编排拒绝且 fail-closed",
+                       "pass":  true,
+                       "detail":  "exit=1"
+                   },
+                   {
+                       "name":  "已有 Toast：拒绝后快捷方式字节不变",
+                       "pass":  true,
+                       "detail":  "5D1C67E7B8A02579B4FAE672DD4D21163014C04243EE5DDE375FB638C76D9DE8"
+                   },
+                   {
+                       "name":  "已有 Toast：拒绝后未创建自启配置",
+                       "pass":  true,
+                       "detail":  ""
+                   },
+                   {
+                       "name":  "已有 Toast：拒绝后未创建本轮目录",
+                       "pass":  true,
+                       "detail":  "\u003ctest-root\u003e\\m3-iso-refuse-toast-20261209-081617"
+                   },
+                   {
+                       "name":  "已有 Toast：拒绝后汇总只输出到终端",
+                       "pass":  true,
+                       "detail":  ""
+                   },
+                   {
+                       "name":  "已有 Toast 拒绝后：真实 Debug 配置未变化",
+                       "pass":  true,
+                       "detail":  "before= after=; before= after=; before= after=; exists False-\u003eFalse sha -\u003e"
+                   },
+                   {
+                       "name":  "已有 Toast 拒绝后：真实正式版配置未变化",
+                       "pass":  true,
+                       "detail":  "before= after=; exists False-\u003eFalse sha -\u003e; before= after="
+                   },
+                   {
+                       "name":  "配置夹具哨兵只撤回仍属于本轮的值",
+                       "pass":  true,
+                       "detail":  "run=externally-changed-run legacy="
+                   },
+                   {
+                       "name":  "隔离配置命名空间已清理",
+                       "pass":  true,
+                       "detail":  "HKCU:\\Software\\WorkManager\\M3Isolation-20261209-081617"
+                   },
+                   {
+                       "name":  "对照实例已启动并建库",
+                       "pass":  true,
+                       "detail":  "pid=25072"
+                   },
+                   {
+                       "name":  "正式 M3 联测（含合法时钟多次更新）通过",
+                       "pass":  true,
+                       "detail":  "exit=0"
+                   },
+                   {
+                       "name":  "同一 EXE 的对照实例仍存活",
+                       "pass":  true,
+                       "detail":  "pid=25072"
+                   },
+                   {
+                       "name":  "对照实例数据库仍可读",
+                       "pass":  true,
+                       "detail":  "\u003ctest-root\u003e\\m3-iso-decoy-20261209-081617\\app\\data\\database\\work.db"
+                   },
+                   {
+                       "name":  "正式 M3 联测后：真实 Debug 配置未变化",
+                       "pass":  true,
+                       "detail":  "before= after=; before= after=; before= after=; exists False-\u003eFalse sha -\u003e"
+                   },
+                   {
+                       "name":  "正式 M3 联测后：真实正式版配置未变化",
+                       "pass":  true,
+                       "detail":  "before= after=; exists False-\u003eFalse sha -\u003e; before= after="
+                   },
+                   {
+                       "name":  "其他用例的时钟路径被检查器拒绝",
+                       "pass":  true,
+                       "detail":  "exit=2"
+                   },
+                   {
+                       "name":  "其他用例时钟内容未被写入",
+                       "pass":  true,
+                       "detail":  "\u003ctest-root\u003e/m3-iso-clock-other-20261209-081617/clock.txt"
+                   },
+                   {
+                       "name":  "本轮时钟未被其他用例路径写入",
+                       "pass":  true,
+                       "detail":  "\u003ctest-root\u003e/m3-iso-clock-20261209-081617/clock.txt"
+                   },
+                   {
+                       "name":  "时钟重解析点目标被检查器拒绝",
+                       "pass":  true,
+                       "detail":  "exit=2 kind=junction"
+                   },
+                   {
+                       "name":  "时钟联接目标内容未被写入",
+                       "pass":  true,
+                       "detail":  "\u003ctest-root\u003e/m3-iso-clock-20261209-081617/clock-target/keep.txt"
+                   },
+                   {
+                       "name":  "时钟硬链接目标被检查器拒绝",
+                       "pass":  true,
+                       "detail":  "exit=2"
+                   },
+                   {
+                       "name":  "时钟硬链接目标内容未被写入",
+                       "pass":  true,
+                       "detail":  "\u003ctest-root\u003e/m3-iso-clock-20261209-081617/clock-target/keep.txt"
+                   },
+                   {
+                       "name":  "共享时钟守卫首次独占创建成功",
+                       "pass":  true,
+                       "detail":  "exit=0 content=2026-12-07T09:01:00+08:00"
+                   },
+                   {
+                       "name":  "共享时钟守卫合法更新成功",
+                       "pass":  true,
+                       "detail":  "exit=0"
+                   },
+                   {
+                       "name":  "编排时钟首次创建成功",
+                       "pass":  true,
+                       "detail":  ""
+                   },
+                   {
+                       "name":  "编排时钟合法更新成功",
+                       "pass":  true,
+                       "detail":  ""
+                   },
+                   {
+                       "name":  "编排首次创建拒绝覆盖既有 clock.txt",
+                       "pass":  true,
+                       "detail":  ""
+                   },
+                   {
+                       "name":  "编排时钟更新拒绝硬链接写穿",
+                       "pass":  true,
+                       "detail":  ""
+                   },
+                   {
+                       "name":  "检查器拒绝时钟后编排退出失败",
+                       "pass":  true,
+                       "detail":  "exit=1"
+                   },
+                   {
+                       "name":  "检查器拒绝后编排未再写其他轮次时钟",
+                       "pass":  true,
+                       "detail":  "\u003ctest-root\u003e/m3-iso-clock-tamper-20261209-081617/clock-other-round.txt"
+                   },
+                   {
+                       "name":  "检查器拒绝后未继续后续联测阶段",
+                       "pass":  true,
+                       "detail":  ""
+                   },
+                   {
+                       "name":  "时钟中止用例后：真实 Debug 配置未变化",
+                       "pass":  true,
+                       "detail":  "before= after=; before= after=; before= after=; exists False-\u003eFalse sha -\u003e"
+                   },
+                   {
+                       "name":  "时钟中止用例后：真实正式版配置未变化",
+                       "pass":  true,
+                       "detail":  "before= after=; exists False-\u003eFalse sha -\u003e; before= after="
+                   },
+                   {
+                       "name":  "故障清理：先证明本轮确实创建系统资源",
+                       "pass":  true,
+                       "detail":  ""
+                   },
+                   {
+                       "name":  "故障注入在设置页创建系统资源后中止",
+                       "pass":  true,
+                       "detail":  "exit=1"
+                   },
+                   {
+                       "name":  "故障后 Debug 开机启动按本轮归属清理",
+                       "pass":  true,
+                       "detail":  "run= owner="
+                   },
+                   {
+                       "name":  "故障后 Debug Toast 快捷方式已清理",
+                       "pass":  true,
+                       "detail":  "%APPDATA%\\Microsoft\\Windows\\Start Menu\\Programs\\WorkManager.Debug.lnk"
+                   },
+                   {
+                       "name":  "故障清理后：真实 Debug 配置未变化",
+                       "pass":  true,
+                       "detail":  "before= after=; before= after=; before= after=; exists False-\u003eFalse sha -\u003e"
+                   },
+                   {
+                       "name":  "故障清理后：真实正式版配置未变化",
+                       "pass":  true,
+                       "detail":  "before= after=; exists False-\u003eFalse sha -\u003e; before= after="
+                   },
+                   {
+                       "name":  "故障后本轮数据库保留供诊断",
+                       "pass":  true,
+                       "detail":  "\u003ctest-root\u003e/m3-iso-fault-20261209-081617"
+                   },
+                   {
+                       "name":  "清理归属：当前归属是另一安装时保留其启动命令",
+                       "pass":  true,
+                       "detail":  "{\"run\":\"\\\"C:\\\\Foreign\\\\WorkManager.exe\\\"\",\"legacy\":\"66666666-6666-4666-8666-666666666666\",\"owner\":\"77777777-7777-4777-8777-777777777777\"}"
+                   },
+                   {
+                       "name":  "清理归属：当前归属为空时旧标记可作为辅助证据清理",
+                       "pass":  true,
+                       "detail":  "{\"run\":null,\"legacy\":null,\"owner\":\"\"}"
+                   },
+                   {
+                       "name":  "清理归属：当前归属是本轮时按创建记录清理",
+                       "pass":  true,
+                       "detail":  "{\"run\":null,\"legacy\":\"\",\"owner\":null}"
+                   },
+                   {
+                       "name":  "清理归属：当前 Run 值与本轮记录不一致时保留",
+                       "pass":  true,
+                       "detail":  "{\"run\":\"\\\"C:\\\\Foreign\\\\WorkManager.exe\\\"\",\"legacy\":\"66666666-6666-4666-8666-666666666666\",\"owner\":\"66666666-6666-4666-8666-666666666666\"}"
+                   },
+                   {
+                       "name":  "清理归属：归属与旧标记都无法确认时保留",
+                       "pass":  true,
+                       "detail":  "{\"run\":\"\\\"\u003ctest-root\u003e\\\\round\\\\app\\\\workmanager.exe\\\"\",\"legacy\":\"\",\"owner\":\"\"}"
+                   },
+                   {
+                       "name":  "清理归属：本轮没有创建记录时不清理",
+                       "pass":  true,
+                       "detail":  "{\"run\":\"\\\"\u003ctest-root\u003e\\\\round\\\\app\\\\workmanager.exe\\\"\",\"legacy\":\"\",\"owner\":\"66666666-6666-4666-8666-666666666666\"}"
+                   },
+                   {
+                       "name":  "清理归属用例隔离键已删除",
+                       "pass":  true,
+                       "detail":  "HKCU:\\Software\\WorkManager\\M3Isolation-Ownership-20261209-081617"
+                   },
+                   {
+                       "name":  "探针把原始 Junction 路径交给原生守卫并拒绝",
+                       "pass":  true,
+                       "detail":  "exit=2 python.exe : PROBE_M3_ERROR=native-path-guard ���Ŀ¼·�����ʧ�ܣ�·�������δ����׼�� Windows �ؽ����㣨Junction / Symbolic Link /\r\n ���� reparse point�����ؽ�����ǩ=0xA0000003��\u003ctest-root\u003e\\m3-iso-dblink-20261209-081617��������δ��׼�κ��ؽ����\r\n㣬�Ѱ� fail-closed �ܾ��������ר�ò��Ը�Ŀ¼�ڵ���ͨ��Ŀ¼��\r\nAt \u003crepo\u003e\\scripts\\verify\\test-m3-isolation.ps1:781 char:32\r\n+ ... obeOutput = \u0026 $python (Join-Path $PSScriptRoot \u0027probe-m3-db.py\u0027) --da ...\r\n+                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\r\n    + CategoryInfo          : NotSpecified: (PROBE_M3_ERROR=...�Ŀ¼�ڵ���ͨ��Ŀ¼��:String) [], RemoteException\r\n    + FullyQualifiedErrorId : NativeCommandError"
+                   },
+                   {
+                       "name":  "种子把原始 Junction 路径交给原生守卫并拒绝",
+                       "pass":  true,
+                       "detail":  "exit=2 python.exe : SEED_M3_ERROR=native-path-guard ���Ŀ¼·�����ʧ�ܣ�·�������δ����׼�� Windows �ؽ����㣨Junction / Symbolic Link / \r\n���� reparse point�����ؽ�����ǩ=0xA0000003��\u003ctest-root\u003e\\m3-iso-dblink-20261209-081617��������δ��׼�κ��ؽ����㣬\r\n�Ѱ� fail-closed �ܾ��������ר�ò��Ը�Ŀ¼�ڵ���ͨ��Ŀ¼��\r\nAt \u003crepo\u003e\\scripts\\verify\\test-m3-isolation.ps1:783 char:31\r\n+ ... eedOutput = \u0026 $python (Join-Path $PSScriptRoot \u0027seed-m3.py\u0027) --databa ...\r\n+                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\r\n    + CategoryInfo          : NotSpecified: (SEED_M3_ERROR=n...�Ŀ¼�ڵ���ͨ��Ŀ¼��:String) [], RemoteException\r\n    + FullyQualifiedErrorId : NativeCommandError"
+                   },
+                   {
+                       "name":  "被拒绝后数据库内容未变化",
+                       "pass":  true,
+                       "detail":  "E63549456A6B1DB2C89D62AF44CC4FFD4C73110CFFB0E1B32879E7EBEA80AD69"
+                   },
+                   {
+                       "name":  "隔离专项结束：真实 Debug 配置未变化",
+                       "pass":  true,
+                       "detail":  "before= after=; before= after=; before= after=; exists False-\u003eFalse sha -\u003e"
+                   },
+                   {
+                       "name":  "隔离专项结束：真实正式版配置未变化",
+                       "pass":  true,
+                       "detail":  "before= after=; exists False-\u003eFalse sha -\u003e; before= after="
+                   },
+                   {
+                       "name":  "真实 Debug 配置无测试残留",
+                       "pass":  true,
+                       "detail":  ""
+                   }
+               ]
+}

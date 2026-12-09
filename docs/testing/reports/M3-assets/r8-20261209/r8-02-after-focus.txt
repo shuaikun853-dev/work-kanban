@@ -1,0 +1,47 @@
+IDENTITY_VERIFIED=true dataRoot=<test-root>\m3-e2e-20261209-213254\app\data databasePath=<test-root>\m3-e2e-20261209-213254\app\data\database\work.db
+PASS 进入设置页清理
+PASS 清理前 Toast 为已开启 - settings-loaded=true
+PASS 清理前开机启动为开启 - checked=true; settings-loaded=true
+PASS 清理前手动覆盖存在 - manual
+INSPECT_M3_RESULT stage=settings-cleanup passed=4 total=4
+
+node :
+所在位置 行:1 字符: 1181
++ ... s 3; $out = node test-artifacts/r8-settings-focus-final.mjs $port $ev ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+
+{
+  "inspectorStatus": 0,
+  "payload": {
+    "stage": "settings-cleanup",
+    "generatedAt": "2026-12-09T13:43:15.666Z",
+    "passed": 4,
+    "total": 4,
+    "failed": 0,
+    "skipped": [],
+    "checks": [
+      {
+        "name": "进入设置页清理",
+        "pass": true,
+        "detail": ""
+      },
+      {
+        "name": "清理前 Toast 为已开启",
+        "pass": true,
+        "detail": "settings-loaded=true"
+      },
+      {
+        "name": "清理前开机启动为开启",
+        "pass": true,
+        "detail": "checked=true; settings-loaded=true"
+      },
+      {
+        "name": "清理前手动覆盖存在",
+        "pass": true,
+        "detail": "manual"
+      }
+    ]
+  }
+}

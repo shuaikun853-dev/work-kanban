@@ -16,13 +16,13 @@
 
 | 文件 | 用途 |
 |---|---|
-| `VerifyCommon.ps1` | 公共库：进程启动/停止、主窗口等待、UI Automation 读取并关闭原生错误对话框、截图、目录快照、SHA-256、python SQLite 只读探针、summary/report 汇总。当前 schema 期望版本为 **11**，迁移名称为 `0001_initial_foundation` 至 `0011_daily_plan_restore_watermark`。 |
-| `verify-release-portable.ps1` | 成功路径（106 项检查）：便携目录创建、WebView2 `EBWebView` profile、SQLite PRAGMA/版本/完整性、正常关闭、重启持久化（虚构 canary）、Release 忽略 `WORKMANAGER_TEST_PORTABLE_ROOT`、C 盘边界抽查。schema 版本期望为 **11**，并核对上述完整迁移名称。 |
+| `VerifyCommon.ps1` | 公共库：进程启动/停止、主窗口等待、UI Automation 读取并关闭原生错误对话框、截图、目录快照、SHA-256、python SQLite 只读探针、summary/report 汇总。当前 schema 期望版本为 **12**，迁移名称为 `0001_initial_foundation` 至 `0012_daily_review_and_calendar`。`Stop-AppProcess` 先断言关闭窗口后进程存活/窗口隐藏，再通过真实 `quit_app` IPC 验证明确退出；强制结束只作为失败清理。 |
+| `verify-release-portable.ps1` | 成功路径（107 项检查）：便携目录创建、WebView2 `EBWebView` profile、SQLite PRAGMA/版本/完整性、正常关闭、重启持久化（虚构 canary）、Release 忽略 `WORKMANAGER_TEST_PORTABLE_ROOT`、C 盘边界抽查。schema 版本期望为 **12**，并核对上述完整迁移名称。 |
 | `verify-release-faults.ps1` | 异常路径（73 项检查）：垃圾数据库文件、`data` 被文件阻塞、`work.db` 为同名目录、数据库目录 ACL 拒绝写入。要求启动失败、显示“WorkManager 启动失败”对话框、退出码非 0、原文件字节不变、无初始化临时文件残留。 |
-| `inspect-release-ui.mjs` | T1-01 诊断页回归：通过 CDP 从应用壳进入“设置 → 数据库诊断”，读取渲染后 DOM、调用 `get_database_health` IPC、截图并输出 JSON 断言（24 项；schema 期望 11，migrations 1–11 且名称与内置列表一致）。 |
-| `verify-t1-02-ui.ps1` | **T1-02 真实 Release UI/IPC 端到端编排**：启动 Release → 主检查（73 项）→ 调整到最小窗口 860×640 → 最小窗口检查（12 项，含关闭按钮断言）→ 验证进程真实退出；从证据 JSON 汇总断言数量并输出截图与 JSON 证据。任一检查失败退出码为 1。 |
-| `inspect-t1-02-ui.mjs` | T1-02 主 UI/IPC 检查（由编排脚本调用）：先等待 reload 新文档 boot marker、应用壳和 IPC 就绪，再验证 loading/空/错误态、真实 UI 创建/编辑/归档、长名称、归档后操作消失、诊断页、CSP、最大化/还原窗口 API；项目管理空状态断言改为“Loading 确定性结束后再判断终态”，失败时写页面状态/IPC/异常/截图诊断 JSON。schema 断言为 11，诊断页 migrationRows 期望 1–11 且名称与内置列表一致。 |
-| `inspect-t1-02-min-window.mjs` | T1-02 最小窗口检查（由编排脚本调用）：视口/布局无横向溢出、弹窗完整可见；点击红色关闭圆点后由 Node 进程把包含 `minWindow.closeButtonClicked` 的 **12 项断言**写入证据 JSON，进程真实退出由编排脚本 ExitCode 独立验证。 |
+| `inspect-release-ui.mjs` | T1-01 诊断页回归：通过 CDP 从应用壳进入“设置 → 数据库诊断”，读取渲染后 DOM、调用 `get_database_health` IPC、截图并输出 JSON 断言（24 项；schema 期望 12，migrations 1–12 且名称与内置列表一致）。 |
+| `verify-t1-02-ui.ps1` | **T1-02 真实 Release UI/IPC 端到端编排**：启动 Release → 主检查（73 项）→ 调整到最小窗口 860×640 → 最小窗口检查（12 项，含关闭按钮断言）→ 断言关闭隐藏/进程存活 → 通过真实 `quit_app` 验证明确退出；从证据 JSON 汇总断言数量并输出截图与 JSON 证据。任一检查失败退出码为 1。 |
+| `inspect-t1-02-ui.mjs` | T1-02 主 UI/IPC 检查（由编排脚本调用）：先等待 reload 新文档 boot marker、应用壳和 IPC 就绪，再验证 loading/空/错误态、真实 UI 创建/编辑/归档、长名称、归档后操作消失、诊断页、CSP、最大化/还原窗口 API；项目管理空状态断言改为“Loading 确定性结束后再判断终态”，失败时写页面状态/IPC/异常/截图诊断 JSON。schema 断言为 12，诊断页 migrationRows 期望 1–12 且名称与内置列表一致。 |
+| `inspect-t1-02-min-window.mjs` | T1-02 最小窗口检查（由编排脚本调用）：视口/布局无横向溢出、弹窗完整可见；点击红色关闭圆点后由 Node 进程把包含 `minWindow.closeButtonClicked` 的 **12 项断言**写入证据 JSON，关闭后由编排脚本断言隐藏与进程存活，再通过真实 `quit_app` 验证明确退出。 |
 | `verify-t1-03-ui.ps1` | **T1-03 真实 Release UI/IPC/持久化端到端编排**：启动 Release → 主检查（工作事项快速创建/待安排）→ 最小窗口 860×640 检查并真实关闭 → python 只读数据库探针 → **重新启动同一 UAT 目录**验证持久化 → 再次关闭并探针数据库；输出 `t1-03-ui-orchestration.json`。任一检查失败退出码为 1。P3-02 起会先校验输出目录：只允许专用测试根目录下的新目录，拒绝正式目录/根目录外/`..` 越界/已含数据库/非空目录。**注意：** 该脚本以 T1-03 单项目 `<select>` 控件为交互基线；T1-04 把项目选择器改为多选控件后，本脚本不适用于整合分支的 UI，保留为 T1-03 历史证据工具（T1-03 历史证据不修改），T1-03 业务规则回归由 Rust 测试与 `verify-t1-04-ui.ps1` 内的 T1-03 回归场景覆盖。 |
 | `inspect-t1-03-ui.mjs` | T1-03 主 UI/IPC 检查（由编排脚本调用）：六项一级导航不变、今日工作 → 待安排次级视图、loading/empty/list、真实 UI 创建未归属/关联未归档项目工作、**P3-01 创建/刷新成功/刷新失败三态与无重复创建**、重复提交保护、**项目归档竞态被 Core 拒绝（project-archived）**、绕过 UI 直接 IPC 的后端校验、**P2-02 严格 10 字段 DTO 校验**、CDP 故障注入（列表加载失败/重试、Bridge 运行时契约违规）、长标题布局、CSP 与截图。 |
 | `inspect-t1-03-min-window.mjs` | T1-03 最小窗口检查：待安排列表/长标题/按钮在 860×640 下无横向溢出和裁切，快速创建对话框完整可见，最后点击真实关闭按钮（进程退出由编排脚本验证）。 |
@@ -59,10 +59,20 @@
 | `inspect-m2-ui.mjs` | **M2 Debug 真实 UI/IPC 检查**（由编排脚本调用）：首轮 `--upgrade` 校验 schema 8→11 升级与既有事项/历史/子任务/批量副本；A1 多日期计划（含今日订单、未来 7 天/全局优先级行真实「安排日期」入口与合成拖动）、A2 置顶排序、A3 取消置顶/完成清置顶、A4 自动排序与截止日期不影响顺序、A5 开始/切换/跳过、A6 待跟进补录与两条进度追加、A7 四页面真实数据与当前工作不重复、A9 标题栏普通窗口（真实点击最大化/还原/最小化）；审计修复轮 A13 恢复后只激活本次选择日期、A14 延迟旧读取不覆盖当前工作 + 过期跳过被拒、A15 完成/放弃后从待跟进补录；独立复核轮新增 A16 两次恢复同时间/时钟回拨后只显示新安排、A17 跨页旧快照与写结果时序；`--restart` 验证 A8 持久化并在最后真实点击关闭。写 JSON/PNG 前经 evidence-file/screenshot-file 原生守卫。 |
 | `inspect-m2-min-window.mjs` | **M2 最小窗口 860×640 检查**：标题栏三按钮完整可见/尺寸≥40×28/elementFromPoint 可点、标题字号≥18px、四页面无横向溢出且按钮不裁切、记录进度对话框在视口内（860×640 下内容高于 90vh 时提交按钮需滚动，记录为观察项）；截图 min-window-titlebar/page.png；最后真实点击关闭。 |
 | `patch-m2-restore-time.py` | **M2 恢复排期时钟定向夹具（仅测试）**：连接 SQLite 前经现有 database 原生守卫；只把指定虚构事项最后一次 restored 历史的 occurred_at 改成与第一次相同（same）或早于第一次 1 小时（rollback），不改 write_order、计划行或状态；用于证明活跃计划判定不依赖系统时钟。成功输出一行 JSON，守卫拒绝退出码 3，夹具状态失败退出码 2。 |
-| `close-m2-window.mjs` | 编排脚本 CDP 兜底：普通窗口关闭消息无效时才使用。点击前必须核对页面仍是应用页、`get_database_health` 的 `runtimeMode === 'debug-test'` 且 `dataRoot`/`databasePath` 与本轮 UAT 隔离目录逐字一致；身份不匹配返回 3 且绝不点击，CDP/按钮不可用返回 2，`--verify-only` 只核对身份。 |
+| `close-m2-window.mjs` | 编排脚本 CDP 兜底：普通窗口关闭消息无效时才使用。点击前必须核对页面仍是应用页、`get_database_health` 的 `runtimeMode === 'debug-test'` 且 `dataRoot`/`databasePath` 与本轮 UAT 隔离目录逐字一致；身份不匹配返回 3 且绝不点击，CDP/按钮不可用返回 2，`--verify-only` 只核对身份；页面临时 about:blank 时只在该模式导航回应用入口。 |
 | `test-m2-close-target.ps1` | **关闭兜底隔离专项验收**：启动两个独立虚构 Debug 实例（不同 `WORKMANAGER_TEST_PORTABLE_ROOT` 与 CDP 端口），覆盖“正确端口 + 错误隔离库身份 → helper 拒绝、实例不被关闭”和“正确目标 → 真实退出码 0”。创建目录/复制 EXE/启动实例前复用 `guard-t1-04-path.ps1` 校验 `-OutputDir`（test-root + uat-root-target），创建后记录卷序列号/文件 ID/最终路径/身份摘要，启动前与递归清理前再复验；越界或父级目录联接在任何写入或启动前拒绝，身份不一致时停止清理并保留现场。只清理本次自建的 `D:\WorkManager-test-data\m2-close-target-*` 目录，输出 PASS/FAIL 汇总，退出码 0/1。 |
 | `test-m2-close-target-guard.ps1` | **关闭专项 OutputDir 负向验收**：在专用测试根下创建真实 Junction 作为自定义 `-OutputDir` 的父级，调用 `test-m2-close-target.ps1`，断言其在创建目录/复制 EXE/启动实例之前 fail-closed：子进程退出码 1、输出 `FAIL setup.outputDirPlannedPathGuard` 与 `SETUP_GUARD_REJECTED`、OutputDir 与 Junction 真实目标均无写入、无 instance 目录与沙箱进程；只清理本次沙箱。 |
-| `verify-m2-ui.ps1` | **M2 Debug UI/数据库端到端编排**：默认用 `seed-m2-schema8.py` 建 schema 8 基线并启动前探针 → 启动 Debug（`WORKMANAGER_TEST_PORTABLE_ROOT` + CDP 端口）→ 首轮 `inspect-m2-ui.mjs --upgrade` → Win32 IsIconic 断言最小化并还原 → `-MinWindow` 下 SetWindowPos 860×640 + 最小窗口脚本（真实关闭）→ schema 11 探针 → 重启 `--restart`（真实关闭）→ 再探针 → 汇总 `<UatRoot>\evidence\m2-ui-orchestration.json` 与 `<UatRoot>\evidence\run-summary.json`；两者 `exePath`/`exe.path`：仓库内 EXE 写仓库相对路径（如 `target/debug/workmanager.exe`），仓库外自定义 EXE 写 `<external-exe>`（不写机器绝对路径；SHA-256/size/mtime/真实结果保留）；`run-summary.json` 的 `command` 同样脱敏 EXE 参数。关闭兜底只操作本轮隔离实例。期望状态经 `m2-expected.json` 交叉核对，退出码 0/1/2。 |
+| `verify-m2-ui.ps1` | **M2 Debug UI/数据库端到端编排**：默认用 `seed-m2-schema8.py` 建 schema 8 基线并启动前探针 → 启动 Debug（`WORKMANAGER_TEST_PORTABLE_ROOT` + CDP 端口）→ 首轮 `inspect-m2-ui.mjs --upgrade` → Win32 IsIconic 断言最小化并还原 → `-MinWindow` 下 SetWindowPos 860×640 + 最小窗口脚本（真实关闭）→ schema 12 探针 → 重启 `--restart`（关闭隐藏 + 明确退出）→ 再探针 → 汇总 `<UatRoot>\evidence\m2-ui-orchestration.json` 与 `<UatRoot>\evidence\run-summary.json`；两者 `exePath`/`exe.path`：仓库内 EXE 写仓库相对路径（如 `target/debug/workmanager.exe`），仓库外自定义 EXE 写 `<external-exe>`（不写机器绝对路径；SHA-256/size/mtime/真实结果保留）；`run-summary.json` 的 `command` 同样脱敏 EXE 参数。关闭兜底只操作本轮隔离实例。期望状态经 `m2-expected.json` 交叉核对，退出码 0/1/2。**R3 起 schema 期望为 12，并已在 2026-12-08 复跑通过。** |
+| `seed-m3.py` | **M3 阶段联测种子**：只接受 `D:\WorkManager-test-data` 下已存在、schema 12、业务表为空的隔离数据库；写入虚构项目 / 两个事项 / 2026-12-04 计划 / 上班时间 09:00；`mode=rw` 打开，不创建缺失数据库，不删除数据库文件。 |
+| `probe-m3-db.py` | **M3 只读数据库探针**：输出 schema 12、完整性、migration 名称、到岗记录、复盘状态/条目结果、工作事项状态、历史事件、进度记录日期与长度、设置、提醒状态和日历计数；不输出标题/正文/SQL 参数。 |
+| `verify-m3-ui.ps1` | **M3 Debug 阶段联测编排**：隔离数据根目录 + 可控时钟 + CDP；先完成只读原生路径/用例根新旧/Debug 系统配置预检，再创建目录、复制 EXE、写正式配置哨兵；预检失败终端-only，运行失败只清理本轮归属资源 → 首次启动建库并 seed → 09:00 到岗/启动补发/5 分钟节奏 → 挂起进程模拟睡眠恢复 → 逐项复盘 + 补录 → 关闭隐藏/后台提醒重显 → 重启续接/完成 → 设置页 Toast/开机启动/工作日历 → 篡改启动项并重启验证路径修复 → 清理 → 18:29/18:31 截止与「昨天没有工作」；输出现行 `m3-e2e-summary.json`（82 项）与阶段证据。R8 起预检拒绝原因输出 `M3_E2E_FAIL_CLOSED_CODE`、`M3_TEST_FAIL_CLOSED=PASS`、`M3_TEST_CONFIG_ISOLATION=PASS`，阶段成功输出 `M3_TEST_STAGE=PASS stage=...`，时钟拒绝编排输出 `M3_TEST_CLOCK_HALTED=PASS`。 |
+| `inspect-m3-ui.mjs` | **M3 CDP 检查器**：阶段 `first` / `short-resume` / `resume` / `tray-reminder` / `restart` / `settings-cleanup` / `cutoff` / `empty-review` / `empty-review-restart` / `calendar-partial` / `calendar-resume` / `toast-smoke`；写证据/截图前复用原生守卫，启动后核对本轮 Debug 身份；写时钟前绑定本轮 `<uat-root>\clock.txt` 并拒绝重解析点/硬链接；通过真实 DOM 操作检查复盘、到岗、提醒、托盘隐藏、设置和日历，并截图写 JSON。R8 起 `settings-cleanup` 必须等 `get_app_settings` 异步数据落地（autostart 可用、无“读取中…”）后再读取清理前状态，10s 超时明确失败。 |
+| `M3VerifyCommon.ps1` | M3 脚本公共库：预检/用例根新旧/时钟写入/原生路径守卫/实例身份/正式配置哨兵/按本轮安装 ID 清理，M3 UI 与 Toast 共用。R8 起实例身份不匹配通过异常 `Data['M3IdentityMismatch']` 识别，不再匹配中文异常文本。 |
+| `m3-clock.mjs` | M3 时钟写入守卫：首次独占创建，后续校验路径/重解析点/硬链接数/打开后文件身份；R7 起对部分写入循环写完整、每次校验进度并 `fsync`，所有 I/O 异常统一为 `ClockRejectedError`。 |
+| `m3-clock.test.mjs` | **R7 时钟写入回归**：真实部分写入、零字节进度、CLI 不输出成功标记、`open/write/fsync/close/ftruncate/fstat` EIO 注入；`node --test` **16 项**，不新增测试框架依赖。R8 新增后续更新 `fstatSync` EIO：拒绝后不执行 `ftruncateSync`/`writeSync`、原内容不变、描述符关闭、替身全部恢复。 |
+| `request-app-exit.mjs` | 通过真实 `quit_app` IPC 验证“明确退出后进程结束”；调用前核对 dataRoot/databasePath 与本轮 UAT 一致。 |
+| `test-m3-isolation.ps1` | M3 联测隔离专项（97 项，R7/R8）：真实 Junction 根目录、旧目录（旧 DB/汇总/时钟）必须 fail-closed 且内容不变；已有 Debug 自启/Toast 使用隔离测试键与替身且拒绝后原值保留、只输出终端汇总，夹具哨兵只撤回仍属于本轮的值；配置命名空间预检；本轮系统资源故障清理（先证明已创建再注入失败）；清理归属当前安装优先、旧标记仅作辅助证据；其他用例时钟、重解析点、硬链接目标拒绝且不写入，检查器拒绝后编排停止后续写入；R7 新增时钟部分写入/零字节/EIO 回归、只读时钟 UI 拒绝、Toast 冲突阶段时钟拒绝；同一 EXE 的对照实例全程存活。R8 起跨进程断言只匹配 ASCII 标记/错误码，不再匹配中文输出；预期拒绝场景断言 `M3_TEST_CONFIG_ISOLATION`/`M3_TEST_CLOCK_HALTED`/`M3_TEST_STAGE`/`TOAST_STAGE` 标记。 |
+| `verify-m3-toast.ps1` | **M3 Toast 授权专项**：先做只读预检，再隔离 Debug 实例中检查默认关闭、披露路径/用途、开启创建快捷方式并发送测试通知、关闭清理；输出 `m3-toast-summary.json`（32 项）。 |
 
 ## 用法
 
@@ -108,6 +118,16 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\verify\verify-m2-ui.
 # 可选：-ExePath <debug exe> -OutputDir D:\WorkManager-test-data\m2-ui-manual -Port 9360
 ```
 
+M3 每日复盘与提醒完整 Debug 阶段联测（自动创建隔离目录、首次启动建库并 seed、可控时钟与睡眠/重启模拟；约 10～15 分钟）：
+
+```powershell
+# 前置：npm run tauri -- build --debug --no-bundle 生成 target\debug\workmanager.exe
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\verify\verify-m3-ui.ps1
+# 可选：-Exe <debug exe> -Root D:\WorkManager-test-data\m3-e2e-manual
+# Toast 授权专项（默认关闭 → 披露 → 开启/测试通知 → 关闭清理）：
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\verify\verify-m3-toast.ps1
+```
+
 说明：Windows PowerShell 5.1 读取无 BOM 的 UTF-8 脚本时可能误解析中文；本目录新增/修改的 `.ps1` 均以 UTF-8 with BOM 保存（修改后必须保留 BOM，否则 PowerShell 5.1 会按本地代码页解码并破坏脚本结构）。
 
 ## Design Token 静态检查（P2-01 门禁）
@@ -130,7 +150,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\verify\verify-m2-ui.
 
 ## 当前验证结果
 
-本分支为 M0-04 整合分支（T1-03 `dde939e` + T1-04 `ed414cb`）。以下先记录整合分支自身的验证结果，再保留 T1-04 第五轮和 T1-03 第六轮的历史记录。历史记录描述的是各自分支当时的 Release 产物，不是整合分支的产物；该历史批次的 schema 版本期望为 **4**，当前脚本期望为 **11**（0001 foundation ～ 0011_daily_plan_restore_watermark）。
+本分支为 M0-04 整合分支（T1-03 `dde939e` + T1-04 `ed414cb`）。以下先记录整合分支自身的验证结果，再保留 T1-04 第五轮和 T1-03 第六轮的历史记录。历史记录描述的是各自分支当时的 Release 产物，不是整合分支的产物；该历史批次的 schema 版本期望为 **4**，当前脚本期望为 **12**（0001 foundation ～ 0012_daily_review_and_calendar）。
 
 ### M2 独立审计修复联测（2026-12-04）
 

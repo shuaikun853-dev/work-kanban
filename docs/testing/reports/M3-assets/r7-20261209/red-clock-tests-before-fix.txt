@@ -1,0 +1,357 @@
+TAP version 13
+# Subtest: R7-T01 首次创建遇真实部分写入时继续写完
+not ok 1 - R7-T01 首次创建遇真实部分写入时继续写完
+  ---
+  duration_ms: 17.6469
+  type: 'test'
+  location: '<repo>\\scripts\\verify\\m3-clock.test.mjs:100:1'
+  failureType: 'testCodeFailure'
+  error: '应发生多次真实写入，实际 1 次'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  actual: false
+  operator: '=='
+  stack: |-
+    TestContext.<anonymous> (file:///<repo>/scripts/verify/m3-clock.test.mjs:115:10)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    Test.start (node:internal/test_runner/test:944:17)
+    startSubtestAfterBootstrap (node:internal/test_runner/harness:296:17)
+  ...
+# Subtest: R7-T02 后续更新遇真实部分写入时继续写完且无残留
+not ok 2 - R7-T02 后续更新遇真实部分写入时继续写完且无残留
+  ---
+  duration_ms: 22.9748
+  type: 'test'
+  location: '<repo>\\scripts\\verify\\m3-clock.test.mjs:120:1'
+  failureType: 'testCodeFailure'
+  error: '应发生多次真实写入，实际 1 次'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  actual: false
+  operator: '=='
+  stack: |-
+    TestContext.<anonymous> (file:///<repo>/scripts/verify/m3-clock.test.mjs:136:10)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:744:18)
+    Test.postRun (node:internal/test_runner/test:1173:19)
+    Test.run (node:internal/test_runner/test:1101:12)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+  ...
+# Subtest: R7-T02 后续更新仍拒绝硬链接写穿
+ok 3 - R7-T02 后续更新仍拒绝硬链接写穿
+  ---
+  duration_ms: 17.4314
+  type: 'test'
+  ...
+# Subtest: R7-T03 首次创建零字节写入拒绝且不返回成功
+not ok 4 - R7-T03 首次创建零字节写入拒绝且不返回成功
+  ---
+  duration_ms: 13.3179
+  type: 'test'
+  location: '<repo>\\scripts\\verify\\m3-clock.test.mjs:157:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    时钟写入失败后不得返回成功
+
+    true !== false
+
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: false
+  actual: true
+  operator: 'strictEqual'
+  stack: |-
+    captureRejection (file:///<repo>/scripts/verify/m3-clock.test.mjs:57:10)
+    TestContext.<anonymous> (file:///<repo>/scripts/verify/m3-clock.test.mjs:163:3)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:744:18)
+    Test.postRun (node:internal/test_runner/test:1173:19)
+    Test.run (node:internal/test_runner/test:1101:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: R7-T03 后续更新零字节写入拒绝且不返回成功
+not ok 5 - R7-T03 后续更新零字节写入拒绝且不返回成功
+  ---
+  duration_ms: 14.7972
+  type: 'test'
+  location: '<repo>\\scripts\\verify\\m3-clock.test.mjs:170:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    时钟写入失败后不得返回成功
+
+    true !== false
+
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: false
+  actual: true
+  operator: 'strictEqual'
+  stack: |-
+    captureRejection (file:///<repo>/scripts/verify/m3-clock.test.mjs:57:10)
+    TestContext.<anonymous> (file:///<repo>/scripts/verify/m3-clock.test.mjs:177:3)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:744:18)
+    Test.postRun (node:internal/test_runner/test:1173:19)
+    Test.run (node:internal/test_runner/test:1101:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: R7-T03 CLI 零字节写入不输出成功标记
+not ok 6 - R7-T03 CLI 零字节写入不输出成功标记
+  ---
+  duration_ms: 201.2792
+  type: 'test'
+  location: '<repo>\\scripts\\verify\\m3-clock.test.mjs:184:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    undefined
+
+    0 !== 2
+
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 2
+  actual: 0
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///<repo>/scripts/verify/m3-clock.test.mjs:194:10)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:744:18)
+    Test.postRun (node:internal/test_runner/test:1173:19)
+    Test.run (node:internal/test_runner/test:1101:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: R7-T04 首次创建 writeSync EIO 拒绝
+not ok 7 - R7-T04 首次创建 writeSync EIO 拒绝
+  ---
+  duration_ms: 7.965
+  type: 'test'
+  location: '<repo>\\scripts\\verify\\m3-clock.test.mjs:201:1'
+  failureType: 'testCodeFailure'
+  error: '应抛出 ClockRejectedError，实际为 Error: simulated EIO'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  actual: false
+  operator: '=='
+  stack: |-
+    captureRejection (file:///<repo>/scripts/verify/m3-clock.test.mjs:58:10)
+    TestContext.<anonymous> (file:///<repo>/scripts/verify/m3-clock.test.mjs:207:3)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:744:18)
+    Test.postRun (node:internal/test_runner/test:1173:19)
+    Test.run (node:internal/test_runner/test:1101:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: R7-T04 首次创建 fsyncSync EIO 拒绝
+not ok 8 - R7-T04 首次创建 fsyncSync EIO 拒绝
+  ---
+  duration_ms: 9.5732
+  type: 'test'
+  location: '<repo>\\scripts\\verify\\m3-clock.test.mjs:214:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    时钟写入失败后不得返回成功
+
+    true !== false
+
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: false
+  actual: true
+  operator: 'strictEqual'
+  stack: |-
+    captureRejection (file:///<repo>/scripts/verify/m3-clock.test.mjs:57:10)
+    TestContext.<anonymous> (file:///<repo>/scripts/verify/m3-clock.test.mjs:220:3)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:744:18)
+    Test.postRun (node:internal/test_runner/test:1173:19)
+    Test.run (node:internal/test_runner/test:1101:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: R7-T04 首次创建 closeSync EIO 拒绝且真实关闭描述符
+not ok 9 - R7-T04 首次创建 closeSync EIO 拒绝且真实关闭描述符
+  ---
+  duration_ms: 8.0012
+  type: 'test'
+  location: '<repo>\\scripts\\verify\\m3-clock.test.mjs:230:1'
+  failureType: 'testCodeFailure'
+  error: '应抛出 ClockRejectedError，实际为 Error: simulated EIO'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  actual: false
+  operator: '=='
+  stack: |-
+    captureRejection (file:///<repo>/scripts/verify/m3-clock.test.mjs:58:10)
+    TestContext.<anonymous> (file:///<repo>/scripts/verify/m3-clock.test.mjs:243:3)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:744:18)
+    Test.postRun (node:internal/test_runner/test:1173:19)
+    Test.run (node:internal/test_runner/test:1101:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: R7-T04 后续更新 ftruncateSync EIO 拒绝且保留原内容
+not ok 10 - R7-T04 后续更新 ftruncateSync EIO 拒绝且保留原内容
+  ---
+  duration_ms: 11.9799
+  type: 'test'
+  location: '<repo>\\scripts\\verify\\m3-clock.test.mjs:255:1'
+  failureType: 'testCodeFailure'
+  error: '应抛出 ClockRejectedError，实际为 Error: simulated EIO'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  actual: false
+  operator: '=='
+  stack: |-
+    captureRejection (file:///<repo>/scripts/verify/m3-clock.test.mjs:58:10)
+    TestContext.<anonymous> (file:///<repo>/scripts/verify/m3-clock.test.mjs:263:3)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:744:18)
+    Test.postRun (node:internal/test_runner/test:1173:19)
+    Test.run (node:internal/test_runner/test:1101:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: R7-T04 后续更新 writeSync EIO 拒绝
+not ok 11 - R7-T04 后续更新 writeSync EIO 拒绝
+  ---
+  duration_ms: 13.8706
+  type: 'test'
+  location: '<repo>\\scripts\\verify\\m3-clock.test.mjs:270:1'
+  failureType: 'testCodeFailure'
+  error: '应抛出 ClockRejectedError，实际为 Error: simulated EIO'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  actual: false
+  operator: '=='
+  stack: |-
+    captureRejection (file:///<repo>/scripts/verify/m3-clock.test.mjs:58:10)
+    TestContext.<anonymous> (file:///<repo>/scripts/verify/m3-clock.test.mjs:277:3)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:744:18)
+    Test.postRun (node:internal/test_runner/test:1173:19)
+    Test.run (node:internal/test_runner/test:1101:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: R7-T04 后续更新 fsyncSync EIO 拒绝
+not ok 12 - R7-T04 后续更新 fsyncSync EIO 拒绝
+  ---
+  duration_ms: 12.0398
+  type: 'test'
+  location: '<repo>\\scripts\\verify\\m3-clock.test.mjs:284:1'
+  failureType: 'testCodeFailure'
+  error: '应抛出 ClockRejectedError，实际为 Error: simulated EIO'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  actual: false
+  operator: '=='
+  stack: |-
+    captureRejection (file:///<repo>/scripts/verify/m3-clock.test.mjs:58:10)
+    TestContext.<anonymous> (file:///<repo>/scripts/verify/m3-clock.test.mjs:291:3)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:744:18)
+    Test.postRun (node:internal/test_runner/test:1173:19)
+    Test.run (node:internal/test_runner/test:1101:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: R7-T04 后续更新 closeSync EIO 拒绝且真实关闭描述符
+not ok 13 - R7-T04 后续更新 closeSync EIO 拒绝且真实关闭描述符
+  ---
+  duration_ms: 14.5162
+  type: 'test'
+  location: '<repo>\\scripts\\verify\\m3-clock.test.mjs:301:1'
+  failureType: 'testCodeFailure'
+  error: '应抛出 ClockRejectedError，实际为 Error: simulated EIO'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  actual: false
+  operator: '=='
+  stack: |-
+    captureRejection (file:///<repo>/scripts/verify/m3-clock.test.mjs:58:10)
+    TestContext.<anonymous> (file:///<repo>/scripts/verify/m3-clock.test.mjs:315:3)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:744:18)
+    Test.postRun (node:internal/test_runner/test:1173:19)
+    Test.run (node:internal/test_runner/test:1101:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: R7-T04 首次创建 openSync EIO 拒绝
+not ok 14 - R7-T04 首次创建 openSync EIO 拒绝
+  ---
+  duration_ms: 6.6873
+  type: 'test'
+  location: '<repo>\\scripts\\verify\\m3-clock.test.mjs:327:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    The input did not match the regular expression /openSync.*EIO/. Input:
+
+    'clock file cannot be created exclusively: D:\\WorkManager-test-data\\m3-clock-eio-create-open-04kgDV\\clock.txt (EIO)'
+
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+  actual: 'clock file cannot be created exclusively: D:\\WorkManager-test-data\\m3-clock-eio-create-open-04kgDV\\clock.txt (EIO)'
+  operator: 'match'
+  stack: |-
+    captureRejection (file:///<repo>/scripts/verify/m3-clock.test.mjs:59:10)
+    TestContext.<anonymous> (file:///<repo>/scripts/verify/m3-clock.test.mjs:333:3)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:744:18)
+    Test.postRun (node:internal/test_runner/test:1173:19)
+    Test.run (node:internal/test_runner/test:1101:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: R7-T04 后续更新 openSync EIO 拒绝且保留原内容
+not ok 15 - R7-T04 后续更新 openSync EIO 拒绝且保留原内容
+  ---
+  duration_ms: 10.0238
+  type: 'test'
+  location: '<repo>\\scripts\\verify\\m3-clock.test.mjs:340:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    The input did not match the regular expression /openSync.*EIO/. Input:
+
+    'clock file cannot be opened for write: D:\\WorkManager-test-data\\m3-clock-eio-update-open-iwkp2Z\\clock.txt (EIO)'
+
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+  actual: 'clock file cannot be opened for write: D:\\WorkManager-test-data\\m3-clock-eio-update-open-iwkp2Z\\clock.txt (EIO)'
+  operator: 'match'
+  stack: |-
+    captureRejection (file:///<repo>/scripts/verify/m3-clock.test.mjs:59:10)
+    TestContext.<anonymous> (file:///<repo>/scripts/verify/m3-clock.test.mjs:348:3)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:744:18)
+    Test.postRun (node:internal/test_runner/test:1173:19)
+    Test.run (node:internal/test_runner/test:1101:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+1..15
+# tests 15
+# suites 0
+# pass 1
+# fail 14
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 627.3888

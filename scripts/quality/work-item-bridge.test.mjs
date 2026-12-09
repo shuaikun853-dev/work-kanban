@@ -548,7 +548,7 @@ test('批量创建重试在副本已流转后仍返回原批次和原 ID', () =>
   expectContractViolation(() => parseCreatedWorkItemCopies(unknown, createdCopiesRequest()));
 });
 
-test('状态历史只接受六字段、三种事件，且必须属于所查询事项', () => {
+test('状态历史只接受六字段、六种事件，且必须属于所查询事项', () => {
   const workItemId = '9d1c0f6a-5f5e-4a41-9f4b-0f2fc7d1a002';
   const row = {
     id: '9d1c0f6a-5f5e-4a41-9f4b-0f2fc7d1a090',
@@ -612,6 +612,46 @@ test('M2 状态历史接受 planned 与 started 事件（migration 0010 新增�
   // 未知事件类型仍然被拒绝，不能因为放行 M2 事件而接受任意字符串。
   expectContractViolation(() =>
     parseWorkItemHistoryList([{ ...planned, eventType: 'switched' }], workItemId)
+  );
+});
+
+test('M3 状态历史接受 progressed 与旧事件整组读取并保持顺序', () => {
+  const workItemId = '9d1c0f6a-5f5e-4a41-9f4b-0f2fc7d1a002';
+  const rows = [
+    {
+      id: '9d1c0f6a-5f5e-4a41-9f4b-0f2fc7d1a094',
+      workItemId,
+      eventType: 'planned',
+      oldStatus: 'pending',
+      newStatus: 'not_started',
+      occurredAt: '2026-12-04T00:30:00.000Z'
+    },
+    {
+      id: '9d1c0f6a-5f5e-4a41-9f4b-0f2fc7d1a095',
+      workItemId,
+      eventType: 'progressed',
+      oldStatus: 'not_started',
+      newStatus: 'in_progress',
+      occurredAt: '2026-12-04T01:10:00.000Z'
+    },
+    {
+      id: '9d1c0f6a-5f5e-4a41-9f4b-0f2fc7d1a096',
+      workItemId,
+      eventType: 'completed',
+      oldStatus: 'in_progress',
+      newStatus: 'completed',
+      occurredAt: '2026-12-04T02:00:00.000Z'
+    }
+  ];
+  const parsed = parseWorkItemHistoryList(rows, workItemId);
+  assert.deepEqual(
+    parsed.map((row) => row.eventType),
+    ['planned', 'progressed', 'completed']
+  );
+  assert.equal(parsed[1].newStatus, 'in_progress');
+  // 放行 progressed 不能顺带接受未知事件。
+  expectContractViolation(() =>
+    parseWorkItemHistoryList([{ ...rows[1], eventType: 'progressed_by_ai' }], workItemId)
   );
 });
 
