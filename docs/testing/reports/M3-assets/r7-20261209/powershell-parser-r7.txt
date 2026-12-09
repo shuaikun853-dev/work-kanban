@@ -1,0 +1,4 @@
+PARSE_OK scripts\verify\M3VerifyCommon.ps1
+PARSE_OK scripts\verify\verify-m3-ui.ps1
+PARSE_OK scripts\verify\verify-m3-toast.ps1
+PARSE_OK scripts\verify\test-m3-isolation.ps1

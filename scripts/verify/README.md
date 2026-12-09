@@ -68,8 +68,10 @@
 | `verify-m3-ui.ps1` | **M3 Debug 阶段联测编排**：隔离数据根目录 + 可控时钟 + CDP；先完成只读原生路径/用例根新旧/Debug 系统配置预检，再创建目录、复制 EXE、写正式配置哨兵；预检失败终端-only，运行失败只清理本轮归属资源 → 首次启动建库并 seed → 09:00 到岗/启动补发/5 分钟节奏 → 挂起进程模拟睡眠恢复 → 逐项复盘 + 补录 → 关闭隐藏/后台提醒重显 → 重启续接/完成 → 设置页 Toast/开机启动/工作日历 → 篡改启动项并重启验证路径修复 → 清理 → 18:29/18:31 截止与「昨天没有工作」；输出现行 `m3-e2e-summary.json`（82 项）与阶段证据。 |
 | `inspect-m3-ui.mjs` | **M3 CDP 检查器**：阶段 `first` / `short-resume` / `resume` / `tray-reminder` / `restart` / `settings-cleanup` / `cutoff` / `empty-review` / `empty-review-restart` / `calendar-partial` / `calendar-resume` / `toast-smoke`；写证据/截图前复用原生守卫，启动后核对本轮 Debug 身份；写时钟前绑定本轮 `<uat-root>\clock.txt` 并拒绝重解析点/硬链接；通过真实 DOM 操作检查复盘、到岗、提醒、托盘隐藏、设置和日历，并截图写 JSON。 |
 | `M3VerifyCommon.ps1` | M3 脚本公共库：预检/用例根新旧/时钟写入/原生路径守卫/实例身份/正式配置哨兵/按本轮安装 ID 清理，M3 UI 与 Toast 共用。 |
+| `m3-clock.mjs` | M3 时钟写入守卫：首次独占创建，后续校验路径/重解析点/硬链接数/打开后文件身份；R7 起对部分写入循环写完整、每次校验进度并 `fsync`，所有 I/O 异常统一为 `ClockRejectedError`。 |
+| `m3-clock.test.mjs` | **R7 时钟写入回归**：真实部分写入、零字节进度、CLI 不输出成功标记、`open/write/fsync/close/ftruncate` EIO 注入；`node --test` **15 项**，不新增测试框架依赖。 |
 | `request-app-exit.mjs` | 通过真实 `quit_app` IPC 验证“明确退出后进程结束”；调用前核对 dataRoot/databasePath 与本轮 UAT 一致。 |
-| `test-m3-isolation.ps1` | M3 联测隔离专项（84 项，R6）：真实 Junction 根目录、旧目录（旧 DB/汇总/时钟）必须 fail-closed 且内容不变；已有 Debug 自启/Toast 使用隔离测试键与替身且拒绝后原值保留、只输出终端汇总，夹具哨兵只撤回仍属于本轮的值；配置命名空间预检；本轮系统资源故障清理（先证明已创建再注入失败）；清理归属当前安装优先、旧标记仅作辅助证据；其他用例时钟、重解析点、硬链接目标拒绝且不写入，检查器拒绝后编排停止后续写入；同一 EXE 的对照实例全程存活。 |
+| `test-m3-isolation.ps1` | M3 联测隔离专项（97 项，R7）：真实 Junction 根目录、旧目录（旧 DB/汇总/时钟）必须 fail-closed 且内容不变；已有 Debug 自启/Toast 使用隔离测试键与替身且拒绝后原值保留、只输出终端汇总，夹具哨兵只撤回仍属于本轮的值；配置命名空间预检；本轮系统资源故障清理（先证明已创建再注入失败）；清理归属当前安装优先、旧标记仅作辅助证据；其他用例时钟、重解析点、硬链接目标拒绝且不写入，检查器拒绝后编排停止后续写入；R7 新增时钟部分写入/零字节/EIO 回归、只读时钟 UI 拒绝、Toast 冲突阶段时钟拒绝；同一 EXE 的对照实例全程存活。 |
 | `verify-m3-toast.ps1` | **M3 Toast 授权专项**：先做只读预检，再隔离 Debug 实例中检查默认关闭、披露路径/用途、开启创建快捷方式并发送测试通知、关闭清理；输出 `m3-toast-summary.json`（32 项）。 |
 
 ## 用法

@@ -1,0 +1,20 @@
+{
+  "stage": "short-resume",
+  "generatedAt": "2026-12-09T10:23:21.750Z",
+  "passed": 2,
+  "total": 2,
+  "failed": 0,
+  "skipped": [],
+  "checks": [
+    {
+      "name": "短睡眠补发使用通用文案",
+      "pass": true,
+      "detail": "有一项上一工作日复盘待处理 从工作总览进入复盘，逐项确认即可停止提醒。 去复盘 ×"
+    },
+    {
+      "name": "关闭短睡眠提醒横幅",
+      "pass": true,
+      "detail": ""
+    }
+  ]
+}

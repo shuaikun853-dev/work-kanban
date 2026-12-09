@@ -3,9 +3,9 @@
 **任务：** M3 每日复盘与提醒（工作日历、到岗、逐项复盘与断点续接、复盘提醒、Windows 托盘与后台）\
 **分支：** `task/M3-daily-review-reminders`\
 **开工基线：** main `e30998149227759c477fd65a473bc46b4a21c2b9`（schema 11）\
-**验证代码：** 实现提交 `f812dd2`，自测与证据提交 `8c01a9e`；R3 整改 `3b5837f`；R4 复核整改见 `479091d`；R5 代码/脚本提交 `f8b451f`；R5 调度兜底 `3e02ee6`、`b16c059`；R6 测试隔离修复 `10b62b0`、`1b679cc`；证据与报告随后续文档提交；最终 HEAD 以 PR #24 为准。E2E 使用本轮复制到隔离目录的 `target\debug\workmanager.exe`（2026-12-08 重新构建，R6 未改产品代码，SHA-256 `9B7CB7DA303B2FC3CAEB849845F8F75BC5E0D4435CA9842FE9B93C2EFCDCFADF`）\
-**状态：** 开发自测、阶段联测、R3 八项整改、R4 复核整改、R5 三项复核修复与调度兜底补正、R6 三项测试隔离修复完成，**待独立复核**；[PR #24](https://github.com/shuaikun853-dev/work-kanban/pull/24) 已更新；用户验收与合并未开始\
-**报告日期：** 2026-12-07（初版）；R3 整改与复测：2026-12-08；R4 复核整改与复测：2026-12-08；R5 复核修复与复测：2026-12-08；R5 调度兜底补正：2026-12-09；R6 测试隔离修复与复测：2026-12-09
+**验证代码：** 实现提交 `f812dd2`，自测与证据提交 `8c01a9e`；R3 整改 `3b5837f`；R4 复核整改见 `479091d`；R5 代码/脚本提交 `f8b451f`；R5 调度兜底 `3e02ee6`、`b16c059`；R6 测试隔离修复 `10b62b0`、`1b679cc`；R7 时钟完整写入与拒绝终止补正 `646f2cd`；证据与报告随后续文档提交；最终 HEAD 以 PR #24 为准。E2E 使用本轮复制到隔离目录的 `target\debug\workmanager.exe`（2026-12-08 重新构建，R6/R7 未改产品代码，SHA-256 `9B7CB7DA303B2FC3CAEB849845F8F75BC5E0D4435CA9842FE9B93C2EFCDCFADF`）\
+**状态：** 开发自测、阶段联测、R3 八项整改、R4 复核整改、R5 三项复核修复与调度兜底补正、R6 三项测试隔离修复、R7 时钟完整写入与拒绝终止补正完成，**待独立复核**；[PR #24](https://github.com/shuaikun853-dev/work-kanban/pull/24) 已更新；用户验收与合并未开始\
+**报告日期：** 2026-12-07（初版）；R3 整改与复测：2026-12-08；R4 复核整改与复测：2026-12-08；R5 复核修复与复测：2026-12-08；R5 调度兜底补正：2026-12-09；R6 测试隔离修复与复测：2026-12-09；R7 定向补正与复测：2026-12-09
 
 ---
 
@@ -23,6 +23,8 @@ M3-01～M3-05 已完成开发自测、阶段联测、R3 八项整改与 R4 复�
 - Release 构建 SHA-256 `30f48647871860f000345a8de5bc6986726a145d4b614d129704487375655994`；Debug 构建 SHA-256 `95BE20964DE852B167D7C4416B65A7AB714E7F3D17F8A98DE3F507AA8F5EDC3A`。
 
 本报告中的“通过”仅指开发自测证据，不构成独立审计或用户验收结论。
+
+R7 定向补正在 R6 基线上完成：新增时钟写入回归 **15/15 PASS**（修复前为 1/15），隔离专项 **97/97 PASS**（含内嵌 Debug E2E **82/82**），Toast 专项 **32/32 PASS**，两个预期的故障注入用例均以 exit 1 终止并输出拒绝标记。详见第 15 节。
 
 ## 2. 交付范围
 
@@ -383,8 +385,101 @@ M3-01～M3-05 已完成开发自测、阶段联测、R3 八项整改与 R4 复�
 4. **原 R5 数字只引用原受测版本。** 原 82/82、32/32、35/35 对应 `f8b451f` 及更早版本；本节 84/84、82/82、32/32 是本轮在 `10b62b0` + `1b679cc` 上的新运行结果。
 5. **隔离专项运行会留下测试根下的子用例目录与日志（不提交仓库）。** 已提交证据只包含脱敏 JSON；真实配置、数据库、EXE 与截图未入库。
 
+## 15. R7 时钟完整写入与拒绝终止补正（2026-12-09）
+
+**任务基线：** `a20047db15083a6b468781d4a89e8f7149ea7884`（R6 文档提交，接手时本地与远端 `task/M3-daily-review-reminders` HEAD）。`git fetch origin` 后本地/远端一致，工作区干净，PR #24 保持 OPEN。R7 代码/测试提交 `646f2cda7b5b458d42e56171a377d657a0a31fb4`；证据与文档提交随后续文档提交；最终 HEAD 以 PR #24 为准。未改写历史、未强制推送。
+
+**修复前复现：** 在基线上运行新增 `node --test scripts\verify\m3-clock.test.mjs`，结果 **1 PASS / 14 FAIL**（exit 1）。真实部分写入替身每次只调用底层 `writeSync` 写 5/4 字节，`createRoundClock` 与 `writeRoundClock` 都只写一次就返回成功；`writeSync` 返回 0 时仍返回成功；对 `writeSync`、`ftruncateSync`、`fsyncSync`、`closeSync` 注入 EIO 时抛出普通 `Error`，不是 `ClockRejectedError`。证据：[red-clock-tests-before-fix.txt](M3-assets/r7-20261209/red-clock-tests-before-fix.txt)。
+
+### 15.1 R7-01 可靠完整写入
+
+- 首次创建和后续更新统一使用 `writeAllSync(fd, buffer, target)`：循环调用 `fs.writeSync(fd, buffer, offset, remaining, offset)`；每次检查返回值是整数且满足 `1 <= written <= remaining`，然后更新 `offset`，直到全部字节写完。
+- 返回 0、负数、非整数、超过剩余长度或底层抛错时立即抛出 `ClockRejectedError`，不会在未写完时返回成功，也不会无限循环。
+- 完整写入后执行 `fs.fsyncSync()`；首次创建路径也补上了原先缺失的 `fsyncSync`。
+- 只有写入、`fsync` 和关闭全部成功，函数才正常返回；关闭失败的异常处理见 15.2。
+
+### 15.2 R7-02 统一 I/O 异常处理
+
+- 复用现有 `ClockRejectedError`，新增 `ioRejected(operation, target, error)`，错误信息包含操作类型和系统错误码（例如 `clock openSync failed for <path>: EPERM`）。
+- `openSync`、`fstatSync`、`ftruncateSync`、`writeSync`、`fsyncSync`、`closeSync` 的异常都转换为 `ClockRejectedError`；`lstatSync`、`realpathSync` 原有的 fail-closed 拒绝保持不变。
+- `closeClockFd` 不吞掉关闭异常：没有主错误时抛出关闭拒绝；已有主错误时把关闭错误追加到主错误信息，保留原始异常类型和信息，不覆盖主错误。
+- 任一写入步骤失败后立即结束本次写入并关闭描述符；不通过捕获后继续执行来伪造成功。文件已被截断或部分写入时保持本轮终止，不做不安全的删除或替换。
+
+### 15.3 R7-03 检查器统一拒绝出口
+
+- `inspect-m3-ui.mjs` 的 `clockRejected()` 改为接受任意异常，`assertClockFileTarget()` 与 `setClock()` 不再只对 `ClockRejectedError` 做类型判断；任何时钟相关异常都输出 `INSPECT_M3_CLOCK_REJECTED`、`INSPECT_M3_FAIL` 并以退出码 2 结束，不再抛出普通异常绕过拒绝标记。
+- CLI 路径同样统一走 `m3-clock.mjs` 的 `CLOCK_REJECTED`/exit 2；模块调用路径由新增测试直接覆盖。
+- 真实普通 I/O 拒绝验证：启动 Debug 实例后把本轮 `clock.txt` 设为只读，检查器在 `setClock('09:06')` 的 `openSync('r+')` 收到 `EPERM`，输出 `INSPECT_M3_CLOCK_REJECTED ... openSync ... EPERM` 和 `M3_E2E_CLOCK_HALTED`，编排退出码 1；时钟内容保持 `09:00`，未执行后续“每 5 分钟提醒”、短睡眠和重启阶段。
+
+### 15.4 R7-04 UI / Toast 编排立即终止
+
+- `verify-m3-ui.ps1` 的 `Invoke-NodeStage` 与 `verify-m3-toast.ps1` 的 `Invoke-ToastStage` 现在有两条终止条件：检测到 `INSPECT_M3_CLOCK_REJECTED` 时输出 `M3_E2E_CLOCK_HALTED=` / `TOAST_CLOCK_HALTED=` 并抛错；Node 检查器非零退出（即使没有拒绝标记）也抛错，不再返回退出码后继续下一个阶段。
+- UI 编排的只读时钟用例和既有硬链接用例都以 exit 1 结束，后续阶段没有执行；Toast 新增 `-CaseRoot` 与 `-TamperClockBeforeConflict` 仅用于隔离专项，在安装 B 启动后把 `ClockB` 换成硬链接。检查器在写入 UI 前拒绝，输出 `TOAST_CLOCK_TAMPERED=hardlink stage=toast-conflict`、`INSPECT_M3_CLOCK_REJECTED`、`TOAST_CLOCK_HALTED`；安装 C 从未启动、`C\clock.txt` 不存在，硬链接 Canary 内容未变，测试结束未留下 Debug 资源，真实正式版/Debug 配置与运行前一致。
+
+### 15.5 新增回归测试结果
+
+| 测试 | 覆盖 | 实际结果 |
+| --- | --- | --- |
+| R7-T01 | 首次创建真实部分写入（替身调用原始 `writeSync`，每次只写 5 字节） | 1/1 PASS；发生多次真实写入，最终内容逐字节一致 |
+| R7-T02 | 后续更新真实部分写入（每次 4 字节）+ 硬链接保护 | 2/2 PASS；最终内容正确、无残留、`nlink=1`；硬链接目标内容未被写穿 |
+| R7-T03 | 首次/后续零字节写入 + CLI 零字节写入 | 3/3 PASS；均抛 `ClockRejectedError`，CLI exit 2 且不输出 `M3_CLOCK_OK=` |
+| R7-T04 | `writeSync`/`ftruncateSync`/`fsyncSync`/`closeSync`/`openSync` EIO；创建/更新分别覆盖 | 9/9 PASS；均为 `ClockRejectedError`，错误包含操作名和 `EIO`，close 替身真实关闭描述符 |
+| R7-T05 | 只读时钟导致普通 `openSync` EPERM 的 UI 编排拒绝 | 1/1 PASS（3 项行为检查 + 2 项真实配置检查）；检查器和 PowerShell 均拒绝，时钟未改写，后续阶段未执行 |
+| R7-T06 | Toast 安装 B 阶段硬链接时钟拒绝与编排终止 | 1/1 PASS（5 项行为检查 + 2 项真实配置检查）；C 时钟不存在，后续阶段未执行 |
+
+隔离专项汇总 **97/97 PASS**（原 84 项全部保留 + 新增 13 项），内嵌 Debug E2E **82/82 PASS**；Node 时钟测试 **15/15 PASS**。
+
+### 15.6 本轮命令与退出码
+
+| 命令 | 结果 | 退出码 |
+| --- | --- | --- |
+| `node --test scripts\verify\m3-clock.test.mjs` | **15/15 PASS** | 0 |
+| 修复前同一命令（R6 基线） | **1 PASS / 14 FAIL** | 1 |
+| `powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\verify\test-m3-isolation.ps1` | **97/97 PASS**（含内嵌 E2E **82/82**） | 0 |
+| `powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\verify\verify-m3-toast.ps1` | **32/32 PASS** | 0 |
+| UI 只读时钟故障注入（隔离专项内） | 预期 exit 1；`M3_E2E_CLOCK_HALTED` | 1（预期拒绝） |
+| Toast 硬链接故障注入（隔离专项内） | 预期 exit 1；`TOAST_CLOCK_HALTED` | 1（预期拒绝） |
+| `node --check scripts\verify\m3-clock.mjs`、`node --check scripts\verify\inspect-m3-ui.mjs` | 无输出 | 0/0 |
+| PowerShell Parser 检查 `M3VerifyCommon.ps1`、`verify-m3-ui.ps1`、`verify-m3-toast.ps1`、`test-m3-isolation.ps1` | 四个脚本解析错误 0，UTF-8 BOM 保留；四个脚本同时已在 Windows PowerShell 5.1 下实际执行 | 0 |
+| `git diff --check` | 退出码 0；仅有 Git 行尾归一化 warning，无空白错误 | 0 |
+
+E2E 仍使用 R5 构建的 Debug EXE（SHA-256 `9B7CB7DA303B2FC3CAEB849845F8F75BC5E0D4435CA9842FE9B93C2EFCDCFADF`）；本轮未改 Rust/前端产品代码，未重建 Release。
+
+### 15.7 R7 证据目录
+
+[M3-assets/r7-20261209](M3-assets/r7-20261209/) 保存本轮独立证据：
+
+- `m3-isolation-summary.json`（97/97）、`m3-e2e-summary.json`（82/82）、`m3-toast-summary.json`（32/32）
+- `m3-clock-tests.txt`（隔离专项内 15/15）、`m3-clock-tests-final.txt`（提交前复跑 15/15）
+- `red-clock-tests-before-fix.txt`（修复前 1/15）
+- `m3-ui-*.json`（E2E 阶段结果）
+- `test-m3-isolation-r7.txt`（97/97 完整输出，含 exit code 0）
+- `m3-toast-run-r7.txt`（32/32 完整输出，含 exit code 0）
+- `toast-halt-hardlink-targeted.txt` 与 `targeted-halt-markers.txt`（Toast 原始输出及两条故障注入的关键标记）
+- `node-check-*.txt`、`powershell-parser-r7.txt`、`git-diff-check.txt`
+
+以上文本证据中的仓库、测试根和用户目录已脱敏为 `<repo>`、`<test-root>`、`%USERPROFILE%`；真实数据库、EXE、截图和用户配置未入库。
+
+### 15.8 本轮明确未验证与边界
+
+1. **E2E 不是 R7 新构建的产品代码验证。** 本轮只改测试/验证脚本，E2E 使用 R5 Debug EXE `9B7CB7DA…`；未重建 Release，也未重跑 Release 的 M3 提醒/托盘/Toast。
+2. **故障注入是软件级注入。** 部分写入、零字节和 EIO 通过测试替身注入；UI 的普通 I/O 拒绝使用只读文件触发 `EPERM`；Toast 的时钟拒绝使用硬链接校验拒绝。未制造真实磁盘 EIO、掉电或硬件故障。
+3. **Toast 的故障注入点是安装 B 的冲突阶段。** 这证明 Toast 编排收到拒绝后停止、不再启动安装 C；它不替代 Toast 桌面通知视觉、真实通知中心弹出或真实整机睡眠验证。
+4. **真实用户配置未被覆盖。** 隔离专项逐项核对真实 Debug/正式版 Run、归属、快捷方式；测试结束无残留。未对真实用户数据库注入故障。
+5. **独立审计、用户验收和合并未进行。** 本报告只记录 R7 开发自测与交付状态，不代表独立审计通过或合并授权。
+
+### 15.9 本轮实际加载的 Skill
+
+宿主 Skill 目录未提供 Ponytail 与 Matt Pocock Skills，按 AGENTS.md 读取上游 GitHub 原文并遵循，未安装任何运行时依赖、未新增产品依赖（读取日期 2026-12-09）：
+
+- **Ponytail（full）**：`https://raw.githubusercontent.com/DietrichGebert/ponytail/main/skills/ponytail/SKILL.md`；上游 `main` commit `ebd8654c2c627f721eb8f9c0d1bd4090a29f9e10`，文件 blob `d64edd32265ba21cbf5270158f04e97d96925f27`。
+- **Matt Pocock Implement（主流程）**：`https://raw.githubusercontent.com/mattpocock/skills/main/skills/engineering/implement/SKILL.md`；上游 `main` commit `1fffdf0c54d934d4cde43044cdf7477ec5284dfd`，文件 blob `0bdad7612a70fdf6f6dbd7be50eac9f6969a2318`。
+- **Matt Pocock Diagnosing Bugs**：`https://raw.githubusercontent.com/mattpocock/skills/main/skills/engineering/diagnosing-bugs/SKILL.md`；同一上游 commit，文件 blob `d039541ddd1c46e6ddbd662fe99d49b686fc5e12`。
+- **Matt Pocock TDD**：`https://raw.githubusercontent.com/mattpocock/skills/main/skills/engineering/tdd/SKILL.md`；同一上游 commit，文件 blob `01eadaa34e7c9a63a67d6dc3cce1cc81b0e49985`。
+- **Matt Pocock Code Review**：`https://raw.githubusercontent.com/mattpocock/skills/main/skills/engineering/code-review/SKILL.md`；同一上游 commit，文件 blob `6a5906e2d1592602aee7f72e4d36f9f52e5ad6d0`。
+
 ## 9. 交接与下一步
 
-- 当前状态：**R3～R6 整改与 R5 调度兜底补正完成开发自测，R6 三项测试隔离修复（A1～A3）均通过，待独立复核**。
+- 当前状态：**R3～R6 整改、R5 调度兜底补正与 R7 时钟完整写入/拒绝终止补正完成开发自测，待独立复核**。
 - 下一步：独立复核按审计提示词复核代码、证据与本报告；复核通过后由用户验收并决定是否授权合并 M3 PR。
 - 合并授权、用户验收、M4 启动均未在本轮执行。
