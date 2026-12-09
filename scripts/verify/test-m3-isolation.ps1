@@ -190,10 +190,12 @@ function New-IsolationConfigNamespace {
     $script:IsolatedAppKey = $script:IsolatedBaseKey + '\App'
     $script:IsolatedConfigParent = Join-Path $TestRoot ('m3-iso-config-' + $stamp)
     $script:IsolatedShortcutDir = Join-Path $script:IsolatedConfigParent 'shortcuts'
-    Add-Check '隔离测试配置命名空间运行前不存在' (
-        -not (Test-Path -LiteralPath $script:IsolatedBaseKey) -and
-        -not (Test-Path -LiteralPath $script:IsolatedConfigParent)
-    ) ($script:IsolatedBaseKey + ' | ' + $script:IsolatedConfigParent)
+    $namespaceFresh = (-not (Test-Path -LiteralPath $script:IsolatedBaseKey)) -and
+        (-not (Test-Path -LiteralPath $script:IsolatedConfigParent))
+    Add-Check '隔离测试配置命名空间运行前不存在' $namespaceFresh ($script:IsolatedBaseKey + ' | ' + $script:IsolatedConfigParent)
+    if (-not $namespaceFresh) {
+        throw '隔离测试配置命名空间已存在，拒绝覆盖既有测试配置。'
+    }
     New-Item -Path $script:IsolatedRunKey -Force | Out-Null
     New-Item -Path $script:IsolatedAppKey -Force | Out-Null
     New-Item -ItemType Directory -Force -Path $script:IsolatedShortcutDir | Out-Null
@@ -334,6 +336,18 @@ try {
             '-TestAppKey', $script:IsolatedAppKey,
             '-TestShortcutDir', $script:IsolatedShortcutDir
         )
+
+        # 1c-0 没有任何已有配置时，隔离测试配置模式必须拒绝运行真实产品联测。
+        $refuseRoot0 = Join-Path $TestRoot "m3-iso-refuse-no-fixture-$stamp"
+        Assert-M3PathGuard -Kind 'uat-root-target' -Arguments @{ Path = $refuseRoot0 } -Label '无夹具拒绝用例根' | Out-Null
+        $noFixtureResult = Invoke-VerifyM3Ui (@('-Exe', $Exe, '-Root', $refuseRoot0) + $isolatedArgs)
+        Add-Check '无已有配置时隔离测试配置模式 fail-closed' (
+            $noFixtureResult.ExitCode -ne 0 -and
+            $noFixtureResult.Output -match 'M3_E2E_FAIL_CLOSED=' -and
+            $noFixtureResult.Output -match '未检测到任何已有系统配置'
+        ) ('exit=' + [string]$noFixtureResult.ExitCode)
+        Add-Check '无已有配置时未创建本轮目录' (-not (Test-Path -LiteralPath $refuseRoot0)) $refuseRoot0
+        Assert-RealConfigUnchanged '无夹具拒绝后'
 
         # 1c-1 已有 Debug 自启（Run + 旧标记 + 安装归属）：拒绝且原值保留。
         $refuseRoot1 = Join-Path $TestRoot "m3-iso-refuse-autostart-$stamp"

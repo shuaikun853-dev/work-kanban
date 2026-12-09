@@ -391,15 +391,22 @@ function Get-M3DisplayPath([string]$Path, [string]$Fallback = '<path>') {
 function Get-M3SanitizedText([string]$Text) {
     if ([string]::IsNullOrEmpty($Text)) { return $Text }
     $value = $Text
-    $value = $value.Replace($script:M3RepoRoot, '<repo>')
-    if (-not [string]::IsNullOrWhiteSpace($env:APPDATA)) {
-        $value = $value.Replace($env:APPDATA, '%APPDATA%')
+    # 同时替换原始路径和被 ConvertTo-Json 转义成双反斜杠的形式，避免嵌套 JSON 明细残留本机路径。
+    $tokens = @(
+        @{ Raw = $script:M3RepoRoot; Label = '<repo>' },
+        @{ Raw = $script:M3TestRoot; Label = '<test-root>' },
+        @{ Raw = $env:APPDATA; Label = '%APPDATA%' },
+        @{ Raw = $env:USERPROFILE; Label = '%USERPROFILE%' },
+        @{ Raw = 'C:\WorkManagerFormalSentinel'; Label = '<formal-sentinel>' }
+    )
+    foreach ($token in $tokens) {
+        if ([string]::IsNullOrWhiteSpace([string]$token.Raw)) { continue }
+        $value = $value.Replace([string]$token.Raw, [string]$token.Label)
+        $escaped = ([string]$token.Raw).Replace('\', '\\')
+        if ($escaped -ne [string]$token.Raw) {
+            $value = $value.Replace($escaped, [string]$token.Label)
+        }
     }
-    if (-not [string]::IsNullOrWhiteSpace($env:USERPROFILE)) {
-        $value = $value.Replace($env:USERPROFILE, '%USERPROFILE%')
-    }
-    $value = $value.Replace($script:M3TestRoot, '<test-root>')
-    $value = $value.Replace('C:\WorkManagerFormalSentinel', '<formal-sentinel>')
     return $value
 }
 

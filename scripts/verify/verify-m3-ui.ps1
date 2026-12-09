@@ -483,6 +483,18 @@ try {
 
     # Debug 系统配置必须干净，避免覆盖其他实例；正式配置快照用于最终比对。
     Assert-DebugChannelClean
+    if ($useTestConfig) {
+        # 隔离测试配置只用于“已有系统配置→拒绝”场景。未检测到任何已有配置时，
+        # 拒绝运行真实产品联测，避免产品进程写入真实用户配置而脚本只核对测试键。
+        $isolatedRun = Get-M3RunValue $script:M3DebugRunValue
+        $isolatedLegacy = Get-M3RunValue $script:M3DebugRunMarker
+        $isolatedOwner = Get-M3InstallOwner 'Debug'
+        $isolatedShortcut = Test-Path -LiteralPath $ToastShortcut
+        if ($null -eq $isolatedRun -and $null -eq $isolatedLegacy -and
+            $null -eq $isolatedOwner -and -not $isolatedShortcut) {
+            throw '隔离测试配置模式未检测到任何已有系统配置；拒绝运行真实产品联测，避免写入真实用户配置。'
+        }
+    }
     $formalBefore = Get-M3FormalConfigSnapshot
 
     # -----------------------------------------------------------------------
