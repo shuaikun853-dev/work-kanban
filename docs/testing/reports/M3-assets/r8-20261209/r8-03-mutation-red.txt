@@ -1,0 +1,31 @@
+TAP version 13
+# Subtest: R7-T04 后续更新 fstatSync EIO 拒绝且不截断不写入
+not ok 1 - R7-T04 后续更新 fstatSync EIO 拒绝且不截断不写入
+  ---
+  duration_ms: 15.5615
+  type: 'test'
+  location: '<repo>\\scripts\\verify\\m3-clock.test.mjs:255:1'
+  failureType: 'testCodeFailure'
+  error: '应抛出 ClockRejectedError，实际为 Error: simulated EIO'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  actual: false
+  operator: '=='
+  stack: |-
+    captureRejection (file:///D:/%E5%B7%A5%E4%BD%9C%E4%BA%8B%E9%A1%B9%E7%9C%8B%E6%9D%BF/scripts/verify/m3-clock.test.mjs:58:10)
+    TestContext.<anonymous> (file:///D:/%E5%B7%A5%E4%BD%9C%E4%BA%8B%E9%A1%B9%E7%9C%8B%E6%9D%BF/scripts/verify/m3-clock.test.mjs:302:3)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    Test.start (node:internal/test_runner/test:944:17)
+    startSubtestAfterBootstrap (node:internal/test_runner/harness:296:17)
+  ...
+1..1
+# tests 1
+# suites 0
+# pass 0
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 146.4747

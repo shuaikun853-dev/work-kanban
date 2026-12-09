@@ -1,0 +1,60 @@
+PASS 原生路径守卫：测试根信任锚 - <test-root>
+PASS 三个用例根均为新建或空目录 - 拒绝复用旧数据库/旧证据/旧时钟
+PASS Debug 系统设置前置隔离 - run= legacy= owner=
+PASS 原生路径守卫：目录身份、数据库与证据创建目标 - A/B/C 三个隔离用例
+PASS 正式配置哨兵已建立
+IDENTITY_VERIFIED=true
+VERIFY_ONLY=true
+PASS 安装 A 实例身份（Debug/数据库/PID）
+IDENTITY_VERIFIED=true dataRoot=<test-root>\m3-toast-a-20261209-212432\app\data databasePath=<test-root>\m3-toast-a-20261209-212432\app\data\database\work.db
+PASS 安装 A 开启 Toast 并创建归属快捷方式
+INSPECT_M3_RESULT stage=toast-enable passed=1 total=1
+PASS 安装 A 开启 Toast 流程返回 - exit=0
+PASS 安装 A 已生成安装 ID - e1ca777e-5737-4b06-9d0f-abb6d7642270
+PASS 安装 A 的 Toast 授权已保存 - True
+PASS 安装 A 的快捷方式存在且归属正确 - WorkManager 复盘提醒|install=e1ca777e-5737-4b06-9d0f-abb6d7642270
+TOAST_STAGE=PASS stage=install-a
+PASS 安装 A 的快捷方式目标指向本轮隔离 EXE - <test-root>/m3-toast-a-20261209-212432/app/workmanager.exe
+PASS HKCU Run 未写入安装归属标记
+IDENTITY_VERIFIED=true
+VERIFY_ONLY=true
+PASS 安装 B 实例身份（Debug/数据库/PID）
+IDENTITY_VERIFIED=true dataRoot=<test-root>\m3-toast-b-20261209-212432\app\data databasePath=<test-root>\m3-toast-b-20261209-212432\app\data\database\work.db
+PASS 同通道其他安装的快捷方式被拒绝替换 - {"code":"system-toast-shortcut-failed","message":"%USERPROFILE%\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\WorkManager.Debug.lnk 已存在同名快捷方式，但它不是当前 WorkManager 安装创建的；已保留原文件。"}
+PASS 拒绝后本安装 Toast 设置保持关闭 - {"workStartTime":null,"reminderWindowEnd":"18:30","toastEnabled":false,"toastShortcutPath":"%USERPROFILE%\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\WorkManager.Debug.lnk","autostartEnabled":false,"autostartCommand":null}
+INSPECT_M3_RESULT stage=toast-conflict passed=2 total=2
+PASS 安装 B 覆盖/关闭被拒绝且流程返回 - exit=0
+TOAST_STAGE=PASS stage=install-b
+PASS 安装 B 是不同安装 ID - c75beafd-9442-4e60-9d45-5b6dc86b10ff
+PASS 安装 B 操作后 A 的快捷方式字节不变 - ED7FB04DA6763B05693B4BD47DE120E5FC8D5D1AD94EFDE782924FE483E8D6BC
+PASS 安装 B 操作后 A 的快捷方式仍归属 A
+PASS 安装 B 操作后 A 的授权状态保持开启 - True
+PASS 安装 B 自身授权状态保持关闭
+PASS 安装 B 未创建 HKCU Run 归属标记
+IDENTITY_VERIFIED=true
+VERIFY_ONLY=true
+PASS 安装 A（关闭） 实例身份（Debug/数据库/PID）
+IDENTITY_VERIFIED=true dataRoot=<test-root>\m3-toast-a-20261209-212432\app\data databasePath=<test-root>\m3-toast-a-20261209-212432\app\data\database\work.db
+PASS 安装 A 关闭 Toast 并删除归属快捷方式
+INSPECT_M3_RESULT stage=toast-disable passed=1 total=1
+PASS 安装 A 关闭 Toast 流程返回 - exit=0
+PASS 安装 A 关闭后快捷方式已删除 - %USERPROFILE%\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\WorkManager.Debug.lnk
+PASS 安装 A 关闭后授权状态为关闭 - False
+IDENTITY_VERIFIED=true
+VERIFY_ONLY=true
+PASS 安装 C（超时） 实例身份（Debug/数据库/PID）
+IDENTITY_VERIFIED=true dataRoot=<test-root>\m3-toast-timeout-20261209-212432\app\data databasePath=<test-root>\m3-toast-timeout-20261209-212432\app\data\database\work.db
+PASS 界面收到快捷方式超时失败 - {"code":"system-toast-shortcut-failed","message":"操作开始菜单快捷方式超时；已取消后台写入"}
+PASS 超时后本安装 Toast 设置保持关闭 - {"workStartTime":null,"reminderWindowEnd":"18:30","toastEnabled":false,"toastShortcutPath":"%USERPROFILE%\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\WorkManager.Debug.lnk","autostartEnabled":false,"autostartCommand":null}
+PASS 超时后后台任务未发布快捷方式 - %USERPROFILE%\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\WorkManager.Debug.lnk
+INSPECT_M3_RESULT stage=toast-timeout passed=3 total=3
+PASS 超时专项界面收到失败且返回 - exit=0
+TOAST_STAGE=PASS stage=install-c
+PASS 超时后后台任务未发布快捷方式 - %USERPROFILE%\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\WorkManager.Debug.lnk
+PASS 超时后安装 C 授权状态保持关闭
+PASS 超时后 HKCU Run/归属保持未创建
+PASS 正式版开机启动值未被 Debug 实例修改 - before="<formal-sentinel>\WorkManager.exe" after="<formal-sentinel>\WorkManager.exe"
+PASS 正式版 Toast 快捷方式未被 Debug 实例替换或删除 - exists True->True sha EE96876FE09E98AE1A910F80179534B1B2E3F94B17D1F1F35B010C251C905939->EE96876FE09E98AE1A910F80179534B1B2E3F94B17D1F1F35B010C251C905939
+PASS 正式版安装归属未被 Debug 实例修改 - before= after=
+CLEANUP_KEEP_AUTOSTART reason=no-round-creation-record
+TOAST_SMOKE_ROOT=<test-root>\m3-toast-a-20261209-212432

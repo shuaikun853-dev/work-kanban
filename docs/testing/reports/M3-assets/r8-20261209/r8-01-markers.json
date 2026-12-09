@@ -1,0 +1,27 @@
+[
+    {
+        "case":  "no-existing-config",
+        "exit":  1,
+        "markers":  [
+                        "M3_E2E_FAIL_CLOSED_CODE=no-existing-config",
+                        "M3_TEST_FAIL_CLOSED=PASS reason=no-existing-config",
+                        "M3_TEST_CONFIG_ISOLATION=PASS reason=no-existing-config"
+                    ]
+    },
+    {
+        "case":  "existing-autostart",
+        "exit":  1,
+        "markers":  [
+                        "M3_TEST_FAIL_CLOSED=PASS reason=existing-autostart",
+                        "M3_TEST_CONFIG_ISOLATION=PASS reason=existing-autostart"
+                    ]
+    },
+    {
+        "case":  "existing-toast",
+        "exit":  1,
+        "markers":  [
+                        "M3_TEST_FAIL_CLOSED=PASS reason=existing-toast",
+                        "M3_TEST_CONFIG_ISOLATION=PASS reason=existing-toast"
+                    ]
+    }
+]

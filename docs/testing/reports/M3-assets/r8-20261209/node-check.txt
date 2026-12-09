@@ -1,0 +1,4 @@
+﻿scripts\verify\inspect-m3-ui.mjs node_check_exit=0
+scripts\verify\m3-clock.test.mjs node_check_exit=0
+scripts\verify\m3-clock.mjs node_check_exit=0
+ALL_NODE_CHECKS_FAILED=0

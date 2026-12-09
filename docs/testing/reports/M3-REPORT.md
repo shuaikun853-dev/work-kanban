@@ -3,9 +3,9 @@
 **任务：** M3 每日复盘与提醒（工作日历、到岗、逐项复盘与断点续接、复盘提醒、Windows 托盘与后台）\
 **分支：** `task/M3-daily-review-reminders`\
 **开工基线：** main `e30998149227759c477fd65a473bc46b4a21c2b9`（schema 11）\
-**验证代码：** 实现提交 `f812dd2`，自测与证据提交 `8c01a9e`；R3 整改 `3b5837f`；R4 复核整改见 `479091d`；R5 代码/脚本提交 `f8b451f`；R5 调度兜底 `3e02ee6`、`b16c059`；R6 测试隔离修复 `10b62b0`、`1b679cc`；R7 时钟完整写入与拒绝终止补正 `646f2cd`；证据与报告随后续文档提交；最终 HEAD 以 PR #24 为准。E2E 使用本轮复制到隔离目录的 `target\debug\workmanager.exe`（2026-12-08 重新构建，R6/R7 未改产品代码，SHA-256 `9B7CB7DA303B2FC3CAEB849845F8F75BC5E0D4435CA9842FE9B93C2EFCDCFADF`）\
-**状态：** 开发自测、阶段联测、R3 八项整改、R4 复核整改、R5 三项复核修复与调度兜底补正、R6 三项测试隔离修复、R7 时钟完整写入与拒绝终止补正完成，**待独立复核**；[PR #24](https://github.com/shuaikun853-dev/work-kanban/pull/24) 已更新；用户验收与合并未开始\
-**报告日期：** 2026-12-07（初版）；R3 整改与复测：2026-12-08；R4 复核整改与复测：2026-12-08；R5 复核修复与复测：2026-12-08；R5 调度兜底补正：2026-12-09；R6 测试隔离修复与复测：2026-12-09；R7 定向补正与复测：2026-12-09
+**验证代码：** 实现提交 `f812dd2`，自测与证据提交 `8c01a9e`；R3 整改 `3b5837f`；R4 复核整改见 `479091d`；R5 代码/脚本提交 `f8b451f`；R5 调度兜底 `3e02ee6`、`b16c059`；R6 测试隔离修复 `10b62b0`、`1b679cc`；R7 时钟完整写入与拒绝终止补正 `646f2cd`；R8 定向补正 `75dd9e3`；证据与报告随后续文档提交；最终 HEAD 以 PR #24 为准。E2E 使用本轮复制到隔离目录的 `target\debug\workmanager.exe`（2026-12-08 重新构建，R6/R7/R8 未改产品代码，SHA-256 `9B7CB7DA303B2FC3CAEB849845F8F75BC5E0D4435CA9842FE9B93C2EFCDCFADF`）\
+**状态：** 开发自测、阶段联测、R3 八项整改、R4 复核整改、R5 三项复核修复与调度兜底补正、R6 三项测试隔离修复、R7 时钟完整写入与拒绝终止补正、R8 独立复核问题定向补正完成，**待独立复核**；[PR #24](https://github.com/shuaikun853-dev/work-kanban/pull/24) 已更新；用户验收与合并未开始\
+**报告日期：** 2026-12-07（初版）；R3 整改与复测：2026-12-08；R4 复核整改与复测：2026-12-08；R5 复核修复与复测：2026-12-08；R5 调度兜底补正：2026-12-09；R6 测试隔离修复与复测：2026-12-09；R7 定向补正与复测：2026-12-09；R8 定向补正与复测：2026-12-09
 
 ---
 
@@ -25,6 +25,8 @@ M3-01～M3-05 已完成开发自测、阶段联测、R3 八项整改与 R4 复�
 本报告中的“通过”仅指开发自测证据，不构成独立审计或用户验收结论。
 
 R7 定向补正在 R6 基线上完成：新增时钟写入回归 **15/15 PASS**（修复前为 1/15），隔离专项 **97/97 PASS**（含内嵌 Debug E2E **82/82**），Toast 专项 **32/32 PASS**，两个预期的故障注入用例均以 exit 1 终止并输出拒绝标记。详见第 15 节。
+
+R8 定向补正在 R7 基线上完成：修复跨进程中文断言、设置清理异步加载竞态，并补齐 `fstatSync` EIO 回归。时钟 **16/16 PASS**、隔离专项 **97/97 PASS**（含 E2E **82/82**、设置清理 **4/4**）、Toast **32/32 PASS**；同一 GBK 捕获环境由修复前 **93/97** 恢复为 **97/97**。详见第 16 节与 [R8 证据目录](M3-assets/r8-20261209/)。
 
 ## 2. 交付范围
 
@@ -478,8 +480,67 @@ E2E 仍使用 R5 构建的 Debug EXE（SHA-256 `9B7CB7DA303B2FC3CAEB849845F8F75B
 - **Matt Pocock TDD**：`https://raw.githubusercontent.com/mattpocock/skills/main/skills/engineering/tdd/SKILL.md`；同一上游 commit，文件 blob `01eadaa34e7c9a63a67d6dc3cce1cc81b0e49985`。
 - **Matt Pocock Code Review**：`https://raw.githubusercontent.com/mattpocock/skills/main/skills/engineering/code-review/SKILL.md`；同一上游 commit，文件 blob `6a5906e2d1592602aee7f72e4d36f9f52e5ad6d0`。
 
+## 16. R8 独立复核问题定向补正（2026-12-09）
+
+**任务基线：** `e11107dfad55b6043878308d610154ab0e36674f`（R7 文档提交；本地与远端 `task/M3-daily-review-reminders` 一致，工作区 clean）。PR #24 保持 OPEN、MERGEABLE。R8 代码/测试提交 `75dd9e37f1057074d8b0ead6e222316ed7ac5110`；证据与文档随后续文档提交。未改写历史、未强制推送，未启动 M4。
+
+**修复前复现：**
+
+1. **R8-01：** 父进程以 GBK 捕获子进程输出时，完整隔离专项为 **93/97**（exit 1）。4 项失败均为跨进程中文断言：无已有配置、已有自启、已有 Toast 三个 fail-closed 场景，以及 Toast 安装 A 阶段。拒绝行为、退出码和原值保留均正常，失败原因是子进程中文 `PASS` 行被错误解码。独立审计的 92/97 还包含 R8-02 的设置清理失败。
+2. **R8-02：** 正常竞态下设置清理为 4/4，说明是时序问题。20× CPU 节流下，设置页 DOM 出现约 1.3～6.3 秒时仍读到 `value=""`、`checked=false`、Toast 默认“关闭”；随后才变为 09:00、已开启。证明检查器读取的是 `settings === null` 的初始化默认值。
+3. **R8-03：** 原时钟测试只有 15 项，缺后续更新 `fstatSync` EIO 用例；独立复核已手工确认实现会抛 `ClockRejectedError` 且不改内容，但缺少锁定该行为的回归。
+
+### 16.1 R8-01 跨进程 ASCII 标记
+
+- 隔离测试配置预检在 `verify-m3-ui.ps1` 中前移并写入原因码：`no-existing-config`、`existing-autostart`、`existing-toast`。
+- 预检拒绝输出 `M3_E2E_FAIL_CLOSED_CODE`、`M3_TEST_FAIL_CLOSED=PASS reason=...`、`M3_TEST_CONFIG_ISOLATION=PASS reason=...`。
+- 阶段成功输出 `M3_TEST_STAGE=PASS stage=first|short-resume|restart`；UI/Toast 时钟拒绝输出 `M3_TEST_CLOCK_HALTED=PASS`；Toast 阶段输出 `TOAST_STAGE=PASS stage=install-a|install-b|install-c`。
+- `test-m3-isolation.ps1` 不再匹配中文检查名；Junction、Python 探针/种子改用既有 ASCII 错误码，时钟/Toast 的“后续阶段未执行”改用阶段标记缺失。
+- `M3VerifyCommon.ps1` 的实例身份不匹配改用异常 `Data['M3IdentityMismatch']`。
+- 中文 `Add-Check` 和拒绝原因保留；标记只在真实执行检查后输出，原有退出码与拒绝语义不变。
+
+**修复后：** 同一 GBK 捕获环境完整隔离 **97/97**（exit 0）；标记夹具分别输出三个配置原因码。正常环境完整隔离 **97/97**。证据：[r8-01-before-936.txt](M3-assets/r8-20261209/r8-01-before-936.txt)、[r8-01-after-936.txt](M3-assets/r8-20261209/r8-01-after-936.txt)、[r8-01-markers.json](M3-assets/r8-20261209/r8-01-markers.json)。
+
+### 16.2 R8-02 设置页加载完成条件
+
+- `stageSettingsCleanup()` 先等待：`autostart` 存在且未禁用、上班时间值为 5 字符、设置组不再显示“读取中…”，超时 10s。
+- 超时由 `waitFor` 记录 FAIL 并 `writeResult()` 非零退出，不默认成功；未增加固定 `sleep`；清理前 Toast 与开机启动检查保留。
+- 检查项记录 `settings-loaded=true` 与 `checked=...`，证明读取的是 UI 加载后的真实状态。
+
+**修复后：** 真实 `settings-cleanup` 在 10× CPU 节流下 **4/4**；完整 E2E 设置清理 **4/4**。证据：[r8-02-before-race.json](M3-assets/r8-20261209/r8-02-before-race.json)、[r8-02-after-focus.txt](M3-assets/r8-20261209/r8-02-after-focus.txt)、[m3-ui-settings-cleanup.json](M3-assets/r8-20261209/m3-ui-settings-cleanup.json)。
+
+### 16.3 R8-03 fstatSync EIO 回归
+
+新增 `R7-T04 后续更新 fstatSync EIO 拒绝且不截断不写入`，验证 `ClockRejectedError`、错误含 `fstatSync` 与 `EIO`、未执行 `ftruncateSync`/`writeSync`、原内容不变、描述符关闭（`EBADF`）、所有 fs 替身恢复。
+
+**结果：** 时钟测试 **16/16 PASS**（exit 0）。临时移除 `fstatSync` 统一拒绝后该用例按预期变红，随后恢复模块 SHA-256 `EECAB245…`。证据：[r8-03-clock-tests-after.txt](M3-assets/r8-20261209/r8-03-clock-tests-after.txt)、[r8-03-mutation-red.txt](M3-assets/r8-20261209/r8-03-mutation-red.txt)。
+
+### 16.4 本轮命令与退出码
+
+| 命令 | 结果 | 退出码 |
+|---|---|---:|
+| `node --test scripts\verify\m3-clock.test.mjs` | **16/16 PASS** | 0 |
+| `powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\verify\test-m3-isolation.ps1`（正常环境，最终重跑） | **97/97 PASS**（含 E2E **82/82**、设置清理 **4/4**） | 0 |
+| 同一隔离专项，GBK 捕获（修复前） | **93/97** | 1 |
+| 同一隔离专项，GBK 捕获（修复后） | **97/97** | 0 |
+| `powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\verify\verify-m3-toast.ps1` | **32/32 PASS** | 0 |
+| PowerShell Parser（4 个 M3 脚本） | 0 错误；UTF-8 BOM 保留 | 0 |
+| `node --check`（3 个 M3 Node 脚本） | 0 失败 | 0 |
+| `git diff --check` | 0 空白错误 | 0 |
+
+正常环境第一次重跑曾在既有 `short-resume` 阶段出现一次 15s 超时（96/97，仅级联 1 项失败）；环境清理后重跑为 97/97。该路径本轮未修改，仍作为残余时序风险记录。
+
+### 16.5 本轮证据与边界
+
+- 证据目录：[M3-assets/r8-20261209](M3-assets/r8-20261209/)，含完整报告 [R8-REPORT.md](M3-assets/r8-20261209/R8-REPORT.md)。
+- 产品代码、Svelte、数据库 Schema、M3 业务逻辑、R7 时钟安全实现均未修改。
+- 故障注入为软件级：测试替身 EIO、CPU 节流、控制台代码页捕获；未制造真实磁盘 EIO、掉电或硬件故障。
+- E2E 仍使用 R5 Debug EXE `9B7CB7DA…`；未重建 Release，未重跑 Release 的提醒/托盘/Toast。
+- 未做独立审计、用户验收或合并；PR #24 保持 OPEN，等待新一轮独立复核。
+- 本轮实际加载的 Skill、URL、上游 commit 与文件 blob 见 [R8-REPORT.md 第 8 节](M3-assets/r8-20261209/R8-REPORT.md#8-本轮实际加载的-skill)。
+
 ## 9. 交接与下一步
 
-- 当前状态：**R3～R6 整改、R5 调度兜底补正与 R7 时钟完整写入/拒绝终止补正完成开发自测，待独立复核**。
+- 当前状态：**R3～R6 整改、R5 调度兜底补正、R7 时钟完整写入/拒绝终止补正与 R8 独立复核问题定向补正完成开发自测，待独立复核**。
 - 下一步：独立复核按审计提示词复核代码、证据与本报告；复核通过后由用户验收并决定是否授权合并 M3 PR。
 - 合并授权、用户验收、M4 启动均未在本轮执行。

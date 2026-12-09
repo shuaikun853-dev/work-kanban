@@ -1,0 +1,5 @@
+﻿scripts\verify\M3VerifyCommon.ps1 parser_errors=0 utf8_bom=True
+scripts\verify\verify-m3-ui.ps1 parser_errors=0 utf8_bom=True
+scripts\verify\verify-m3-toast.ps1 parser_errors=0 utf8_bom=True
+scripts\verify\test-m3-isolation.ps1 parser_errors=0 utf8_bom=True
+ALL_PARSER_ERRORS=0

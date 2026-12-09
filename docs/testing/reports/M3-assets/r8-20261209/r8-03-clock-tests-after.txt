@@ -1,0 +1,106 @@
+TAP version 13
+# Subtest: R7-T01 首次创建遇真实部分写入时继续写完
+ok 1 - R7-T01 首次创建遇真实部分写入时继续写完
+  ---
+  duration_ms: 22.2911
+  type: 'test'
+  ...
+# Subtest: R7-T02 后续更新遇真实部分写入时继续写完且无残留
+ok 2 - R7-T02 后续更新遇真实部分写入时继续写完且无残留
+  ---
+  duration_ms: 21.1713
+  type: 'test'
+  ...
+# Subtest: R7-T02 后续更新仍拒绝硬链接写穿
+ok 3 - R7-T02 后续更新仍拒绝硬链接写穿
+  ---
+  duration_ms: 15.3045
+  type: 'test'
+  ...
+# Subtest: R7-T03 首次创建零字节写入拒绝且不返回成功
+ok 4 - R7-T03 首次创建零字节写入拒绝且不返回成功
+  ---
+  duration_ms: 11.129
+  type: 'test'
+  ...
+# Subtest: R7-T03 后续更新零字节写入拒绝且不返回成功
+ok 5 - R7-T03 后续更新零字节写入拒绝且不返回成功
+  ---
+  duration_ms: 18.9498
+  type: 'test'
+  ...
+# Subtest: R7-T03 CLI 零字节写入不输出成功标记
+ok 6 - R7-T03 CLI 零字节写入不输出成功标记
+  ---
+  duration_ms: 142.5257
+  type: 'test'
+  ...
+# Subtest: R7-T04 首次创建 writeSync EIO 拒绝
+ok 7 - R7-T04 首次创建 writeSync EIO 拒绝
+  ---
+  duration_ms: 9.8383
+  type: 'test'
+  ...
+# Subtest: R7-T04 首次创建 fsyncSync EIO 拒绝
+ok 8 - R7-T04 首次创建 fsyncSync EIO 拒绝
+  ---
+  duration_ms: 11.364
+  type: 'test'
+  ...
+# Subtest: R7-T04 首次创建 closeSync EIO 拒绝且真实关闭描述符
+ok 9 - R7-T04 首次创建 closeSync EIO 拒绝且真实关闭描述符
+  ---
+  duration_ms: 14.1804
+  type: 'test'
+  ...
+# Subtest: R7-T04 后续更新 fstatSync EIO 拒绝且不截断不写入
+ok 10 - R7-T04 后续更新 fstatSync EIO 拒绝且不截断不写入
+  ---
+  duration_ms: 18.4371
+  type: 'test'
+  ...
+# Subtest: R7-T04 后续更新 ftruncateSync EIO 拒绝且保留原内容
+ok 11 - R7-T04 后续更新 ftruncateSync EIO 拒绝且保留原内容
+  ---
+  duration_ms: 14.2277
+  type: 'test'
+  ...
+# Subtest: R7-T04 后续更新 writeSync EIO 拒绝
+ok 12 - R7-T04 后续更新 writeSync EIO 拒绝
+  ---
+  duration_ms: 13.8082
+  type: 'test'
+  ...
+# Subtest: R7-T04 后续更新 fsyncSync EIO 拒绝
+ok 13 - R7-T04 后续更新 fsyncSync EIO 拒绝
+  ---
+  duration_ms: 15.2413
+  type: 'test'
+  ...
+# Subtest: R7-T04 后续更新 closeSync EIO 拒绝且真实关闭描述符
+ok 14 - R7-T04 后续更新 closeSync EIO 拒绝且真实关闭描述符
+  ---
+  duration_ms: 17.3284
+  type: 'test'
+  ...
+# Subtest: R7-T04 首次创建 openSync EIO 拒绝
+ok 15 - R7-T04 首次创建 openSync EIO 拒绝
+  ---
+  duration_ms: 5.9099
+  type: 'test'
+  ...
+# Subtest: R7-T04 后续更新 openSync EIO 拒绝且保留原内容
+ok 16 - R7-T04 后续更新 openSync EIO 拒绝且保留原内容
+  ---
+  duration_ms: 12.4301
+  type: 'test'
+  ...
+1..16
+# tests 16
+# suites 0
+# pass 16
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 537.5919
