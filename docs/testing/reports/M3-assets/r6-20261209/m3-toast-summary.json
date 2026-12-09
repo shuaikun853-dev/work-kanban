@@ -1,12 +1,12 @@
 ﻿{
-    "root":  "\u003ctest-root\u003e/m3-toast-a-20261209-080306",
+    "root":  "\u003ctest-root\u003e/m3-toast-a-20261209-082419",
     "exe":  "target/debug/workmanager.exe",
     "build":  {
                   "sourceSha256":  "9B7CB7DA303B2FC3CAEB849845F8F75BC5E0D4435CA9842FE9B93C2EFCDCFADF"
               },
     "failClosed":  false,
     "failClosedReason":  "",
-    "startedAt":  "2026-12-09T08:04:13.3874566+08:00",
+    "startedAt":  "2026-12-09T08:25:29.1083321+08:00",
     "passed":  32,
     "total":  32,
     "failed":  0,
@@ -49,7 +49,7 @@
                    {
                        "name":  "安装 A 已生成安装 ID",
                        "pass":  true,
-                       "detail":  "b5a00c69-29b6-4089-bdff-ddf264339e7a"
+                       "detail":  "7fe5210b-1ffe-48dd-93fa-537a436ad387"
                    },
                    {
                        "name":  "安装 A 的 Toast 授权已保存",
@@ -59,12 +59,12 @@
                    {
                        "name":  "安装 A 的快捷方式存在且归属正确",
                        "pass":  true,
-                       "detail":  "WorkManager 复盘提醒|install=b5a00c69-29b6-4089-bdff-ddf264339e7a"
+                       "detail":  "WorkManager 复盘提醒|install=7fe5210b-1ffe-48dd-93fa-537a436ad387"
                    },
                    {
                        "name":  "安装 A 的快捷方式目标指向本轮隔离 EXE",
                        "pass":  true,
-                       "detail":  "\u003ctest-root\u003e/m3-toast-a-20261209-080306/app/workmanager.exe"
+                       "detail":  "\u003ctest-root\u003e/m3-toast-a-20261209-082419/app/workmanager.exe"
                    },
                    {
                        "name":  "HKCU Run 未写入安装归属标记",
@@ -84,12 +84,12 @@
                    {
                        "name":  "安装 B 是不同安装 ID",
                        "pass":  true,
-                       "detail":  "d1a7fe39-6af2-477f-a870-ddc6e8f2a018"
+                       "detail":  "65a680e0-97b2-4cec-b06d-5c25852f3be1"
                    },
                    {
                        "name":  "安装 B 操作后 A 的快捷方式字节不变",
                        "pass":  true,
-                       "detail":  "48A41FD3D889A7F0AE56C98B269F7B7BD7241DBA8CDCAD9230E22216D99C5E5A"
+                       "detail":  "E87A54963539FF4363E9CFD46A904669D467FD2F3B348C2137CC7E6DED9D8A26"
                    },
                    {
                        "name":  "安装 B 操作后 A 的快捷方式仍归属 A",

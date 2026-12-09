@@ -3,7 +3,7 @@
 **任务：** M3 每日复盘与提醒（工作日历、到岗、逐项复盘与断点续接、复盘提醒、Windows 托盘与后台）\
 **分支：** `task/M3-daily-review-reminders`\
 **开工基线：** main `e30998149227759c477fd65a473bc46b4a21c2b9`（schema 11）\
-**验证代码：** 实现提交 `f812dd2`，自测与证据提交 `8c01a9e`；R3 整改 `3b5837f`；R4 复核整改见 `479091d`；R5 代码/脚本提交 `f8b451f`；R5 调度兜底 `3e02ee6`、`b16c059`；R6 测试隔离修复 `10b62b0`；证据与报告随后续文档提交；最终 HEAD 以 PR #24 为准。E2E 使用本轮复制到隔离目录的 `target\debug\workmanager.exe`（2026-12-08 重新构建，R6 未改产品代码，SHA-256 `9B7CB7DA303B2FC3CAEB849845F8F75BC5E0D4435CA9842FE9B93C2EFCDCFADF`）\
+**验证代码：** 实现提交 `f812dd2`，自测与证据提交 `8c01a9e`；R3 整改 `3b5837f`；R4 复核整改见 `479091d`；R5 代码/脚本提交 `f8b451f`；R5 调度兜底 `3e02ee6`、`b16c059`；R6 测试隔离修复 `10b62b0`、`1b679cc`；证据与报告随后续文档提交；最终 HEAD 以 PR #24 为准。E2E 使用本轮复制到隔离目录的 `target\debug\workmanager.exe`（2026-12-08 重新构建，R6 未改产品代码，SHA-256 `9B7CB7DA303B2FC3CAEB849845F8F75BC5E0D4435CA9842FE9B93C2EFCDCFADF`）\
 **状态：** 开发自测、阶段联测、R3 八项整改、R4 复核整改、R5 三项复核修复与调度兜底补正、R6 三项测试隔离修复完成，**待独立复核**；[PR #24](https://github.com/shuaikun853-dev/work-kanban/pull/24) 已更新；用户验收与合并未开始\
 **报告日期：** 2026-12-07（初版）；R3 整改与复测：2026-12-08；R4 复核整改与复测：2026-12-08；R5 复核修复与复测：2026-12-08；R5 调度兜底补正：2026-12-09；R6 测试隔离修复与复测：2026-12-09
 
@@ -313,9 +313,9 @@ M3-01～M3-05 已完成开发自测、阶段联测、R3 八项整改与 R4 复�
 
 ## 14. R6 独立复核三项测试隔离修复（2026-12-09）
 
-**复核基线：** `9671e85392f7de4661e6c24bc7a3d2227b2d1833`（接手时远端 `task/M3-daily-review-reminders` HEAD）。本地工作区原在 `42544cb`，`git status --short` 为空，已 fast-forward 到基线；`9671e85` 相比 `42544cb` 只新增 `3e02ee6`、`b16c059` 的调度兜底修复（`power_monitor.rs`、`scheduler.rs`、报告与状态），不涉及本轮三项测试隔离问题。逐项核对后 A1～A3 在基线上仍未修复。本轮在同一分支修复，未改写历史、未强制推送；代码/脚本提交 `10b62b0`，证据与文档随后续文档提交，最终 HEAD 以 PR #24 为准。
+**复核基线：** `9671e85392f7de4661e6c24bc7a3d2227b2d1833`（接手时远端 `task/M3-daily-review-reminders` HEAD）。本地工作区原在 `42544cb`，`git status --short` 为空，已 fast-forward 到基线；`9671e85` 相比 `42544cb` 只新增 `3e02ee6`、`b16c059` 的调度兜底修复（`power_monitor.rs`、`scheduler.rs`、报告与状态），不涉及本轮三项测试隔离问题。逐项核对后 A1～A3 在基线上仍未修复。本轮在同一分支修复，未改写历史、未强制推送；代码/脚本提交 `10b62b0`（主体）与 `1b679cc`（复核自查修正），证据与文档随后续文档提交，最终 HEAD 以 PR #24 为准。
 
-**初始状态：** A1、A2、A3 均为「未验证」。修复前用基线脚本和隔离测试根/隔离注册表键做了可复现探针，证据见 [red-probe-summary.json](M3-assets/r6-20261209/red-probe-summary.json)：
+**初始状态：** A1、A2、A3 均为「未验证」。修复前用基线脚本做了可复现探针：A1 为复现“真实路径已有用户快捷方式”短暂写入真实 Debug 配置（探针结束已恢复），A2/A3 只使用隔离测试根/隔离注册表键。证据见 [red-probe-summary.json](M3-assets/r6-20261209/red-probe-summary.json)：
 
 - A1：在真实 Debug Toast 快捷方式路径放入替身后运行基线 `test-m3-isolation.ps1`。脚本先写真实 Debug Run 值与安装归属，随后才检查快捷方式并拒绝；退出码 1，拒绝后真实 Debug Run/归属仍指向夹具，遗留测试值（探针后已手动恢复）。
 - A2：在隔离键写入“当前归属=另一安装、旧标记=本轮、Run=另一安装命令”后调用基线 `Clear-M3OwnedAutostart`；函数返回 true 并删除了另一安装的启动命令。
@@ -327,11 +327,11 @@ M3-01～M3-05 已完成开发自测、阶段联测、R3 八项整改与 R4 复�
 
 **修复：**
 1. 隔离专项先预检：真实 Debug 配置（Run、旧标记、安装归属、Toast 快捷方式）必须干净，记录真实 Debug/正式版配置快照；不干净时保留原值并 fail-closed，只输出终端汇总，不创建任何夹具或测试文件。
-2. `verify-m3-ui.ps1` 增加仅隔离专项可用的 `-TestRunKey`、`-TestAppKey`、`-TestShortcutDir`，把 Debug 系统配置重定向到 `HKCU:\Software\WorkManager\M3Isolation-<stamp>` 命名空间与测试根内的 Toast 替身目录；测试键只补建缺失项（`New-Item -Force` 重建已存在注册表键会清空值，已实测并规避），真实用户配置不参与。
+2. `verify-m3-ui.ps1` 增加仅隔离专项可用的 `-TestRunKey`、`-TestAppKey`、`-TestShortcutDir`，把 Debug 系统配置重定向到 `HKCU:\Software\WorkManager\M3Isolation-<stamp>` 命名空间与测试根内的 Toast 替身目录；测试键只补建缺失项（`New-Item -Force` 重建已存在注册表键会清空值，已实测并规避），真实用户配置不参与；未检测到任何已有配置时直接拒绝运行真实产品联测（fail-closed），避免产品进程写入真实配置而脚本只核对测试键。
 3. 模拟“已有自启”“已有 Toast”时，哨兵记录每一项的创建前状态和本轮实际写入；恢复时只撤回仍等于本轮写入值的内容，被外部改动的值保留并输出 `ISOLATION_FIXTURE_KEEP`。
 4. 正式版配置哨兵仍按创建前状态和本轮写入值记录，异常时只撤回仍等于本轮写入内容的 Run 值/快捷方式。
 
-**验收证据（隔离专项 80/80 PASS）：** 已有自启时隔离键 Run/旧标记/归属逐项保留、不创建本轮目录、汇总仅终端；已有 Toast 时替身字节不变、不创建自启配置；配置夹具哨兵在“本轮写入后外部改动”时保留外部值、只撤回本轮值；每个场景结束及最终均逐项比对真实 Debug/正式版配置与运行前一致；真实 Debug 配置无测试残留。
+**验收证据（隔离专项 84/84 PASS）：** 已有自启时隔离键 Run/旧标记/归属逐项保留、不创建本轮目录、汇总仅终端；已有 Toast 时替身字节不变、不创建自启配置；隔离测试配置模式在没有任何已有配置时 fail-closed 且不创建本轮目录；配置夹具哨兵在“本轮写入后外部改动”时保留外部值、只撤回本轮值；每个场景结束及最终均逐项比对真实 Debug/正式版配置与运行前一致；真实 Debug 配置无测试残留。
 
 ### 14.2 A2 故障清理以当前归属为准 —— 通过
 
@@ -339,7 +339,7 @@ M3-01～M3-05 已完成开发自测、阶段联测、R3 八项整改与 R4 复�
 
 **修复：** 当前安装归属优先。归属存在时必须等于本轮安装 ID，否则保留；归属为空时旧标记等于本轮才可作为辅助证据；随后必须核对当前 Run 值等于本轮创建记录（本轮写入的隔离 EXE 命令），不一致或无法确认时保留。旧标记只在本轮 ID 匹配时删除；旧数据库里的安装 ID 不作为所有权凭据——本轮安装 ID 只取自本轮新建数据库的运行时读取。`verify-m3-ui.ps1` 从复制本轮 EXE 后记录期望 Run 值并传入清理函数；Toast 专项不创建开机启动，传“无创建记录”时保持不清理。
 
-**验收证据（隔离专项 80/80 PASS）：** 覆盖“当前归属是另一安装、旧标记仍是本轮”时另一安装的启动命令、归属和旧标记全部保留；归属为空且旧标记为本轮时作为辅助证据清理；归属为本轮时按创建记录清理；当前 Run 值与本轮记录不一致时保留；归属与旧标记都无法确认、以及无创建记录时均保留。故障清理用例先在输出中证明本轮已创建 Run 值、安装归属和 Toast 快捷方式（`M3_E2E_FAULT_CREATED ... shortcut=True expectedRun=<本轮 EXE>`），再注入失败，随后核对资源已按本轮归属清理且正式配置恢复。
+**验收证据（隔离专项 84/84 PASS）：** 覆盖“当前归属是另一安装、旧标记仍是本轮”时另一安装的启动命令、归属和旧标记全部保留；归属为空且旧标记为本轮时作为辅助证据清理；归属为本轮时按创建记录清理；当前 Run 值与本轮记录不一致时保留；归属与旧标记都无法确认、以及无创建记录时均保留。故障清理用例先在输出中证明本轮已创建 Run 值、安装归属和 Toast 快捷方式（`M3_E2E_FAULT_CREATED ... shortcut=True expectedRun=<本轮 EXE>`），再注入失败，随后核对资源已按本轮归属清理且正式配置恢复。
 
 ### 14.3 A3 时钟拒绝后终止写入 —— 通过
 
@@ -350,13 +350,13 @@ M3-01～M3-05 已完成开发自测、阶段联测、R3 八项整改与 R4 复�
 2. PowerShell `Set-M3RoundClock` 改为调用上述 CLI：本进程首次创建只允许独占创建，之后只按校验更新；根目录由 `Start-RoundApp`/`Start-M3App` 显式传参，不再从时钟路径反推。
 3. 检查器拒绝时输出 `INSPECT_M3_CLOCK_REJECTED`；`Invoke-NodeStage` 与 `Invoke-ToastStage` 识别后分别输出 `M3_E2E_CLOCK_HALTED=` / `TOAST_CLOCK_HALTED=` 并抛错，编排终止本轮后续写入，不再写下一个时钟。
 
-**验收证据（隔离专项 80/80 PASS）：** 其他轮次时钟路径被检查器带标记拒绝且两侧内容不变；重解析点/硬链接时钟被拒绝且联接目标不变；共享守卫首次独占创建与合法更新成功；PowerShell 首次创建拒绝覆盖既有 `clock.txt`、更新拒绝硬链接写穿；`-TamperClockBeforeInspector` 故障注入下，Node 拒绝后编排退出码 1，其他轮次时钟内容逐字不变，后续联测阶段未执行；正式 M3 E2E 82/82 内的多次合法时钟更新全部通过。
+**验收证据（隔离专项 84/84 PASS）：** 其他轮次时钟路径被检查器带标记拒绝且两侧内容不变；重解析点/硬链接时钟被拒绝且联接目标不变；共享守卫首次独占创建与合法更新成功；PowerShell 首次创建拒绝覆盖既有 `clock.txt`、更新拒绝硬链接写穿；`-TamperClockBeforeInspector` 故障注入下，Node 拒绝后编排退出码 1，其他轮次时钟内容逐字不变，后续联测阶段未执行；正式 M3 E2E 82/82 内的多次合法时钟更新全部通过。
 
 ### 14.4 本轮命令与退出码
 
 | 命令 | 结果 | 退出码 |
 | --- | --- | --- |
-| `powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\verify\test-m3-isolation.ps1` | **80/80 PASS**（含内嵌正式 M3 E2E 82/82） | 0 |
+| `powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\verify\test-m3-isolation.ps1` | **84/84 PASS**（含内嵌正式 M3 E2E 82/82） | 0 |
 | 内嵌 `scripts\verify\verify-m3-ui.ps1`（隔离专项运行，证据 `m3-e2e-summary.json`） | **82/82 PASS** | 0 |
 | `powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\verify\verify-m3-toast.ps1` | **32/32 PASS** | 0 |
 | `node --check scripts\verify\m3-clock.mjs`、`node --check scripts\verify\inspect-m3-ui.mjs` | 无输出 | 0 |
@@ -365,7 +365,7 @@ M3-01～M3-05 已完成开发自测、阶段联测、R3 八项整改与 R4 复�
 | 修复前复现探针（基线脚本，隔离根/隔离键） | A1 遗留真实 Run/归属；A2 删除其他安装启动命令；A3 硬链接写穿与覆盖既有时钟 | 探针进程 0，结论以 JSON 记录 |
 | 修复后定向探针（隔离根/隔离键） | 首次独占/合法更新/拒绝覆盖/拒绝硬链接写穿/归属保留均符合预期 | 0 |
 
-证据目录：[M3-assets/r6-20261209](M3-assets/r6-20261209/)：`m3-isolation-summary.json`（80/80）、`m3-e2e-summary.json`（82/82）、`m3-toast-summary.json`（32/32）、`m3-ui-*.json` 阶段结果、`red-probe-summary.json`、`postfix-probe-summary.json`。E2E 使用 R5 构建的 Debug EXE（SHA-256 `9B7CB7DA303B2FC3CAEB849845F8F75BC5E0D4435CA9842FE9B93C2EFCDCFADF`），本轮未改 Rust/前端产品代码。
+证据目录：[M3-assets/r6-20261209](M3-assets/r6-20261209/)：`m3-isolation-summary.json`（84/84）、`m3-e2e-summary.json`（82/82）、`m3-toast-summary.json`（32/32）、`m3-ui-*.json` 阶段结果、`red-probe-summary.json`、`postfix-probe-summary.json`。E2E 使用 R5 构建的 Debug EXE（SHA-256 `9B7CB7DA303B2FC3CAEB849845F8F75BC5E0D4435CA9842FE9B93C2EFCDCFADF`），本轮未改 Rust/前端产品代码。
 
 ### 14.5 本轮实际加载的 Skill
 
@@ -380,7 +380,7 @@ M3-01～M3-05 已完成开发自测、阶段联测、R3 八项整改与 R4 复�
 1. **真实用户配置带夹具场景未在真实配置上运行。** 调度前真实 Debug/正式版配置为空；“已有配置”拒绝场景使用隔离测试键与 Toast 替身。真实配置已有值时的行为由预检 `fail-closed` + 保留原值覆盖，未在本机以真实用户配置直接演练；本轮结束已逐项确认真实配置与运行前一致、无测试残留。
 2. **Release 未重建/未重跑。** 本轮只改 `scripts/verify/**` 测试脚本和新增 Node 时钟守卫，未改 Rust/前端产品代码；R5 及更早的 Release 结论仍只对应各自受测提交。
 3. **产品行为与既有未验证项沿用。** 真实整机睡眠、托盘菜单真实点击、Toast 桌面视觉、TOCTOU（DEC-029 / Issue #2）、普通 SQLite 未加密（DEC-028）等第 8/10/11/12/13 节未验证项不在本轮范围，未因本轮修复改变结论。
-4. **原 R5 数字只引用原受测版本。** 原 82/82、32/32、35/35 对应 `f8b451f` 及更早版本；本节 80/80、82/82、32/32 是本轮在 `10b62b0` 上的新运行结果。
+4. **原 R5 数字只引用原受测版本。** 原 82/82、32/32、35/35 对应 `f8b451f` 及更早版本；本节 84/84、82/82、32/32 是本轮在 `10b62b0` + `1b679cc` 上的新运行结果。
 5. **隔离专项运行会留下测试根下的子用例目录与日志（不提交仓库）。** 已提交证据只包含脱敏 JSON；真实配置、数据库、EXE 与截图未入库。
 
 ## 9. 交接与下一步
