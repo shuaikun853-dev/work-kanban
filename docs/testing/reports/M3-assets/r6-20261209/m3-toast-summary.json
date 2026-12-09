@@ -1,0 +1,175 @@
+﻿{
+    "root":  "\u003ctest-root\u003e/m3-toast-a-20261209-080306",
+    "exe":  "target/debug/workmanager.exe",
+    "build":  {
+                  "sourceSha256":  "9B7CB7DA303B2FC3CAEB849845F8F75BC5E0D4435CA9842FE9B93C2EFCDCFADF"
+              },
+    "failClosed":  false,
+    "failClosedReason":  "",
+    "startedAt":  "2026-12-09T08:04:13.3874566+08:00",
+    "passed":  32,
+    "total":  32,
+    "failed":  0,
+    "checks":  [
+                   {
+                       "name":  "原生路径守卫：测试根信任锚",
+                       "pass":  true,
+                       "detail":  "\u003ctest-root\u003e"
+                   },
+                   {
+                       "name":  "三个用例根均为新建或空目录",
+                       "pass":  true,
+                       "detail":  "拒绝复用旧数据库/旧证据/旧时钟"
+                   },
+                   {
+                       "name":  "Debug 系统设置前置隔离",
+                       "pass":  true,
+                       "detail":  "run= legacy= owner="
+                   },
+                   {
+                       "name":  "原生路径守卫：目录身份、数据库与证据创建目标",
+                       "pass":  true,
+                       "detail":  "A/B/C 三个隔离用例"
+                   },
+                   {
+                       "name":  "正式配置哨兵已建立",
+                       "pass":  true,
+                       "detail":  ""
+                   },
+                   {
+                       "name":  "安装 A 实例身份（Debug/数据库/PID）",
+                       "pass":  true,
+                       "detail":  ""
+                   },
+                   {
+                       "name":  "安装 A 开启 Toast 流程返回",
+                       "pass":  true,
+                       "detail":  "exit=0"
+                   },
+                   {
+                       "name":  "安装 A 已生成安装 ID",
+                       "pass":  true,
+                       "detail":  "b5a00c69-29b6-4089-bdff-ddf264339e7a"
+                   },
+                   {
+                       "name":  "安装 A 的 Toast 授权已保存",
+                       "pass":  true,
+                       "detail":  "True"
+                   },
+                   {
+                       "name":  "安装 A 的快捷方式存在且归属正确",
+                       "pass":  true,
+                       "detail":  "WorkManager 复盘提醒|install=b5a00c69-29b6-4089-bdff-ddf264339e7a"
+                   },
+                   {
+                       "name":  "安装 A 的快捷方式目标指向本轮隔离 EXE",
+                       "pass":  true,
+                       "detail":  "\u003ctest-root\u003e/m3-toast-a-20261209-080306/app/workmanager.exe"
+                   },
+                   {
+                       "name":  "HKCU Run 未写入安装归属标记",
+                       "pass":  true,
+                       "detail":  ""
+                   },
+                   {
+                       "name":  "安装 B 实例身份（Debug/数据库/PID）",
+                       "pass":  true,
+                       "detail":  ""
+                   },
+                   {
+                       "name":  "安装 B 覆盖/关闭被拒绝且流程返回",
+                       "pass":  true,
+                       "detail":  "exit=0"
+                   },
+                   {
+                       "name":  "安装 B 是不同安装 ID",
+                       "pass":  true,
+                       "detail":  "d1a7fe39-6af2-477f-a870-ddc6e8f2a018"
+                   },
+                   {
+                       "name":  "安装 B 操作后 A 的快捷方式字节不变",
+                       "pass":  true,
+                       "detail":  "48A41FD3D889A7F0AE56C98B269F7B7BD7241DBA8CDCAD9230E22216D99C5E5A"
+                   },
+                   {
+                       "name":  "安装 B 操作后 A 的快捷方式仍归属 A",
+                       "pass":  true,
+                       "detail":  ""
+                   },
+                   {
+                       "name":  "安装 B 操作后 A 的授权状态保持开启",
+                       "pass":  true,
+                       "detail":  "True"
+                   },
+                   {
+                       "name":  "安装 B 自身授权状态保持关闭",
+                       "pass":  true,
+                       "detail":  ""
+                   },
+                   {
+                       "name":  "安装 B 未创建 HKCU Run 归属标记",
+                       "pass":  true,
+                       "detail":  ""
+                   },
+                   {
+                       "name":  "安装 A（关闭） 实例身份（Debug/数据库/PID）",
+                       "pass":  true,
+                       "detail":  ""
+                   },
+                   {
+                       "name":  "安装 A 关闭 Toast 流程返回",
+                       "pass":  true,
+                       "detail":  "exit=0"
+                   },
+                   {
+                       "name":  "安装 A 关闭后快捷方式已删除",
+                       "pass":  true,
+                       "detail":  "%APPDATA%\\Microsoft\\Windows\\Start Menu\\Programs\\WorkManager.Debug.lnk"
+                   },
+                   {
+                       "name":  "安装 A 关闭后授权状态为关闭",
+                       "pass":  true,
+                       "detail":  "False"
+                   },
+                   {
+                       "name":  "安装 C（超时） 实例身份（Debug/数据库/PID）",
+                       "pass":  true,
+                       "detail":  ""
+                   },
+                   {
+                       "name":  "超时专项界面收到失败且返回",
+                       "pass":  true,
+                       "detail":  "exit=0"
+                   },
+                   {
+                       "name":  "超时后后台任务未发布快捷方式",
+                       "pass":  true,
+                       "detail":  "%APPDATA%\\Microsoft\\Windows\\Start Menu\\Programs\\WorkManager.Debug.lnk"
+                   },
+                   {
+                       "name":  "超时后安装 C 授权状态保持关闭",
+                       "pass":  true,
+                       "detail":  ""
+                   },
+                   {
+                       "name":  "超时后 HKCU Run/归属保持未创建",
+                       "pass":  true,
+                       "detail":  ""
+                   },
+                   {
+                       "name":  "正式版开机启动值未被 Debug 实例修改",
+                       "pass":  true,
+                       "detail":  "before=\"\u003cformal-sentinel\u003e\\WorkManager.exe\" after=\"\u003cformal-sentinel\u003e\\WorkManager.exe\""
+                   },
+                   {
+                       "name":  "正式版 Toast 快捷方式未被 Debug 实例替换或删除",
+                       "pass":  true,
+                       "detail":  "exists True-\u003eTrue sha EE96876FE09E98AE1A910F80179534B1B2E3F94B17D1F1F35B010C251C905939-\u003eEE96876FE09E98AE1A910F80179534B1B2E3F94B17D1F1F35B010C251C905939"
+                   },
+                   {
+                       "name":  "正式版安装归属未被 Debug 实例修改",
+                       "pass":  true,
+                       "detail":  "before= after="
+                   }
+               ]
+}

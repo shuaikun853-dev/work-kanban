@@ -1,0 +1,67 @@
+{
+  "round": "M3-R6 test-isolation remediation",
+  "baseline": "9671e85392f7de4661e6c24bc7a3d2227b2d1833",
+  "recordedAt": "2026-12-09T07:36:00+08:00",
+  "note": "修复前对原脚本（基线 9671e85）运行的可复现探针；只使用隔离测试根与隔离注册表键，探针结束后已恢复真实用户配置。",
+  "probes": [
+    {
+      "id": "A1",
+      "issue": "test-m3-isolation.ps1 在检查用户已有 Toast 快捷方式之前就写入真实 Debug Run 值与安装归属，拒绝时把夹具留在真实配置中。",
+      "method": "在真实 Debug Toast 快捷方式路径放入替身文件，然后运行基线 test-m3-isolation.ps1。",
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\\verify\\test-m3-isolation.ps1",
+      "exitCode": 1,
+      "observed": {
+        "failureCheck": "隔离专项未抛出异常 - 检测到其他 Debug Toast 快捷方式，拒绝覆盖；请先手动确认并清理。",
+        "realDebugAfter": {
+          "runValue": "\"C:\\Foreign\\WorkManager.exe\"",
+          "installOwner": "33333333-3333-4333-8333-333333333333",
+          "shortcutExists": true
+        },
+        "conclusion": "已有用户快捷方式使脚本拒绝，但真实 Debug Run 值与安装归属已被夹具覆盖并遗留。"
+      },
+      "restored": {
+        "runValue": null,
+        "legacyValue": null,
+        "installOwner": null,
+        "shortcutExists": false
+      }
+    },
+    {
+      "id": "A2",
+      "issue": "Clear-M3OwnedAutostart 用“当前归属 OR 旧标记”判断所有权；当前归属属于另一安装、旧标记等于本轮时，会删除另一安装的启动命令。",
+      "method": "在隔离注册表键写入当前归属=其他安装、旧标记=本轮、Run=其他安装命令，然后调用基线清理函数。",
+      "probeValues": {
+        "roundInstallId": "11111111-1111-4111-8111-111111111111",
+        "currentOwner": "22222222-2222-4222-8222-222222222222",
+        "currentRun": "\"C:\\Foreign\\WorkManager.exe\""
+      },
+      "observed": {
+        "returned": true,
+        "runAfter": null,
+        "legacyAfter": null,
+        "ownerAfter": "22222222-2222-4222-8222-222222222222",
+        "conclusion": "另一安装的 Debug 启动命令被删除，仅保留其归属值。"
+      }
+    },
+    {
+      "id": "A3-1",
+      "issue": "PowerShell 时钟写入不检查硬链接数；更新通过硬链接写穿到其他轮次的时钟文件。",
+      "method": "把本轮 <test-root>/<round>/clock.txt 建成指向其他轮次时钟的硬链接，调用基线 Set-M3RoundClock 更新为 09:08。",
+      "observed": {
+        "otherClockBefore": "2026-12-07T10:00:00+08:00",
+        "otherClockAfter": "2026-12-07T09:08:00+08:00",
+        "conclusion": "Node 检查器已拒绝的硬链接在 PowerShell 侧仍被写穿，其他轮次时钟内容被覆盖。"
+      }
+    },
+    {
+      "id": "A3-2",
+      "issue": "PowerShell 首次创建时钟使用 OpenOrCreate，不是独占创建；已存在的 clock.txt 会被覆盖。",
+      "method": "在本轮目录预先写入 08:00 的 clock.txt，调用基线 Set-M3RoundClock 设置为 09:00。",
+      "observed": {
+        "clockBefore": "2026-12-07T08:00:00+08:00",
+        "clockAfter": "2026-12-07T09:00:00+08:00",
+        "conclusion": "首次创建未拒绝既有文件，旧时钟被覆盖。"
+      }
+    }
+  ]
+}
