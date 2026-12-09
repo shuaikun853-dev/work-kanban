@@ -1,6 +1,6 @@
 # WorkManager 开发状态
 
-**更新日期** 2026-12-10（M3 PR #24 合并收口）\\
+**更新日期** 2026-12-10（M3 PR #24 合并收口）\
 **开发计划：** [DEVELOPMENT_PLAN.md V3.1](development/DEVELOPMENT_PLAN.md)\
 **当前里程碑** M1、M2 已完成并合入 main。M3 已通过 R8 独立复核和用户验收，并于 2026-12-10 按用户授权通过 [PR #24](https://github.com/shuaikun853-dev/work-kanban/pull/24) 合并至 main，合并提交 a07be52b73c44f37e6ab8904d71df129cd3bff40；M4 未启动。
 **总体状态** M1、M2、M3 已完成并合入 main。M3 schema 11 → 12；R8 独立复核通过，时钟 16/16、隔离专项 97/97（含 E2E 82/82、设置清理 4/4）、Toast 32/32；用户于 2026-12-10 明确确认全部验收通过。PR #24 已合并，合并提交 a07be52b73c44f37e6ab8904d71df129cd3bff40。migration `0012_daily_review_and_calendar` 已进入 main。M4 未启动。遗留未验证边界见 M3-REPORT.md 第 8、16、17 节。
