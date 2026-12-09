@@ -950,17 +950,14 @@ async function stageSettingsCleanup() {
   if (!(await waitFor(`document.querySelector('[data-field="work-start-time"]') !== null`, '设置页加载'))) {
     return writeResult();
   }
-  // 设置页先渲染空表单，再异步填充 get_app_settings。必须等数据真正落地：
-  // autostart 在 settings === null 时禁用，且加载完成前 Toast 仍显示“读取中…”。
+  // 设置页先渲染空表单，再异步填充 get_app_settings。autostart 在 settings === null
+  // 时禁用；该标志解除且 Toast 不再显示“读取中…”才代表异步数据已落地。
   const settingsLoaded = await waitFor(
     `(() => {
       const autostart = document.querySelector('[data-field="autostart"]');
-      const time = document.querySelector('[data-field="work-start-time"]');
       const groups = document.querySelector('.settings-groups');
       return autostart !== null &&
         autostart.disabled === false &&
-        time !== null &&
-        time.value.length === 5 &&
         !(groups?.textContent ?? '').includes('读取中…');
     })()`,
     '设置页异步数据加载完成',

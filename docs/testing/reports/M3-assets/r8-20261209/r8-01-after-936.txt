@@ -94,7 +94,7 @@ PASS 清理归属：归属与旧标记都无法确认时保留 - {"run":"\"<test
 CLEANUP_KEEP_AUTOSTART reason=no-round-creation-record
 PASS 清理归属：本轮没有创建记录时不清理 - {"run":"\"<test-root>\\round\\app\\workmanager.exe\"","legacy":"","owner":"66666666-6666-4666-8666-666666666666"}
 PASS 清理归属用例隔离键已删除 - HKCU:\Software\WorkManager\M3Isolation-Ownership-20261209-204906
-PASS 探针把原始 Junction 路径交给原生守卫并拒绝 - exit=2 python.exe : PROBE_M3_ERROR=native-path-guard 输出目录路径检查失败：路径组件是未获批准的 Windows 重解析点（Junction / Symbolic Link / 其他 reparse 
+PASS 探针把原始 Junction 路径交给原生守卫并拒绝 - exit=2 python.exe : PROBE_M3_ERROR=native-path-guard 输出目录路径检查失败：路径组件是未获批准的 Windows 重解析点（Junction / Symbolic Link / 其他 reparse
 point），重解析标签=0xA0000003：<test-root>\m3-iso-dblink-20261209-204906。本任务未批准任何重解析点，已按 fail-closed 拒绝；请改用专用测试根目
 录内的普通新目录。
 所在位置 <repo>\scripts\verify\test-m3-isolation.ps1:889 字符: 32

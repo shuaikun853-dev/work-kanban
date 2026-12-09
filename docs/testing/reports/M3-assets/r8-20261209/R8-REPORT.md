@@ -48,7 +48,7 @@ R8 三项问题均已复现、修复并完成回归：
 
 ### 2.3 修复
 
-- `verify-m3-ui.ps1` 的隔离测试配置预检改为显式原因码：
+- `verify-m3-ui.ps1` 的隔离测试配置预检改为显式原因码，同时保留原有 `Assert-DebugChannelClean` 检查项与拒绝时机：
   - `no-existing-config`
   - `existing-autostart`
   - `existing-toast`
@@ -56,6 +56,7 @@ R8 三项问题均已复现、修复并完成回归：
   - `M3_E2E_FAIL_CLOSED_CODE=<code>`
   - `M3_TEST_FAIL_CLOSED=PASS reason=<code>`
   - `M3_TEST_CONFIG_ISOLATION=PASS reason=<code>`（仅隔离测试配置模式）
+- 只有明确原因码存在时才输出上述 PASS 标记；未知预检异常只保留 `M3_E2E_FAIL_CLOSED` 中文原因和 exit 1，避免输出没有对应检查的 PASS。
 - 阶段成功输出：
   - `M3_TEST_STAGE=PASS stage=first`
   - `M3_TEST_STAGE=PASS stage=short-resume`
@@ -68,6 +69,7 @@ R8 三项问题均已复现、修复并完成回归：
   - Junction 拒绝匹配 `t1-04-path-rejected`
   - 探针/种子拒绝匹配 `PROBE_M3_ERROR=native-path-guard` / `SEED_M3_ERROR=native-path-guard`
   - 时钟/Toast 中止的“后续阶段未执行”改为匹配阶段标记缺失
+  - 正常联测检查同时要求 `first`/`short-resume`/`restart` 三个阶段标记存在，避免只做 absence-only 断言
 - `M3VerifyCommon.ps1` 的实例身份不匹配改用异常 `Data['M3IdentityMismatch']`，不再匹配中文异常文本。
 - 中文 `Add-Check` 文本和拒绝原因继续保留，供人类阅读；标记只在真实执行对应检查后输出。
 
@@ -114,12 +116,10 @@ R8 三项问题均已复现、修复并完成回归：
 ```js
 autostart !== null &&
 autostart.disabled === false &&
-time !== null &&
-time.value.length === 5 &&
 !(groups?.textContent ?? '').includes('读取中…')
 ```
 
-`autostart` 只在 `settings !== null` 且 `loading === false` 时启用；该条件同时要求上班时间已填充、Toast 路径不再显示“读取中…”。没有增加固定 `sleep`。
+`autostart` 只在 `settings !== null` 且 `loading === false` 时启用；Toast 区域不再显示“读取中…”表示 `toastShortcutPath` 已来自加载后的设置。没有增加固定 `sleep`。
 
 清理前 Toast 和开机启动检查均保留，并在证据中记录 `settings-loaded=true` 与 `checked=...`。
 

@@ -494,28 +494,28 @@ try {
     Add-Check '四个用例根均为新建或空目录' $true '拒绝复用旧数据库/旧证据/旧时钟'
 
     if ($useTestConfig) {
-        # 隔离测试配置只用于“已有系统配置→拒绝”场景。先按测试键核对实际已有配置，
-        # 为拒绝原因写入稳定 ASCII 代码；外层测试不再匹配中文异常文本。
+        # 先按测试键记录拒绝原因码，供外层做稳定 ASCII 断言；随后仍执行原有的
+        # Debug 配置干净检查，保留原有检查项、失败记录与拒绝时机。
         $isolatedRun = Get-M3RunValue $script:M3DebugRunValue
         $isolatedLegacy = Get-M3RunValue $script:M3DebugRunMarker
         $isolatedOwner = Get-M3InstallOwner 'Debug'
         $isolatedShortcut = Test-Path -LiteralPath $ToastShortcut
-        if ($null -eq $isolatedRun -and $null -eq $isolatedLegacy -and
-            $null -eq $isolatedOwner -and -not $isolatedShortcut) {
-            $script:FailClosedCode = 'no-existing-config'
-            throw '隔离测试配置模式未检测到任何已有系统配置；拒绝运行真实产品联测，避免写入真实用户配置。'
-        }
         if ($null -ne $isolatedRun -or $null -ne $isolatedLegacy -or $null -ne $isolatedOwner) {
             $script:FailClosedCode = 'existing-autostart'
-            throw '检测到其他 Debug 实例的开机启动配置，拒绝覆盖；请先手动确认并清理。'
         }
-        if ($isolatedShortcut) {
+        elseif ($isolatedShortcut) {
             $script:FailClosedCode = 'existing-toast'
-            throw '检测到其他 Debug 实例的 Toast 快捷方式，拒绝替换；请先手动确认并清理。'
         }
     }
     # Debug 系统配置必须干净，避免覆盖其他实例；正式配置快照用于最终比对。
     Assert-DebugChannelClean
+    if ($useTestConfig -and $null -eq $isolatedRun -and $null -eq $isolatedLegacy -and
+        $null -eq $isolatedOwner -and -not $isolatedShortcut) {
+        # 隔离测试配置只用于“已有系统配置→拒绝”场景。未检测到任何已有配置时，
+        # 拒绝运行真实产品联测，避免产品进程写入真实用户配置而脚本只核对测试键。
+        $script:FailClosedCode = 'no-existing-config'
+        throw '隔离测试配置模式未检测到任何已有系统配置；拒绝运行真实产品联测，避免写入真实用户配置。'
+    }
     $formalBefore = Get-M3FormalConfigSnapshot
 
     # -----------------------------------------------------------------------
@@ -937,11 +937,12 @@ try {
             Write-Host ('M3_E2E_SENTINEL_ROLLBACK_ERROR=' + $_.Exception.Message)
         }
         Write-Host ('M3_E2E_FAIL_CLOSED=' + $script:FailClosedReason)
-        $failClosedCode = if ($script:FailClosedCode -ne '') { $script:FailClosedCode } else { 'preflight' }
-        Write-Host ('M3_E2E_FAIL_CLOSED_CODE=' + $failClosedCode)
-        Write-Host ('M3_TEST_FAIL_CLOSED=PASS reason=' + $failClosedCode)
-        if ($useTestConfig -and $script:FailClosedCode -ne '') {
-            Write-Host ('M3_TEST_CONFIG_ISOLATION=PASS reason=' + $script:FailClosedCode)
+        if ($script:FailClosedCode -ne '') {
+            Write-Host ('M3_E2E_FAIL_CLOSED_CODE=' + $script:FailClosedCode)
+            Write-Host ('M3_TEST_FAIL_CLOSED=PASS reason=' + $script:FailClosedCode)
+            if ($useTestConfig) {
+                Write-Host ('M3_TEST_CONFIG_ISOLATION=PASS reason=' + $script:FailClosedCode)
+            }
         }
     }
     Add-Check '编排未抛出异常' $false $_.Exception.Message

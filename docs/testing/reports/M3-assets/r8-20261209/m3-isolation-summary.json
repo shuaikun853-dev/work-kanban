@@ -1,5 +1,5 @@
-{
-    "startedAt":  "2026-12-09T21:24:23.2838648+08:00",
+﻿{
+    "startedAt":  "2026-12-09T21:42:20.7934958+08:00",
     "failClosed":  false,
     "failClosedReason":  "",
     "passed":  97,
@@ -19,7 +19,7 @@
                    {
                        "name":  "已创建真实目录联接",
                        "pass":  true,
-                       "detail":  "\u003ctest-root\u003e\\m3-iso-link-20261209-211427"
+                       "detail":  "\u003ctest-root\u003e\\m3-iso-link-20261209-213215"
                    },
                    {
                        "name":  "联接根目录被原生守卫拒绝",
@@ -74,12 +74,12 @@
                    {
                        "name":  "拒绝后旧数据库内容不变",
                        "pass":  true,
-                       "detail":  "\u003ctest-root\u003e/m3-iso-old-20261209-211427/app/data/database/work.db"
+                       "detail":  "\u003ctest-root\u003e/m3-iso-old-20261209-213215/app/data/database/work.db"
                    },
                    {
                        "name":  "拒绝后旧汇总内容不变",
                        "pass":  true,
-                       "detail":  "\u003ctest-root\u003e/m3-iso-old-20261209-211427/evidence/m3-e2e-summary.json"
+                       "detail":  "\u003ctest-root\u003e/m3-iso-old-20261209-213215/evidence/m3-e2e-summary.json"
                    },
                    {
                        "name":  "拒绝后旧目录未留下本轮系统配置",
@@ -104,7 +104,7 @@
                    {
                        "name":  "隔离测试配置命名空间运行前不存在",
                        "pass":  true,
-                       "detail":  "HKCU:\\Software\\WorkManager\\M3Isolation-20261209-211427 | \u003ctest-root\u003e\\m3-iso-config-20261209-211427"
+                       "detail":  "HKCU:\\Software\\WorkManager\\M3Isolation-20261209-213215 | \u003ctest-root\u003e\\m3-iso-config-20261209-213215"
                    },
                    {
                        "name":  "无已有配置时隔离测试配置模式 fail-closed",
@@ -114,7 +114,7 @@
                    {
                        "name":  "无已有配置时未创建本轮目录",
                        "pass":  true,
-                       "detail":  "\u003ctest-root\u003e\\m3-iso-refuse-no-fixture-20261209-211427"
+                       "detail":  "\u003ctest-root\u003e\\m3-iso-refuse-no-fixture-20261209-213215"
                    },
                    {
                        "name":  "无夹具拒绝后：真实 Debug 配置未变化",
@@ -144,7 +144,7 @@
                    {
                        "name":  "已有自启：拒绝后未创建本轮目录",
                        "pass":  true,
-                       "detail":  "\u003ctest-root\u003e\\m3-iso-refuse-autostart-20261209-211427"
+                       "detail":  "\u003ctest-root\u003e\\m3-iso-refuse-autostart-20261209-213215"
                    },
                    {
                        "name":  "已有自启：拒绝后汇总只输出到终端",
@@ -179,7 +179,7 @@
                    {
                        "name":  "已有 Toast：拒绝后未创建本轮目录",
                        "pass":  true,
-                       "detail":  "\u003ctest-root\u003e\\m3-iso-refuse-toast-20261209-211427"
+                       "detail":  "\u003ctest-root\u003e\\m3-iso-refuse-toast-20261209-213215"
                    },
                    {
                        "name":  "已有 Toast：拒绝后汇总只输出到终端",
@@ -204,12 +204,12 @@
                    {
                        "name":  "隔离配置命名空间已清理",
                        "pass":  true,
-                       "detail":  "HKCU:\\Software\\WorkManager\\M3Isolation-20261209-211427"
+                       "detail":  "HKCU:\\Software\\WorkManager\\M3Isolation-20261209-213215"
                    },
                    {
                        "name":  "对照实例已启动并建库",
                        "pass":  true,
-                       "detail":  "pid=44908"
+                       "detail":  "pid=13400"
                    },
                    {
                        "name":  "正式 M3 联测（含合法时钟多次更新）通过",
@@ -219,12 +219,12 @@
                    {
                        "name":  "同一 EXE 的对照实例仍存活",
                        "pass":  true,
-                       "detail":  "pid=44908"
+                       "detail":  "pid=13400"
                    },
                    {
                        "name":  "对照实例数据库仍可读",
                        "pass":  true,
-                       "detail":  "\u003ctest-root\u003e\\m3-iso-decoy-20261209-211427\\app\\data\\database\\work.db"
+                       "detail":  "\u003ctest-root\u003e\\m3-iso-decoy-20261209-213215\\app\\data\\database\\work.db"
                    },
                    {
                        "name":  "正式 M3 联测后：真实 Debug 配置未变化",
@@ -244,12 +244,12 @@
                    {
                        "name":  "其他用例时钟内容未被写入",
                        "pass":  true,
-                       "detail":  "\u003ctest-root\u003e/m3-iso-clock-other-20261209-211427/clock.txt"
+                       "detail":  "\u003ctest-root\u003e/m3-iso-clock-other-20261209-213215/clock.txt"
                    },
                    {
                        "name":  "本轮时钟未被其他用例路径写入",
                        "pass":  true,
-                       "detail":  "\u003ctest-root\u003e/m3-iso-clock-20261209-211427/clock.txt"
+                       "detail":  "\u003ctest-root\u003e/m3-iso-clock-20261209-213215/clock.txt"
                    },
                    {
                        "name":  "时钟重解析点目标被检查器拒绝",
@@ -259,7 +259,7 @@
                    {
                        "name":  "时钟联接目标内容未被写入",
                        "pass":  true,
-                       "detail":  "\u003ctest-root\u003e/m3-iso-clock-20261209-211427/clock-target/keep.txt"
+                       "detail":  "\u003ctest-root\u003e/m3-iso-clock-20261209-213215/clock-target/keep.txt"
                    },
                    {
                        "name":  "时钟硬链接目标被检查器拒绝",
@@ -269,7 +269,7 @@
                    {
                        "name":  "时钟硬链接目标内容未被写入",
                        "pass":  true,
-                       "detail":  "\u003ctest-root\u003e/m3-iso-clock-20261209-211427/clock-target/keep.txt"
+                       "detail":  "\u003ctest-root\u003e/m3-iso-clock-20261209-213215/clock-target/keep.txt"
                    },
                    {
                        "name":  "共享时钟守卫首次独占创建成功",
@@ -284,7 +284,7 @@
                    {
                        "name":  "R7 时钟写入回归测试（T01～T04）通过",
                        "pass":  true,
-                       "detail":  "exit=0 pass=16 fail=0 log=\u003ctest-root\u003e\\m3-clock-tests-20261209-211427.txt"
+                       "detail":  "exit=0 pass=16 fail=0 log=\u003ctest-root\u003e\\m3-clock-tests-20261209-213215.txt"
                    },
                    {
                        "name":  "编排时钟首次创建成功",
@@ -314,7 +314,7 @@
                    {
                        "name":  "检查器拒绝后编排未再写其他轮次时钟",
                        "pass":  true,
-                       "detail":  "\u003ctest-root\u003e/m3-iso-clock-tamper-20261209-211427/clock-other-round.txt"
+                       "detail":  "\u003ctest-root\u003e/m3-iso-clock-tamper-20261209-213215/clock-other-round.txt"
                    },
                    {
                        "name":  "检查器拒绝后未继续后续联测阶段",
@@ -424,7 +424,7 @@
                    {
                        "name":  "故障后本轮数据库保留供诊断",
                        "pass":  true,
-                       "detail":  "\u003ctest-root\u003e/m3-iso-fault-20261209-211427"
+                       "detail":  "\u003ctest-root\u003e/m3-iso-fault-20261209-213215"
                    },
                    {
                        "name":  "清理归属：当前归属是另一安装时保留其启动命令",
@@ -459,22 +459,22 @@
                    {
                        "name":  "清理归属用例隔离键已删除",
                        "pass":  true,
-                       "detail":  "HKCU:\\Software\\WorkManager\\M3Isolation-Ownership-20261209-211427"
+                       "detail":  "HKCU:\\Software\\WorkManager\\M3Isolation-Ownership-20261209-213215"
                    },
                    {
                        "name":  "探针把原始 Junction 路径交给原生守卫并拒绝",
                        "pass":  true,
-                       "detail":  "exit=2 python.exe : PROBE_M3_ERROR=native-path-guard ���Ŀ¼·�����ʧ�ܣ�·�������δ����׼�� Windows �ؽ����㣨Junction / Symbolic Link /\r\n ���� reparse point�����ؽ�����ǩ=0xA0000003��\u003ctest-root\u003e\\m3-iso-dblink-20261209-211427��������δ��׼�κ��ؽ����\r\n㣬�Ѱ� fail-closed �ܾ��������ר�ò��Ը�Ŀ¼�ڵ���ͨ��Ŀ¼��\r\nAt \u003crepo\u003e\\scripts\\verify\\test-m3-isolation.ps1:892 char:32\r\n+ ... obeOutput = \u0026 $python (Join-Path $PSScriptRoot \u0027probe-m3-db.py\u0027) --da ...\r\n+                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\r\n    + CategoryInfo          : NotSpecified: (PROBE_M3_ERROR=...�Ŀ¼�ڵ���ͨ��Ŀ¼��:String) [], RemoteException\r\n    + FullyQualifiedErrorId : NativeCommandError"
+                       "detail":  "exit=2 python.exe : PROBE_M3_ERROR=native-path-guard ���Ŀ¼·�����ʧ�ܣ�·�������δ����׼�� Windows �ؽ����㣨Junction / Symbolic Link /\r\n ���� reparse point�����ؽ�����ǩ=0xA0000003��\u003ctest-root\u003e\\m3-iso-dblink-20261209-213215��������δ��׼�κ��ؽ����\r\n㣬�Ѱ� fail-closed �ܾ��������ר�ò��Ը�Ŀ¼�ڵ���ͨ��Ŀ¼��\r\nAt \u003crepo\u003e\\scripts\\verify\\test-m3-isolation.ps1:897 char:32\r\n+ ... obeOutput = \u0026 $python (Join-Path $PSScriptRoot \u0027probe-m3-db.py\u0027) --da ...\r\n+                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\r\n    + CategoryInfo          : NotSpecified: (PROBE_M3_ERROR=...�Ŀ¼�ڵ���ͨ��Ŀ¼��:String) [], RemoteException\r\n    + FullyQualifiedErrorId : NativeCommandError"
                    },
                    {
                        "name":  "种子把原始 Junction 路径交给原生守卫并拒绝",
                        "pass":  true,
-                       "detail":  "exit=2 python.exe : SEED_M3_ERROR=native-path-guard ���Ŀ¼·�����ʧ�ܣ�·�������δ����׼�� Windows �ؽ����㣨Junction / Symbolic Link / \r\n���� reparse point�����ؽ�����ǩ=0xA0000003��\u003ctest-root\u003e\\m3-iso-dblink-20261209-211427��������δ��׼�κ��ؽ����㣬\r\n�Ѱ� fail-closed �ܾ��������ר�ò��Ը�Ŀ¼�ڵ���ͨ��Ŀ¼��\r\nAt \u003crepo\u003e\\scripts\\verify\\test-m3-isolation.ps1:894 char:31\r\n+ ... eedOutput = \u0026 $python (Join-Path $PSScriptRoot \u0027seed-m3.py\u0027) --databa ...\r\n+                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\r\n    + CategoryInfo          : NotSpecified: (SEED_M3_ERROR=n...�Ŀ¼�ڵ���ͨ��Ŀ¼��:String) [], RemoteException\r\n    + FullyQualifiedErrorId : NativeCommandError"
+                       "detail":  "exit=2 python.exe : SEED_M3_ERROR=native-path-guard ���Ŀ¼·�����ʧ�ܣ�·�������δ����׼�� Windows �ؽ����㣨Junction / Symbolic Link / \r\n���� reparse point�����ؽ�����ǩ=0xA0000003��\u003ctest-root\u003e\\m3-iso-dblink-20261209-213215��������δ��׼�κ��ؽ����㣬\r\n�Ѱ� fail-closed �ܾ��������ר�ò��Ը�Ŀ¼�ڵ���ͨ��Ŀ¼��\r\nAt \u003crepo\u003e\\scripts\\verify\\test-m3-isolation.ps1:899 char:31\r\n+ ... eedOutput = \u0026 $python (Join-Path $PSScriptRoot \u0027seed-m3.py\u0027) --databa ...\r\n+                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\r\n    + CategoryInfo          : NotSpecified: (SEED_M3_ERROR=n...�Ŀ¼�ڵ���ͨ��Ŀ¼��:String) [], RemoteException\r\n    + FullyQualifiedErrorId : NativeCommandError"
                    },
                    {
                        "name":  "被拒绝后数据库内容未变化",
                        "pass":  true,
-                       "detail":  "C534033D53507CBF18E48EF87FC35EA801540FA5CECD502ACD1D5021BBDE480B"
+                       "detail":  "E59DE29C72B46C94AE16C9E29009DCA11FC0B912863D4BFD178CF8DF18EC7E50"
                    },
                    {
                        "name":  "隔离专项结束：真实 Debug 配置未变化",

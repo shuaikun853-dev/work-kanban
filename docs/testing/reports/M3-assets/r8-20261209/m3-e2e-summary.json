@@ -1,7 +1,7 @@
-{
-    "root":  "\u003ctest-root\u003e/m3-e2e-20261209-211509",
+﻿{
+    "root":  "\u003ctest-root\u003e/m3-e2e-20261209-213254",
     "exe":  "target/debug/workmanager.exe",
-    "runExe":  "\u003ctest-root\u003e/m3-e2e-20261209-211509/app/workmanager.exe",
+    "runExe":  "\u003ctest-root\u003e/m3-e2e-20261209-213254/app/workmanager.exe",
     "build":  {
                   "sourceSha256":  "9B7CB7DA303B2FC3CAEB849845F8F75BC5E0D4435CA9842FE9B93C2EFCDCFADF",
                   "sourceSizeBytes":  18548736,
@@ -9,8 +9,8 @@
               },
     "failClosed":  false,
     "failClosedReason":  "",
-    "startedAt":  "2026-12-09T21:15:09.9368478+08:00",
-    "finishedAt":  "2026-12-09T21:19:37.4245579+08:00",
+    "startedAt":  "2026-12-09T21:32:54.8976563+08:00",
+    "finishedAt":  "2026-12-09T21:37:32.6414373+08:00",
     "passed":  82,
     "total":  82,
     "failed":  0,
@@ -53,7 +53,7 @@
                    {
                        "name":  "本轮 EXE 已复制到隔离环境",
                        "pass":  true,
-                       "detail":  "\u003ctest-root\u003e/m3-e2e-20261209-211509/app/workmanager.exe sha=9B7CB7DA303B2FC3CAEB849845F8F75BC5E0D4435CA9842FE9B93C2EFCDCFADF"
+                       "detail":  "\u003ctest-root\u003e/m3-e2e-20261209-213254/app/workmanager.exe sha=9B7CB7DA303B2FC3CAEB849845F8F75BC5E0D4435CA9842FE9B93C2EFCDCFADF"
                    },
                    {
                        "name":  "正式配置哨兵已建立",
@@ -68,7 +68,7 @@
                    {
                        "name":  "首次启动创建数据库",
                        "pass":  true,
-                       "detail":  "\u003ctest-root\u003e\\m3-e2e-20261209-211509\\app\\data\\database\\work.db"
+                       "detail":  "\u003ctest-root\u003e\\m3-e2e-20261209-213254\\app\\data\\database\\work.db"
                    },
                    {
                        "name":  "写入虚构计划种子",
@@ -103,7 +103,7 @@
                    {
                        "name":  "主窗口初始可见",
                        "pass":  true,
-                       "detail":  "hwnd=74848750"
+                       "detail":  "hwnd=29103498"
                    },
                    {
                        "name":  "短睡眠恢复信号已发送且属于本轮进程",
@@ -153,12 +153,12 @@
                    {
                        "name":  "点击关闭后进程仍在运行",
                        "pass":  true,
-                       "detail":  "pid=28536"
+                       "detail":  "pid=41336"
                    },
                    {
                        "name":  "点击关闭后主窗口隐藏",
                        "pass":  true,
-                       "detail":  "hwnd=74848750"
+                       "detail":  "hwnd=29103498"
                    },
                    {
                        "name":  "后台提醒重新显示主窗口",
@@ -223,7 +223,7 @@
                    {
                        "name":  "安装标识已生成",
                        "pass":  true,
-                       "detail":  "9a195ba4-9c35-4f48-a5e0-8412e7686b25"
+                       "detail":  "5aa35e72-ee4c-466f-b121-be3d49a1e8a4"
                    },
                    {
                        "name":  "复盘已完成且非无工作",
@@ -258,7 +258,7 @@
                    {
                        "name":  "Debug 开机启动注册项指向隔离环境 EXE",
                        "pass":  true,
-                       "detail":  "\"\u003ctest-root\u003e\\m3-e2e-20261209-211509\\app\\workmanager.exe\""
+                       "detail":  "\"\u003ctest-root\u003e\\m3-e2e-20261209-213254\\app\\workmanager.exe\""
                    },
                    {
                        "name":  "HKCU Run 不再保存安装归属标记",
@@ -268,17 +268,17 @@
                    {
                        "name":  "安装归属保存在应用注册表键且属于本安装",
                        "pass":  true,
-                       "detail":  "9a195ba4-9c35-4f48-a5e0-8412e7686b25"
+                       "detail":  "5aa35e72-ee4c-466f-b121-be3d49a1e8a4"
                    },
                    {
                        "name":  "Debug Toast 快捷方式存在且按安装归属",
                        "pass":  true,
-                       "detail":  "WorkManager 复盘提醒|install=9a195ba4-9c35-4f48-a5e0-8412e7686b25"
+                       "detail":  "WorkManager 复盘提醒|install=5aa35e72-ee4c-466f-b121-be3d49a1e8a4"
                    },
                    {
                        "name":  "Debug Toast 快捷方式目标指向隔离环境 EXE",
                        "pass":  true,
-                       "detail":  "\u003ctest-root\u003e/m3-e2e-20261209-211509/app/workmanager.exe"
+                       "detail":  "\u003ctest-root\u003e/m3-e2e-20261209-213254/app/workmanager.exe"
                    },
                    {
                        "name":  "正式版开机启动值未被 Debug 实例修改",
@@ -298,17 +298,17 @@
                    {
                        "name":  "设置检查后重启实例仍在运行",
                        "pass":  true,
-                       "detail":  "pid=12888"
+                       "detail":  "pid=45848"
                    },
                    {
                        "name":  "启动修复便携移动后的开机启动路径",
                        "pass":  true,
-                       "detail":  "\"\u003ctest-root\u003e\\m3-e2e-20261209-211509\\app\\workmanager.exe\""
+                       "detail":  "\"\u003ctest-root\u003e\\m3-e2e-20261209-213254\\app\\workmanager.exe\""
                    },
                    {
                        "name":  "可确认归属的旧标记被迁移并修复路径",
                        "pass":  true,
-                       "detail":  "\"\u003ctest-root\u003e\\m3-e2e-20261209-211509\\app\\workmanager.exe\" legacy= owner=9a195ba4-9c35-4f48-a5e0-8412e7686b25"
+                       "detail":  "\"\u003ctest-root\u003e\\m3-e2e-20261209-213254\\app\\workmanager.exe\" legacy= owner=5aa35e72-ee4c-466f-b121-be3d49a1e8a4"
                    },
                    {
                        "name":  "无法确认归属的旧标记与启动项保持原样",

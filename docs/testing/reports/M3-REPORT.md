@@ -492,10 +492,10 @@ E2E 仍使用 R5 构建的 Debug EXE（SHA-256 `9B7CB7DA303B2FC3CAEB849845F8F75B
 
 ### 16.1 R8-01 跨进程 ASCII 标记
 
-- 隔离测试配置预检在 `verify-m3-ui.ps1` 中前移并写入原因码：`no-existing-config`、`existing-autostart`、`existing-toast`。
-- 预检拒绝输出 `M3_E2E_FAIL_CLOSED_CODE`、`M3_TEST_FAIL_CLOSED=PASS reason=...`、`M3_TEST_CONFIG_ISOLATION=PASS reason=...`。
+- 隔离测试配置预检在 `verify-m3-ui.ps1` 中记录原因码，同时保留原有 `Assert-DebugChannelClean` 检查项与拒绝时机。
+- 预检拒绝输出 `M3_E2E_FAIL_CLOSED_CODE`、`M3_TEST_FAIL_CLOSED=PASS reason=...`、`M3_TEST_CONFIG_ISOLATION=PASS reason=...`；只有明确原因码存在时才输出，未知预检异常不输出无对应检查的 PASS。
 - 阶段成功输出 `M3_TEST_STAGE=PASS stage=first|short-resume|restart`；UI/Toast 时钟拒绝输出 `M3_TEST_CLOCK_HALTED=PASS`；Toast 阶段输出 `TOAST_STAGE=PASS stage=install-a|install-b|install-c`。
-- `test-m3-isolation.ps1` 不再匹配中文检查名；Junction、Python 探针/种子改用既有 ASCII 错误码，时钟/Toast 的“后续阶段未执行”改用阶段标记缺失。
+- `test-m3-isolation.ps1` 不再匹配中文检查名；Junction、Python 探针/种子改用既有 ASCII 错误码，时钟/Toast 的“后续阶段未执行”改用阶段标记缺失；正常联测同时要求 `first`/`short-resume`/`restart` 阶段标记存在。
 - `M3VerifyCommon.ps1` 的实例身份不匹配改用异常 `Data['M3IdentityMismatch']`。
 - 中文 `Add-Check` 和拒绝原因保留；标记只在真实执行检查后输出，原有退出码与拒绝语义不变。
 
@@ -503,7 +503,7 @@ E2E 仍使用 R5 构建的 Debug EXE（SHA-256 `9B7CB7DA303B2FC3CAEB849845F8F75B
 
 ### 16.2 R8-02 设置页加载完成条件
 
-- `stageSettingsCleanup()` 先等待：`autostart` 存在且未禁用、上班时间值为 5 字符、设置组不再显示“读取中…”，超时 10s。
+- `stageSettingsCleanup()` 先等待：`autostart` 存在且未禁用、设置组不再显示“读取中…”，超时 10s。
 - 超时由 `waitFor` 记录 FAIL 并 `writeResult()` 非零退出，不默认成功；未增加固定 `sleep`；清理前 Toast 与开机启动检查保留。
 - 检查项记录 `settings-loaded=true` 与 `checked=...`，证明读取的是 UI 加载后的真实状态。
 

@@ -460,7 +460,12 @@ try {
         $e2eResult = Invoke-VerifyM3Ui @('-Exe', $Exe)
         $rootMatch = [regex]::Match($e2eResult.Output, 'M3_E2E_ROOT=([^\r\n]+)')
         if ($rootMatch.Success) { $e2eRoot = $rootMatch.Groups[1].Value.Trim() }
-        Add-Check '正式 M3 联测（含合法时钟多次更新）通过' ($e2eResult.ExitCode -eq 0) ('exit=' + [string]$e2eResult.ExitCode)
+        Add-Check '正式 M3 联测（含合法时钟多次更新）通过' (
+            $e2eResult.ExitCode -eq 0 -and
+            $e2eResult.Output -match 'M3_TEST_STAGE=PASS stage=first' -and
+            $e2eResult.Output -match 'M3_TEST_STAGE=PASS stage=short-resume' -and
+            $e2eResult.Output -match 'M3_TEST_STAGE=PASS stage=restart'
+        ) ('exit=' + [string]$e2eResult.ExitCode)
         $script:Decoy.Refresh()
         Add-Check '同一 EXE 的对照实例仍存活' (-not $script:Decoy.HasExited) ('pid=' + [string]$script:Decoy.Id)
         Add-Check '对照实例数据库仍可读' (Test-Path -LiteralPath $decoyDatabase -PathType Leaf) $decoyDatabase
