@@ -2,10 +2,10 @@
 
 **版本：** V3.1\
 **制定日期：** 2026-11-25\
-**计划状态：** V1 正式路线基线。main 当前是 `1f91b68e4a28938bed6a56bf264fd6fa6c3a4adf`（PR #8 已合并）。T1-03 审计状态为「用户豁免」。T1-04 独立 PR 等待审查和授权。M0 未完成。\
+**计划状态：** V1 正式路线基线。main 已包含 M3 PR #24（合并提交 a07be52b73c44f37e6ab8904d71df129cd3bff40）；M3 用户验收通过并已合入。M4 未启动，须用户另行明确启动。M0 遗留事项仍按本计划状态表跟踪。\\
 **产品定位：** Windows 个人本地工作管理软件\
 **开发方式：** DeepSeek Harness 负责实际代码实现、自测和提交；独立审计由独立审计对话负责；独立审计、用户验收和合并授权分别管理\
-**最近修订：** 2026-12-01。PR #8 已按用户授权合并，T1-03 审计状态为「用户豁免」。T1-04 从 main `1f91b68` 提交独立 PR，等待审查和授权。2026-11-25 的方案 A 保留在下方进度历史中。
+**最近修订：** 2026-12-10。M3 R8 独立复核通过、用户验收通过；PR #24 按用户明确授权合并至 main，合并提交 a07be52b73c44f37e6ab8904d71df129cd3bff40。M4 未启动。
 
 ---
 
@@ -120,7 +120,7 @@ T1-01～T1-04 保留为历史实现和审计编号。后续新业务开发统一
 | M0 | 现有代码收口 | T1-03、T1-04 整合与既有数据库只读核验 | 已完成，见 [STATUS.md](../STATUS.md) |
 | M1 | 完整工作事项管理 | 工作字段与编辑、状态流转与历史、恢复已放弃事项、轻量子任务 | 已完成。[PR #18](https://github.com/shuaikun853-dev/work-kanban/pull/18)、[PR #19](https://github.com/shuaikun853-dev/work-kanban/pull/19)、[PR #20](https://github.com/shuaikun853-dev/work-kanban/pull/20) 已合入 main |
 | M2 | 每日工作管理 | 全局优先级与置顶、每日计划、当前工作、进度记录、四个真实页面 | **已验收、已合并。** 复核基线 `2d69e608`，R2 修复 `ddaaede`，复核实测 `ad8725d`，用户验收 2026-12-07 通过；[PR #22](https://github.com/shuaikun853-dev/work-kanban/pull/22) 合入 main `4ac65db`；schema 8 → 11 |
-| M3 | 每日复盘与提醒 | 工作日历、到岗记录、逐项复盘、提醒、托盘后台与开机启动 | **R8 独立复核通过；2026-12-10 用户验收通过；PR #24 等待用户明确授权合并**（schema 11 → 12；R8 时钟 16/16、隔离 97/97（含 E2E 82/82）、Toast 32/32；PR 未合并，M4 未启动；遗留边界见 STATUS.md / M3-REPORT.md） |
+| M3 | 每日复盘与提醒 | 工作日历、到岗记录、逐项复盘、提醒、托盘后台与开机启动 | **R8 独立复核通过；2026-12-10 用户验收通过；PR #24 已合并 main**（合并提交 a07be52b73c44f37e6ab8904d71df129cd3bff40；schema 11 → 12；migration `0012_daily_review_and_calendar` 已进入 main；R8 时钟 16/16、隔离 97/97（含 E2E 82/82）、Toast 32/32；遗留边界见 STATUS.md / M3-REPORT.md；M4 未启动） |
 | M4 | 历史查询与报表 | 四种维度查询、日报、周报、月报和统计口径 | 未开始 |
 | M5 | 附件、清理与备份 | 附件路径、保留期清理、用户确认后的备份恢复 | 未开始 |
 | M6 | 发布与最终验收 | 便携包、断网、D 盘审计、Windows 实机验收 | 未开始 |
@@ -533,3 +533,12 @@ M0-06-SUP-01 是独立补充修复，不是 M0-06 本身。M0-06 仍保持只读
 - 分支 `task/M3-daily-review-reminders`，基线 main `e30998149227759c477fd65a473bc46b4a21c2b9`（schema 11）；实现提交 `f812dd2`。追加 migration `0012_daily_review_and_calendar`（schema 11 → 12）：`calendar_days`、`attendance_records`、`daily_reviews`、`daily_review_items`、`reminder_state`，状态历史新增 `progressed`。新增 Rust Core `calendar` / `settings` / `daily_review`、15 个 typed IPC、托盘/关闭隐藏/后台调度/开机启动路径修复/Toast 授权、前端复盘面板与对话框、提醒横幅、工作日历页与设置项。
 - 开发自测：`cargo test --workspace` **270 passed / 0 failed / 2 ignored**；`npm run check`、`npm run build`、`cargo fmt --all -- --check`、`git diff --check` 退出码 0。Debug 真实 WebView2 阶段联测 **46/46 PASS**（含到岗、启动/睡眠补发、逐项复盘与补录、关窗托盘与后台提醒、重启续接、完成停止、Toast/开机启动/工作日历、18:30 截止、昨天没有工作）；Toast 专项 3/3；schema 11→12 专项 2/2。证据 `docs/testing/reports/M3-assets/e2e-20261207-195519/`，详见 [M3-REPORT.md](../testing/reports/M3-REPORT.md)。
 - 状态：**待独立审计**；[PR #24](https://github.com/shuaikun853-dev/work-kanban/pull/24) 已创建；用户验收、合并授权和 M4 未开始。遗留：托盘菜单真实点击未自动化、Toast 桌面视觉未确认、Release 未验证、既有 M1/M2/T1-04/Release UI 验证脚本仍含 schema 11 机械断言且未在 schema 12 重跑。
+
+
+### 2026-12-10：M3 独立复核、用户验收与合并收口
+
+- R8 独立复核通过；用户于 2026-12-10 明确确认 M3 用户验收全部通过。
+- 用户明确授权后，PR #24 以 Merge Commit 合并至 main，合并提交 `a07be52b73c44f37e6ab8904d71df129cd3bff40`。
+- main 已包含 M3 全部实现与 migration `0012_daily_review_and_calendar`，schema 版本从 11 升至 12。
+- M3 状态：**已验收、已合并**。真实托盘菜单点击、真实整机睡眠、Toast 桌面视觉、Release M3 提醒/托盘/Toast、M1/M2 检查器在 schema 12 上重跑仍为未验证边界，详见 `docs/testing/reports/M3-REPORT.md`。
+- M4 未启动，须用户另行明确启动。
