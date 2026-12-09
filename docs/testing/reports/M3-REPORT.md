@@ -4,7 +4,7 @@
 **分支：** `task/M3-daily-review-reminders`\
 **开工基线：** main `e30998149227759c477fd65a473bc46b4a21c2b9`（schema 11）\
 **验证代码：** 实现提交 `f812dd2`，自测与证据提交 `8c01a9e`；R3 整改 `3b5837f`；R4 复核整改见 `479091d`；R5 代码/脚本提交 `f8b451f`；R5 调度兜底 `3e02ee6`、`b16c059`；R6 测试隔离修复 `10b62b0`、`1b679cc`；R7 时钟完整写入与拒绝终止补正 `646f2cd`；R8 定向补正 `75dd9e3`、复核自检 `993c68f`；证据与报告随后续文档提交；最终 HEAD 以 PR #24 为准。E2E 使用本轮复制到隔离目录的 `target\debug\workmanager.exe`（2026-12-08 重新构建，R6/R7/R8 未改产品代码，SHA-256 `9B7CB7DA303B2FC3CAEB849845F8F75BC5E0D4435CA9842FE9B93C2EFCDCFADF`）\
-**状态：** 开发自测、阶段联测及 R3～R8 整改完成；R8 独立复核通过；用户于 2026-12-10 明确确认 M3 用户验收全部通过；PR #24 已于 2026-12-10 合并至 main，合并提交 a07be52b73c44f37e6ab8904d71df129cd3bff40；M4 未启动。
+**状态：** 开发自测、阶段联测及 R3～R8 整改完成；R8 独立复核通过；用户于 2026-12-10 明确确认 M3 用户验收全部通过；PR #24 已于 2026-12-10 合并至 main，合并提交 a07be52b73c44f37e6ab8904d71df129cd3bff40；M4 未启动\\
 **报告日期：** 2026-12-07（初版）；R3 整改与复测：2026-12-08；R4 复核整改与复测：2026-12-08；R5 复核修复与复测：2026-12-08；R5 调度兜底补正：2026-12-09；R6 测试隔离修复与复测：2026-12-09；R7 定向补正与复测：2026-12-09；R8 定向补正与复测：2026-12-09；R8 独立复核：2026-12-10；M3 用户验收：2026-12-10
 
 ---
@@ -537,7 +537,7 @@ E2E 仍使用 R5 构建的 Debug EXE（SHA-256 `9B7CB7DA303B2FC3CAEB849845F8F75B
 - 产品代码、Svelte、数据库 Schema、M3 业务逻辑、R7 时钟安全实现均未修改。
 - 故障注入为软件级：测试替身 EIO、CPU 节流、控制台代码页捕获；未制造真实磁盘 EIO、掉电或硬件故障。
 - E2E 仍使用 R5 Debug EXE `9B7CB7DA…`；未重建 Release，未重跑 Release 的提醒/托盘/Toast。
-- 未做独立审计、用户验收或合并；PR #24 保持 OPEN，等待新一轮独立复核。
+- R8 开发自测完成时，独立复核、用户验收与合并尚未开始；后续 R8 独立复核及用户验收结果分别见第 17.1、17.2 节，PR #24 合并结果见第 17.4 节。
 - 本轮实际加载的 Skill、URL、上游 commit 与文件 blob 见 [R8-REPORT.md 第 8 节](M3-assets/r8-20261209/R8-REPORT.md#8-本轮实际加载的-skill)。
 
 ## 9. 交接与下一步
@@ -593,4 +593,4 @@ E2E 仍使用 R5 构建的 Debug EXE（SHA-256 `9B7CB7DA303B2FC3CAEB849845F8F75B
 - **执行结果：** GitHub 返回合并成功；PR 状态为 CLOSED，merged=true。
 - **合并方式：** Merge Commit。
 - **合并提交：** a07be52b73c44f37e6ab8904d71df129cd3bff40。
-- **main 核验：** main HEAD 已指向合并提交；PR 文件清单包含 `crates/workmanager-core/migrations/0012_daily_review_and_calendar.sql`，后续核验该 migration 与 schema 版本均在 main。
+- **main 核验：** 合并时 main HEAD 指向该合并提交；PR 文件清单包含 `crates/workmanager-core/migrations/0012_daily_review_and_calendar.sql`，合并后已核验该 migration 与 `LATEST_SCHEMA_VERSION = 12` 均在 main。随后追加的状态文档收口提交继续更新 main。
