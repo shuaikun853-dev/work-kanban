@@ -1,0 +1,99 @@
+M4_E2E_ROOT=<test-root>\m4-e2e-20261210-212109
+M4_E2E_EXE=<repo>\target\debug\workmanager.exe
+PASS 原生路径守卫：测试根信任锚 - <test-root>
+PASS 原生路径守卫：M4 用例根创建目标 - <test-root>\m4-e2e-20261210-212109
+PASS M4 用例根为新建或空目录 - 拒绝复用旧数据库/旧证据
+PASS 原生路径守卫：数据库与证据目标 - database/evidence
+IDENTITY_VERIFIED=true
+VERIFY_ONLY=true
+PASS 首次启动：Debug 实例身份与 schema 13 数据库 - <test-root>\m4-e2e-20261210-212109\app\data\database\work.db
+PASS 虚构数据写入 schema 13 隔离库 - SEED_M4_OK={"schemaVersion": 13, "projects": 2, "workItems": 17, "planDates": 19, "reviews": 15, "workLogs": 12}
+IDENTITY_VERIFIED=true
+VERIFY_ONLY=true
+PASS 第二轮启动：Debug 实例身份 - pid=51352
+PASS 导航.历史记录
+PASS a5.flow.history - 工作总览 → 历史记录
+PASS a1.byItem.entry - [{"workItemId":"m4-item-daily-a","result":"completed","source":"planned","title":"虚构日报完成事项","text":"虚构日报完成事项 虚构客户项目 已完成 复盘已确认 进度：全部完成"}]
+PASS a1.byItem.log
+PASS a1.byItem.statusHistory
+PASS a1.byProject.entries
+PASS a1.byProject.snapshotTitles
+PASS a1.byDate.results - [["completed","planned"],["progressed","planned"],["not_executed","planned"],["completed","unplanned"]]
+PASS a1.byDate.unplanned
+PASS a1.byStatus.ids
+PASS a1.sameDataset
+PASS p2-02.restoredPlan - [["m4-item-restored-plan","虚构恢复前计划事项"]]
+PASS p2-04.combined - [["m4-item-reassigned","虚构改派事项"]]
+PASS p2-04.historicalProject - ["m4-item-reassigned"]
+PASS 导航.报告
+PASS a5.flow.daily - 历史记录 → 报告日报
+PASS a2.daily.counts - {"planned":3,"completed":2,"progressed":1,"notExecuted":1,"unplanned":1,"unconfirmed":0}
+PASS a2.daily.reviewConfirmed
+PASS a2.daily.reviewBanner
+PASS a2.daily.items - [["虚构日报完成事项","completed","planned"],["虚构日报推进事项","progressed","planned"],["虚构日报未执行事项","not_executed","planned"],["虚构计划外补录","completed","unplanned"]]
+PASS a2.daily.summary
+PASS a2.daily.repeatGeneration
+PASS a2.daily.weekConsistency - 12月8日 星期二 复盘已确认 计划 3 · 执行 3 · 完成 2 · 推进 1 · 未执行 1 · 未确认 0
+PASS a2.noWork - {"planned":1,"completed":0,"progressed":0,"notExecuted":1,"unplanned":0,"unconfirmed":0}
+PASS a2.unconfirmed.skipped
+PASS a2.unconfirmed.pending
+PASS a2.unconfirmed.notStarted
+PASS a3.week.fourCounts - 1/5/5/1
+PASS a3.week.range - 2026-10-05 ~ 2026-10-11
+PASS a3.week.itemCompleted
+PASS a3.month.fourCounts - 1/5/5/1
+PASS a3.boundary.weekBefore - 1/1/1/0
+PASS a3.boundary.weekAfter - 4/5/3/0
+PASS a3.boundary.weekSplit - ["m4-item-week-boundary","m4-item-month-boundary","m4-item-no-review","m4-item-no-work"]
+PASS a3.boundary.monthNov - 4/5/5/2
+PASS a3.boundary.monthDec - 9/8/4/2
+PASS a3.sameTitle.counts - 2/2/2/2
+PASS a3.sameTitle.distinctIds - [["m4-item-same-a","同名虚构工作"],["m4-item-same-b","同名虚构工作"]]
+PASS a5.flow.week - 日报 → 周报
+PASS a5.flow.month - 周报 → 月报
+PASS p2-02.week - 2/2/0/1
+PASS p2-03.m1Week - 2/2/0/1
+PASS p2-03.m1ItemCompleted - [["m4-item-m1-completed","true"],["m4-item-refresh","false"]]
+PASS p2-03.m1DaySummary - 9月22日 星期二 复盘未确认 计划 1 · 执行 0 · 完成 1 · 推进 0 · 未执行 0 · 未确认 0
+PASS p2-03.m1Daily - {"counts":{"planned":1,"completed":1,"progressed":0,"notExecuted":0,"unplanned":0,"unconfirmed":0},"items":[{"workItemId":"m4-item-m1-completed","result":"unconfirmed","lifecycleCompleted":"true","source":"planned","title":"虚构 M1 直接完成事项","text":"虚构 M1 直接完成事项 虚构客户项目  已完成"}]}
+INSPECT_M4_FINGERPRINT=<test-root>\m4-e2e-20261210-212109\evidence\m4-fingerprint.json
+INSPECT_M4_RESULT stage=first passed=45 total=45
+PASS A1～A3/A5 与 P2-02/P2-03/P2-04 检查器通过 - m4-ui-first.json
+PASS 导航.工作总览
+PASS p1.reviewPanel - 上个工作日复盘 12月9日 星期三 待复盘 · 已确认 0 / 1 项 上班时间 未设置（复盘提醒未启用） 去设置 到岗 今日未记录  我已到工位  读取上个工作日的真实计划，逐项确认后完成复盘。 还有 2 个工作日未复盘，优先处理最早的
+          9月23日。  开始复盘
+PASS p1.reviewDate - 9月23日 星期三 · 已确认 0 /
+            1 项
+PASS p1.confirmCompleted
+PASS 导航.报告
+PASS p1.week.refreshed - 2/2/1/2
+PASS p1.week.reviewStatus
+PASS 导航.历史记录
+PASS p1.history.refreshed - [["m4-item-refresh","completed","虚构待复盘刷新事项 虚构客户项目 已完成 复盘已确认"]]
+INSPECT_M4_RESULT stage=refresh passed=9 total=9
+PASS P1 复盘后直接查询周报/历史检查器通过 - m4-ui-refresh.json
+PASS A4 模拟档案清理：work_items 清空、引用级联、保留表不变 - CLEANUP_M4_OK={"schemaVersion": 13, "before": {"work_items": 17, "daily_plans": 19, "daily_plan_items": 22, "daily_reviews": 15, "daily_review_items": 19, "work_logs": 12, "work_item_history": 30, "daily_report_snapshots": 20}, "after": {"work_items": 0, "daily_plans": 19, "daily_plan_items": 22, "daily_reviews": 15, "daily_review_items": 19, "work_logs": 0, "work_item_history": 0, "daily_report_snapshots": 20}, "cascade": {"workLogs": 12, "statusHistory": 30}}
+IDENTITY_VERIFIED=true
+VERIFY_ONLY=true
+PASS 第三轮启动：清理后 Debug 实例身份 - pid=45068
+PASS a4.fingerprint.available
+PASS 导航.历史记录
+PASS p2-05.cleanedOptions - [{"value":"m4-item-same-a","text":"同名虚构工作 · 虚构客户项目（档案已清理）"},{"value":"m4-item-same-b","text":"同名虚构工作（档案已清理）"},{"value":"m4-item-m1-completed","text":"虚构 M1 直接完成事项 · 虚构客户项目（档案已清理）"},{"value":"m4-item-skipped","text":"虚构已跳过事项 · 虚构内部项目（档案已清理）"},{"value":"m4-item-refresh","text":"虚构待复盘刷新事项 · 虚构客户项目（档案已清理）"},{"value":"m4-item-pending","text":"虚构待确认事项 · 虚构内部项目（档案已清理）"},{"value":"m4-item-restored-plan","text":"虚构恢复前计划事项（档案已清理）"},{"value":"m4-item-reassigned","text":"虚构改派事项 · 虚构客户项目（档案已清理）"},{"value":"m4-item-no-review","text":"虚构无复盘事项 · 虚构客户项目（档案已清理）"},{"value":"m4-item-no-work","text":"虚构无工作日（档案已清理）"},{"value":"m4-item-daily-a","text":"虚构日报完成事项 · 虚构客户项目（档案已清理）"},{"value":"m4-item-daily-b","text":"虚构日报推进事项 · 虚构客户项目（档案已清理）"},{"value":"m4-item-daily-c","text":"虚构日报未执行事项 · 虚构内部项目（档案已清理）"},{"value":"m4-item-unplanned","text":"虚构计划外补录 · 虚构内部项目（档案已清理）"},{"value":"m4-item-week-boundary","text":"虚构跨周工作 · 虚构内部项目（档案已清理）"},{"value":"m4-item-month-boundary","text":"虚构跨月工作 · 虚构内部项目（档案已清理）"},{"value":"m4-item-week","text":"虚构连续五天工作 · 虚构客户项目（档案已清理）"}]
+PASS p2-05.cleanedEntry - [["m4-item-daily-a","虚构日报完成事项","completed"]]
+PASS a4.history.preserved - [["m4-item-daily-a","虚构日报完成事项"],["m4-item-daily-b","虚构日报推进事项"],["m4-item-daily-c","虚构日报未执行事项"],["m4-item-unplanned","虚构计划外补录"]]
+PASS 导航.报告
+PASS a4.daily.preserved - {"workDate":"2026-12-08","reviewStatus":"completed","counts":{"planned":3,"completed":2,"progressed":1,"notExecuted":1,"unplanned":1,"unconfirmed":0},"items":[{"workItemId":"m4-item-daily-a","result":"completed","lifecycleCompleted":"true","source":"planned","title":"虚构日报完成事项","text":"虚构日报完成事项 虚构客户项目 进度：全部完成 已完成"},{"workItemId":"m4-item-daily-b","result":"progressed","lifecycleCompleted":"false","source":"planned","title":"虚构日报推进事项","text":"虚构日报推进事项 虚构客户项目 进度：完成一半 有推进未完成"},{"workItemId":"m4-item-daily-c","result":"not_executed","lifecycleCompleted":"false","source":"planned","title":"虚构日报未执行事项","text":"虚构日报未执行事项 虚构内部项目  未执行"},{"workItemId":"m4-item-unplanned","result":"completed","lifecycleCompleted":"true","source":"unplanned","title":"虚构计划外补录","text":"虚构计划外补录 虚构内部项目 进度：虚构计划外补录进度 计划外补录"}]}
+PASS a2.restart.dailyStable - {"planned":3,"completed":2,"progressed":1,"notExecuted":1,"unplanned":1,"unconfirmed":0}
+PASS a4.week.preserved - 1/5/5/1
+PASS a2.restart.weekStable
+PASS a4.monthOct.preserved - 1/5/5/1
+PASS a4.monthNov.preserved - 4/5/5/2
+PASS a4.monthDec.dedup - 9/8/4/2
+PASS a2.restart.monthsStable
+INSPECT_M4_RESULT stage=cleaned passed=14 total=14
+PASS A4 清理后历史与报表检查器通过 - m4-ui-cleaned.json
+PASS 只读探针：schema 13 与 0013 migration - schema=13 snapshots=20
+PASS 只读探针：日报快照保留稳定事项 ID - work_items=0
+PASS 只读探针：清理后快照仍保留生命周期完成事实 - refreshCompleted=1 m1Completed=1
+M4_E2E_RESULT passed=83 total=83
+M4_E2E_EVIDENCE=<test-root>\m4-e2e-20261210-212109\evidence\m4-e2e-summary.json

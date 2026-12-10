@@ -2,10 +2,10 @@
 
 **版本：** V3.2\
 **制定日期：** 2026-11-25\
-**计划状态：** V1 正式路线基线。main 已包含 M3 PR #24（合并提交 a07be52b73c44f37e6ab8904d71df129cd3bff40）；M3 用户验收通过并已合入。用户 2026-12-10 启动 M4，当前分支 `task/M4-history-reports` 已完成 M4-01～M4-03 开发自测与 A1～A5 阶段联测；第一轮独立审计不通过（1 项 P1、4 项 P2），第二轮定向修复已完成，状态为「待重新独立审计」；M4 PR 保持开放，合并须用户另行授权。M0 遗留事项仍按本计划状态表跟踪。\
+**计划状态：** V1 正式路线基线。main 已包含 M3 PR #24（合并提交 a07be52b73c44f37e6ab8904d71df129cd3bff40）；M3 用户验收通过并已合入。用户 2026-12-10 启动 M4，当前分支 `task/M4-history-reports` 已完成 M4-01～M4-03 开发自测、A1～A5 阶段联测、第一轮审计修复、第二轮审计修复和第三轮定向修复；第一轮、第二轮独立审计均不通过后，第三轮修复已完成，状态为「待第三轮独立审计」；M4 PR 保持开放，合并须用户另行授权。M0 遗留事项仍按本计划状态表跟踪。\
 **产品定位：** Windows 个人本地工作管理软件\
 **开发方式：** DeepSeek Harness 负责实际代码实现、自测和提交；独立审计由独立审计对话负责；独立审计、用户验收和合并授权分别管理\
-**最近修订：** 2026-12-10。M4 第一轮独立审计后完成第二轮定向修复，schema 保持 13；交付状态「待重新独立审计」，未合并。
+**最近修订：** 2026-12-10。M4 第二轮独立审计后完成第三轮定向修复（日报生命周期完成统计、E2E 检查器时序、汇总证据、Red 证据缺口），schema 保持 13；交付状态「待第三轮独立审计」，未合并。
 
 ---
 
@@ -120,8 +120,8 @@ T1-01～T1-04 保留为历史实现和审计编号。后续新业务开发统一
 | M0 | 现有代码收口 | T1-03、T1-04 整合与既有数据库只读核验 | 已完成，见 [STATUS.md](../STATUS.md) |
 | M1 | 完整工作事项管理 | 工作字段与编辑、状态流转与历史、恢复已放弃事项、轻量子任务 | 已完成。[PR #18](https://github.com/shuaikun853-dev/work-kanban/pull/18)、[PR #19](https://github.com/shuaikun853-dev/work-kanban/pull/19)、[PR #20](https://github.com/shuaikun853-dev/work-kanban/pull/20) 已合入 main |
 | M2 | 每日工作管理 | 全局优先级与置顶、每日计划、当前工作、进度记录、四个真实页面 | **已验收、已合并。** 复核基线 `2d69e608`，R2 修复 `ddaaede`，复核实测 `ad8725d`，用户验收 2026-12-07 通过；[PR #22](https://github.com/shuaikun853-dev/work-kanban/pull/22) 合入 main `4ac65db`；schema 8 → 11 |
-| M3 | 每日复盘与提醒 | 工作日历、到岗记录、逐项复盘、提醒、托盘后台与开机启动 | **R8 独立复核通过；2026-12-10 用户验收通过；PR #24 已合并 main**（合并提交 a07be52b73c44f37e6ab8904d71df129cd3bff40；schema 11 → 12；migration `0012_daily_review_and_calendar` 已进入 main；R8 时钟 16/16、隔离 97/97（含 E2E 82/82）、Toast 32/32；遗留边界见 STATUS.md / M3-REPORT.md；M4 未启动） |
-| M4 | 历史查询与报表 | 四种维度查询、日报、周报、月报和统计口径 | **第一轮独立审计不通过（P1 + P2-02～P2-05）；第二轮定向修复完成，待重新独立审计。** 分支 `task/M4-history-reports`，schema 保持 13，migration `0013_daily_report_snapshots`；[PR #25](https://github.com/shuaikun853-dev/work-kanban/pull/25) 保持开放，未合并；证据见 [M4-REPORT.md](../testing/reports/M4-REPORT.md) 第 10 节 |
+| M3 | 每日复盘与提醒 | 工作日历、到岗记录、逐项复盘、提醒、托盘后台与开机启动 | **R8 独立复核通过；2026-12-10 用户验收通过；PR #24 已合并 main**（合并提交 a07be52b73c44f37e6ab8904d71df129cd3bff40；schema 11 → 12；migration `0012_daily_review_and_calendar` 已进入 main；R8 时钟 16/16、隔离 97/97（含 E2E 82/82）、Toast 32/32；遗留边界见 STATUS.md / M3-REPORT.md；M4 已在后续任务中启动，状态见 M4 记录） |
+| M4 | 历史查询与报表 | 四种维度查询、日报、周报、月报和统计口径 | **第一轮独立审计不通过（P1 + P2-02～P2-05）；第二轮独立审计不通过（日报完成统计、E2E 时序、汇总证据、Red 日志）；第三轮定向修复完成，待第三轮独立审计。** 分支 `task/M4-history-reports`，schema 保持 13，migration `0013_daily_report_snapshots`；[PR #25](https://github.com/shuaikun853-dev/work-kanban/pull/25) 保持开放，未合并；证据见 [M4-REPORT.md](../testing/reports/M4-REPORT.md) 第 11 节 |
 | M5 | 附件、清理与备份 | 附件路径、保留期清理、用户确认后的备份恢复 | 未开始 |
 | M6 | 发布与最终验收 | 便携包、断网、D 盘审计、Windows 实机验收 | 未开始 |
 
@@ -270,7 +270,7 @@ M0-06-SUP-01 是独立补充修复，不是 M0-06 本身。M0-06 仍保持只读
 - 工作档案后续清理后，一年内的历史快照仍可查询。
 - 不为个人使用场景增加没有明确需求的复杂图表和完成率。
 
-**M4-01～M4-03 实现范围（2026-12-10）：** 分支 `task/M4-history-reports`，开工基线 main `6994c6106a5050be3a1b70c2c5efd51ac58b8425`（schema 12）。追加 migration `0013_daily_report_snapshots`（schema 12 → 13）：每个工作日期一行，`summary_json` 保存稳定事项 ID、当时的标题/项目、来源、执行结果、简要进度和下一步；快照表无外键，工作档案清理后仍可查询和统计。新增 Rust Core `reports` 领域（日报生成/合并与启动补齐、自然周/自然月聚合、四项统计口径、按事项/项目/日期/状态历史查询）；新增 4 个 typed IPC 和前端严格 Bridge；交付「历史记录」与「报告（日报/周报/月报）」两个真实页面。第一轮交付自测 A1～A5 62/62 PASS；第二轮定向修复后真实 WebView2 联测 **81/81 PASS**（首轮 42、P1 刷新 9、清理后 14、编排 16），`cargo test --workspace` **321 passed / 0 failed / 2 ignored**。**当前状态：先按第一轮独立审计意见完成 P1 与 P2-02～P2-05 定向修复，待重新独立审计；用户验收和合并未开始。** 详见 [M4-REPORT.md](../testing/reports/M4-REPORT.md) 第 10 节。
+**M4-01～M4-03 实现范围（2026-12-10）：** 分支 `task/M4-history-reports`，开工基线 main `6994c6106a5050be3a1b70c2c5efd51ac58b8425`（schema 12）。追加 migration `0013_daily_report_snapshots`（schema 12 → 13）：每个工作日期一行，`summary_json` 保存稳定事项 ID、当时的标题/项目、来源、执行结果、简要进度和下一步；快照表无外键，工作档案清理后仍可查询和统计。新增 Rust Core `reports` 领域（日报生成/合并与启动补齐、自然周/自然月聚合、四项统计口径、按事项/项目/日期/状态历史查询）；新增 4 个 typed IPC 和前端严格 Bridge；交付「历史记录」与「报告（日报/周报/月报）」两个真实页面。第一轮交付自测 A1～A5 62/62；第二轮定向修复后真实 WebView2 联测 80/80（首轮 42、P1 刷新 9、清理后 14、编排 15；原写 81 系汇总口径错误，已更正）；第三轮定向修复后真实 WebView2 连续两轮 **83/83 PASS**（首轮 45、P1 刷新 9、清理后 14、编排 15），`cargo test --workspace` **324 passed / 0 failed / 2 ignored**，reports 22、reports_migration 2。**当前状态：第一轮与第二轮独立审计均不通过，已按第二轮意见完成日报生命周期完成统计、E2E 检查器时序、汇总证据和 Red 证据缺口处理，待第三轮独立审计；用户验收和合并未开始。** 详见 [M4-REPORT.md](../testing/reports/M4-REPORT.md) 第 11 节。
 
 ## 11. M5：附件、数据清理与备份
 
@@ -559,5 +559,16 @@ M0-06-SUP-01 是独立补充修复，不是 M0-06 本身。M0-06 仍保持只读
 - 第一轮独立审计不通过（1 项 P1、4 项 P2）。本轮只修复这五项，不重写 reports、不新增 migration、不修改 M1/M2/M3 已验收规则；修复前 HEAD `01f62ce8b5412af9e3b0fc0a94cee1f79ce86b61`。
 - P1：`ensure_range` 对范围内已有真实来源的日报快照也重新生成并合并，周报/月报/历史不先打开日报也能读到最新复盘结果；`generated_at` 不变。
 - P2-02：M4 历史计划读取不再套用 M2 恢复水位可见性；P2-03：完成数量改读 `work_item_history` 生命周期完成事件，按业务日期归入快照 `completedItems`，M3 复盘确认归回被复盘日期、M1 直接完成按事件时刻，清理后完成事实保留；P2-04：历史项目与当前生命周期状态分开计算后取 AND；P2-05：历史事项选项并入快照中的已清理事项，`lifecycleStatus=null` 并标注「档案已清理」。
-- 回归：TDD Red 11 passed / 7 failed → Green 19 passed；`cargo test --workspace` **321 passed / 0 failed / 2 ignored**；`npm run check`、`npm run build`、`cargo fmt --check`、`cargo check --workspace --all-targets`、`git diff --check` 退出码 0；Debug 真实 WebView2 **81/81 PASS**。
+- 回归：TDD Red 11 passed / 7 failed → Green 19 passed；`cargo test --workspace` **321 passed / 0 failed / 2 ignored**；`npm run check`、`npm run build`、`cargo fmt --check`、`cargo check --workspace --all-targets`、`git diff --check` 退出码 0；Debug 真实 WebView2 81/81 PASS（该轮汇总 JSON 实际为 80 项：42+9+14+15；原 81 含汇总写入后的自检项，第三轮已更正，见第三轮记录）。
 - 状态：**第二轮定向修复完成，待重新独立审计**；PR #25 保持开放，未合并；M5 未启动。证据 [M4-REPORT.md](../testing/reports/M4-REPORT.md) 第 10 节与 `docs/testing/reports/M4-assets/e2e-20261210-185543/`。
+- 后续更正：该轮 E2E 汇总 JSON 实际为 80 项（42+9+14+15），不是 81；81 来自汇总写入后追加的自检项。见 [M4-REPORT.md](../testing/reports/M4-REPORT.md) 第 11.3 节说明。
+
+### 2026-12-10：M4 第三轮定向修复完成，待第三轮独立审计
+
+- 第二轮独立审计不通过（日报生命周期完成统计、E2E 检查器时序、E2E 汇总证据、Red 证据缺失）。本轮只修这四项，不重写 reports、不新增 migration、不修改 M1/M2/M3 已验收规则，也不重做已通过审计的 P1、P2-02、P2-04、P2-05；修复前 HEAD `006c70bcd05a7d38b1d8bd825f3e40c626e7de9f`。
+- 日报完成统计：日报、周报每日摘要、月报每日摘要统一为「快照 `completedItems` 生命周期完成事实 + 复盘确认完成结果」，按稳定事项 ID 去重；`DailyReport.completedItems` 和条目 `lifecycleCompleted` 进入 IPC/Bridge；无计划条目的完成事件也计入并在日报展示；已存在完成事实的事项不再计为未确认；M1 直接完成按事件时刻 Asia/Shanghai 归属，M3 复盘确认仍归回被复盘日期；只有完成事件、没有计划/复盘的日期也生成日报。
+- E2E 时序：查询前等待按钮 `disabled=false`、`aria-busy=false`，点击后用 `MutationObserver` 确认本轮加载真正开始和结束才校验结果；日期/周/月/刷新同样等待完整加载周期，不再用固定 sleep。
+- 汇总证据：先固定真实检查再写入 `total/passed/failed`，删除汇总写入后的自检项，写入后回读重新计算并 fail-closed；第二轮 81 的旧口径按 JSON 更正为 80。
+- Red：第三轮 Core `17 passed / 5 failed`（exit 101）与 Bridge `5 passed / 2 failed`（exit 1）原始输出已保存到 `docs/testing/reports/M4-assets/red-20261210-205834/`；第二轮 Red 原始日志经检索未找到，已如实标注，未伪造。
+- 回归：`cargo test --package workmanager-core --test reports` **22 passed**、`reports_migration` 2 passed；`cargo test --workspace` **324 passed / 0 failed / 2 ignored**；`npm run check`、`npm run build`、`cargo fmt --check`、`cargo check --workspace --all-targets`、`git diff --check` 退出码 0；Debug 真实 WebView2 连续两轮 **83/83 PASS**（隔离库 `m4-e2e-20261210-211903`、`m4-e2e-20261210-212109`）。
+- 状态：**第三轮定向修复完成，待第三轮独立审计**；PR #25 保持开放，未合并；M5 未启动。证据 [M4-REPORT.md](../testing/reports/M4-REPORT.md) 第 11 节与 `docs/testing/reports/M4-assets/e2e-20261210-212109/`。

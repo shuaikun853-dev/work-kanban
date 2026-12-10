@@ -1,0 +1,40 @@
+{
+  "stage": "first",
+  "generatedAt": "2026-12-10T12:01:24.736Z",
+  "passed": 5,
+  "total": 6,
+  "failed": 1,
+  "skipped": [],
+  "checks": [
+    {
+      "name": "导航.历史记录",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a5.flow.history",
+      "pass": true,
+      "detail": "工作总览 → 历史记录"
+    },
+    {
+      "name": "a1.byItem.entry",
+      "pass": true,
+      "detail": "[{\"workItemId\":\"m4-item-daily-a\",\"result\":\"completed\",\"source\":\"planned\",\"title\":\"虚构日报完成事项\",\"text\":\"虚构日报完成事项 虚构客户项目 已完成 复盘已确认 进度：全部完成\"}]"
+    },
+    {
+      "name": "a1.byItem.log",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a1.byItem.statusHistory",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "A1 按项目查询完成",
+      "pass": false,
+      "detail": "timeout after 20000ms"
+    }
+  ]
+}

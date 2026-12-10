@@ -1,4 +1,4 @@
-M4 第二轮定向修复门禁记录（2026-12-10）
+M4 第二轮定向修复门禁记录（2026-12-10；2026-12-10 第三轮更正汇总计数）
 修复前 HEAD：01f62ce8b5412af9e3b0fc0a94cee1f79ce86b61
 第二轮代码/测试提交：2c46323；复核补正提交：5dd2498；最终 PR HEAD 以 PR 页面为准
 EXE：target\debug\workmanager.exe，19,604,480 字节，SHA-256 AA6FAA7EBA1AC21F2BFD68D5C3469AA9729FD0703096546868435CD47E568C8D
@@ -22,10 +22,12 @@ EXE：target\debug\workmanager.exe，19,604,480 字节，SHA-256 AA6FAA7EBA1AC21
 8. git diff --check
    exit 0
 9. powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\verify\verify-m4-ui.ps1
-   exit 0；M4_E2E_RESULT passed=81 total=81
+   exit 0；M4_E2E_RESULT passed=80 total=80（原记录写 81，见文末更正）
    - first：42/42（A1～A3/A5 + P2-02/P2-03/P2-04）
    - refresh：9/9（P1 复盘后不打开日报，直接查周报/历史）
    - cleaned：14/14（A4 + P2-05 已清理事项筛选项与稳定 ID 查询）
-   - 编排检查：16/16（路径守卫、启动、种子、清理、探针、汇总）
+   - 编排检查：15/15（路径守卫、启动、种子、清理、探针）
 
-说明：修复前同一检查器在五项缺陷上出现 7 个 Rust 失败（见 M4-REPORT 第 10 节）。复核补正新增 1 项“复盘来源行被清理后仍保留已确认复盘状态”的 Core 测试，E2E 81/81 在补正后的最终 EXE 上重跑通过。
+说明：修复前同一检查器在五项缺陷上出现 7 个 Rust 失败（见 M4-REPORT 第 10 节）。复核补正新增 1 项“复盘来源行被清理后仍保留已确认复盘状态”的 Core 测试，E2E 80/80 在补正后的最终 EXE 上重跑通过。
+
+更正（2026-12-10 第三轮）：本文件原写 81/81、编排 16/16。已提交的 m4-e2e-summary.json 实际为 42+9+14+15=80 项；原 81 来自汇总文件写入后追加的“M4 阶段联测汇总写入”自检项，该项未进入 JSON。第三轮已从计数口径移除该自检项，并在 verify-m4-ui.ps1 中回读 JSON 重新计算 total/passed/failed。原始 JSON 保持原样，作为该轮真实证据。

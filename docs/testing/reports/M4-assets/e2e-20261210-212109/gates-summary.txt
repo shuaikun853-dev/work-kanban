@@ -1,0 +1,38 @@
+M4 第三轮定向修复门禁记录（2026-12-10）
+修复前 HEAD：006c70bcd05a7d38b1d8bd825f3e40c626e7de9f
+第三轮代码/测试提交：5e58f6c（完成统计口径）、8841c57（E2E 检查器与汇总口径）；文档与证据提交后最终 HEAD 以 PR 页面为准
+EXE：target\debug\workmanager.exe，19,652,608 字节，SHA-256 18CE02B483D35D0135036157038F0E15BE44529132C5A1154870C8D1203D102E
+构建：npm run tauri -- build --debug --no-bundle（exit 0）
+
+命令与结果（原始输出见 gates-run.txt）：
+1. cargo test --package workmanager-core --test reports
+   exit 0；22 passed / 0 failed
+2. cargo test --package workmanager-core --test reports_migration
+   exit 0；2 passed / 0 failed
+3. cargo test --workspace
+   exit 0；324 passed / 0 failed / 2 ignored（33 个测试套件）
+4. npm run check
+   exit 0；svelte-check 0 错误 0 警告；Bridge 契约测试通过（reports 7 项）；Design Token 49/49
+5. npm run build
+   exit 0；215 modules transformed
+6. cargo fmt --all -- --check
+   exit 0
+7. cargo check --workspace --all-targets
+   exit 0
+8. git diff --check
+   exit 0
+9. 完整 M4 E2E 连续两轮，各自使用全新隔离数据库：
+   第 1 轮：m4-e2e-20261210-211903，exit 0；M4_E2E_RESULT passed=83 total=83
+   第 2 轮：m4-e2e-20261210-212109，exit 0；M4_E2E_RESULT passed=83 total=83
+   - first：45/45（A1～A3/A5、P2-02/P2-03/P2-04，含 M1 完成日报与每日摘要一致性）
+   - refresh：9/9（P1 复盘后不打开日报，直接查周报/历史）
+   - cleaned：14/14（A4 + P2-05 已清理事项筛选项与稳定 ID 查询）
+   - 编排检查：15/15（路径守卫、启动、种子、清理、探针）
+   - 汇总 JSON：写入 total/passed/failed，回读后由 first+refresh+cleaned+orchestratorChecks 重算一致
+   - 检查名称集合两轮相同（83 项）；第二轮原始控制台日志见 e2e-console.log.txt
+
+Red（第三轮，原始输出在 ../red-20261210-205834/）：
+- cargo test --package workmanager-core --test reports：17 passed / 5 failed，exit 101
+- npm run test:reports-bridge：5 passed / 2 failed，exit 1
+
+说明：第二轮 Red（11 passed / 7 failed）原始日志未找到，已如实记录，未伪造；第三轮没有为此回退代码。E2E 检查器在第二轮审计中曾出现 first 阶段 5/6、exit 1，原因与复现证据见 M4-REPORT 第 11.2 节和 ../audit-run-20261210-195957/。
