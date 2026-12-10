@@ -1,11 +1,11 @@
 ﻿{
     "task":  "M4 历史查询与报表",
-    "generatedAt":  "2026-12-10T10:36:56.8897773Z",
+    "generatedAt":  "2026-12-10T10:57:23.5820599Z",
     "exe":  "target/debug/workmanager.exe",
-    "exeSha256":  "BCD1F82373D6258EC9B3EE18B4B162176440D663D352FEDA0411096712974872",
-    "exeSizeBytes":  19603968,
+    "exeSha256":  "AA6FAA7EBA1AC21F2BFD68D5C3469AA9729FD0703096546868435CD47E568C8D",
+    "exeSizeBytes":  19604480,
     "runtimeMode":  "debug-test",
-    "root":  "\u003ctest-root\u003e/m4-e2e-20261210-183514",
+    "root":  "\u003ctest-root\u003e/m4-e2e-20261210-185543",
     "schemaVersion":  13,
     "migrationCount":  13,
     "first":  {
@@ -32,7 +32,7 @@
                                {
                                    "name":  "原生路径守卫：M4 用例根创建目标",
                                    "pass":  true,
-                                   "detail":  "\u003ctest-root\u003e\\m4-e2e-20261210-183514"
+                                   "detail":  "\u003ctest-root\u003e\\m4-e2e-20261210-185543"
                                },
                                {
                                    "name":  "M4 用例根为新建或空目录",
@@ -47,7 +47,7 @@
                                {
                                    "name":  "首次启动：Debug 实例身份与 schema 13 数据库",
                                    "pass":  true,
-                                   "detail":  "\u003ctest-root\u003e\\m4-e2e-20261210-183514\\app\\data\\database\\work.db"
+                                   "detail":  "\u003ctest-root\u003e\\m4-e2e-20261210-185543\\app\\data\\database\\work.db"
                                },
                                {
                                    "name":  "虚构数据写入 schema 13 隔离库",
@@ -57,7 +57,7 @@
                                {
                                    "name":  "第二轮启动：Debug 实例身份",
                                    "pass":  true,
-                                   "detail":  "pid=43984"
+                                   "detail":  "pid=51012"
                                },
                                {
                                    "name":  "A1～A3/A5 与 P2-02/P2-03/P2-04 检查器通过",
@@ -77,7 +77,7 @@
                                {
                                    "name":  "第三轮启动：清理后 Debug 实例身份",
                                    "pass":  true,
-                                   "detail":  "pid=50660"
+                                   "detail":  "pid=45516"
                                },
                                {
                                    "name":  "A4 清理后历史与报表检查器通过",
@@ -104,8 +104,8 @@
                       {
                           "workDate":  "2026-09-15",
                           "reviewStatus":  "not_started",
-                          "generatedAt":  "2026-12-10T10:35:36.272Z",
-                          "updatedAt":  "2026-12-10T10:36:29.424Z",
+                          "generatedAt":  "2026-12-10T10:56:05.890Z",
+                          "updatedAt":  "2026-12-10T10:56:56.535Z",
                           "itemCount":  1,
                           "workItemIds":  [
                                               "m4-item-restored-plan"
@@ -121,8 +121,8 @@
                       {
                           "workDate":  "2026-09-16",
                           "reviewStatus":  "not_started",
-                          "generatedAt":  "2026-12-10T10:35:36.274Z",
-                          "updatedAt":  "2026-12-10T10:36:29.426Z",
+                          "generatedAt":  "2026-12-10T10:56:05.892Z",
+                          "updatedAt":  "2026-12-10T10:56:56.536Z",
                           "itemCount":  1,
                           "workItemIds":  [
                                               "m4-item-reassigned"
@@ -138,8 +138,8 @@
                       {
                           "workDate":  "2026-09-22",
                           "reviewStatus":  "not_started",
-                          "generatedAt":  "2026-12-10T10:35:36.276Z",
-                          "updatedAt":  "2026-12-10T10:36:29.428Z",
+                          "generatedAt":  "2026-12-10T10:56:05.894Z",
+                          "updatedAt":  "2026-12-10T10:56:56.537Z",
                           "itemCount":  1,
                           "workItemIds":  [
                                               "m4-item-m1-completed"
@@ -155,8 +155,8 @@
                       {
                           "workDate":  "2026-09-23",
                           "reviewStatus":  "completed",
-                          "generatedAt":  "2026-12-10T10:35:36.279Z",
-                          "updatedAt":  "2026-12-10T10:36:29.430Z",
+                          "generatedAt":  "2026-12-10T10:56:05.895Z",
+                          "updatedAt":  "2026-12-10T10:56:56.539Z",
                           "itemCount":  1,
                           "workItemIds":  [
                                               "m4-item-refresh"
@@ -172,8 +172,8 @@
                       {
                           "workDate":  "2026-10-05",
                           "reviewStatus":  "completed",
-                          "generatedAt":  "2026-12-10T10:35:36.281Z",
-                          "updatedAt":  "2026-12-10T10:36:45.386Z",
+                          "generatedAt":  "2026-12-10T10:56:05.897Z",
+                          "updatedAt":  "2026-12-10T10:57:12.061Z",
                           "itemCount":  1,
                           "workItemIds":  [
                                               "m4-item-week"
@@ -189,8 +189,8 @@
                       {
                           "workDate":  "2026-10-06",
                           "reviewStatus":  "completed",
-                          "generatedAt":  "2026-12-10T10:35:36.283Z",
-                          "updatedAt":  "2026-12-10T10:36:45.390Z",
+                          "generatedAt":  "2026-12-10T10:56:05.900Z",
+                          "updatedAt":  "2026-12-10T10:57:12.064Z",
                           "itemCount":  1,
                           "workItemIds":  [
                                               "m4-item-week"
@@ -206,8 +206,8 @@
                       {
                           "workDate":  "2026-10-07",
                           "reviewStatus":  "completed",
-                          "generatedAt":  "2026-12-10T10:35:36.287Z",
-                          "updatedAt":  "2026-12-10T10:36:45.392Z",
+                          "generatedAt":  "2026-12-10T10:56:05.901Z",
+                          "updatedAt":  "2026-12-10T10:57:12.066Z",
                           "itemCount":  1,
                           "workItemIds":  [
                                               "m4-item-week"
@@ -223,8 +223,8 @@
                       {
                           "workDate":  "2026-10-08",
                           "reviewStatus":  "completed",
-                          "generatedAt":  "2026-12-10T10:35:36.289Z",
-                          "updatedAt":  "2026-12-10T10:36:45.394Z",
+                          "generatedAt":  "2026-12-10T10:56:05.903Z",
+                          "updatedAt":  "2026-12-10T10:57:12.067Z",
                           "itemCount":  1,
                           "workItemIds":  [
                                               "m4-item-week"
@@ -240,8 +240,8 @@
                       {
                           "workDate":  "2026-10-09",
                           "reviewStatus":  "completed",
-                          "generatedAt":  "2026-12-10T10:35:36.291Z",
-                          "updatedAt":  "2026-12-10T10:36:45.396Z",
+                          "generatedAt":  "2026-12-10T10:56:05.906Z",
+                          "updatedAt":  "2026-12-10T10:57:12.069Z",
                           "itemCount":  1,
                           "workItemIds":  [
                                               "m4-item-week"
@@ -257,8 +257,8 @@
                       {
                           "workDate":  "2026-11-16",
                           "reviewStatus":  "completed",
-                          "generatedAt":  "2026-12-10T10:35:36.294Z",
-                          "updatedAt":  "2026-12-10T10:36:45.658Z",
+                          "generatedAt":  "2026-12-10T10:56:05.908Z",
+                          "updatedAt":  "2026-12-10T10:57:12.321Z",
                           "itemCount":  1,
                           "workItemIds":  [
                                               "m4-item-same-a"
@@ -274,8 +274,8 @@
                       {
                           "workDate":  "2026-11-17",
                           "reviewStatus":  "completed",
-                          "generatedAt":  "2026-12-10T10:35:36.295Z",
-                          "updatedAt":  "2026-12-10T10:36:45.660Z",
+                          "generatedAt":  "2026-12-10T10:56:05.910Z",
+                          "updatedAt":  "2026-12-10T10:57:12.323Z",
                           "itemCount":  1,
                           "workItemIds":  [
                                               "m4-item-same-b"
@@ -291,8 +291,8 @@
                       {
                           "workDate":  "2026-11-18",
                           "reviewStatus":  "not_started",
-                          "generatedAt":  "2026-12-10T10:35:36.297Z",
-                          "updatedAt":  "2026-12-10T10:36:15.857Z",
+                          "generatedAt":  "2026-12-10T10:56:05.911Z",
+                          "updatedAt":  "2026-12-10T10:56:45.352Z",
                           "itemCount":  0,
                           "workItemIds":  [
 
@@ -308,8 +308,8 @@
                       {
                           "workDate":  "2026-11-27",
                           "reviewStatus":  "completed",
-                          "generatedAt":  "2026-12-10T10:35:36.301Z",
-                          "updatedAt":  "2026-12-10T10:36:45.661Z",
+                          "generatedAt":  "2026-12-10T10:56:05.913Z",
+                          "updatedAt":  "2026-12-10T10:57:12.324Z",
                           "itemCount":  1,
                           "workItemIds":  [
                                               "m4-item-week-boundary"
@@ -325,8 +325,8 @@
                       {
                           "workDate":  "2026-11-30",
                           "reviewStatus":  "completed",
-                          "generatedAt":  "2026-12-10T10:35:36.303Z",
-                          "updatedAt":  "2026-12-10T10:36:45.663Z",
+                          "generatedAt":  "2026-12-10T10:56:05.915Z",
+                          "updatedAt":  "2026-12-10T10:57:12.325Z",
                           "itemCount":  2,
                           "workItemIds":  [
                                               "m4-item-week-boundary",
@@ -344,8 +344,8 @@
                       {
                           "workDate":  "2026-12-01",
                           "reviewStatus":  "completed",
-                          "generatedAt":  "2026-12-10T10:35:36.305Z",
-                          "updatedAt":  "2026-12-10T10:36:45.931Z",
+                          "generatedAt":  "2026-12-10T10:56:05.916Z",
+                          "updatedAt":  "2026-12-10T10:57:12.583Z",
                           "itemCount":  1,
                           "workItemIds":  [
                                               "m4-item-month-boundary"
@@ -361,8 +361,8 @@
                       {
                           "workDate":  "2026-12-04",
                           "reviewStatus":  "not_started",
-                          "generatedAt":  "2026-12-10T10:35:36.307Z",
-                          "updatedAt":  "2026-12-10T10:36:45.934Z",
+                          "generatedAt":  "2026-12-10T10:56:05.918Z",
+                          "updatedAt":  "2026-12-10T10:57:12.585Z",
                           "itemCount":  1,
                           "workItemIds":  [
                                               "m4-item-no-review"
@@ -378,8 +378,8 @@
                       {
                           "workDate":  "2026-12-05",
                           "reviewStatus":  "completed",
-                          "generatedAt":  "2026-12-10T10:35:36.309Z",
-                          "updatedAt":  "2026-12-10T10:36:45.937Z",
+                          "generatedAt":  "2026-12-10T10:56:05.920Z",
+                          "updatedAt":  "2026-12-10T10:57:12.586Z",
                           "itemCount":  1,
                           "workItemIds":  [
                                               "m4-item-no-work"
@@ -395,8 +395,8 @@
                       {
                           "workDate":  "2026-12-07",
                           "reviewStatus":  "pending",
-                          "generatedAt":  "2026-12-10T10:35:36.311Z",
-                          "updatedAt":  "2026-12-10T10:36:45.939Z",
+                          "generatedAt":  "2026-12-10T10:56:05.922Z",
+                          "updatedAt":  "2026-12-10T10:57:12.588Z",
                           "itemCount":  1,
                           "workItemIds":  [
                                               "m4-item-pending"
@@ -412,8 +412,8 @@
                       {
                           "workDate":  "2026-12-08",
                           "reviewStatus":  "completed",
-                          "generatedAt":  "2026-12-10T10:35:36.313Z",
-                          "updatedAt":  "2026-12-10T10:36:45.941Z",
+                          "generatedAt":  "2026-12-10T10:56:05.924Z",
+                          "updatedAt":  "2026-12-10T10:57:12.589Z",
                           "itemCount":  4,
                           "workItemIds":  [
                                               "m4-item-daily-a",
@@ -435,8 +435,8 @@
                       {
                           "workDate":  "2026-12-09",
                           "reviewStatus":  "skipped",
-                          "generatedAt":  "2026-12-10T10:35:36.315Z",
-                          "updatedAt":  "2026-12-10T10:36:45.944Z",
+                          "generatedAt":  "2026-12-10T10:56:05.926Z",
+                          "updatedAt":  "2026-12-10T10:57:12.591Z",
                           "itemCount":  1,
                           "workItemIds":  [
                                               "m4-item-skipped"

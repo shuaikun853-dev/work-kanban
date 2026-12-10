@@ -6,7 +6,7 @@
 **开工基线：** `origin/main` `6994c6106a5050be3a1b70c2c5efd51ac58b8425`（schema 12；M3 PR #24 合并后）\
 **数据库：** schema 12 → **13**，新增 migration `0013_daily_report_snapshots`\
 **当前状态：** 第一轮独立审计不通过（1 项 P1、4 项 P2）；第二轮定向修复完成，**待重新独立审计**；用户验收、合并授权未开始，PR 保持开放。\
-**修复前 HEAD：** `01f62ce8b5412af9e3b0fc0a94cee1f79ce86b61`；第二轮代码/测试提交 `2c46323`；本轮最终 HEAD 以 PR #25 页面为准（本报告与证据随后提交）。\
+**修复前 HEAD：** `01f62ce8b5412af9e3b0fc0a94cee1f79ce86b61`；第二轮代码/测试提交 `2c46323`；复核补正提交 `5dd2498`；本轮最终 HEAD 以 PR #25 页面为准（本报告与证据随后提交）。\
 **交付 HEAD：** 第一轮交付代码/测试/脚本 `7983a3f`；文档与证据 `86dc9fb`；第二轮修复提交见第 10 节。\
 **PR：** [#25](https://github.com/shuaikun853-dev/work-kanban/pull/25)（指向 `main`，保持开放）。\
 **报告更新：** 2026-12-10（第二轮定向修复）
@@ -60,7 +60,7 @@ CREATE TABLE daily_report_snapshots (
 
 | 数字 | 口径 | 实现 |
 |---|---|---|
-| 唯一工作事项数量 | 按稳定事项 ID 去重 | 期间所有快照条目的 `workItemId` 去重；无 ID 的旧记录按标题回退分组，不合并不同 ID |
+| 唯一工作事项数量 | 按稳定事项 ID 去重 | 期间快照条目与完成快照中的 `workItemId` 合并去重；仅由生命周期完成事件形成的期间事项也计入（无条目的完成事项仍出现在 `items`，保证唯一数与条目数一致）；无 ID 的旧记录按标题回退分组，不合并不同 ID |
 | 每日计划次数 | 工作日期 × 事项 ID 的组合 | 统计 `source=planned` 的条目总数；同一事项多天各计一次 |
 | 每日实际执行次数 | 确有执行的复盘明细 | 统计 `result=completed` 或 `progressed` 的条目（含计划外补录）；`not_executed` 和未确认不计 |
 | 最终完成工作数量 | 统计期内生命周期实际进入「已完成」的唯一事项 ID | `work_item_history.event_type='completed'` 事件按业务日期归入日报快照的 `completedItems`；M3 复盘确认归回被复盘工作日期，M1 直接完成按事件时刻 Asia/Shanghai 日期；不依赖 `result=completed`，不把 `progressed` 当完成，同一 ID 只计一次 |
@@ -112,7 +112,7 @@ CREATE TABLE daily_report_snapshots (
 
 ## 4. 逐项验收（A1～A5）
 
-第二轮修复后证据目录：[M4-assets/e2e-20261210-183514](M4-assets/e2e-20261210-183514/)。真实界面联测共 **81/81 PASS**：首轮 42/42、P1 复盘刷新 9/9、清理后 14/14、编排检查 16/16。第一轮 62/62 的证据保留在 [M4-assets/e2e-20261210-124436](M4-assets/e2e-20261210-124436/)，作为历史记录。
+第二轮修复后证据目录：[M4-assets/e2e-20261210-185543](M4-assets/e2e-20261210-185543/)。真实界面联测共 **81/81 PASS**：首轮 42/42、P1 复盘刷新 9/9、清理后 14/14、编排检查 16/16。第一轮 62/62 的证据保留在 [M4-assets/e2e-20261210-124436](M4-assets/e2e-20261210-124436/)，作为历史记录。
 
 | 编号 | 验收内容 | 结果 | 证据与实测 |
 |---|---|---|---|
@@ -132,22 +132,22 @@ CREATE TABLE daily_report_snapshots (
 
 ### A7 门禁命令（均在实际受测代码上执行）
 
-完整命令、退出码和受测提交记录见 [gates-summary.txt](M4-assets/e2e-20261210-183514/gates-summary.txt)。
+完整命令、退出码和受测提交记录见 [gates-summary.txt](M4-assets/e2e-20261210-185543/gates-summary.txt)。
 
 | 命令 | 结果 | 退出码 |
 |---|---|---|
-| `cargo test --workspace` | **320 passed / 0 failed / 2 ignored**（33 个测试套件；2 个既有符号链接测试仍为 ignored） | 0 |
+| `cargo test --workspace` | **321 passed / 0 failed / 2 ignored**（33 个测试套件；2 个既有符号链接测试仍为 ignored） | 0 |
 | `npm run check` | svelte-check 0 错误；work-item/title/daily-work/review/reports Bridge 契约测试全部通过；Design Token 49/49 | 0 |
 | `npm run build` | Vite 构建成功（215 modules） | 0 |
 | `cargo fmt --all -- --check` | 通过 | 0 |
 | `cargo check --workspace --all-targets` | 通过 | 0 |
 | `git diff --check` | 通过 | 0 |
 | `powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\verify\verify-m4-ui.ps1` | **81/81 PASS**（首轮 42、P1 刷新 9、清理后 14、编排 16） | 0 |
-| `npm run tauri -- build --debug --no-bundle` | Debug EXE 构建成功；SHA-256 `BCD1F82373D6258EC9B3EE18B4B162176440D663D352FEDA0411096712974872`，19,603,968 字节 | 0 |
+| `npm run tauri -- build --debug --no-bundle` | Debug EXE 构建成功；SHA-256 `AA6FAA7EBA1AC21F2BFD68D5C3469AA9729FD0703096546868435CD47E568C8D`，19,604,480 字节 | 0 |
 
 M4 专项测试：
 
-- `crates/workmanager-core/tests/reports.rs`：18 passed（原 10 项；新增 P1 两项、P2-02、P2-03 两项、P2-04、P2-05，以及 M3 复盘跨周归属）。
+- `crates/workmanager-core/tests/reports.rs`：19 passed（原 10 项；新增 P1 两项、P1 复核补强的复盘来源清理保护、P2-02、P2-03 两项、P2-04、P2-05，以及 M3 复盘跨周归属）。
 - `crates/workmanager-core/tests/reports_migration.rs`：2 passed。
 - `scripts/quality/reports-bridge.test.mjs`：6 passed（新增已清理事项 `lifecycleStatus=null` 严格契约）。
 
@@ -173,7 +173,7 @@ M4 专项测试：
 ## 5. 阶段联测环境
 
 - Windows 10（本机）；Debug EXE 由 `npm run tauri -- build --debug --no-bundle` 构建并复制到隔离目录。
-- 隔离根：`<test-root>/m4-e2e-20261210-183514`；真实路径在证据中脱敏为 `<test-root>`。
+- 隔离根：`<test-root>/m4-e2e-20261210-185543`；真实路径在证据中脱敏为 `<test-root>`。
 - 启动方式：`WORKMANAGER_TEST_PORTABLE_ROOT=<root>\app\data` + WebView2 CDP 端口；启动后通过健康检查核对 `runtimeMode=debug-test`、`dataRoot`、`databasePath` 和本轮 PID。
 - 数据：17 个虚构事项、2 个虚构项目、19 个计划日期、15 次复盘、12 条进度记录；全部为虚构内容。
 - 时钟：使用真实系统业务日期 2026-12-10；历史数据日期为 2026-09-15 至 2026-12-09，未使用 `WORKMANAGER_TEST_CLOCK_FILE`。
@@ -213,7 +213,7 @@ M4 专项测试：
 1. **只完成 Debug 阶段联测：** 未构建/验证 Release 便携包；Release 的启动补齐、历史/报表页面和 DPI/最小窗口未在本轮重跑。
 2. **E2E 使用 CDP DOM 点击和种子数据：** 未使用物理鼠标键盘；没有真实用户手工操作录屏。A1～A5 的界面路径是真实 WebView2 渲染和真实 IPC/数据库，但不是人工验收。
 3. **A4 只模拟 `work_items` 删除：** M5 的完整清理（附件路径、详细日志、1 年每日数据、3 个月档案）尚未实现；本轮只证明日报快照不依赖工作事项外键、去重 ID 保留。
-4. **历史「按状态」只针对当前仍存在的事项：** 档案清理后已清理事项仍出现在历史筛选项并可标注「档案已清理」后按稳定 ID 查询，但「生命周期状态」筛选仍只对当前存在的事项生效；不为已清理事项虚构状态。按日期/项目/事项 ID 仍能查到快照，不是完整的归档搜索。
+4. **历史「按状态」只针对当前仍存在的事项：** 档案清理后已清理事项仍出现在历史筛选项并可标注「档案已清理」后按稳定 ID 查询，但「生命周期状态」筛选仍只对当前存在的事项生效；不为已清理事项虚构状态。选择已清理事项时，当前事项面板显示 0 个事项，执行记录仍按稳定 ID 返回；不恢复已删除的进度日志。没有任何日报条目、只由生命周期完成事件保留的已清理事项不会进入事项下拉，其完成数量仍由快照 `completedItems` 计入周报/月报。按日期/项目/事项 ID 仍能查到快照，不是完整的归档搜索。
 5. **补录项目 ID 解析边界：** 计划外条目在首次生成快照时，只有当前事项项目名称与复盘快照项目名称一致才回填 `project_id`；若补录后立即改派再首次生成日报，项目 ID 可能为空（项目名称仍保留）。
 6. **快照合并保留未匹配旧条目：** 计划项被删除（M4 没有删除计划项入口）时旧快照条目会继续保留；这是有意的“不丢历史”，但同一天重新添加同名计划可能出现两条记录。
 7. **补齐/刷新为逐日生成：** 大量历史日期会在启动补齐或历史全量查询时增加耗时；个人使用规模可接受，未做批量 SQL 优化。本轮为保证周报/月报/历史读取最新复盘结果，范围内已有快照也会刷新（`generated_at` 不变）。
@@ -240,17 +240,17 @@ M4 专项测试：
 
 ## 10. 第二轮定向修复（2026-12-10）
 
-第一轮独立审计发现 1 项 P1、4 项 P2。本轮只修这五项，不重写 reports 模块、不新增 migration、不修改 M1/M2/M3 已验收业务规则。修复前 HEAD `01f62ce8b5412af9e3b0fc0a94cee1f79ce86b61`；第二轮代码/测试提交 `2c46323`；最终 HEAD 以 PR #25 页面为准。
+第一轮独立审计发现 1 项 P1、4 项 P2。本轮只修这五项，不重写 reports 模块、不新增 migration、不修改 M1/M2/M3 已验收业务规则。修复前 HEAD `01f62ce8b5412af9e3b0fc0a94cee1f79ce86b61`；第二轮代码/测试提交 `2c46323`；复核补正提交 `5dd2498`；最终 HEAD 以 PR #25 页面为准。
 
 ### 10.1 Red → Green
 
-先写失败测试并运行：`cargo test --package workmanager-core --test reports` → **11 passed / 7 failed**，退出码 101。7 个失败分别覆盖 P1（复盘刷新、跳过+补录刷新）、P2-02、P2-03（M1 直接完成、完成事件跨周边界）、P2-04、P2-05。修复后同一命令 **18 passed / 0 failed**，退出码 0。
+先写失败测试并运行：`cargo test --package workmanager-core --test reports` → **11 passed / 7 failed**，退出码 101。7 个失败分别覆盖 P1（复盘刷新、跳过+补录刷新）、P2-02、P2-03（M1 直接完成、完成事件跨周边界）、P2-04、P2-05。修复后同一命令 **19 passed / 0 failed**，退出码 0；其中 1 项是复核补强：复盘来源行被后续清理删除时，刷新仍保留快照中已确认的复盘状态。
 
 ### 10.2 五项修复
 
 | 编号 | 问题 | 最小修复 | 回归测试 |
 |---|---|---|---|
-| P1 | 日报快照刷新不及时：`period()`/`history()` 只补齐缺失快照，M3 复盘完成后不打开日报会读到旧快照 | `ensure_range` 对范围内已有真实来源的日期也调用现有 `generate()` 刷新；`generate()` 沿用原合并规则，`generated_at` 不变；复盘完成、跳过、补录、进度摘要变化都在下一次周报/月报/历史查询生效 | `period_and_history_refresh_after_review_without_opening_daily_page`、`skipped_review_and_unplanned_backfill_refresh_period_and_history`；E2E `stage=refresh` 9/9 |
+| P1 | 日报快照刷新不及时：`period()`/`history()` 只补齐缺失快照，M3 复盘完成后不打开日报会读到旧快照 | `ensure_range` 对范围内已有真实来源的日期也调用现有 `generate()` 刷新；`generate()` 沿用原合并规则并在复盘来源行缺失时保留已确认复盘状态，`generated_at` 不变；复盘完成、跳过、补录、进度摘要变化都在下一次周报/月报/历史查询生效 | `period_and_history_refresh_after_review_without_opening_daily_page`、`skipped_review_and_unplanned_backfill_refresh_period_and_history`、`refreshed_snapshot_keeps_confirmed_review_when_review_rows_are_removed`；E2E `stage=refresh` 9/9 |
 | P2-02 | `list_plan_rows()` 套用 M2 当前计划可见性的 `restore_watermark` 规则，恢复事项后首次历史补齐会漏掉真实存在过的旧计划 | M4 历史计划查询移除恢复水位过滤；M2 当前计划查询和恢复机制不改 | `restored_item_plan_survives_first_history_backfill`；E2E `p2-02.*` |
 | P2-03 | 周报/月报完成数量只看日报 `result=completed`，漏掉 M1 直接完成；只看复盘结果不符合 PRD 8.3 | 读取 `work_item_history.event_type='completed'`；按业务日期归入快照新增的 `completedItems`；M3 复盘确认归回被复盘工作日期，M1 直接完成按事件时刻 Asia/Shanghai 日期；同一 ID 去重；`progressed` 不计；清理后旧完成事实只增不减 | `m1_direct_completion_counts_in_period_without_review_result`、`completion_events_use_business_date_across_week_and_month_boundaries`、`m3_review_completion_follows_review_work_date_across_weeks`；既有五天/同名不同 ID 测试；E2E `p2-03.*`、`a3.*` |
 | P2-04 | 历史查询先用当前项目筛 `work_items`，再生成状态 `matching_ids`，项目改派后「历史项目 + 当前状态」组合筛选错误 | 项目筛选只看快照项目 ID；生命周期状态只看当前事项；两者分别计算后对条目取 AND；结果事项列表按历史项目匹配；单独项目/单独状态行为保持 | `history_combines_historical_project_with_current_lifecycle_status`；E2E `p2-04.*` |
@@ -259,6 +259,7 @@ M4 专项测试：
 ### 10.3 关键回归证据
 
 - P1：09-23 先生成 `pending` 快照；在真实复盘对话框确认完成并完成复盘后，不打开该日日报，周报变为 `2/2/1/2`、`data-review-status=completed`，历史条目变为「已完成 / 复盘已确认」。证据 `m4-ui-refresh.json`、`m4-refresh-review.png`。
+- P1 复核补强：删除某日 `daily_reviews` 来源行后再次刷新，快照仍保留 `completed` 复盘状态、已确认条目结果与完成事实，不会降级为 `not_started`；由 `refreshed_snapshot_keeps_confirmed_review_when_review_rows_are_removed` 覆盖。
 - P2-02：恢复事项的 09-15 旧计划在首次补齐后出现在历史与 09-14 周报，周报 `2/2/0/1`。证据 `m4-ui-first.json` 的 `p2-02.*`。
 - P2-03：09-22 M1 直接完成（无复盘结果）周报 `2/2/0/1`，条目 `data-completed=true`；完成事件 UTC 16:30 跨自然日/周/月由 Core 测试覆盖。证据 `p2-03.*`。
 - P2-04：事项历史计划属于项目 A、当前改派项目 B 且已完成；按项目 A + 已完成查回 1 个事项/1 条记录，单独按项目 A 也返回该事项。证据 `p2-04.*`。
@@ -272,7 +273,7 @@ M4 专项测试：
 | `crates/workmanager-core/src/reports/model.rs` | `HistoryWorkItem.lifecycleStatus` 可空；快照新增 `completedItems`；读取校验 |
 | `crates/workmanager-core/src/reports/repository.rs` | 新增完成事件查询；历史计划移除恢复水位过滤 |
 | `crates/workmanager-core/src/reports/service.rs` | 范围内快照刷新、完成事件业务日期归属与快照合并、项目/状态解耦、历史事项选项并入快照 |
-| `crates/workmanager-core/tests/reports.rs` | 新增 8 项回归测试（P1 两项、P2-02、P2-03 两项、P2-04、P2-05、M3 跨周归属） |
+| `crates/workmanager-core/tests/reports.rs` | 新增 9 项回归测试（P1 两项、P1 复盘来源清理保护、P2-02、P2-03 两项、P2-04、P2-05、M3 跨周归属） |
 | `src/lib/contracts/reports.ts`、`src/lib/bridge/reportsValidation.ts` | `lifecycleStatus: string \| null` 严格契约 |
 | `src/lib/features/history/HistoryPage.svelte` | 已清理事项选项与「档案已清理」标注 |
 | `scripts/verify/seed-m4.py`、`inspect-m4-ui.mjs`、`probe-m4-db.py`、`verify-m4-ui.ps1` | 五项回归种子、检查器阶段、完成事实探针和 81 项编排 |

@@ -270,7 +270,7 @@ M0-06-SUP-01 是独立补充修复，不是 M0-06 本身。M0-06 仍保持只读
 - 工作档案后续清理后，一年内的历史快照仍可查询。
 - 不为个人使用场景增加没有明确需求的复杂图表和完成率。
 
-**M4-01～M4-03 实现范围（2026-12-10）：** 分支 `task/M4-history-reports`，开工基线 main `6994c6106a5050be3a1b70c2c5efd51ac58b8425`（schema 12）。追加 migration `0013_daily_report_snapshots`（schema 12 → 13）：每个工作日期一行，`summary_json` 保存稳定事项 ID、当时的标题/项目、来源、执行结果、简要进度和下一步；快照表无外键，工作档案清理后仍可查询和统计。新增 Rust Core `reports` 领域（日报生成/合并与启动补齐、自然周/自然月聚合、四项统计口径、按事项/项目/日期/状态历史查询）；新增 4 个 typed IPC 和前端严格 Bridge；交付「历史记录」与「报告（日报/周报/月报）」两个真实页面。第一轮交付自测 A1～A5 62/62 PASS；第二轮定向修复后真实 WebView2 联测 **81/81 PASS**（首轮 42、P1 刷新 9、清理后 14、编排 16），`cargo test --workspace` **320 passed / 0 failed / 2 ignored**。**当前状态：先按第一轮独立审计意见完成 P1 与 P2-02～P2-05 定向修复，待重新独立审计；用户验收和合并未开始。** 详见 [M4-REPORT.md](../testing/reports/M4-REPORT.md) 第 10 节。
+**M4-01～M4-03 实现范围（2026-12-10）：** 分支 `task/M4-history-reports`，开工基线 main `6994c6106a5050be3a1b70c2c5efd51ac58b8425`（schema 12）。追加 migration `0013_daily_report_snapshots`（schema 12 → 13）：每个工作日期一行，`summary_json` 保存稳定事项 ID、当时的标题/项目、来源、执行结果、简要进度和下一步；快照表无外键，工作档案清理后仍可查询和统计。新增 Rust Core `reports` 领域（日报生成/合并与启动补齐、自然周/自然月聚合、四项统计口径、按事项/项目/日期/状态历史查询）；新增 4 个 typed IPC 和前端严格 Bridge；交付「历史记录」与「报告（日报/周报/月报）」两个真实页面。第一轮交付自测 A1～A5 62/62 PASS；第二轮定向修复后真实 WebView2 联测 **81/81 PASS**（首轮 42、P1 刷新 9、清理后 14、编排 16），`cargo test --workspace` **321 passed / 0 failed / 2 ignored**。**当前状态：先按第一轮独立审计意见完成 P1 与 P2-02～P2-05 定向修复，待重新独立审计；用户验收和合并未开始。** 详见 [M4-REPORT.md](../testing/reports/M4-REPORT.md) 第 10 节。
 
 ## 11. M5：附件、数据清理与备份
 
@@ -559,5 +559,5 @@ M0-06-SUP-01 是独立补充修复，不是 M0-06 本身。M0-06 仍保持只读
 - 第一轮独立审计不通过（1 项 P1、4 项 P2）。本轮只修复这五项，不重写 reports、不新增 migration、不修改 M1/M2/M3 已验收规则；修复前 HEAD `01f62ce8b5412af9e3b0fc0a94cee1f79ce86b61`。
 - P1：`ensure_range` 对范围内已有真实来源的日报快照也重新生成并合并，周报/月报/历史不先打开日报也能读到最新复盘结果；`generated_at` 不变。
 - P2-02：M4 历史计划读取不再套用 M2 恢复水位可见性；P2-03：完成数量改读 `work_item_history` 生命周期完成事件，按业务日期归入快照 `completedItems`，M3 复盘确认归回被复盘日期、M1 直接完成按事件时刻，清理后完成事实保留；P2-04：历史项目与当前生命周期状态分开计算后取 AND；P2-05：历史事项选项并入快照中的已清理事项，`lifecycleStatus=null` 并标注「档案已清理」。
-- 回归：TDD Red 11 passed / 7 failed → Green 18 passed；`cargo test --workspace` **320 passed / 0 failed / 2 ignored**；`npm run check`、`npm run build`、`cargo fmt --check`、`cargo check --workspace --all-targets`、`git diff --check` 退出码 0；Debug 真实 WebView2 **81/81 PASS**。
+- 回归：TDD Red 11 passed / 7 failed → Green 19 passed；`cargo test --workspace` **321 passed / 0 failed / 2 ignored**；`npm run check`、`npm run build`、`cargo fmt --check`、`cargo check --workspace --all-targets`、`git diff --check` 退出码 0；Debug 真实 WebView2 **81/81 PASS**。
 - 状态：**第二轮定向修复完成，待重新独立审计**；PR #25 保持开放，未合并；M5 未启动。证据 [M4-REPORT.md](../testing/reports/M4-REPORT.md) 第 10 节与 `M4-assets/e2e-20261210-183514/`。

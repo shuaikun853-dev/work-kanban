@@ -1,18 +1,18 @@
 M4 第二轮定向修复门禁记录（2026-12-10）
 修复前 HEAD：01f62ce8b5412af9e3b0fc0a94cee1f79ce86b61
-修复后 HEAD：见提交后 M4-REPORT / PR #25 记录
-EXE：target\debug\workmanager.exe，19,603,968 字节，SHA-256 BCD1F82373D6258EC9B3EE18B4B162176440D663D352FEDA0411096712974872
+第二轮代码/测试提交：2c46323；复核补正提交：5dd2498；最终 PR HEAD 以 PR 页面为准
+EXE：target\debug\workmanager.exe，19,604,480 字节，SHA-256 AA6FAA7EBA1AC21F2BFD68D5C3469AA9729FD0703096546868435CD47E568C8D
 构建：npm run tauri -- build --debug --no-bundle（exit 0）
 
 命令与结果：
 1. cargo test --workspace
-   exit 0；320 passed / 0 failed / 2 ignored（33 个测试套件）
+   exit 0；321 passed / 0 failed / 2 ignored（33 个测试套件）
 2. cargo test --package workmanager-core --test reports
-   exit 0；18 passed / 0 failed
+   exit 0；19 passed / 0 failed
 3. cargo test --package workmanager-core --test reports_migration
    exit 0；2 passed / 0 failed
 4. npm run check
-   exit 0；svelte-check 通过；Bridge 契约测试通过；Design Token 49/49
+   exit 0；svelte-check 通过；Bridge 契约测试通过（reports 6 项）；Design Token 49/49
 5. npm run build
    exit 0；215 modules transformed
 6. cargo fmt --all -- --check
@@ -28,4 +28,4 @@ EXE：target\debug\workmanager.exe，19,603,968 字节，SHA-256 BCD1F82373D6258
    - cleaned：14/14（A4 + P2-05 已清理事项筛选项与稳定 ID 查询）
    - 编排检查：16/16（路径守卫、启动、种子、清理、探针、汇总）
 
-说明：M4_E2E_RESULT 的 passed/total 来自检查器 JSON 与编排检查；修复前同一检查器在五项缺陷上出现 7 个 Rust 失败（见 M4-REPORT 第 10 节）。
+说明：修复前同一检查器在五项缺陷上出现 7 个 Rust 失败（见 M4-REPORT 第 10 节）。复核补正新增 1 项“复盘来源行被清理后仍保留已确认复盘状态”的 Core 测试，E2E 81/81 在补正后的最终 EXE 上重跑通过。
