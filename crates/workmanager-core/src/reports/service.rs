@@ -661,7 +661,8 @@ fn aggregate_period(
     let mut items: BTreeMap<String, PeriodAccumulator> = BTreeMap::new();
     let mut project_counts: BTreeMap<(Option<String>, Option<String>), i64> = BTreeMap::new();
     let mut days: Vec<PeriodDay> = Vec::new();
-    let mut completed_ids: HashSet<String> = HashSet::new();
+    // 生命周期最终完成只来自快照 completedItems（work_item_history 的 completed 事件）。
+    let mut lifecycle_completed_ids: HashSet<String> = HashSet::new();
     let mut daily_plan_count = 0i64;
     let mut daily_execution_count = 0i64;
     let mut unexecuted_count = 0i64;
@@ -681,10 +682,13 @@ fn aggregate_period(
             unconfirmed_count: 0,
         };
         // 完成事实与日报同一口径：生命周期完成事件 + 复盘确认完成，按事项去重。
+        // 只用于每日摘要和事项列表；最终完成数量另取生命周期完成集合。
         let completed = completed_facts(&body);
+        for completed_item in &body.completed_items {
+            lifecycle_completed_ids.insert(completed_item.work_item_id.clone());
+        }
         for completed_item in completed.values() {
             let key = format!("id:{}", completed_item.work_item_id);
-            completed_ids.insert(completed_item.work_item_id.clone());
             items.entry(key).or_insert_with(|| PeriodAccumulator {
                 work_item_id: Some(completed_item.work_item_id.clone()),
                 title: completed_item.title.clone(),
@@ -784,12 +788,12 @@ fn aggregate_period(
         days.push(day);
     }
 
-    // 只有生命周期完成事件算“最终完成”；复盘 progressed 与已完成结果都不单独计数。
+    // 只有生命周期完成事件算“最终完成”；复盘 progressed 与复盘 completed 结果都不单独计数。
     for item in items.values_mut() {
         item.completed = item
             .work_item_id
             .as_deref()
-            .is_some_and(|id| completed_ids.contains(id));
+            .is_some_and(|id| lifecycle_completed_ids.contains(id));
     }
 
     let mut period_items: Vec<PeriodItem> = items
@@ -859,7 +863,7 @@ fn aggregate_period(
         unique_work_item_count: period_items.len() as i64,
         daily_plan_count,
         daily_execution_count,
-        completed_work_item_count: completed_ids.len() as i64,
+        completed_work_item_count: lifecycle_completed_ids.len() as i64,
         unexecuted_count,
         unconfirmed_count,
         items: period_items,

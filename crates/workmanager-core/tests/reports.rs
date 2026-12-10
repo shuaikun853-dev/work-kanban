@@ -1189,6 +1189,81 @@ fn m1_and_m3_completion_of_same_item_is_counted_once() {
 }
 
 #[test]
+fn review_confirmed_completion_of_abandoned_item_is_not_lifecycle_completion() {
+    let (_dir, _paths, mut database) = open("m4-review-completed-abandoned");
+    let item = create_item(&mut database, "虚构放弃后复盘完成", None);
+    let work_date = "2026-11-24";
+    seed_plan(&database, work_date, &[(&item, "虚构放弃后复盘完成")]);
+
+    // 先走真实 M1 服务放弃事项：生命周期没有 completed 事件。
+    let abandoned = WorkItemService::transition(&mut database, &item.id, WorkItemAction::Abandon)
+        .expect("放弃工作事项");
+    assert_eq!(abandoned.lifecycle_status, "abandoned");
+
+    // 真实 M3 复盘：放弃事项仍进入复盘，确认结果为 completed，但不会产生生命周期完成事件。
+    review_and_confirm(
+        &mut database,
+        work_date,
+        "2026-11-25",
+        &[("虚构放弃后复盘完成", "completed")],
+    );
+    let lifecycle_completed_events: i64 = database
+        .connection()
+        .query_row(
+            "SELECT COUNT(*) FROM work_item_history \
+             WHERE work_item_id = ?1 AND event_type = 'completed'",
+            [&item.id],
+            |row| row.get(0),
+        )
+        .expect("统计生命周期完成事件");
+    assert_eq!(
+        lifecycle_completed_events, 0,
+        "复盘确认完成不得伪造生命周期 completed 事件"
+    );
+
+    // 日报与每日摘要继续使用「生命周期完成 + 复盘确认完成」的完成事实口径。
+    let daily = daily_report(&mut database, work_date);
+    assert_eq!(daily.review_status, "completed");
+    assert_eq!(daily.completed_count, 1);
+    assert_eq!(daily.items.len(), 1);
+    assert_eq!(daily.items[0].result.as_deref(), Some("completed"));
+    assert_eq!(daily.completed_items.len(), 1);
+
+    // 周报：每日摘要完成 1，但生命周期最终完成 0；事项仍保留在期间事项列表。
+    let week = ReportsService::period(&mut database, PERIOD_WEEK, work_date).expect("周报");
+    let week_day = week
+        .days
+        .iter()
+        .find(|day| day.work_date == work_date)
+        .expect("周报日期摘要");
+    assert_eq!(week_day.completed_count, 1);
+    assert_eq!(week.completed_work_item_count, 0);
+    assert_eq!(week.items.len(), 1, "复盘完成事项不得从期间事项列表丢失");
+    assert_eq!(
+        week.items[0].work_item_id.as_deref(),
+        Some(item.id.as_str())
+    );
+    assert_eq!(week.items[0].title, "虚构放弃后复盘完成");
+    assert!(!week.items[0].completed);
+
+    // 月报口径与周报一致。
+    let month = ReportsService::period(&mut database, PERIOD_MONTH, "2026-11-10").expect("月报");
+    let month_day = month
+        .days
+        .iter()
+        .find(|day| day.work_date == work_date)
+        .expect("月报日期摘要");
+    assert_eq!(month_day.completed_count, 1);
+    assert_eq!(month.completed_work_item_count, 0);
+    assert_eq!(month.items.len(), 1, "复盘完成事项不得从期间事项列表丢失");
+    assert_eq!(
+        month.items[0].work_item_id.as_deref(),
+        Some(item.id.as_str())
+    );
+    assert!(!month.items[0].completed);
+}
+
+#[test]
 fn completion_after_shanghai_midnight_is_not_backfilled_to_previous_day() {
     let (_dir, _paths, mut database) = open("m4-completion-midnight");
     let item = create_item(&mut database, "虚构跨日完成事项", None);
