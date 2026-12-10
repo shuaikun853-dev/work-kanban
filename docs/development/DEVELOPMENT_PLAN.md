@@ -121,7 +121,7 @@ T1-01～T1-04 保留为历史实现和审计编号。后续新业务开发统一
 | M1 | 完整工作事项管理 | 工作字段与编辑、状态流转与历史、恢复已放弃事项、轻量子任务 | 已完成。[PR #18](https://github.com/shuaikun853-dev/work-kanban/pull/18)、[PR #19](https://github.com/shuaikun853-dev/work-kanban/pull/19)、[PR #20](https://github.com/shuaikun853-dev/work-kanban/pull/20) 已合入 main |
 | M2 | 每日工作管理 | 全局优先级与置顶、每日计划、当前工作、进度记录、四个真实页面 | **已验收、已合并。** 复核基线 `2d69e608`，R2 修复 `ddaaede`，复核实测 `ad8725d`，用户验收 2026-12-07 通过；[PR #22](https://github.com/shuaikun853-dev/work-kanban/pull/22) 合入 main `4ac65db`；schema 8 → 11 |
 | M3 | 每日复盘与提醒 | 工作日历、到岗记录、逐项复盘、提醒、托盘后台与开机启动 | **R8 独立复核通过；2026-12-10 用户验收通过；PR #24 已合并 main**（合并提交 a07be52b73c44f37e6ab8904d71df129cd3bff40；schema 11 → 12；migration `0012_daily_review_and_calendar` 已进入 main；R8 时钟 16/16、隔离 97/97（含 E2E 82/82）、Toast 32/32；遗留边界见 STATUS.md / M3-REPORT.md；M4 未启动） |
-| M4 | 历史查询与报表 | 四种维度查询、日报、周报、月报和统计口径 | **开发自测与 A1～A5 阶段联测通过，待独立审计。** 分支 `task/M4-history-reports`，schema 12 → 13，migration `0013_daily_report_snapshots`；证据见 [M4-REPORT.md](../testing/reports/M4-REPORT.md)。PR 保持开放，未合并 |
+| M4 | 历史查询与报表 | 四种维度查询、日报、周报、月报和统计口径 | **开发自测与 A1～A5 阶段联测通过，待独立审计。** 分支 `task/M4-history-reports`，schema 12 → 13，migration `0013_daily_report_snapshots`；[PR #25](https://github.com/shuaikun853-dev/work-kanban/pull/25) 保持开放，未合并；证据见 [M4-REPORT.md](../testing/reports/M4-REPORT.md) |
 | M5 | 附件、清理与备份 | 附件路径、保留期清理、用户确认后的备份恢复 | 未开始 |
 | M6 | 发布与最终验收 | 便携包、断网、D 盘审计、Windows 实机验收 | 未开始 |
 

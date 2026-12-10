@@ -6,8 +6,8 @@
 **开工基线：** `origin/main` `6994c6106a5050be3a1b70c2c5efd51ac58b8425`（schema 12；M3 PR #24 合并后）\
 **数据库：** schema 12 → **13**，新增 migration `0013_daily_report_snapshots`\
 **当前状态：** 开发自测与阶段联测通过，**待独立审计**；用户验收、合并授权未开始，PR 保持开放。\
-**交付 HEAD：** `7983a3f`（代码/测试/脚本）；本报告文档提交后以分支最终 HEAD 为准。\
-**PR：** 推送后创建指向 `main` 的 M4 PR，链接在本报告与 STATUS 中更新。\
+**交付 HEAD：** 代码/测试/脚本 `7983a3f`；文档与证据 `86dc9fb`；PR 最终 HEAD 以 PR #25 页面为准。\
+**PR：** [#25](https://github.com/shuaikun853-dev/work-kanban/pull/25)（指向 `main`，保持开放）。\
 **报告更新：** 2026-12-10
 
 ---
