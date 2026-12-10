@@ -7,7 +7,9 @@
     PeriodDayDto,
     PeriodItemDto,
     PeriodReportDto,
-    ReportPeriod
+    ReportItemDto,
+    ReportPeriod,
+    ReportResult
   } from '../../contracts/reports';
   import {
     addBusinessDays,
@@ -40,6 +42,11 @@
   let error = $state<string | null>(null);
   let loadedTab = $state<Tab | null>(null);
 
+  /** 条目展示结果：复盘结果优先；没有复盘结果时按当天生命周期完成事实展示。 */
+  function itemResult(item: ReportItemDto): ReportResult | null {
+    return item.result ?? (item.lifecycleCompleted ? 'completed' : null);
+  }
+
   const dailyGroups = $derived.by(() => {
     const items = daily?.items ?? [];
     const planned = items.filter((item) => item.source === 'planned');
@@ -47,7 +54,7 @@
       {
         key: 'completed',
         title: '已完成',
-        rows: planned.filter((item) => item.result === 'completed')
+        rows: planned.filter((item) => itemResult(item) === 'completed')
       },
       {
         key: 'progressed',
@@ -62,7 +69,7 @@
       {
         key: 'unconfirmed',
         title: '未确认',
-        rows: planned.filter((item) => item.result === null)
+        rows: planned.filter((item) => item.result === null && !item.lifecycleCompleted)
       },
       {
         key: 'unplanned',
@@ -70,6 +77,16 @@
         rows: items.filter((item) => item.source === 'unplanned')
       }
     ];
+  });
+
+  /** 当天有完成事实、但没有对应日报条目的工作事项。 */
+  const dailyCompletedOnly = $derived.by(() => {
+    const entryIds = new Set(
+      (daily?.items ?? [])
+        .map((item) => item.workItemId)
+        .filter((id): id is string => id !== null)
+    );
+    return (daily?.completedItems ?? []).filter((item) => !entryIds.has(item.workItemId));
   });
 
   const periodGroups = $derived.by(() => {
@@ -102,6 +119,7 @@
   const dailyEmpty = $derived(
     daily !== null &&
       daily.items.length === 0 &&
+      daily.completedItems.length === 0 &&
       daily.reviewStatus === 'not_started'
   );
 
@@ -406,6 +424,7 @@
                       class="report-row"
                       data-report-item
                       data-result={row.result ?? 'unconfirmed'}
+                      data-lifecycle-completed={row.lifecycleCompleted ? 'true' : 'false'}
                       data-source={row.source}
                       data-work-item-id={row.workItemId ?? ''}
                     >
@@ -416,8 +435,8 @@
                           <span class="row-summary">进度：{row.summary}</span>
                         {/if}
                       </div>
-                      <span class="result-badge result-badge--{reportResultTone(row.result, row.source)}">
-                        {reportResultLabel(row.result, row.source)}
+                      <span class="result-badge result-badge--{reportResultTone(itemResult(row), row.source)}">
+                        {reportResultLabel(itemResult(row), row.source)}
                       </span>
                     </li>
                   {/each}
@@ -425,6 +444,30 @@
               </section>
             {/if}
           {/each}
+
+          {#if dailyCompletedOnly.length > 0}
+            <section class="panel" data-report-completed-only>
+              <div class="panel-heading">
+                <h2>当天完成（无日报条目）</h2>
+                <span class="panel-count">{dailyCompletedOnly.length}</span>
+              </div>
+              <ul class="report-list">
+                {#each dailyCompletedOnly as row (row.workItemId)}
+                  <li
+                    class="report-row"
+                    data-report-completed-item
+                    data-work-item-id={row.workItemId}
+                  >
+                    <div class="row-main">
+                      <span class="row-title" data-report-completed-title>{row.title}</span>
+                      <span class="row-meta">{row.projectName ?? '未归属项目'}</span>
+                    </div>
+                    <span class="result-badge result-badge--completed">已完成</span>
+                  </li>
+                {/each}
+              </ul>
+            </section>
+          {/if}
         </div>
 
         <aside class="report-side">
@@ -446,7 +489,8 @@
           <section class="panel">
             <div class="panel-heading"><h2>报告说明</h2></div>
             <p class="empty-hint">
-              日报保存当时的稳定事项 ID、标题、项目和执行结果。之后改名、改派或完成事项，不会改写这一天的记录。
+              日报保存当时的稳定事项 ID、标题、项目和执行结果。「已完成」统计当天所有完成事项：
+              复盘确认完成和工作事项直接完成，同一事项只计一次。
             </p>
           </section>
         </aside>

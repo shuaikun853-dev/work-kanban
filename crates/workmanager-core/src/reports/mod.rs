@@ -15,8 +15,8 @@ mod service;
 
 pub use error::ReportError;
 pub use model::{
-    DailyReport, FollowUpPlan, HistoryEntry, HistoryQuery, HistoryResult, HistoryWorkItem,
-    PERIOD_MONTH, PERIOD_WEEK, PeriodDay, PeriodItem, PeriodReport, ProjectDistribution,
-    ReportItem, parse_period,
+    CompletedItem, DailyReport, FollowUpPlan, HistoryEntry, HistoryQuery, HistoryResult,
+    HistoryWorkItem, PERIOD_MONTH, PERIOD_WEEK, PeriodDay, PeriodItem, PeriodReport,
+    ProjectDistribution, ReportItem, parse_period,
 };
 pub use service::ReportsService;

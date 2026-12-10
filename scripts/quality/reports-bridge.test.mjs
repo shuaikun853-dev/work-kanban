@@ -35,9 +35,19 @@ function reportItem(overrides = {}) {
     projectName: '虚构客户项目',
     source: 'planned',
     result: 'completed',
+    lifecycleCompleted: true,
     summary: '虚构简要进度',
     nextStep: null,
     sortOrder: 1,
+    ...overrides
+  };
+}
+
+function completedItem(overrides = {}) {
+  return {
+    workItemId: WORK_ITEM_ID,
+    title: '虚构整理商品数据',
+    projectName: '虚构客户项目',
     ...overrides
   };
 }
@@ -49,19 +59,32 @@ function dailyReport(overrides = {}) {
     reviewConfirmed: true,
     noWorkConfirmed: false,
     plannedCount: 2,
-    completedCount: 1,
+    completedCount: 2,
     progressedCount: 1,
     notExecutedCount: 0,
     unplannedCount: 1,
     unconfirmedCount: 0,
     items: [
       reportItem({ sortOrder: 1 }),
-      reportItem({ result: 'progressed', sortOrder: 2 }),
+      reportItem({
+        workItemId: '9d1c0f6a-5f5e-4a41-9f4b-0f2fc7d1a004',
+        title: '虚构推进中的工作',
+        result: 'progressed',
+        lifecycleCompleted: false,
+        sortOrder: 2
+      }),
       reportItem({
         workItemId: '9d1c0f6a-5f5e-4a41-9f4b-0f2fc7d1a003',
         title: '虚构计划外工作',
         source: 'unplanned',
         sortOrder: 3
+      })
+    ],
+    completedItems: [
+      completedItem(),
+      completedItem({
+        workItemId: '9d1c0f6a-5f5e-4a41-9f4b-0f2fc7d1a003',
+        title: '虚构计划外工作'
       })
     ],
     projectDistribution: [{ projectId: PROJECT_ID, projectName: '虚构客户项目', itemCount: 3 }],
@@ -153,7 +176,93 @@ test('合法日报通过严格校验', () => {
   assert.equal(parsed.workDate, '2026-11-24');
   assert.equal(parsed.reviewConfirmed, true);
   assert.equal(parsed.items.length, 3);
+  assert.equal(parsed.completedCount, 2);
+  assert.equal(parsed.completedItems.length, 2);
   assert.equal(parsed.projectDistribution[0].itemCount, 3);
+});
+
+test('M1 直接完成的日报接受未确认复盘结果与生命周期完成事实', () => {
+  const parsed = parseDailyReport(
+    dailyReport({
+      reviewStatus: 'not_started',
+      reviewConfirmed: false,
+      plannedCount: 1,
+      completedCount: 1,
+      progressedCount: 0,
+      notExecutedCount: 0,
+      unplannedCount: 0,
+      unconfirmedCount: 0,
+      items: [reportItem({ result: null, lifecycleCompleted: true, sortOrder: 1 })],
+      completedItems: [completedItem()],
+      projectDistribution: [{ projectId: PROJECT_ID, projectName: '虚构客户项目', itemCount: 1 }]
+    })
+  );
+  assert.equal(parsed.items[0].result, null);
+  assert.equal(parsed.items[0].lifecycleCompleted, true);
+  assert.equal(parsed.completedCount, 1);
+  assert.equal(parsed.unconfirmedCount, 0);
+
+  // 已有完成事实的事项不得同时算作未确认。
+  expectViolation(
+    () =>
+      parseDailyReport(
+        dailyReport({
+          reviewStatus: 'not_started',
+          reviewConfirmed: false,
+          plannedCount: 1,
+          completedCount: 1,
+          progressedCount: 0,
+          notExecutedCount: 0,
+          unconfirmedCount: 1,
+          items: [reportItem({ result: null, lifecycleCompleted: true, sortOrder: 1 })],
+          completedItems: [completedItem()]
+        })
+      ),
+    '已完成事项被算作未确认'
+  );
+  // 条目存在完成事实，但对应的完成事项不在 completedItems 中。
+  expectViolation(
+    () =>
+      parseDailyReport(
+        dailyReport({
+          items: [
+            reportItem({ sortOrder: 1 }),
+            reportItem({
+              workItemId: '9d1c0f6a-5f5e-4a41-9f4b-0f2fc7d1a099',
+              title: '虚构未记录完成事实',
+              result: 'progressed',
+              lifecycleCompleted: true,
+              sortOrder: 2
+            }),
+            reportItem({
+              workItemId: '9d1c0f6a-5f5e-4a41-9f4b-0f2fc7d1a003',
+              title: '虚构计划外工作',
+              source: 'unplanned',
+              sortOrder: 3
+            })
+          ]
+        })
+      ),
+    '条目完成事实不在 completedItems 中'
+  );
+  // 同一事项不得在完成事实数组中出现两次。
+  expectViolation(
+    () =>
+      parseDailyReport(
+        dailyReport({
+          completedCount: 3,
+          completedItems: [
+            completedItem(),
+            completedItem(),
+            completedItem({
+              workItemId: '9d1c0f6a-5f5e-4a41-9f4b-0f2fc7d1a003',
+              title: '虚构计划外工作'
+            })
+          ]
+        })
+      ),
+    'completedItems 重复事项 ID'
+  );
 });
 
 test('日报缺字段、未知字段、汇总不一致和未确认矛盾全部拒绝', () => {
@@ -161,13 +270,21 @@ test('日报缺字段、未知字段、汇总不一致和未确认矛盾全部�
   delete missing.generatedAt;
   expectViolation(() => parseDailyReport(missing), '缺字段');
 
+  const missingCompleted = dailyReport();
+  delete missingCompleted.completedItems;
+  expectViolation(() => parseDailyReport(missingCompleted), '缺完成事实数组');
+
   expectViolation(
     () => parseDailyReport(dailyReport({ schemaVersion: 1 })),
     '未知字段'
   );
   expectViolation(
-    () => parseDailyReport(dailyReport({ completedCount: 2 })),
-    '完成数与条目不一致'
+    () => parseDailyReport(dailyReport({ completedCount: 3 })),
+    '完成数与完成事实不一致'
+  );
+  expectViolation(
+    () => parseDailyReport(dailyReport({ completedItems: [completedItem()] })),
+    '完成事实数量与汇总不一致'
   );
   expectViolation(
     () => parseDailyReport(dailyReport({ reviewConfirmed: false })),

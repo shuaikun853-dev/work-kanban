@@ -4,7 +4,7 @@
 //! 和简要进度；工作档案清理后仍能还原历史并保持去重口径（PRD 8.3、9.2）。
 //! 生命周期状态与某日执行结果使用不同字段和不同 UI 语义，不互相推断。
 
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 
 use serde::{Deserialize, Serialize};
 
@@ -56,6 +56,8 @@ pub struct ReportItem {
     pub source: String,
     /// `completed` / `progressed` / `not_executed`；未确认时为 `None`。
     pub result: Option<String>,
+    /// 当天存在生命周期完成事实（M1 直接完成或 M3 复盘确认完成）；复盘结果本身不变。
+    pub lifecycle_completed: bool,
     /// 当日最后一条进度记录的简要进度；没有进度记录时为 `None`。
     pub summary: Option<String>,
     /// 当日最后一条进度记录的下一步计划。
@@ -86,7 +88,7 @@ pub struct DailyReport {
     pub no_work_confirmed: bool,
     /// 当日计划项数。
     pub planned_count: i64,
-    /// 计划项中已完成数。
+    /// 当天完成事项数：M3 复盘确认完成 + M1 生命周期完成事件，按稳定事项 ID 去重。
     pub completed_count: i64,
     /// 计划项中有推进但未完成数。
     pub progressed_count: i64,
@@ -94,9 +96,11 @@ pub struct DailyReport {
     pub not_executed_count: i64,
     /// 计划外补录条目数。
     pub unplanned_count: i64,
-    /// 尚未确认结果的计划项数。
+    /// 尚未确认结果、且当天没有完成事实的计划项数。
     pub unconfirmed_count: i64,
     pub items: Vec<ReportItem>,
+    /// 当天有完成事实的唯一事项；没有日报计划条目的完成事项也在这里。
+    pub completed_items: Vec<CompletedItem>,
     pub project_distribution: Vec<ProjectDistribution>,
     /// 首次生成时间（UTC RFC3339）；后续刷新不改写。
     pub generated_at: String,
@@ -128,6 +132,7 @@ pub struct PeriodDay {
     pub review_confirmed: bool,
     pub planned_count: i64,
     pub executed_count: i64,
+    /// 与同日日报一致的完成事项数（复盘确认完成 + 生命周期完成事件，按事项去重）。
     pub completed_count: i64,
     pub progressed_count: i64,
     pub not_executed_count: i64,
@@ -241,10 +246,11 @@ pub(crate) struct SnapshotEntry {
     pub sort_order: i64,
 }
 
-/// 快照中冻结的生命周期完成事实；工作档案清理后仍据此统计“最终完成工作数量”。
+/// 快照中冻结的生命周期完成事实，以及当天由复盘确认完成的事项；
+/// 工作档案清理后仍据此统计“最终完成工作数量”，并在日报中展示完成事实。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub(crate) struct CompletedItem {
+pub struct CompletedItem {
     pub work_item_id: String,
     pub title: String,
     pub project_name: Option<String>,
@@ -295,6 +301,36 @@ impl SnapshotBody {
     }
 }
 
+/// 当天有完成事实的唯一事项，按稳定事项 ID 去重。
+///
+/// 完成事实有两个来源：快照冻结的生命周期完成事件（M1 直接完成、M3 复盘确认完成），
+/// 以及复盘条目中已确认 `completed` 的事项；同一事项只保留一条，避免重复计数。
+pub(crate) fn completed_facts(body: &SnapshotBody) -> BTreeMap<String, CompletedItem> {
+    let mut facts: BTreeMap<String, CompletedItem> = body
+        .completed_items
+        .iter()
+        .cloned()
+        .map(|item| (item.work_item_id.clone(), item))
+        .collect();
+    for item in &body.items {
+        if item.result.as_deref() != Some("completed") {
+            continue;
+        }
+        let Some(work_item_id) = item.work_item_id.as_deref() else {
+            // 没有稳定 ID 的旧记录无法确认归属，不伪造完成事项。
+            continue;
+        };
+        facts
+            .entry(work_item_id.to_string())
+            .or_insert_with(|| CompletedItem {
+                work_item_id: work_item_id.to_string(),
+                title: item.title.clone(),
+                project_name: item.project_name.clone(),
+            });
+    }
+    facts
+}
+
 impl DailyReport {
     pub(crate) fn from_snapshot(
         work_date: &str,
@@ -305,27 +341,31 @@ impl DailyReport {
         if !body.validate(work_date) {
             return Err(ReportError::SnapshotInvalid);
         }
+        let completed = completed_facts(&body);
         let items: Vec<ReportItem> = body
             .items
             .into_iter()
-            .map(|item| ReportItem {
-                work_item_id: item.work_item_id,
-                title: item.title,
-                project_id: item.project_id,
-                project_name: item.project_name,
-                source: item.source,
-                result: item.result,
-                summary: item.summary,
-                next_step: item.next_step,
-                sort_order: item.sort_order,
+            .map(|item| {
+                let lifecycle_completed = item
+                    .work_item_id
+                    .as_deref()
+                    .is_some_and(|id| completed.contains_key(id));
+                ReportItem {
+                    work_item_id: item.work_item_id,
+                    title: item.title,
+                    project_id: item.project_id,
+                    project_name: item.project_name,
+                    source: item.source,
+                    result: item.result,
+                    lifecycle_completed,
+                    summary: item.summary,
+                    next_step: item.next_step,
+                    sort_order: item.sort_order,
+                }
             })
             .collect();
         let planned = items.iter().filter(|item| item.source == "planned");
         let planned_count = planned.clone().count() as i64;
-        let completed_count = planned
-            .clone()
-            .filter(|item| item.result.as_deref() == Some("completed"))
-            .count() as i64;
         let progressed_count = planned
             .clone()
             .filter(|item| item.result.as_deref() == Some("progressed"))
@@ -334,7 +374,9 @@ impl DailyReport {
             .clone()
             .filter(|item| item.result.as_deref() == Some("not_executed"))
             .count() as i64;
-        let unconfirmed_count = planned.filter(|item| item.result.is_none()).count() as i64;
+        let unconfirmed_count = planned
+            .filter(|item| item.result.is_none() && !item.lifecycle_completed)
+            .count() as i64;
         let unplanned_count = items
             .iter()
             .filter(|item| item.source == "unplanned")
@@ -346,12 +388,13 @@ impl DailyReport {
             review_confirmed: review_status == "completed",
             no_work_confirmed: body.no_work_confirmed,
             planned_count,
-            completed_count,
+            completed_count: completed.len() as i64,
             progressed_count,
             not_executed_count,
             unplanned_count,
             unconfirmed_count,
             items,
+            completed_items: completed.into_values().collect(),
             project_distribution,
             generated_at: generated_at.to_string(),
         })
@@ -370,6 +413,7 @@ impl DailyReport {
             unplanned_count: 0,
             unconfirmed_count: 0,
             items: Vec::new(),
+            completed_items: Vec::new(),
             project_distribution: Vec::new(),
             generated_at: String::new(),
         }

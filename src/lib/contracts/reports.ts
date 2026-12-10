@@ -41,9 +41,18 @@ export interface ReportItemDto {
   readonly projectName: string | null;
   readonly source: ReportSource;
   readonly result: ReportResult | null;
+  /** 当天存在生命周期完成事实（M1 直接完成或 M3 复盘确认完成）。 */
+  readonly lifecycleCompleted: boolean;
   readonly summary: string | null;
   readonly nextStep: string | null;
   readonly sortOrder: number;
+}
+
+/** 当天有完成事实的唯一事项；没有日报计划条目的完成事项也在这里。 */
+export interface DailyCompletedItemDto {
+  readonly workItemId: string;
+  readonly title: string;
+  readonly projectName: string | null;
 }
 
 /** 项目分布。 */
@@ -60,12 +69,15 @@ export interface DailyReportDto {
   readonly reviewConfirmed: boolean;
   readonly noWorkConfirmed: boolean;
   readonly plannedCount: number;
+  /** 当天完成事项数：M3 复盘确认完成 + 生命周期完成事件，按事项去重。 */
   readonly completedCount: number;
   readonly progressedCount: number;
   readonly notExecutedCount: number;
   readonly unplannedCount: number;
+  /** 尚未确认结果、且当天没有完成事实的计划项数。 */
   readonly unconfirmedCount: number;
   readonly items: readonly ReportItemDto[];
+  readonly completedItems: readonly DailyCompletedItemDto[];
   readonly projectDistribution: readonly ProjectDistributionDto[];
   readonly generatedAt: string;
 }

@@ -12,6 +12,7 @@
  */
 
 import type {
+  DailyCompletedItemDto,
   DailyReportDto,
   FollowUpPlanDto,
   HistoryEntryDto,
@@ -58,10 +59,13 @@ const REPORT_ITEM_KEYS = [
   'projectName',
   'source',
   'result',
+  'lifecycleCompleted',
   'summary',
   'nextStep',
   'sortOrder'
 ] as const;
+
+const DAILY_COMPLETED_ITEM_KEYS = ['workItemId', 'title', 'projectName'] as const;
 
 const PROJECT_DISTRIBUTION_KEYS = ['projectId', 'projectName', 'itemCount'] as const;
 
@@ -77,6 +81,7 @@ const DAILY_REPORT_KEYS = [
   'unplannedCount',
   'unconfirmedCount',
   'items',
+  'completedItems',
   'projectDistribution',
   'generatedAt'
 ] as const;
@@ -190,14 +195,24 @@ export function parseDailyReport(raw: unknown): DailyReportDto {
     }
   }
   const plannedItems = items.filter((item) => item.source === 'planned');
+  const completedItems = parseDailyCompletedItems(record.completedItems);
+  const completedIds = new Set(completedItems.map((item) => item.workItemId));
+  for (const [index, item] of items.entries()) {
+    if (
+      item.lifecycleCompleted !==
+      (item.workItemId !== null && completedIds.has(item.workItemId))
+    ) {
+      throw contractViolation(
+        `日报.items[${index}].lifecycleCompleted`,
+        '与当天完成事项一致',
+        item.lifecycleCompleted
+      );
+    }
+  }
   const plannedCount = expectNonNegativeInteger(record.plannedCount, '日报.plannedCount');
   assertCount('日报.plannedCount', plannedCount, plannedItems.length);
   const completedCount = expectNonNegativeInteger(record.completedCount, '日报.completedCount');
-  assertCount(
-    '日报.completedCount',
-    completedCount,
-    plannedItems.filter((item) => item.result === 'completed').length
-  );
+  assertCount('日报.completedCount', completedCount, completedItems.length);
   const progressedCount = expectNonNegativeInteger(record.progressedCount, '日报.progressedCount');
   assertCount(
     '日报.progressedCount',
@@ -220,8 +235,15 @@ export function parseDailyReport(raw: unknown): DailyReportDto {
   assertCount(
     '日报.unconfirmedCount',
     unconfirmedCount,
-    plannedItems.filter((item) => item.result === null).length
+    plannedItems.filter((item) => item.result === null && !item.lifecycleCompleted).length
   );
+  if (progressedCount + notExecutedCount + unconfirmedCount > plannedCount) {
+    throw contractViolation(
+      '日报',
+      '推进+未执行+未确认不超过当日计划数',
+      `${progressedCount}/${notExecutedCount}/${unconfirmedCount} > ${plannedCount}`
+    );
+  }
   if (reviewConfirmed && unconfirmedCount > 0) {
     throw contractViolation('日报.unconfirmedCount', '已完成复盘不得有未确认计划项', unconfirmedCount);
   }
@@ -254,6 +276,7 @@ export function parseDailyReport(raw: unknown): DailyReportDto {
     unplannedCount,
     unconfirmedCount,
     items,
+    completedItems,
     projectDistribution,
     generatedAt
   };
@@ -444,10 +467,39 @@ export function parseReportItem(raw: unknown, path: string): ReportItemDto {
     projectName: expectNullableNonEmptyString(record.projectName, `${path}.projectName`),
     source,
     result,
+    lifecycleCompleted: expectBoolean(
+      record.lifecycleCompleted,
+      `${path}.lifecycleCompleted`
+    ),
     summary: expectNullableString(record.summary, `${path}.summary`),
     nextStep: expectNullableString(record.nextStep, `${path}.nextStep`),
     sortOrder: expectPositiveInteger(record.sortOrder, `${path}.sortOrder`)
   };
+}
+
+/** 严格解析当天完成事项；同一事项只允许出现一次。 */
+export function parseDailyCompletedItems(raw: unknown): DailyCompletedItemDto[] {
+  const rows = expectArray(raw, '日报.completedItems').map((row, index) => {
+    const expected = `日报.completedItems[${index}]`;
+    const record = expectStrictRecord(row, DAILY_COMPLETED_ITEM_KEYS, expected);
+    return {
+      workItemId: expectNonEmptyString(record.workItemId, `${expected}.workItemId`),
+      title: expectNonEmptyString(record.title, `${expected}.title`),
+      projectName: expectNullableNonEmptyString(record.projectName, `${expected}.projectName`)
+    };
+  });
+  const seen = new Set<string>();
+  for (const [index, row] of rows.entries()) {
+    if (seen.has(row.workItemId)) {
+      throw contractViolation(
+        `日报.completedItems[${index}].workItemId`,
+        '不重复的稳定工作事项 ID',
+        row.workItemId
+      );
+    }
+    seen.add(row.workItemId);
+  }
+  return rows;
 }
 
 export function parseProjectDistribution(
@@ -525,20 +577,16 @@ export function parsePeriodDay(
     record.unconfirmedCount,
     `${path}.unconfirmedCount`
   );
-  if (completedCount + progressedCount + notExecutedCount + unconfirmedCount !== plannedCount) {
+  if (progressedCount + notExecutedCount + unconfirmedCount > plannedCount) {
     throw contractViolation(
       `${path}`,
-      '完成+推进+未执行+未确认等于计划数',
-      `${completedCount}/${progressedCount}/${notExecutedCount}/${unconfirmedCount} != ${plannedCount}`
+      '推进+未执行+未确认不超过计划数',
+      `${progressedCount}/${notExecutedCount}/${unconfirmedCount} > ${plannedCount}`
     );
   }
   const executedCount = expectNonNegativeInteger(record.executedCount, `${path}.executedCount`);
-  if (executedCount < completedCount + progressedCount) {
-    throw contractViolation(
-      `${path}.executedCount`,
-      '不少于完成与推进之和',
-      executedCount
-    );
+  if (executedCount < progressedCount) {
+    throw contractViolation(`${path}.executedCount`, '不少于推进数', executedCount);
   }
   return {
     workDate,

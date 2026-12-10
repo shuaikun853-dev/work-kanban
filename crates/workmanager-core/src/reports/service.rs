@@ -23,7 +23,7 @@ use super::model::{
     CompletedItem, DailyReport, FollowUpPlan, HistoryEntry, HistoryQuery, HistoryResult,
     HistoryWorkItem, PERIOD_MONTH, PERIOD_WEEK, PeriodDay, PeriodItem, PeriodReport,
     ProjectDistribution, REVIEW_STATUS_NOT_STARTED, SNAPSHOT_SCHEMA_VERSION, SnapshotBody,
-    SnapshotEntry, parse_period,
+    SnapshotEntry, completed_facts, parse_period,
 };
 use super::repository::{
     self, CompletionEventRow, DateLogRow, PlanRow, ReviewItemRow, SnapshotRow, WorkItemRow,
@@ -45,13 +45,11 @@ impl ReportsService {
             database.database_path(),
             &date_text,
         )?;
-        if has_source {
-            let completions = completion_ids_by_date(database)?;
-            let completed_item_ids = completions
-                .get(&date_text)
-                .map(Vec::as_slice)
-                .unwrap_or(&[]);
-            Self::generate(database, &date_text, completed_item_ids)?;
+        // 生命周期完成事件本身也是该日的真实来源：没有计划/复盘时也必须生成日报快照。
+        let completions = completion_ids_by_date(database)?;
+        let completed_item_ids = completions.get(&date_text).cloned().unwrap_or_default();
+        if has_source || !completed_item_ids.is_empty() {
+            Self::generate(database, &date_text, &completed_item_ids)?;
         }
         let row =
             repository::find_snapshot(database.connection(), database.database_path(), &date_text)?;
@@ -682,14 +680,15 @@ fn aggregate_period(
             not_executed_count: 0,
             unconfirmed_count: 0,
         };
-        // 生命周期完成事实来自快照冻结的事件记录，不要求当天有复盘 completed 结果。
-        for completed in &body.completed_items {
-            let key = format!("id:{}", completed.work_item_id);
-            completed_ids.insert(completed.work_item_id.clone());
+        // 完成事实与日报同一口径：生命周期完成事件 + 复盘确认完成，按事项去重。
+        let completed = completed_facts(&body);
+        for completed_item in completed.values() {
+            let key = format!("id:{}", completed_item.work_item_id);
+            completed_ids.insert(completed_item.work_item_id.clone());
             items.entry(key).or_insert_with(|| PeriodAccumulator {
-                work_item_id: Some(completed.work_item_id.clone()),
-                title: completed.title.clone(),
-                project_name: completed.project_name.clone(),
+                work_item_id: Some(completed_item.work_item_id.clone()),
+                title: completed_item.title.clone(),
+                project_name: completed_item.project_name.clone(),
                 planned_count: 0,
                 executed_count: 0,
                 completed: false,
@@ -742,9 +741,7 @@ fn aggregate_period(
                 day.planned_count += 1;
                 daily_plan_count += 1;
                 match item.result.as_deref() {
-                    Some("completed") => {
-                        day.completed_count += 1;
-                    }
+                    Some("completed") => {}
                     Some("progressed") => {
                         day.progressed_count += 1;
                     }
@@ -755,9 +752,15 @@ fn aggregate_period(
                     }
                     Some(_) => {}
                     None => {
-                        accumulator.unconfirmed_count += 1;
-                        day.unconfirmed_count += 1;
-                        unconfirmed_count += 1;
+                        if !item
+                            .work_item_id
+                            .as_deref()
+                            .is_some_and(|id| completed.contains_key(id))
+                        {
+                            accumulator.unconfirmed_count += 1;
+                            day.unconfirmed_count += 1;
+                            unconfirmed_count += 1;
+                        }
                     }
                 }
             }
@@ -777,6 +780,7 @@ fn aggregate_period(
                 }
             }
         }
+        day.completed_count = completed.len() as i64;
         days.push(day);
     }
 

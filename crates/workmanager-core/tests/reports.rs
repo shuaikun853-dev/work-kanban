@@ -195,7 +195,10 @@ fn daily_report_separates_outcomes_and_keeps_a_single_snapshot() {
     assert!(report.review_confirmed);
     assert!(!report.no_work_confirmed);
     assert_eq!(report.planned_count, 3);
-    assert_eq!(report.completed_count, 1);
+    assert_eq!(
+        report.completed_count, 2,
+        "日报完成数量统计当天全部完成事项：计划内 1 项 + 计划外补录 1 项"
+    );
     assert_eq!(report.progressed_count, 1);
     assert_eq!(report.not_executed_count, 1);
     assert_eq!(report.unplanned_count, 1);
@@ -212,6 +215,18 @@ fn daily_report_separates_outcomes_and_keeps_a_single_snapshot() {
     assert_eq!(completed.next_step.as_deref(), Some("虚构下一步"));
     assert_eq!(completed.work_item_id.as_deref(), Some(item_a.id.as_str()));
     assert_eq!(completed.project_name.as_deref(), Some("虚构报表项目"));
+    assert!(completed.lifecycle_completed);
+    assert_eq!(
+        report.completed_items.len(),
+        2,
+        "计划内与计划外完成事项都进入当天完成事实"
+    );
+    assert!(
+        report
+            .completed_items
+            .iter()
+            .any(|item| item.work_item_id == item_a.id)
+    );
 
     let unplanned = report
         .items
@@ -289,6 +304,9 @@ fn unconfirmed_or_skipped_reviews_stay_unconfirmed_in_daily_report() {
     let no_review = daily_report(&mut database, "2026-11-23");
     assert_eq!(no_review.review_status, "not_started");
     assert!(!no_review.review_confirmed);
+    assert_eq!(no_review.completed_count, 0);
+    assert!(no_review.completed_items.is_empty());
+    assert!(!no_review.items[0].lifecycle_completed);
     assert_eq!(no_review.unconfirmed_count, 1);
     assert_eq!(no_review.items[0].result, None);
 
@@ -866,10 +884,18 @@ fn period_and_history_refresh_after_review_without_opening_daily_page() {
     assert_eq!(week.days.len(), 1);
     assert_eq!(week.days[0].review_status, "completed");
     assert!(week.days[0].review_confirmed);
+    assert_eq!(week.days[0].completed_count, 1);
+    assert_eq!(week.days[0].unconfirmed_count, 0);
     assert_eq!(week.daily_execution_count, 1);
     assert_eq!(week.completed_work_item_count, 1);
     assert_eq!(week.items.len(), 1);
     assert!(week.items[0].completed);
+
+    // 日报与周报每日摘要使用同一完成口径。
+    let report = daily_report(&mut database, work_date);
+    assert_eq!(report.completed_count, 1);
+    assert_eq!(report.unconfirmed_count, 0);
+    assert!(report.items[0].lifecycle_completed);
 
     let history = ReportsService::history(
         &mut database,
@@ -1044,7 +1070,7 @@ fn restored_item_plan_survives_first_history_backfill() {
 }
 
 #[test]
-fn m1_direct_completion_counts_in_period_without_review_result() {
+fn m1_direct_completion_counts_in_daily_and_period_without_review_result() {
     let (_dir, _paths, mut database) = open("m4-m1-completion-count");
     let item = create_item(&mut database, "虚构 M1 直接完成", None);
     let today = workmanager_core::business_time::today()
@@ -1054,12 +1080,35 @@ fn m1_direct_completion_counts_in_period_without_review_result() {
     WorkItemService::transition(&mut database, &item.id, WorkItemAction::Complete)
         .expect("M1 确认完成");
 
+    // 日报：M1 直接完成也是当天真实的完成事实，不能继续显示为「未确认」。
+    let daily = daily_report(&mut database, &today);
+    assert_eq!(daily.planned_count, 1);
+    assert_eq!(daily.completed_count, 1, "M1 直接完成必须计入日报完成数量");
+    assert_eq!(daily.unconfirmed_count, 0, "已完成事项不得再算未确认");
+    assert_eq!(daily.progressed_count, 0);
+    assert_eq!(daily.not_executed_count, 0);
+    assert_eq!(
+        daily.items[0].result, None,
+        "复盘结果本身仍是未确认，不得篡改"
+    );
+    assert!(
+        daily.items[0].lifecycle_completed,
+        "计划条目必须带上当天的生命周期完成事实"
+    );
+    assert_eq!(daily.completed_items.len(), 1);
+    assert_eq!(daily.completed_items[0].work_item_id, item.id);
+    assert_eq!(daily.completed_items[0].title, "虚构 M1 直接完成");
+
     let week = ReportsService::period(&mut database, PERIOD_WEEK, &today).expect("周报");
     assert_eq!(
         week.daily_execution_count, 0,
         "没有复盘结果时不得伪造每日执行次数"
     );
-    assert_eq!(week.days[0].completed_count, 0);
+    assert_eq!(
+        week.days[0].completed_count, 1,
+        "周报每日摘要必须与日报完成口径一致"
+    );
+    assert_eq!(week.days[0].unconfirmed_count, 0);
     assert_eq!(
         week.completed_work_item_count, 1,
         "M1 手动完成必须计入生命周期完成数量"
@@ -1069,6 +1118,111 @@ fn m1_direct_completion_counts_in_period_without_review_result() {
 
     let month = ReportsService::period(&mut database, PERIOD_MONTH, &today).expect("月报");
     assert_eq!(month.completed_work_item_count, 1);
+    assert_eq!(
+        month
+            .days
+            .iter()
+            .find(|day| day.work_date == today)
+            .expect("月报当天摘要")
+            .completed_count,
+        1
+    );
+}
+
+#[test]
+fn m1_direct_completion_without_daily_plan_still_counts_for_that_day() {
+    let (_dir, _paths, mut database) = open("m4-m1-completion-no-plan");
+    let item = create_item(&mut database, "虚构无计划直接完成", None);
+    // UTC 02:00 = Asia/Shanghai 10:00，完成事实只存在于生命周期事件。
+    seed_completion_event(&database, &item.id, "2026-11-10T02:00:00.000Z");
+
+    let daily = daily_report(&mut database, "2026-11-10");
+    assert_eq!(daily.planned_count, 0);
+    assert_eq!(daily.unplanned_count, 0);
+    assert_eq!(
+        daily.completed_count, 1,
+        "没有日报计划条目的完成事件也必须计入当天完成数量"
+    );
+    assert_eq!(daily.unconfirmed_count, 0);
+    assert!(daily.items.is_empty(), "完成事实不得伪造计划条目");
+    assert_eq!(daily.completed_items.len(), 1);
+    assert_eq!(daily.completed_items[0].work_item_id, item.id);
+    assert_eq!(daily.completed_items[0].title, "虚构无计划直接完成");
+
+    let week = ReportsService::period(&mut database, PERIOD_WEEK, "2026-11-10").expect("周报");
+    assert_eq!(week.days.len(), 1);
+    assert_eq!(week.days[0].work_date, "2026-11-10");
+    assert_eq!(week.days[0].planned_count, 0);
+    assert_eq!(week.days[0].completed_count, 1);
+    assert_eq!(week.completed_work_item_count, 1);
+    assert_eq!(week.unique_work_item_count, 1);
+}
+
+#[test]
+fn m1_and_m3_completion_of_same_item_is_counted_once() {
+    let (_dir, _paths, mut database) = open("m4-m1-m3-dedup");
+    let item = create_item(&mut database, "虚构双完成事实事项", None);
+    let work_date = "2026-11-12";
+    seed_plan(&database, work_date, &[(&item, "虚构双完成事实事项")]);
+    // M1 先直接完成；随后 M3 复盘对同一事项确认 completed。
+    seed_completion_event(&database, &item.id, "2026-11-12T02:00:00.000Z");
+    review_and_confirm(
+        &mut database,
+        work_date,
+        "2026-11-13",
+        &[("虚构双完成事实事项", "completed")],
+    );
+
+    let daily = daily_report(&mut database, work_date);
+    assert_eq!(
+        daily.completed_count, 1,
+        "同一事项的复盘完成与生命周期完成只能计一次"
+    );
+    assert_eq!(daily.completed_items.len(), 1, "去重后只保留一条完成事实");
+    assert_eq!(daily.unconfirmed_count, 0);
+    assert_eq!(daily.planned_count, 1);
+    assert_eq!(daily.items[0].result.as_deref(), Some("completed"));
+
+    let week = ReportsService::period(&mut database, PERIOD_WEEK, work_date).expect("周报");
+    assert_eq!(week.days[0].completed_count, 1);
+    assert_eq!(week.completed_work_item_count, 1);
+}
+
+#[test]
+fn completion_after_shanghai_midnight_is_not_backfilled_to_previous_day() {
+    let (_dir, _paths, mut database) = open("m4-completion-midnight");
+    let item = create_item(&mut database, "虚构跨日完成事项", None);
+    // UTC 16:30 已是 Asia/Shanghai 次日 00:30，属于 11-14，不属于 11-13。
+    seed_completion_event(&database, &item.id, "2026-11-13T16:30:00.000Z");
+    seed_plan(&database, "2026-11-13", &[(&item, "虚构跨日完成事项")]);
+
+    let previous_day = daily_report(&mut database, "2026-11-13");
+    assert_eq!(
+        previous_day.completed_count, 0,
+        "次日完成事件不得回填到前一天"
+    );
+    assert_eq!(previous_day.unconfirmed_count, 1);
+    assert!(previous_day.completed_items.is_empty());
+    assert!(!previous_day.items[0].lifecycle_completed);
+
+    let completion_day = daily_report(&mut database, "2026-11-14");
+    assert_eq!(completion_day.completed_count, 1);
+    assert_eq!(completion_day.unconfirmed_count, 0);
+    assert_eq!(completion_day.completed_items.len(), 1);
+
+    let week = ReportsService::period(&mut database, PERIOD_WEEK, "2026-11-14").expect("周报");
+    let day_13 = week
+        .days
+        .iter()
+        .find(|day| day.work_date == "2026-11-13")
+        .expect("11-13 日报摘要");
+    assert_eq!(day_13.completed_count, 0);
+    let day_14 = week
+        .days
+        .iter()
+        .find(|day| day.work_date == "2026-11-14")
+        .expect("11-14 日报摘要");
+    assert_eq!(day_14.completed_count, 1);
 }
 
 #[test]
@@ -1090,13 +1244,39 @@ fn completion_events_use_business_date_across_week_and_month_boundaries() {
     assert_eq!(boundary_week.to_date, "2026-12-06");
     assert_eq!(boundary_week.completed_work_item_count, 2);
     assert_eq!(boundary_week.unique_work_item_count, 2);
+    // 每一条完成事件只出现在它归属日期的那一天摘要里。
+    assert_eq!(
+        boundary_week
+            .days
+            .iter()
+            .map(|day| (day.work_date.as_str(), day.completed_count))
+            .collect::<Vec<_>>(),
+        vec![("2026-11-30", 1), ("2026-12-01", 1)]
+    );
 
     let november =
         ReportsService::period(&mut database, PERIOD_MONTH, "2026-11-15").expect("11 月");
     assert_eq!(november.completed_work_item_count, 1);
+    assert_eq!(
+        november
+            .days
+            .iter()
+            .map(|day| (day.work_date.as_str(), day.completed_count))
+            .collect::<Vec<_>>(),
+        vec![("2026-11-30", 1)],
+        "11-30 UTC 16:30 的完成事件属于 12-01，不得计入 11 月"
+    );
     let december =
         ReportsService::period(&mut database, PERIOD_MONTH, "2026-12-15").expect("12 月");
     assert_eq!(december.completed_work_item_count, 1);
+    assert_eq!(
+        december
+            .days
+            .iter()
+            .map(|day| (day.work_date.as_str(), day.completed_count))
+            .collect::<Vec<_>>(),
+        vec![("2026-12-01", 1)]
+    );
 }
 
 #[test]
@@ -1131,9 +1311,14 @@ fn m3_review_completion_follows_review_work_date_across_weeks() {
     let first_week =
         ReportsService::period(&mut database, PERIOD_WEEK, "2026-11-27").expect("第一周");
     assert_eq!(first_week.completed_work_item_count, 1);
+    assert_eq!(first_week.days[0].completed_count, 1);
+    let first_daily = daily_report(&mut database, "2026-11-27");
+    assert_eq!(first_daily.completed_count, 1);
+    assert_eq!(first_daily.unconfirmed_count, 0);
     let second_week =
         ReportsService::period(&mut database, PERIOD_WEEK, "2026-11-30").expect("第二周");
     assert_eq!(second_week.completed_work_item_count, 1);
+    assert_eq!(second_week.days[0].completed_count, 1);
 
     let november =
         ReportsService::period(&mut database, PERIOD_MONTH, "2026-11-15").expect("11 月");
@@ -1268,9 +1453,19 @@ fn cleaned_item_remains_selectable_and_queryable_by_stable_id() {
     assert!(history.work_logs.is_empty());
     assert!(history.status_history.is_empty());
 
-    // 清理后刷新快照仍保留生命周期完成事实，周报完成数量不变。
+    // 清理后刷新快照仍保留生命周期完成事实，日报与周报每日摘要完成数量不变。
+    let cleaned_daily = daily_report(&mut database, "2026-11-24");
+    assert_eq!(cleaned_daily.completed_count, 1);
+    assert_eq!(cleaned_daily.unconfirmed_count, 0);
+    assert_eq!(
+        cleaned_daily.completed_items.len(),
+        1,
+        "工作档案清理后已完成事实仍保留在日报"
+    );
+    assert!(cleaned_daily.items[0].lifecycle_completed);
     let week =
         ReportsService::period(&mut database, PERIOD_WEEK, "2026-11-24").expect("清理后周报");
     assert_eq!(week.completed_work_item_count, 1);
+    assert_eq!(week.days[0].completed_count, 1);
     assert_eq!(week.days[0].review_status, "completed");
 }
