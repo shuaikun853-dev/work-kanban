@@ -315,10 +315,7 @@ fn new_database_runs_all_migrations_and_integrity_checks() {
         database.schema_version().expect("schema 版本"),
         LATEST_SCHEMA_VERSION
     );
-    assert_eq!(
-        LATEST_SCHEMA_VERSION, 12,
-        "M3 复盘与工作日历后 schema version 12"
-    );
+    assert_eq!(LATEST_SCHEMA_VERSION, 13, "M4 日报快照后 schema version 13");
     let health = database.health_report().expect("健康检查");
     assert_eq!(health.integrity_check, "ok");
     assert_eq!(health.foreign_key_violations, 0);
@@ -332,7 +329,7 @@ fn new_database_runs_all_migrations_and_integrity_checks() {
             .iter()
             .map(|migration| migration.version)
             .collect::<Vec<_>>(),
-        vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+        vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
     );
     assert_eq!(health.applied_migrations[1].name, "0002_projects");
     assert_eq!(health.applied_migrations[2].name, "0003_work_items");
@@ -369,6 +366,10 @@ fn new_database_runs_all_migrations_and_integrity_checks() {
         health.applied_migrations[11].name,
         "0012_daily_review_and_calendar"
     );
+    assert_eq!(
+        health.applied_migrations[12].name,
+        "0013_daily_report_snapshots"
+    );
 
     let tables: Vec<String> = database
         .connection()
@@ -385,6 +386,7 @@ fn new_database_runs_all_migrations_and_integrity_checks() {
             "calendar_days".to_string(),
             "daily_plan_items".to_string(),
             "daily_plans".to_string(),
+            "daily_report_snapshots".to_string(),
             "daily_review_items".to_string(),
             "daily_reviews".to_string(),
             "focus_state".to_string(),

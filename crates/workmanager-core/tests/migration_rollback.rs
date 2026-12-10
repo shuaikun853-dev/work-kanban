@@ -231,6 +231,7 @@ fn latest_schema_creates_only_authorized_business_tables() {
             "calendar_days".to_string(),
             "daily_plan_items".to_string(),
             "daily_plans".to_string(),
+            "daily_report_snapshots".to_string(),
             "daily_review_items".to_string(),
             "daily_reviews".to_string(),
             "focus_state".to_string(),
