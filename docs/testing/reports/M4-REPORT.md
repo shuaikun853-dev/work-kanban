@@ -487,3 +487,53 @@ M4 专项测试：
 ### 12.8 交付状态
 
 **第三轮独立审计缺陷已定向修复，等待第四轮（最终）独立复核。** 不自行宣布独立审计通过；未合并 PR #25；未启动 M5。
+
+
+---
+
+## 13. 第四轮最终独立复核与用户验收（2026-12-11）
+
+### 13.1 复核基线
+
+- 最终独立复核的产品代码与测试基线：`c67ec6f21aedb7a04aab39a416b70600f2a49746`。
+- 第三轮 P2 修复基线：`becbd099efdf3c19addb51ab937904561a8b9e24`；修复代码/测试提交：`98e532d`；修复后文档/证据提交：`c67ec6f`。
+- 复核期间未修改产品代码、测试代码、Migration、E2E 检查器或测试数据；本节只记录独立复核结果与用户验收决定。
+- **第四轮（最终）独立复核结论：通过。**
+
+### 13.2 独立代码复核
+
+- 逐行核对 `aggregate_period()` 的最终差异，确认日报/每日摘要继续使用 `completed_facts()`，周报/月报 `PeriodItem.completed` 与 `completed_work_item_count` 只使用 `lifecycle_completed_ids`。
+- 追溯 `SnapshotBody.completed_items` 的来源，确认它由 `work_item_history.event_type='completed'` 生命周期事件生成，不由复盘结果反推。
+- 核对新增真实 Core 服务测试 `review_confirmed_completion_of_abandoned_item_is_not_lifecycle_completion`，覆盖已放弃事项经复盘确认完成后：日报完成事实仍计 1；周报/月报最终完成计 0；期间事项仍保留；生命周期 completed 事件为 0。
+- 修复范围符合最小变更要求；未发现本轮新增的代码级阻断缺陷。
+
+### 13.3 独立质量门禁
+
+所有命令均在最终产品代码基线 `c67ec6f` 对应工作树真实执行：
+
+| 命令 | 独立复核结果 |
+|---|---|
+| `cargo test --package workmanager-core --test reports` | **23 passed / 0 failed** |
+| `cargo test --package workmanager-core --test reports_migration` | **2 passed / 0 failed** |
+| `cargo test --workspace` | **325 passed / 0 failed / 2 ignored**（33 个测试套件） |
+| `npm run check` | svelte-check 0 错误、0 警告；Bridge 与 Design Token 检查通过 |
+| `npm run build` | Vite 构建成功（215 modules） |
+| `cargo fmt --all -- --check` | 退出码 0 |
+| `cargo check --workspace --all-targets` | 通过 |
+| `git diff --check becbd099...HEAD` | 退出码 0 |
+
+### 13.4 独立 M4 E2E
+
+- 使用全新隔离根：`D:\WorkManager-test-data\m4-independent-audit-c67ec6f-20261211`；执行前确认目录不存在，未访问 `D:\WorkManager` 正式数据目录。
+- 真实 Debug WebView2 联测：**83/83 PASS，退出码 0**；first 45/45、refresh 9/9、cleaned 14/14、编排检查 15/15。
+- 独立回读汇总 JSON 并重算：声明值与重算值均为 total 83、passed 83、failed 0；schema 13、migration 13、`duplicateSnapshotDates=0`。
+- Debug EXE：19,652,608 字节，SHA-256 `9C534BE37D46A72AC76C29D88324547D0E99F7C04846F560A829BDC87FD50D68`。
+- 测试结束后确认正式 Release 进程仍在运行，测试启动的 Debug 实例已退出；未清理或修改正式用户数据。
+
+### 13.5 用户验收与合并授权
+
+- 用户于 **2026-12-11** 明确确认：**M4 用户验收通过**。
+- 用户同时明确授权：**合并 PR #25**。
+- 本次授权只覆盖 PR #25；不代表启动 M5。**M5 仍未启动**，须按开发计划另行启动。
+- Release 便携包、DPI、最小窗口及第 8、11.7、12.7 节列出的历史边界仍按未验证/未处理记录，不因本次验收或合并而改写。
+- PR #25 的最终合并状态与合并提交 SHA 以 GitHub PR 元数据为准。
