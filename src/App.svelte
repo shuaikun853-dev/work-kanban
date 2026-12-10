@@ -7,9 +7,10 @@
   import type { PageId, PrimaryPageId } from './app/navigation';
   import CalendarPage from './lib/features/calendar/CalendarPage.svelte';
   import DiagnosticsPage from './lib/features/diagnostics/DiagnosticsPage.svelte';
+  import HistoryPage from './lib/features/history/HistoryPage.svelte';
   import OverviewPage from './lib/features/overview/OverviewPage.svelte';
-  import PlaceholderPage from './lib/features/placeholder/PlaceholderPage.svelte';
   import ProjectsPage from './lib/features/projects/ProjectsPage.svelte';
+  import ReportsPage from './lib/features/reports/ReportsPage.svelte';
   import ReminderBanner from './lib/features/review/ReminderBanner.svelte';
   import { review } from './lib/features/review/review.svelte';
   import SettingsPage from './lib/features/settings/SettingsPage.svelte';
@@ -108,9 +109,9 @@
   {:else if activePage === 'upcoming'}
     <UpcomingPage />
   {:else if activePage === 'history'}
-    <PlaceholderPage title="历史记录" description="历史工作、每日执行情况和进度" />
+    <HistoryPage />
   {:else if activePage === 'reports'}
-    <PlaceholderPage title="报告" description="日报、周报和月报" />
+    <ReportsPage />
   {:else if activePage === 'settings'}
     <SettingsPage
       onOpenProjects={() => {

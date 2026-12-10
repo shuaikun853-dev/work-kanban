@@ -376,7 +376,7 @@ async function waitForIpcReady(timeoutMs = 20000) {
     if (
       lastProbe.ok === true &&
       lastProbe.value?.database?.status === 'ok' &&
-      lastProbe.value?.database?.schemaVersion === 12
+      lastProbe.value?.database?.schemaVersion === 13
     ) {
       return lastProbe;
     }

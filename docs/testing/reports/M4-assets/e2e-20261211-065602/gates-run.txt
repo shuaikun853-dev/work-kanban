@@ -1,0 +1,111 @@
+M4 第三轮独立审计 P2 定向修复门禁记录（2026-12-11）
+修复前 HEAD：becbd099efdf3c19addb51ab937904561a8b9e24
+EXE：target\debug\workmanager.exe，19652608 字节，SHA-256 9C534BE37D46A72AC76C29D88324547D0E99F7C04846F560A829BDC87FD50D68
+Debug 构建：npm run tauri -- build --debug --no-bundle（exit 0）
+
+汇总：workspace 325 passed / 0 failed / 2 ignored（33 个测试套件）
+reports：23 passed（新增 1 项回归测试）
+reports_migration：2 passed
+E2E：83/83 PASS（m4-e2e-20261211-065604，全新隔离数据库，exit 0）
+Red：cargo test --package workmanager-core --test reports：22 passed / 1 failed，exit 101（../red-20261211-064545/red-reports-fourth-round.txt）
+
+=== cargo test --package workmanager-core --test reports ===
+command: cargo test --package workmanager-core --test reports
+test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.14s
+EXIT_CODE=0
+
+=== cargo test --package workmanager-core --test reports_migration ===
+command: cargo test --package workmanager-core --test reports_migration
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.26s
+EXIT_CODE=0
+
+=== cargo test --workspace ===
+command: cargo test --workspace
+test result: ok. 55 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.79s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 62 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 2.00s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.38s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.50s
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.84s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.34s
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.06s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.33s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.48s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.39s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.43s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.18s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.22s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.11s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.18s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.33s
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.62s
+test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.18s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.48s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.37s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.39s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.43s
+test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.34s
+test result: ok. 28 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.65s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.31s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.83s
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.92s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.31s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.33s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+EXIT_CODE=0
+
+=== cargo fmt --all -- --check ===
+command: cargo fmt --all -- --check
+EXIT_CODE=0
+
+=== cargo check --workspace --all-targets ===
+command: cargo check --workspace --all-targets
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 4.84s
+EXIT_CODE=0
+
+=== npm run check ===
+command: npm run check
+svelte-check found 0 errors and 0 warnings
+> workmanager@0.1.0 test:work-item-bridge
+# tests 57
+# pass 57
+# fail 0
+> workmanager@0.1.0 test:title-cross-contract
+# tests 1
+# pass 1
+# fail 0
+> workmanager@0.1.0 test:daily-work-bridge
+# tests 24
+# pass 24
+# fail 0
+> workmanager@0.1.0 test:review-bridge
+# tests 12
+# pass 12
+# fail 0
+> workmanager@0.1.0 test:reports-bridge
+# tests 7
+# pass 7
+# fail 0
+> workmanager@0.1.0 test:design-tokens
+# tests 49
+# pass 49
+# fail 0
+EXIT_CODE=0
+
+=== npm run build ===
+command: npm run build
+✓ 215 modules transformed.
+✓ built in 3.62s
+EXIT_CODE=0
+
+=== git diff --check ===
+command: git diff --check
+EXIT_CODE=0
+
+=== npm run tauri -- build --debug --no-bundle ===
+command: npm run tauri -- build --debug --no-bundle
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 38.86s
+       Built application at: <repo>\target\debug\workmanager.exe
+EXIT_CODE=0

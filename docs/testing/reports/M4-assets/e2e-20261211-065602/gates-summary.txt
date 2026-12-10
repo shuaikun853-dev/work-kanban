@@ -1,0 +1,38 @@
+M4 第三轮独立审计 P2 定向修复门禁记录（2026-12-11）
+修复前 HEAD：becbd099efdf3c19addb51ab937904561a8b9e24
+代码/测试提交：98e532d；文档与证据提交后最终 HEAD 以 PR #25 页面为准
+EXE：target\debug\workmanager.exe，19,652,608 字节，SHA-256 9C534BE37D46A72AC76C29D88324547D0E99F7C04846F560A829BDC87FD50D68
+构建：npm run tauri -- build --debug --no-bundle（exit 0）
+
+命令与结果（原始输出见 gates-run.txt）：
+1. cargo test --package workmanager-core --test reports
+   exit 0；23 passed / 0 failed（新增 1 项回归测试 review_confirmed_completion_of_abandoned_item_is_not_lifecycle_completion）
+2. cargo test --package workmanager-core --test reports_migration
+   exit 0；2 passed / 0 failed
+3. cargo test --workspace
+   exit 0；325 passed / 0 failed / 2 ignored（33 个测试套件）
+4. npm run check
+   exit 0；svelte-check 0 错误 0 警告；work-item 57、title 1、daily-work 24、review 12、reports 7、Design Token 49
+5. npm run build
+   exit 0；215 modules transformed
+6. cargo fmt --all -- --check
+   exit 0
+7. cargo check --workspace --all-targets
+   exit 0
+8. git diff --check
+   exit 0（仅换行转换提示，无 diff 错误）
+9. 完整 M4 E2E（全新隔离数据库，Debug EXE）
+   隔离根：m4-e2e-20261211-065604，exit 0；M4_E2E_RESULT passed=83 total=83
+   - first 45/45、refresh 9/9、cleaned 14/14、编排检查 15/15
+   - 汇总 JSON total/passed/failed 由 first + refresh + cleaned + orchestratorChecks 回读重算一致
+   - schema 13、migration 13、duplicateSnapshotDates=0
+   - 原始控制台日志（路径脱敏）：e2e-console.log.txt
+   - 汇总 JSON：m4-e2e-summary.json
+   - 未修改 E2E 检查器与测试数据；83 项与第三轮相同
+
+Red（修复前，原始输出在 ../red-20261211-064545/）：
+- cargo test --package workmanager-core --test reports：22 passed / 1 failed，exit 101
+- 失败断言：review_confirmed_completion_of_abandoned_item_is_not_lifecycle_completion
+  week.completed_work_item_count 期望 0、实际 1（reports.rs:1240）
+
+脱敏说明：提交仓库的日志只把本机路径替换为 <test-root> / <repo> / <user> / <node>，命令、结果行与退出码未改动；未脱敏原稿保留在隔离测试根，不提交仓库。

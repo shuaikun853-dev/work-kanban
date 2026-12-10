@@ -19,6 +19,7 @@ pub mod database;
 pub mod error;
 pub mod portable_paths;
 pub mod projects;
+pub mod reports;
 pub mod settings;
 pub mod work_items;
 
@@ -46,6 +47,11 @@ pub use portable_paths::{
     FORMAL_RELEASE_ROOT, PortablePathError, PortablePaths, RuntimeMode, TEST_PORTABLE_ROOT_ENV,
 };
 pub use projects::{Project, ProjectError, ProjectService};
+pub use reports::{
+    DailyReport, FollowUpPlan, HistoryEntry, HistoryQuery, HistoryResult, HistoryWorkItem,
+    PERIOD_MONTH, PERIOD_WEEK, PeriodDay, PeriodItem, PeriodReport, ProjectDistribution,
+    ReportError, ReportItem, ReportsService,
+};
 pub use settings::{
     AppSettings, INSTALLATION_ID_KEY, REMINDER_WINDOW_END, SettingsError, SettingsService,
     TOAST_ENABLED_KEY, WORK_START_TIME_KEY,

@@ -1,0 +1,80 @@
+{
+  "stage": "cleaned",
+  "generatedAt": "2026-12-10T13:20:52.631Z",
+  "passed": 14,
+  "total": 14,
+  "failed": 0,
+  "skipped": [],
+  "checks": [
+    {
+      "name": "a4.fingerprint.available",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "导航.历史记录",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "p2-05.cleanedOptions",
+      "pass": true,
+      "detail": "[{\"value\":\"m4-item-same-a\",\"text\":\"同名虚构工作 · 虚构客户项目（档案已清理）\"},{\"value\":\"m4-item-same-b\",\"text\":\"同名虚构工作（档案已清理）\"},{\"value\":\"m4-item-m1-completed\",\"text\":\"虚构 M1 直接完成事项 · 虚构客户项目（档案已清理）\"},{\"value\":\"m4-item-skipped\",\"text\":\"虚构已跳过事项 · 虚构内部项目（档案已清理）\"},{\"value\":\"m4-item-refresh\",\"text\":\"虚构待复盘刷新事项 · 虚构客户项目（档案已清理）\"},{\"value\":\"m4-item-pending\",\"text\":\"虚构待确认事项 · 虚构内部项目（档案已清理）\"},{\"value\":\"m4-item-restored-plan\",\"text\":\"虚构恢复前计划事项（档案已清理）\"},{\"value\":\"m4-item-reassigned\",\"text\":\"虚构改派事项 · 虚构客户项目（档案已清理）\"},{\"value\":\"m4-item-no-review\",\"text\":\"虚构无复盘事项 · 虚构客户项目（档案已清理）\"},{\"value\":\"m4-item-no-work\",\"text\":\"虚构无工作日（档案已清理）\"},{\"value\":\"m4-item-daily-a\",\"text\":\"虚构日报完成事项 · 虚构客户项目（档案已清理）\"},{\"value\":\"m4-item-daily-b\",\"text\":\"虚构日报推进事项 · 虚构客户项目（档案已清理）\"},{\"value\":\"m4-item-daily-c\",\"text\":\"虚构日报未执行事项 · 虚构内部项目（档案已清理）\"},{\"value\":\"m4-item-unplanned\",\"text\":\"虚构计划外补录 · 虚构内部项目（档案已清理）\"},{\"value\":\"m4-item-week-boundary\",\"text\":\"虚构跨周工作 · 虚构内部项目（档案已清理）\"},{\"value\":\"m4-item-month-boundary\",\"text\":\"虚构跨月工作 · 虚构内部项目（档案已清理）\"},{\"value\":\"m4-item-week\",\"text\":\"虚构连续五天工作 · 虚构客户项目（档案已清理）\"}]"
+    },
+    {
+      "name": "p2-05.cleanedEntry",
+      "pass": true,
+      "detail": "[[\"m4-item-daily-a\",\"虚构日报完成事项\",\"completed\"]]"
+    },
+    {
+      "name": "a4.history.preserved",
+      "pass": true,
+      "detail": "[[\"m4-item-daily-a\",\"虚构日报完成事项\"],[\"m4-item-daily-b\",\"虚构日报推进事项\"],[\"m4-item-daily-c\",\"虚构日报未执行事项\"],[\"m4-item-unplanned\",\"虚构计划外补录\"]]"
+    },
+    {
+      "name": "导航.报告",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a4.daily.preserved",
+      "pass": true,
+      "detail": "{\"workDate\":\"2026-12-08\",\"reviewStatus\":\"completed\",\"counts\":{\"planned\":3,\"completed\":2,\"progressed\":1,\"notExecuted\":1,\"unplanned\":1,\"unconfirmed\":0},\"items\":[{\"workItemId\":\"m4-item-daily-a\",\"result\":\"completed\",\"lifecycleCompleted\":\"true\",\"source\":\"planned\",\"title\":\"虚构日报完成事项\",\"text\":\"虚构日报完成事项 虚构客户项目 进度：全部完成 已完成\"},{\"workItemId\":\"m4-item-daily-b\",\"result\":\"progressed\",\"lifecycleCompleted\":\"false\",\"source\":\"planned\",\"title\":\"虚构日报推进事项\",\"text\":\"虚构日报推进事项 虚构客户项目 进度：完成一半 有推进未完成\"},{\"workItemId\":\"m4-item-daily-c\",\"result\":\"not_executed\",\"lifecycleCompleted\":\"false\",\"source\":\"planned\",\"title\":\"虚构日报未执行事项\",\"text\":\"虚构日报未执行事项 虚构内部项目  未执行\"},{\"workItemId\":\"m4-item-unplanned\",\"result\":\"completed\",\"lifecycleCompleted\":\"true\",\"source\":\"unplanned\",\"title\":\"虚构计划外补录\",\"text\":\"虚构计划外补录 虚构内部项目 进度：虚构计划外补录进度 计划外补录\"}]}"
+    },
+    {
+      "name": "a2.restart.dailyStable",
+      "pass": true,
+      "detail": "{\"planned\":3,\"completed\":2,\"progressed\":1,\"notExecuted\":1,\"unplanned\":1,\"unconfirmed\":0}"
+    },
+    {
+      "name": "a4.week.preserved",
+      "pass": true,
+      "detail": "1/5/5/1"
+    },
+    {
+      "name": "a2.restart.weekStable",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a4.monthOct.preserved",
+      "pass": true,
+      "detail": "1/5/5/1"
+    },
+    {
+      "name": "a4.monthNov.preserved",
+      "pass": true,
+      "detail": "4/5/5/2"
+    },
+    {
+      "name": "a4.monthDec.dedup",
+      "pass": true,
+      "detail": "9/8/4/2"
+    },
+    {
+      "name": "a2.restart.monthsStable",
+      "pass": true,
+      "detail": ""
+    }
+  ]
+}

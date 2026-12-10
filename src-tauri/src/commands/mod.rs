@@ -5,7 +5,8 @@
 //! - 项目列表 / 创建 / 编辑 / 归档（T1-02）；
 //! - 工作事项创建 / 多项目独立副本批量创建 / 待安排列表（T1-03 / T1-04）；
 //! - 每日工作管理：工作台快照、安排日期、每日顺序、置顶、当前工作、暂时跳过、
-//!   工作进度记录（M2-01 ～ M2-04）。
+//!   工作进度记录（M2-01 ～ M2-04）；
+//! - 历史查询、日报、周报和月报（M4-01 ～ M4-03）。
 //!
 //! 刻意不提供：`execute_sql`、`query_sql`、任意文件读写或任意命令执行接口（TD 6.1）。
 //!
@@ -14,13 +15,15 @@
 
 pub mod daily_work;
 pub mod projects;
+pub mod reports;
 pub mod review;
 pub mod work_items;
 
 use serde::Serialize;
 use tauri::Manager;
 use workmanager_core::{
-    DailyWorkError, DatabaseError, ProjectError, ReviewError, SettingsError, WorkItemError,
+    DailyWorkError, DatabaseError, ProjectError, ReportError, ReviewError, SettingsError,
+    WorkItemError,
 };
 
 use crate::app_state::{AppState, DatabaseHealthResponse};
@@ -71,6 +74,15 @@ impl From<DailyWorkError> for CommandError {
 
 impl From<ReviewError> for CommandError {
     fn from(error: ReviewError) -> Self {
+        Self {
+            code: error.code().to_string(),
+            message: error.to_string(),
+        }
+    }
+}
+
+impl From<ReportError> for CommandError {
+    fn from(error: ReportError) -> Self {
         Self {
             code: error.code().to_string(),
             message: error.to_string(),

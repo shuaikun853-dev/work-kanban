@@ -81,10 +81,21 @@ fn setup_app(app: &mut tauri::App) -> Result<(), Box<dyn Error>> {
             false
         }
     };
+    // 3.3 按真实计划和复盘补齐历史日报；失败只记录，页面读取时还会再次尝试。
+    let backfilled_reports = match workmanager_core::ReportsService::backfill(&mut database) {
+        Ok(count) => count,
+        Err(error) => {
+            eprintln!(
+                "[WorkManager][startup] backfill_reports_failed code={}",
+                error.code()
+            );
+            0
+        }
+    };
 
     let schema_version = database.schema_version().unwrap_or(-1);
     println!(
-        "[WorkManager][startup] mode={} source={} exe={} data_root={} database={} schema_version={} created_new={} official_calendar_days={} due_review_created={}",
+        "[WorkManager][startup] mode={} source={} exe={} data_root={} database={} schema_version={} created_new={} official_calendar_days={} due_review_created={} backfilled_reports={}",
         paths.mode.as_str(),
         paths.data_source,
         paths.exe_path.display(),
@@ -93,7 +104,8 @@ fn setup_app(app: &mut tauri::App) -> Result<(), Box<dyn Error>> {
         schema_version,
         database.created_new(),
         official_days,
-        due_review_created
+        due_review_created,
+        backfilled_reports
     );
 
     // 3.3 便携目录移动后修复本安装已授权的开机启动路径；其他安装的启动项保持原样。
@@ -248,6 +260,10 @@ pub fn run() {
             commands::review::get_calendar_month,
             commands::review::set_calendar_override,
             commands::review::clear_calendar_override,
+            commands::reports::get_daily_report,
+            commands::reports::get_period_report,
+            commands::reports::query_history,
+            commands::reports::list_history_work_items,
         ])
         .setup(|app| {
             setup_app(app)?;
