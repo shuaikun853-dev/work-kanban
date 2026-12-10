@@ -1,0 +1,190 @@
+{
+  "stage": "first",
+  "generatedAt": "2026-12-10T04:45:25.367Z",
+  "passed": 36,
+  "total": 36,
+  "failed": 0,
+  "skipped": [],
+  "checks": [
+    {
+      "name": "导航.历史记录",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a5.flow.history",
+      "pass": true,
+      "detail": "工作总览 → 历史记录"
+    },
+    {
+      "name": "a1.byItem.entry",
+      "pass": true,
+      "detail": "[{\"workItemId\":\"m4-item-daily-a\",\"result\":\"completed\",\"source\":\"planned\",\"title\":\"虚构日报完成事项\",\"text\":\"虚构日报完成事项 虚构客户项目 已完成 复盘已确认 进度：全部完成\"}]"
+    },
+    {
+      "name": "a1.byItem.log",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a1.byItem.statusHistory",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a1.byProject.entries",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a1.byProject.snapshotTitles",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a1.byDate.results",
+      "pass": true,
+      "detail": "[[\"completed\",\"planned\"],[\"progressed\",\"planned\"],[\"not_executed\",\"planned\"],[\"completed\",\"unplanned\"]]"
+    },
+    {
+      "name": "a1.byDate.unplanned",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a1.byStatus.ids",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a1.sameDataset",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "导航.报告",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a5.flow.daily",
+      "pass": true,
+      "detail": "历史记录 → 报告日报"
+    },
+    {
+      "name": "a2.daily.counts",
+      "pass": true,
+      "detail": "{\"planned\":3,\"completed\":1,\"progressed\":1,\"notExecuted\":1,\"unplanned\":1,\"unconfirmed\":0}"
+    },
+    {
+      "name": "a2.daily.reviewConfirmed",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a2.daily.reviewBanner",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a2.daily.items",
+      "pass": true,
+      "detail": "[[\"虚构日报完成事项\",\"completed\",\"planned\"],[\"虚构日报推进事项\",\"progressed\",\"planned\"],[\"虚构日报未执行事项\",\"not_executed\",\"planned\"],[\"虚构计划外补录\",\"completed\",\"unplanned\"]]"
+    },
+    {
+      "name": "a2.daily.summary",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a2.daily.repeatGeneration",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a2.noWork",
+      "pass": true,
+      "detail": "{\"planned\":1,\"completed\":0,\"progressed\":0,\"notExecuted\":1,\"unplanned\":0,\"unconfirmed\":0}"
+    },
+    {
+      "name": "a2.unconfirmed.skipped",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a2.unconfirmed.pending",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a2.unconfirmed.notStarted",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a3.week.fourCounts",
+      "pass": true,
+      "detail": "1/5/5/1"
+    },
+    {
+      "name": "a3.week.range",
+      "pass": true,
+      "detail": "2026-10-05 ~ 2026-10-11"
+    },
+    {
+      "name": "a3.week.itemCompleted",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a3.month.fourCounts",
+      "pass": true,
+      "detail": "1/5/5/1"
+    },
+    {
+      "name": "a3.boundary.weekBefore",
+      "pass": true,
+      "detail": "1/1/1/0"
+    },
+    {
+      "name": "a3.boundary.weekAfter",
+      "pass": true,
+      "detail": "4/5/3/0"
+    },
+    {
+      "name": "a3.boundary.weekSplit",
+      "pass": true,
+      "detail": "[\"m4-item-week-boundary\",\"m4-item-month-boundary\",\"m4-item-no-review\",\"m4-item-no-work\"]"
+    },
+    {
+      "name": "a3.boundary.monthNov",
+      "pass": true,
+      "detail": "4/5/5/2"
+    },
+    {
+      "name": "a3.boundary.monthDec",
+      "pass": true,
+      "detail": "9/8/4/2"
+    },
+    {
+      "name": "a3.sameTitle.counts",
+      "pass": true,
+      "detail": "2/2/2/2"
+    },
+    {
+      "name": "a3.sameTitle.distinctIds",
+      "pass": true,
+      "detail": "[[\"m4-item-same-a\",\"同名虚构工作\"],[\"m4-item-same-b\",\"同名虚构工作\"]]"
+    },
+    {
+      "name": "a5.flow.week",
+      "pass": true,
+      "detail": "日报 → 周报"
+    },
+    {
+      "name": "a5.flow.month",
+      "pass": true,
+      "detail": "周报 → 月报"
+    }
+  ]
+}

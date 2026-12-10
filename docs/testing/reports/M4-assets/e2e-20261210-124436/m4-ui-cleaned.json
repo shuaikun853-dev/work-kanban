@@ -1,0 +1,70 @@
+{
+  "stage": "cleaned",
+  "generatedAt": "2026-12-10T04:45:55.274Z",
+  "passed": 12,
+  "total": 12,
+  "failed": 0,
+  "skipped": [],
+  "checks": [
+    {
+      "name": "a4.fingerprint.available",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "导航.历史记录",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a4.history.preserved",
+      "pass": true,
+      "detail": "[[\"m4-item-daily-a\",\"虚构日报完成事项\"],[\"m4-item-daily-b\",\"虚构日报推进事项\"],[\"m4-item-daily-c\",\"虚构日报未执行事项\"],[\"m4-item-unplanned\",\"虚构计划外补录\"]]"
+    },
+    {
+      "name": "导航.报告",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a4.daily.preserved",
+      "pass": true,
+      "detail": "{\"workDate\":\"2026-12-08\",\"reviewStatus\":\"completed\",\"counts\":{\"planned\":3,\"completed\":1,\"progressed\":1,\"notExecuted\":1,\"unplanned\":1,\"unconfirmed\":0},\"items\":[{\"workItemId\":\"m4-item-daily-a\",\"result\":\"completed\",\"source\":\"planned\",\"title\":\"虚构日报完成事项\",\"text\":\"虚构日报完成事项 虚构客户项目 进度：全部完成 已完成\"},{\"workItemId\":\"m4-item-daily-b\",\"result\":\"progressed\",\"source\":\"planned\",\"title\":\"虚构日报推进事项\",\"text\":\"虚构日报推进事项 虚构客户项目 进度：完成一半 有推进未完成\"},{\"workItemId\":\"m4-item-daily-c\",\"result\":\"not_executed\",\"source\":\"planned\",\"title\":\"虚构日报未执行事项\",\"text\":\"虚构日报未执行事项 虚构内部项目  未执行\"},{\"workItemId\":\"m4-item-unplanned\",\"result\":\"completed\",\"source\":\"unplanned\",\"title\":\"虚构计划外补录\",\"text\":\"虚构计划外补录 虚构内部项目 进度：虚构计划外补录进度 计划外补录\"}]}"
+    },
+    {
+      "name": "a2.restart.dailyStable",
+      "pass": true,
+      "detail": "{\"planned\":3,\"completed\":1,\"progressed\":1,\"notExecuted\":1,\"unplanned\":1,\"unconfirmed\":0}"
+    },
+    {
+      "name": "a4.week.preserved",
+      "pass": true,
+      "detail": "1/5/5/1"
+    },
+    {
+      "name": "a2.restart.weekStable",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a4.monthOct.preserved",
+      "pass": true,
+      "detail": "1/5/5/1"
+    },
+    {
+      "name": "a4.monthNov.preserved",
+      "pass": true,
+      "detail": "4/5/5/2"
+    },
+    {
+      "name": "a4.monthDec.dedup",
+      "pass": true,
+      "detail": "9/8/4/2"
+    },
+    {
+      "name": "a2.restart.monthsStable",
+      "pass": true,
+      "detail": ""
+    }
+  ]
+}

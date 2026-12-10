@@ -1,11 +1,11 @@
 # WorkManager 开发计划书
 
-**版本：** V3.1\
+**版本：** V3.2\
 **制定日期：** 2026-11-25\
-**计划状态：** V1 正式路线基线。main 已包含 M3 PR #24（合并提交 a07be52b73c44f37e6ab8904d71df129cd3bff40）；M3 用户验收通过并已合入。M4 未启动，须用户另行明确启动。M0 遗留事项仍按本计划状态表跟踪。\
+**计划状态：** V1 正式路线基线。main 已包含 M3 PR #24（合并提交 a07be52b73c44f37e6ab8904d71df129cd3bff40）；M3 用户验收通过并已合入。用户 2026-12-10 启动 M4，当前分支 `task/M4-history-reports` 已完成 M4-01～M4-03 开发自测与 A1～A5 阶段联测，状态为「待独立审计」；M4 PR 保持开放，合并须用户另行授权。M0 遗留事项仍按本计划状态表跟踪。\
 **产品定位：** Windows 个人本地工作管理软件\
 **开发方式：** DeepSeek Harness 负责实际代码实现、自测和提交；独立审计由独立审计对话负责；独立审计、用户验收和合并授权分别管理\
-**最近修订：** 2026-12-10。M3 R8 独立复核通过、用户验收通过；PR #24 按用户明确授权合并至 main，合并提交 a07be52b73c44f37e6ab8904d71df129cd3bff40。M4 未启动。
+**最近修订：** 2026-12-10。M4 开发自测与阶段联测完成，schema 12 → 13，新增 migration `0013_daily_report_snapshots`；交付状态「待独立审计」，未合并。
 
 ---
 
@@ -121,7 +121,7 @@ T1-01～T1-04 保留为历史实现和审计编号。后续新业务开发统一
 | M1 | 完整工作事项管理 | 工作字段与编辑、状态流转与历史、恢复已放弃事项、轻量子任务 | 已完成。[PR #18](https://github.com/shuaikun853-dev/work-kanban/pull/18)、[PR #19](https://github.com/shuaikun853-dev/work-kanban/pull/19)、[PR #20](https://github.com/shuaikun853-dev/work-kanban/pull/20) 已合入 main |
 | M2 | 每日工作管理 | 全局优先级与置顶、每日计划、当前工作、进度记录、四个真实页面 | **已验收、已合并。** 复核基线 `2d69e608`，R2 修复 `ddaaede`，复核实测 `ad8725d`，用户验收 2026-12-07 通过；[PR #22](https://github.com/shuaikun853-dev/work-kanban/pull/22) 合入 main `4ac65db`；schema 8 → 11 |
 | M3 | 每日复盘与提醒 | 工作日历、到岗记录、逐项复盘、提醒、托盘后台与开机启动 | **R8 独立复核通过；2026-12-10 用户验收通过；PR #24 已合并 main**（合并提交 a07be52b73c44f37e6ab8904d71df129cd3bff40；schema 11 → 12；migration `0012_daily_review_and_calendar` 已进入 main；R8 时钟 16/16、隔离 97/97（含 E2E 82/82）、Toast 32/32；遗留边界见 STATUS.md / M3-REPORT.md；M4 未启动） |
-| M4 | 历史查询与报表 | 四种维度查询、日报、周报、月报和统计口径 | 未开始 |
+| M4 | 历史查询与报表 | 四种维度查询、日报、周报、月报和统计口径 | **开发自测与 A1～A5 阶段联测通过，待独立审计。** 分支 `task/M4-history-reports`，schema 12 → 13，migration `0013_daily_report_snapshots`；证据见 [M4-REPORT.md](../testing/reports/M4-REPORT.md)。PR 保持开放，未合并 |
 | M5 | 附件、清理与备份 | 附件路径、保留期清理、用户确认后的备份恢复 | 未开始 |
 | M6 | 发布与最终验收 | 便携包、断网、D 盘审计、Windows 实机验收 | 未开始 |
 
@@ -269,6 +269,8 @@ M0-06-SUP-01 是独立补充修复，不是 M0-06 本身。M0-06 仍保持只读
 - 同一工作连续推进五天，工作事项数量为 1，每日计划次数和执行次数按实际记录，最终完成工作数量按唯一完成工作统计。
 - 工作档案后续清理后，一年内的历史快照仍可查询。
 - 不为个人使用场景增加没有明确需求的复杂图表和完成率。
+
+**M4-01～M4-03 实现范围（2026-12-10）：** 分支 `task/M4-history-reports`，开工基线 main `6994c6106a5050be3a1b70c2c5efd51ac58b8425`（schema 12）。追加 migration `0013_daily_report_snapshots`（schema 12 → 13）：每个工作日期一行，`summary_json` 保存稳定事项 ID、当时的标题/项目、来源、执行结果、简要进度和下一步；快照表无外键，工作档案清理后仍可查询和统计。新增 Rust Core `reports` 领域（日报生成/合并与启动补齐、自然周/自然月聚合、四项统计口径、按事项/项目/日期/状态历史查询）；新增 4 个 typed IPC 和前端严格 Bridge；交付「历史记录」与「报告（日报/周报/月报）」两个真实页面。A1～A5 真实 WebView2 联测 62/62 PASS（首轮 36、清理后 12、编排 14）；`cargo test --workspace` 312 passed / 0 failed / 2 ignored；`npm run check`、`npm run build`、`cargo fmt --check`、`git diff --check` 退出码 0。Debug EXE SHA-256 `0EB96C20…`。**当时状态：开发自测与阶段联测通过，待独立审计；用户验收和合并未开始。** 详见 [M4-REPORT.md](../testing/reports/M4-REPORT.md)。
 
 ## 11. M5：附件、数据清理与备份
 
@@ -542,3 +544,12 @@ M0-06-SUP-01 是独立补充修复，不是 M0-06 本身。M0-06 仍保持只读
 - main 已包含 M3 全部实现与 migration `0012_daily_review_and_calendar`，schema 版本从 11 升至 12。
 - M3 状态：**已验收、已合并**。真实托盘菜单点击、真实整机睡眠、Toast 桌面视觉、Release M3 提醒/托盘/Toast、M1/M2 检查器在 schema 12 上重跑仍为未验证边界，详见 `docs/testing/reports/M3-REPORT.md`。
 - M4 未启动，须用户另行明确启动。
+
+### 2026-12-10：M4 开发自测与阶段联测完成，待独立审计
+
+- 用户 2026-12-10 正式启动 M4。分支 `task/M4-history-reports`，开工基线 main `6994c6106a5050be3a1b70c2c5efd51ac58b8425`（schema 12）。
+- 追加 migration `0013_daily_report_snapshots`（schema 12 → 13）：每工作日期一行，`summary_json` 保存稳定事项 ID、当时的标题/项目、来源、执行结果、简要进度和下一步；快照无外键，档案清理后仍可查询和统计。
+- 新增 Rust Core `reports`（日报生成/合并与启动补齐、自然周/自然月聚合、四项统计口径、四维历史查询）、4 个 typed IPC、严格 Bridge 和「历史记录」「报告」两个真实页面；同步受 schema 13 影响的现用验证脚本常量。
+- 开发自测：`cargo test --workspace` **312 passed / 0 failed / 2 ignored**；`npm run check`、`npm run build`、`cargo fmt --all -- --check`、`cargo check --workspace --all-targets`、`git diff --check` 退出码 0。Debug 真实 WebView2 A1～A5 阶段联测 **62/62 PASS**（首轮 36、清理后 12、编排 14）；schema 12→13 升级与回滚专项 2/2。Debug EXE 19,388,416 字节，SHA-256 `0EB96C20624751A41F663EF10155E6F3A23D83A75EEB7431726E3969F61B6901`。
+- 阶段联测发现并修复：计划外完成事项未在期间统计标记 `completed`；A4 清理脚本未开启外键导致孤儿进度/历史。两项均已定向修复并复测。
+- 状态：**开发自测与阶段联测通过，待独立审计**；M4 PR 保持开放，用户验收与合并授权未开始。遗留：仅 Debug 联测、未验证 Release；A4 只模拟 `work_items` 删除，M5 完整清理/附件/备份未实现。详见 [M4-REPORT.md](../testing/reports/M4-REPORT.md)。

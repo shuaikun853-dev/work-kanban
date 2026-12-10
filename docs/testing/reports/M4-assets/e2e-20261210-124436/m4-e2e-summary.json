@@ -1,0 +1,341 @@
+{
+    "task":  "M4 历史查询与报表",
+    "generatedAt":  "2026-12-10T04:46:06.5533069Z",
+    "exe":  "target/debug/workmanager.exe",
+    "exeSha256":  "0EB96C20624751A41F663EF10155E6F3A23D83A75EEB7431726E3969F61B6901",
+    "exeSizeBytes":  19388416,
+    "runtimeMode":  "debug-test",
+    "root":  "\u003ctest-root\u003e/m4-e2e-20261210-124436",
+    "schemaVersion":  13,
+    "migrationCount":  13,
+    "first":  {
+                  "passed":  36,
+                  "total":  36,
+                  "failed":  0
+              },
+    "cleaned":  {
+                    "passed":  12,
+                    "total":  12,
+                    "failed":  0
+                },
+    "orchestratorChecks":  [
+                               {
+                                   "name":  "原生路径守卫：测试根信任锚",
+                                   "pass":  true,
+                                   "detail":  "\u003ctest-root\u003e"
+                               },
+                               {
+                                   "name":  "原生路径守卫：M4 用例根创建目标",
+                                   "pass":  true,
+                                   "detail":  "\u003ctest-root\u003e\\m4-e2e-20261210-124436"
+                               },
+                               {
+                                   "name":  "M4 用例根为新建或空目录",
+                                   "pass":  true,
+                                   "detail":  "拒绝复用旧数据库/旧证据"
+                               },
+                               {
+                                   "name":  "原生路径守卫：数据库与证据目标",
+                                   "pass":  true,
+                                   "detail":  "database/evidence"
+                               },
+                               {
+                                   "name":  "首次启动：Debug 实例身份与 schema 13 数据库",
+                                   "pass":  true,
+                                   "detail":  "\u003ctest-root\u003e\\m4-e2e-20261210-124436\\app\\data\\database\\work.db"
+                               },
+                               {
+                                   "name":  "虚构数据写入 schema 13 隔离库",
+                                   "pass":  true,
+                                   "detail":  "SEED_M4_OK={\"schemaVersion\": 13, \"projects\": 2, \"workItems\": 13, \"planDates\": 15, \"reviews\": 14, \"workLogs\": 12}"
+                               },
+                               {
+                                   "name":  "第二轮启动：Debug 实例身份",
+                                   "pass":  true,
+                                   "detail":  "pid=48848"
+                               },
+                               {
+                                   "name":  "A1～A3/A5 真实界面检查器通过",
+                                   "pass":  true,
+                                   "detail":  "m4-ui-first.json"
+                               },
+                               {
+                                   "name":  "A4 模拟档案清理：work_items 清空、引用级联、保留表不变",
+                                   "pass":  true,
+                                   "detail":  "CLEANUP_M4_OK={\"schemaVersion\": 13, \"before\": {\"work_items\": 13, \"daily_plans\": 15, \"daily_plan_items\": 18, \"daily_reviews\": 14, \"daily_review_items\": 18, \"work_logs\": 12, \"work_item_history\": 21, \"daily_report_snapshots\": 15}, \"after\": {\"work_items\": 0, \"daily_plans\": 15, \"daily_plan_items\": 18, \"daily_reviews\": 14, \"daily_review_items\": 18, \"work_logs\": 0, \"work_item_history\": 0, \"daily_report_snapshots\": 15}, \"cascade\": {\"workLogs\": 12, \"statusHistory\": 21}}"
+                               },
+                               {
+                                   "name":  "第三轮启动：清理后 Debug 实例身份",
+                                   "pass":  true,
+                                   "detail":  "pid=46828"
+                               },
+                               {
+                                   "name":  "A4 清理后历史与报表检查器通过",
+                                   "pass":  true,
+                                   "detail":  "m4-ui-cleaned.json"
+                               },
+                               {
+                                   "name":  "只读探针：schema 13 与 0013 migration",
+                                   "pass":  true,
+                                   "detail":  "schema=13 snapshots=15"
+                               },
+                               {
+                                   "name":  "只读探针：日报快照保留稳定事项 ID",
+                                   "pass":  true,
+                                   "detail":  "work_items=0"
+                               }
+                           ],
+    "snapshots":  [
+                      {
+                          "workDate":  "2026-10-05",
+                          "reviewStatus":  "completed",
+                          "generatedAt":  "2026-12-10T04:44:58.246Z",
+                          "updatedAt":  "2026-12-10T04:44:58.246Z",
+                          "itemCount":  1,
+                          "workItemIds":  [
+                                              "m4-item-week"
+                                          ],
+                          "results":  [
+                                          "progressed"
+                                      ]
+                      },
+                      {
+                          "workDate":  "2026-10-06",
+                          "reviewStatus":  "completed",
+                          "generatedAt":  "2026-12-10T04:44:58.249Z",
+                          "updatedAt":  "2026-12-10T04:44:58.249Z",
+                          "itemCount":  1,
+                          "workItemIds":  [
+                                              "m4-item-week"
+                                          ],
+                          "results":  [
+                                          "progressed"
+                                      ]
+                      },
+                      {
+                          "workDate":  "2026-10-07",
+                          "reviewStatus":  "completed",
+                          "generatedAt":  "2026-12-10T04:44:58.251Z",
+                          "updatedAt":  "2026-12-10T04:44:58.251Z",
+                          "itemCount":  1,
+                          "workItemIds":  [
+                                              "m4-item-week"
+                                          ],
+                          "results":  [
+                                          "progressed"
+                                      ]
+                      },
+                      {
+                          "workDate":  "2026-10-08",
+                          "reviewStatus":  "completed",
+                          "generatedAt":  "2026-12-10T04:44:58.253Z",
+                          "updatedAt":  "2026-12-10T04:44:58.253Z",
+                          "itemCount":  1,
+                          "workItemIds":  [
+                                              "m4-item-week"
+                                          ],
+                          "results":  [
+                                          "progressed"
+                                      ]
+                      },
+                      {
+                          "workDate":  "2026-10-09",
+                          "reviewStatus":  "completed",
+                          "generatedAt":  "2026-12-10T04:44:58.256Z",
+                          "updatedAt":  "2026-12-10T04:44:58.256Z",
+                          "itemCount":  1,
+                          "workItemIds":  [
+                                              "m4-item-week"
+                                          ],
+                          "results":  [
+                                          "completed"
+                                      ]
+                      },
+                      {
+                          "workDate":  "2026-11-16",
+                          "reviewStatus":  "completed",
+                          "generatedAt":  "2026-12-10T04:44:58.258Z",
+                          "updatedAt":  "2026-12-10T04:44:58.258Z",
+                          "itemCount":  1,
+                          "workItemIds":  [
+                                              "m4-item-same-a"
+                                          ],
+                          "results":  [
+                                          "completed"
+                                      ]
+                      },
+                      {
+                          "workDate":  "2026-11-17",
+                          "reviewStatus":  "completed",
+                          "generatedAt":  "2026-12-10T04:44:58.261Z",
+                          "updatedAt":  "2026-12-10T04:44:58.261Z",
+                          "itemCount":  1,
+                          "workItemIds":  [
+                                              "m4-item-same-b"
+                                          ],
+                          "results":  [
+                                          "completed"
+                                      ]
+                      },
+                      {
+                          "workDate":  "2026-11-27",
+                          "reviewStatus":  "completed",
+                          "generatedAt":  "2026-12-10T04:44:58.263Z",
+                          "updatedAt":  "2026-12-10T04:44:58.263Z",
+                          "itemCount":  1,
+                          "workItemIds":  [
+                                              "m4-item-week-boundary"
+                                          ],
+                          "results":  [
+                                          "progressed"
+                                      ]
+                      },
+                      {
+                          "workDate":  "2026-11-30",
+                          "reviewStatus":  "completed",
+                          "generatedAt":  "2026-12-10T04:44:58.265Z",
+                          "updatedAt":  "2026-12-10T04:44:58.265Z",
+                          "itemCount":  2,
+                          "workItemIds":  [
+                                              "m4-item-week-boundary",
+                                              "m4-item-month-boundary"
+                                          ],
+                          "results":  [
+                                          "progressed",
+                                          "progressed"
+                                      ]
+                      },
+                      {
+                          "workDate":  "2026-12-01",
+                          "reviewStatus":  "completed",
+                          "generatedAt":  "2026-12-10T04:44:58.268Z",
+                          "updatedAt":  "2026-12-10T04:44:58.268Z",
+                          "itemCount":  1,
+                          "workItemIds":  [
+                                              "m4-item-month-boundary"
+                                          ],
+                          "results":  [
+                                          "progressed"
+                                      ]
+                      },
+                      {
+                          "workDate":  "2026-12-04",
+                          "reviewStatus":  "not_started",
+                          "generatedAt":  "2026-12-10T04:44:58.272Z",
+                          "updatedAt":  "2026-12-10T04:45:23.039Z",
+                          "itemCount":  1,
+                          "workItemIds":  [
+                                              "m4-item-no-review"
+                                          ],
+                          "results":  [
+                                          null
+                                      ]
+                      },
+                      {
+                          "workDate":  "2026-12-05",
+                          "reviewStatus":  "completed",
+                          "generatedAt":  "2026-12-10T04:44:58.274Z",
+                          "updatedAt":  "2026-12-10T04:45:15.093Z",
+                          "itemCount":  1,
+                          "workItemIds":  [
+                                              "m4-item-no-work"
+                                          ],
+                          "results":  [
+                                          "not_executed"
+                                      ]
+                      },
+                      {
+                          "workDate":  "2026-12-07",
+                          "reviewStatus":  "pending",
+                          "generatedAt":  "2026-12-10T04:44:58.279Z",
+                          "updatedAt":  "2026-12-10T04:45:15.647Z",
+                          "itemCount":  1,
+                          "workItemIds":  [
+                                              "m4-item-pending"
+                                          ],
+                          "results":  [
+                                          null
+                                      ]
+                      },
+                      {
+                          "workDate":  "2026-12-08",
+                          "reviewStatus":  "completed",
+                          "generatedAt":  "2026-12-10T04:44:58.281Z",
+                          "updatedAt":  "2026-12-10T04:45:47.216Z",
+                          "itemCount":  4,
+                          "workItemIds":  [
+                                              "m4-item-daily-a",
+                                              "m4-item-daily-b",
+                                              "m4-item-daily-c",
+                                              "m4-item-unplanned"
+                                          ],
+                          "results":  [
+                                          "completed",
+                                          "progressed",
+                                          "not_executed",
+                                          "completed"
+                                      ]
+                      },
+                      {
+                          "workDate":  "2026-12-09",
+                          "reviewStatus":  "skipped",
+                          "generatedAt":  "2026-12-10T04:44:58.286Z",
+                          "updatedAt":  "2026-12-10T04:45:15.362Z",
+                          "itemCount":  1,
+                          "workItemIds":  [
+                                              "m4-item-skipped"
+                                          ],
+                          "results":  [
+                                          null
+                                      ]
+                      }
+                  ],
+    "tableCounts":  {
+                        "projects":  2,
+                        "work_items":  0,
+                        "daily_plans":  15,
+                        "daily_plan_items":  18,
+                        "daily_reviews":  14,
+                        "daily_review_items":  18,
+                        "work_logs":  0,
+                        "work_item_history":  0,
+                        "daily_report_snapshots":  15,
+                        "calendar_days":  106
+                    },
+    "duplicateSnapshotDates":  0,
+    "seed":  {
+                 "schemaVersion":  13,
+                 "projects":  2,
+                 "workItems":  13,
+                 "planDates":  15,
+                 "reviews":  14,
+                 "workLogs":  12
+             },
+    "cleanup":  {
+                    "schemaVersion":  13,
+                    "before":  {
+                                   "work_items":  13,
+                                   "daily_plans":  15,
+                                   "daily_plan_items":  18,
+                                   "daily_reviews":  14,
+                                   "daily_review_items":  18,
+                                   "work_logs":  12,
+                                   "work_item_history":  21,
+                                   "daily_report_snapshots":  15
+                               },
+                    "after":  {
+                                  "work_items":  0,
+                                  "daily_plans":  15,
+                                  "daily_plan_items":  18,
+                                  "daily_reviews":  14,
+                                  "daily_review_items":  18,
+                                  "work_logs":  0,
+                                  "work_item_history":  0,
+                                  "daily_report_snapshots":  15
+                              },
+                    "cascade":  {
+                                    "workLogs":  12,
+                                    "statusHistory":  21
+                                }
+                }
+}
