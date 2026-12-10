@@ -129,6 +129,8 @@ CREATE TABLE daily_report_snapshots (
 
 ### A7 门禁命令（均在实际受测代码上执行）
 
+完整命令、退出码和受测提交记录见 [gates-summary.txt](M4-assets/e2e-20261210-124436/gates-summary.txt)。
+
 | 命令 | 结果 | 退出码 |
 |---|---|---|
 | `cargo test --workspace` | **312 passed / 0 failed / 2 ignored**（2 个既有符号链接测试仍为 ignored） | 0 |

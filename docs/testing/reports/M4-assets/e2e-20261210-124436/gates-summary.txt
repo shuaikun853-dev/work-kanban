@@ -1,0 +1,48 @@
+M4 历史查询与报表 — 门禁记录（2026-12-10）
+
+受测代码/测试/脚本提交：7983a3f（feat/test 四个提交）
+文档与证据提交：86dc9fb、2070a70（仅文档差异，不改变产品代码）
+验证环境：Windows 10；Debug EXE 由 `npm run tauri -- build --debug --no-bundle` 构建
+
+命令与结果
+----------
+1. cargo test --workspace
+   退出码 0
+   312 passed / 0 failed / 2 ignored（2 个既有符号链接测试仍为 ignored）
+   含 reports 10 passed、reports_migration 2 passed
+
+2. npm run check
+   退出码 0
+   svelte-check 0 errors；work-item/title/daily-work/review/reports Bridge 契约测试全部通过；
+   Design Token 49/49
+
+3. npm run build
+   退出码 0
+   Vite 215 modules transformed
+
+4. cargo fmt --all -- --check
+   退出码 0
+
+5. cargo check --workspace --all-targets
+   退出码 0
+
+6. git diff --check
+   退出码 0
+
+7. powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\verify\verify-m4-ui.ps1
+   退出码 0
+   62/62 PASS（首轮 36、清理后 12、编排 14）
+   证据：m4-e2e-summary.json、m4-ui-first.json、m4-ui-cleaned.json、m4-fingerprint.json
+
+8. npm run tauri -- build --debug --no-bundle
+   退出码 0
+   Debug EXE：19,388,416 字节
+   SHA-256：0EB96C20624751A41F663EF10155E6F3A23D83A75EEB7431726E3969F61B6901
+
+说明
+----
+- schema 12 → 13；migration 0013_daily_report_snapshots；A4 清理后快照 15 行、work_items 0、
+  work_logs/ status history 级联为 0、外键检查为空。
+- 既有 M1/M2/M3/T1-04/Release 验证入口只完成 schema 13 常量同步和语法检查，未在 schema 13 重跑；
+  不能写成这些入口已在 schema 13 通过。
+- Release 便携包、真实鼠标键盘、M5 完整清理/附件/备份未验证。
