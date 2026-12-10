@@ -1,0 +1,80 @@
+{
+  "stage": "first",
+  "fingerprint": {
+    "daily": {
+      "workDate": "2026-12-08",
+      "reviewStatus": "completed",
+      "counts": {
+        "planned": 3,
+        "completed": 1,
+        "progressed": 1,
+        "notExecuted": 1,
+        "unplanned": 1,
+        "unconfirmed": 0
+      },
+      "items": [
+        {
+          "workItemId": "m4-item-daily-a",
+          "result": "completed",
+          "source": "planned",
+          "title": "虚构日报完成事项",
+          "text": "虚构日报完成事项 虚构客户项目 进度：全部完成 已完成"
+        },
+        {
+          "workItemId": "m4-item-daily-b",
+          "result": "progressed",
+          "source": "planned",
+          "title": "虚构日报推进事项",
+          "text": "虚构日报推进事项 虚构客户项目 进度：完成一半 有推进未完成"
+        },
+        {
+          "workItemId": "m4-item-daily-c",
+          "result": "not_executed",
+          "source": "planned",
+          "title": "虚构日报未执行事项",
+          "text": "虚构日报未执行事项 虚构内部项目  未执行"
+        },
+        {
+          "workItemId": "m4-item-unplanned",
+          "result": "completed",
+          "source": "unplanned",
+          "title": "虚构计划外补录",
+          "text": "虚构计划外补录 虚构内部项目 进度：虚构计划外补录进度 计划外补录"
+        }
+      ]
+    },
+    "weekOct": {
+      "stats": {
+        "unique": 1,
+        "plans": 5,
+        "executions": 5,
+        "completed": 1
+      },
+      "items": [
+        {
+          "workItemId": "m4-item-week",
+          "completed": "true",
+          "title": "虚构连续五天工作"
+        }
+      ]
+    },
+    "monthOct": {
+      "unique": 1,
+      "plans": 5,
+      "executions": 5,
+      "completed": 1
+    },
+    "monthNov": {
+      "unique": 4,
+      "plans": 5,
+      "executions": 5,
+      "completed": 2
+    },
+    "monthDec": {
+      "unique": 9,
+      "plans": 8,
+      "executions": 4,
+      "completed": 2
+    }
+  }
+}

@@ -1,0 +1,55 @@
+{
+  "stage": "refresh",
+  "generatedAt": "2026-12-10T10:36:18.704Z",
+  "passed": 9,
+  "total": 9,
+  "failed": 0,
+  "skipped": [],
+  "checks": [
+    {
+      "name": "导航.工作总览",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "p1.reviewPanel",
+      "pass": true,
+      "detail": "上个工作日复盘 12月9日 星期三 待复盘 · 已确认 0 / 1 项 上班时间 未设置（复盘提醒未启用） 去设置 到岗 今日未记录  我已到工位  读取上个工作日的真实计划，逐项确认后完成复盘。 还有 2 个工作日未复盘，优先处理最早的\n          9月23日。  开始复盘"
+    },
+    {
+      "name": "p1.reviewDate",
+      "pass": true,
+      "detail": "9月23日 星期三 · 已确认 0 /\n            1 项"
+    },
+    {
+      "name": "p1.confirmCompleted",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "导航.报告",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "p1.week.refreshed",
+      "pass": true,
+      "detail": "2/2/1/2"
+    },
+    {
+      "name": "p1.week.reviewStatus",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "导航.历史记录",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "p1.history.refreshed",
+      "pass": true,
+      "detail": "[[\"m4-item-refresh\",\"completed\",\"虚构待复盘刷新事项 虚构客户项目 已完成 复盘已确认\"]]"
+    }
+  ]
+}

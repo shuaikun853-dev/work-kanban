@@ -1,9 +1,9 @@
 # WorkManager 开发状态
 
-**更新日期** 2026-12-10（M4 开发自测与阶段联测完成，待独立审计）\
+**更新日期** 2026-12-10（M4 第二轮定向修复完成，待重新独立审计）\
 **开发计划：** [DEVELOPMENT_PLAN.md V3.2](development/DEVELOPMENT_PLAN.md)\
-**当前里程碑** M1、M2、M3 已完成并合入 main。M4 已启动：`task/M4-history-reports` 完成 M4-01～M4-03 开发自测与 A1～A5 阶段联测，schema 12 → 13，状态为「待独立审计」；M4 PR 保持开放，用户验收和合并授权未开始。
-**总体状态** M1、M2、M3 已完成并合入 main。M4 开发自测通过：`cargo test --workspace` 312 passed / 0 failed / 2 ignored；`npm run check`、`npm run build`、`cargo fmt --check`、`git diff --check` 退出码 0；A1～A5 真实 WebView2 联测 62/62。新增 migration `0013_daily_report_snapshots`（schema 13）。未独立审计、未用户验收、未合并。M5 未开始。
+**当前里程碑** M1、M2、M3 已完成并合入 main。M4 `task/M4-history-reports` 完成 M4-01～M4-03 交付；第一轮独立审计不通过（1 项 P1、4 项 P2），第二轮定向修复已完成，schema 保持 13，状态为「待重新独立审计」；M4 PR 保持开放，用户验收和合并授权未开始。
+**总体状态** M1、M2、M3 已完成并合入 main。M4 第二轮修复后门禁：`cargo test --workspace` 320 passed / 0 failed / 2 ignored；`npm run check`、`npm run build`、`cargo fmt --check`、`cargo check --workspace --all-targets`、`git diff --check` 退出码 0；真实 WebView2 联测 81/81（首轮 42、P1 复盘刷新 9、清理后 14、编排 16）。schema 13 与 migration `0013_daily_report_snapshots` 不变。未重新独立审计、未用户验收、未合并。M5 未开始。
 
 ---
 
@@ -20,7 +20,7 @@
 | M1-03 | 验收基线 `ff8ad383cfa32bee503fe41159bb3dd033905181`，整合复测 `dfd406f` | 独立复核与用户验收通过。[PR #20](https://github.com/shuaikun853-dev/work-kanban/pull/20) 已合入 `c6ff0d8e378b9b69389276c16dac8fe9c90fac11` |
 | M2 | main `4ac65db`（PR #22 合并提交）；复核基线 `2d69e608`、R2 修复 `ddaaede`、复核实测 `ad8725d`；验收版本 `ad8725d`，Debug EXE SHA-256 `5d39bea…` | **独立复核通过；用户验收通过；已合并 main。** M2-01～M2-05 实现 + schema 8 → 11；独立审计六项修复（`ed29cf6`/`08885ee`）；独立复核四项补正（`22ecf77`）；R2 阻塞 B1 修复（`ddaaede`：写命令串行化、A17 真实时序、取消测试回写）。最终 Debug E2E **338 + 37 + 48** 项 PASS、DB 探针 **77** 项 PASS、关闭隔离专项 **35/35**、Junction 守卫 **25/25**、`cargo test --workspace` 245 passed / 2 ignored；证据 `M2-assets/e2e-20261207-r2fix/`、`e2e-ext-20261207-r2fix/`，详见 [M2-REPORT.md](testing/reports/M2-REPORT.md) 第 10、11、12 节。遗留：Release 未验证、写链无超时、R2 传输层响应晚到分支未构造、R3 身份替换未做故障注入 |
 | M3 | 分支 task/M3-daily-review-reminders；R8 复核基线 e11107d；R8 代码/测试提交 75dd9e3、复核自检 993c68f；用户验收基线 8d1247b1c7a7679d0ff2838dca279e7cc8adc4f7 | **R8 独立复核通过；2026-12-10 用户验收通过；已合并 main。** PR #24 合并提交 `a07be52b73c44f37e6ab8904d71df129cd3bff40`；schema 11 → 12，migration `0012_daily_review_and_calendar` 已进入 main。R8：时钟 16/16、隔离 97/97（含 E2E 82/82、设置清理 4/4）、Toast 32/32。遗留未验证：真实托盘菜单点击、真实整机睡眠、Toast 桌面视觉、Release M3 提醒/托盘/Toast、M1/M2 检查器在 schema 12 上重跑；一次既有 short-resume 时序超时后重跑通过。详见 M3-REPORT.md 第 16、17 节 |
-| M4 | 分支 `task/M4-history-reports`；开工基线 main `6994c6106a5050be3a1b70c2c5efd51ac58b8425`（schema 12）；PR [#25](https://github.com/shuaikun853-dev/work-kanban/pull/25) OPEN，交付 HEAD `86dc9fb`（PR 最终 HEAD 以 PR 页面为准） | **开发自测与 A1～A5 阶段联测通过，待独立审计。** 新增 migration `0013_daily_report_snapshots`（schema 12 → 13）；历史四维查询、日报、周报/月报和四项统计口径。`cargo test --workspace` 312 passed / 0 failed / 2 ignored；`npm run check`、`npm run build`、`cargo fmt --check`、`git diff --check` 退出码 0；Debug 真实 WebView2 62/62 PASS。证据 `docs/testing/reports/M4-assets/e2e-20261210-124436/`，详见 [M4-REPORT.md](testing/reports/M4-REPORT.md)。未独立审计、未用户验收、未合并 |
+| M4 | 分支 `task/M4-history-reports`；开工基线 main `6994c6106a5050be3a1b70c2c5efd51ac58b8425`（schema 12）；第一轮修复前 HEAD `01f62ce8b5412af9e3b0fc0a94cee1f79ce86b61`；PR [#25](https://github.com/shuaikun853-dev/work-kanban/pull/25) OPEN、MERGEABLE，第二轮修复后 HEAD 以 PR 页面为准 | **第一轮独立审计不通过（P1 + P2-02～P2-05）；第二轮定向修复完成，待重新独立审计。** schema 保持 13（无新增 migration）；修复日报快照刷新、恢复事项历史计划、生命周期完成数量、历史项目+状态组合筛选、已清理事项稳定 ID 查询。门禁：`cargo test --workspace` 320 passed / 0 failed / 2 ignored；`npm run check`、`npm run build`、`cargo fmt --check`、`cargo check --workspace --all-targets`、`git diff --check` 退出码 0；Debug 真实 WebView2 **81/81 PASS**（首轮 42、P1 刷新 9、清理后 14、编排 16）。证据 `docs/testing/reports/M4-assets/e2e-20261210-183514/`，详见 [M4-REPORT.md](testing/reports/M4-REPORT.md) 第 10 节。未重新独立审计、未用户验收、未合并 |
 | PR #10 / #11 / #12 | `docs/m0-closeout-sync` / `docs/t1-04-acceptance-status-20261130` / `docs/p2-01-risk-acceptance` | 均 OPEN、CONFLICTING。用户要求保持 OPEN；本任务不关闭、不合并、不修改它们 |
 
 ### P2-01（2026-11-30 用户决定）
@@ -149,7 +149,7 @@
 | M1-03 | 轻量子任务 | **已验收、已合并。** `ff8ad38` 通过独立复核及用户验收。[PR #20](https://github.com/shuaikun853-dev/work-kanban/pull/20) |
 | M2 | 每日工作管理 | **已验收、已合并。** 复核基线 `2d69e608`，R2 修复 `ddaaede`，复核实测 `ad8725d`，用户验收 2026-12-07 通过；[PR #22](https://github.com/shuaikun853-dev/work-kanban/pull/22) 合入 `4ac65db`；schema 8 → 11，含 migration 0011。证据见 [M2-REPORT.md](testing/reports/M2-REPORT.md) 第 1～12 节 |
 | M3 | 分支 task/M3-daily-review-reminders；R8 复核基线 e11107d；R8 代码/测试提交 75dd9e3、复核自检 993c68f；用户验收基线 8d1247b1c7a7679d0ff2838dca279e7cc8adc4f7 | **R8 独立复核通过；2026-12-10 用户验收通过；已合并 main。** PR #24 合并提交 `a07be52b73c44f37e6ab8904d71df129cd3bff40`；schema 11 → 12，migration `0012_daily_review_and_calendar` 已进入 main。R8：时钟 16/16、隔离 97/97（含 E2E 82/82、设置清理 4/4）、Toast 32/32。遗留未验证：真实托盘菜单点击、真实整机睡眠、Toast 桌面视觉、Release M3 提醒/托盘/Toast、M1/M2 检查器在 schema 12 上重跑；一次既有 short-resume 时序超时后重跑通过。详见 M3-REPORT.md 第 16、17 节 |
-| M4 | 历史查询与报表 | **开发自测与 A1～A5 阶段联测通过，待独立审计。** 分支 `task/M4-history-reports`，开工基线 `6994c61`（schema 12）；migration `0013_daily_report_snapshots`（schema 12 → 13）。`cargo test --workspace` 312 passed / 0 failed / 2 ignored；`npm run check`、`npm run build`、`cargo fmt --check`、`git diff --check` 退出码 0；Debug 真实 WebView2 62/62 PASS。PR [#25](https://github.com/shuaikun853-dev/work-kanban/pull/25) OPEN。证据 `docs/testing/reports/M4-assets/e2e-20261210-124436/`，详见 [M4-REPORT.md](testing/reports/M4-REPORT.md)。未独立审计、未用户验收、未合并 |
+| M4 | 历史查询与报表 | **第一轮独立审计不通过（P1 + P2-02～P2-05）；第二轮定向修复完成，待重新独立审计。** 分支 `task/M4-history-reports`，开工基线 `6994c61`（schema 12）；migration `0013_daily_report_snapshots`（schema 12 → 13，本轮不新增）。门禁：`cargo test --workspace` 320 passed / 0 failed / 2 ignored；`npm run check`、`npm run build`、`cargo fmt --check`、`cargo check --workspace --all-targets`、`git diff --check` 退出码 0；Debug 真实 WebView2 81/81 PASS。PR [#25](https://github.com/shuaikun853-dev/work-kanban/pull/25) OPEN、MERGEABLE。证据 `docs/testing/reports/M4-assets/e2e-20261210-183514/`，详见 [M4-REPORT.md](testing/reports/M4-REPORT.md) 第 10 节。未重新独立审计、未用户验收、未合并 |
 | M5 | 附件、清理与备份 | 未开始 |
 | M6 | 发布与最终验收 | 未开始 |
 
@@ -191,10 +191,11 @@
 32. **已提交证据的截图未逐张脱敏：** JSON 已覆盖本机路径；PNG 截图未逐张复查是否包含路径文本。
 33. **M4 只完成 Debug 阶段联测：** 未构建/验证 Release 便携包的日报补齐、历史/报表页面、DPI 和最小窗口；不能写成 Release 已通过。
 34. **M4 A4 只模拟删除 `work_items`：** 未实现/验证 M5 的完整清理（3 个月档案、详细日志、附件路径、1 年每日数据）和备份恢复。
-35. **M4 历史「按状态」只覆盖当前仍存在的事项：** 档案清理后可按日期/项目/事项 ID 查快照，但已清理事项不再出现在状态筛选中。
+35. **M4 历史「按状态」只覆盖当前仍存在的事项：** 档案清理后已清理事项仍出现在历史筛选项并标注「档案已清理」，可按日期/项目/事项 ID 查快照，但「生命周期状态」筛选仍只对当前存在的事项生效，不为已清理事项虚构状态。
 36. **M4 补录项目 ID 解析边界：** 计划外条目首次生成快照时，只有当前事项项目名称与复盘快照项目名称一致才回填 `project_id`；补录后立即改派再首次生成日报时项目 ID 可能为空（名称仍保留）。
 37. **M4 快照合并保留未匹配旧条目：** 如果计划项被删除（M4 无删除入口），同一快照旧条目继续保留；同一天重新添加同名计划可能出现两条记录。
-38. **M4 启动补齐为逐日生成：** 历史日期很多时会增加启动耗时；个人规模可接受，未做批量优化。`summary_json` 内部结构尚未版本化迁移。
+38. **M4 补齐/刷新为逐日生成：** 历史日期很多时会增加启动补齐或全量历史查询耗时；个人规模可接受，未做批量优化。`summary_json` 内部结构尚未版本化迁移；第二轮新增 `completedItems` 以 `serde(default)` 兼容旧快照。
+39. **M4 完成事实只增不减：** 生命周期完成事件按业务日期冻结进日报快照，刷新时合并旧 `completedItems`，避免 M5 删除 `work_items` 后完成数量回退；当前产品没有撤销完成操作，因此不做删除完成事实的分支。
 
 ### 待用户确认事项
 
@@ -219,7 +220,7 @@
 5. M0-06-SUP-01 是否补做独立审计由用户决定；在补做并记录 PASS 之前保持待审计 / 待核实。
 6. M2-05 标题栏验收包括右上角最小化、最大化／还原、关闭图标按钮、扩大点击区域和调大 WorkManager 标题字号（DEC-036），已由 Debug 实机、最小窗口检查与用户验收覆盖。
 7. 后续任务仍按阶段取得独立复核、用户验收和合并授权；AI 不擅自合并 PR。M5 待用户另行启动。
-8. M4 已创建 `task/M4-history-reports` 分支和 [PR #25](https://github.com/shuaikun853-dev/work-kanban/pull/25)，完成开发自测与阶段联测；当前状态「待独立审计」。PR 保持开放，独立审计、用户验收和合并授权未开始。详见第 1、4 节和 [M4-REPORT.md](testing/reports/M4-REPORT.md)。
+8. M4 已创建 `task/M4-history-reports` 分支和 [PR #25](https://github.com/shuaikun853-dev/work-kanban/pull/25)。第一轮独立审计不通过（1 项 P1、4 项 P2），第二轮定向修复已完成并推送；当前状态「待重新独立审计」。PR 保持开放，重新独立审计、用户验收和合并授权未开始。详见第 1、4 节和 [M4-REPORT.md](testing/reports/M4-REPORT.md) 第 10 节。
 
 ---
 
@@ -235,4 +236,4 @@
 - 未取得用户决定的方案只能标记为建议或待确认。
 - 所有状态变化必须同步更新 DEVELOPMENT_PLAN.md 和 STATUS.md，并保留历史证据。
 
-**当前结论** M1、M2、M3 已完成并合入 main。M4 已完成 M4-01～M4-03 开发自测和 A1～A5 阶段联测：`cargo test --workspace` 312 passed / 0 failed / 2 ignored；`npm run check`、`npm run build`、`cargo fmt --check`、`git diff --check` 退出码 0；Debug 真实 WebView2 62/62 PASS；schema 12 → 13，新增 migration `0013_daily_report_snapshots`。M4 当前状态为「待独立审计」，未用户验收、未合并；M5 未开始。遗留未验证事项按 M4-REPORT 第 8 节和本文件第 5 节披露。
+**当前结论** M1、M2、M3 已完成并合入 main。M4 第一轮独立审计不通过后，第二轮定向修复已完成：`cargo test --workspace` 320 passed / 0 failed / 2 ignored；`npm run check`、`npm run build`、`cargo fmt --check`、`cargo check --workspace --all-targets`、`git diff --check` 退出码 0；Debug 真实 WebView2 81/81 PASS；schema 保持 13（migration `0013_daily_report_snapshots`，本轮无新增）。M4 当前状态为「待重新独立审计」，未用户验收、未合并；M5 未开始。遗留未验证事项按 M4-REPORT 第 8、10 节和本文件第 5 节披露。
