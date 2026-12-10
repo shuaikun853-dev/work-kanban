@@ -294,6 +294,14 @@ try {
     $firstEvidence = Get-Content -LiteralPath (Join-Path $EvidenceDir 'm4-ui-first.json') -Raw -Encoding UTF8 | ConvertFrom-Json
     $refreshEvidence = Get-Content -LiteralPath (Join-Path $EvidenceDir 'm4-ui-refresh.json') -Raw -Encoding UTF8 | ConvertFrom-Json
     $cleanedEvidence = Get-Content -LiteralPath (Join-Path $EvidenceDir 'm4-ui-cleaned.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+
+    # 汇总数字只能来自真实执行结果：先固定本轮全部检查，再写入，最后回读复核。
+    # 汇总文件写入只是证据保存，不登记为新的测试项。
+    $orchestratorChecks = @($script:Checks.ToArray())
+    $failed = @($orchestratorChecks | Where-Object { -not $_.pass })
+    $total = [int]$firstEvidence.total + [int]$refreshEvidence.total + [int]$cleanedEvidence.total + $orchestratorChecks.Count
+    $passed = [int]$firstEvidence.passed + [int]$refreshEvidence.passed + [int]$cleanedEvidence.passed + ($orchestratorChecks.Count - $failed.Count)
+
     $summary = [pscustomobject]@{
         task = 'M4 历史查询与报表'
         generatedAt = (Get-Date).ToUniversalTime().ToString('o')
@@ -307,7 +315,10 @@ try {
         first = [pscustomobject]@{ passed = $firstEvidence.passed; total = $firstEvidence.total; failed = $firstEvidence.failed }
         refresh = [pscustomobject]@{ passed = $refreshEvidence.passed; total = $refreshEvidence.total; failed = $refreshEvidence.failed }
         cleaned = [pscustomobject]@{ passed = $cleanedEvidence.passed; total = $cleanedEvidence.total; failed = $cleanedEvidence.failed }
-        orchestratorChecks = $script:Checks.ToArray()
+        orchestratorChecks = $orchestratorChecks
+        total = $total
+        passed = $passed
+        failed = $failed.Count
         snapshots = $probe.snapshots
         tableCounts = $probe.tableCounts
         duplicateSnapshotDates = $probe.duplicateSnapshotDates
@@ -316,11 +327,21 @@ try {
     }
     $summaryPath = Join-Path $EvidenceDir 'm4-e2e-summary.json'
     Write-M3SanitizedSummary $summary $summaryPath | Out-Null
-    Add-Check 'M4 阶段联测汇总写入' (Test-Path -LiteralPath $summaryPath) 'm4-e2e-summary.json'
 
-    $failed = @($script:Checks | Where-Object { -not $_.pass })
-    $total = $firstEvidence.total + $refreshEvidence.total + $cleanedEvidence.total + $script:Checks.Count
-    $passed = $firstEvidence.passed + $refreshEvidence.passed + $cleanedEvidence.passed + ($script:Checks.Count - $failed.Count)
+    $written = Get-Content -LiteralPath $summaryPath -Raw -Encoding UTF8 | ConvertFrom-Json
+    $writtenChecks = @($written.orchestratorChecks)
+    $recomputedTotal = [int]$written.first.total + [int]$written.refresh.total + [int]$written.cleaned.total + $writtenChecks.Count
+    $recomputedPassed = [int]$written.first.passed + [int]$written.refresh.passed + [int]$written.cleaned.passed +
+        @($writtenChecks | Where-Object { $_.pass }).Count
+    if (
+        [int]$written.total -ne $recomputedTotal -or
+        [int]$written.passed -ne $recomputedPassed -or
+        ([int]$written.total - [int]$written.passed) -ne [int]$written.failed
+    ) {
+        throw ('汇总 JSON 与真实检查数量不一致：written=' + [string]$written.passed + '/' + [string]$written.total +
+            ' recomputed=' + [string]$recomputedPassed + '/' + [string]$recomputedTotal)
+    }
+
     Write-Host "M4_E2E_RESULT passed=$passed total=$total"
     Write-Host "M4_E2E_EVIDENCE=$summaryPath"
     if ($failed.Count -gt 0) {

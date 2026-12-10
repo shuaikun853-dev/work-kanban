@@ -313,6 +313,63 @@ async function waitText(selector, expected, label, timeoutMs = 20_000) {
   return false;
 }
 
+/**
+ * 等待按钮结束上一轮查询后，在页面内安装加载周期观察器。
+ *
+ * `Button` 的 `loading` 同时渲染 `disabled` 和 `aria-busy`；观察这两个属性就能确认
+ * 本轮查询真正开始和结束。安装观察器与触发动作分开，触发后必须等到本轮 finished，
+ * 才能读取本轮结果，不能用固定 sleep 或上一轮残留摘要。
+ */
+async function armLoadingWatch(selector, key, label, timeoutMs = 20_000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const result = await evaluate(`(() => {
+      const button = document.querySelector(${JSON.stringify(selector)});
+      if (!button) return 'missing';
+      if (button.disabled || button.getAttribute('aria-busy') === 'true') return 'busy';
+      const state = { started: false, finished: false, observer: null };
+      state.observer = new MutationObserver(() => {
+        if (!button.isConnected) return;
+        if (button.disabled || button.getAttribute('aria-busy') === 'true') state.started = true;
+        else if (state.started) state.finished = true;
+      });
+      state.observer.observe(button, {
+        attributes: true,
+        attributeFilter: ['disabled', 'aria-busy']
+      });
+      window[${JSON.stringify(key)}] = state;
+      return 'armed';
+    })()`);
+    if (result === 'armed') {
+      return true;
+    }
+    if (result === 'missing') {
+      check(`${label}（等待查询按钮）`, false, '未找到按钮');
+      return false;
+    }
+    await sleep(100);
+  }
+  check(`${label}（等待上一轮结束）`, false, `timeout after ${timeoutMs}ms`);
+  return false;
+}
+
+/** 等待本轮加载完成；只有亲眼看到开始和结束才算完成。 */
+async function waitLoadingCycle(key, label) {
+  const started = await waitFor(
+    `window[${JSON.stringify(key)}]?.started === true`,
+    `${label}（查询开始）`
+  );
+  const finished =
+    started &&
+    (await waitFor(`window[${JSON.stringify(key)}]?.finished === true`, `${label}（查询结束）`));
+  await evaluate(`(() => {
+    window[${JSON.stringify(key)}]?.observer?.disconnect();
+    window[${JSON.stringify(key)}] = null;
+    return true;
+  })()`);
+  return Boolean(started && finished);
+}
+
 async function click(selector) {
   return evaluate(`(() => {
     const element = document.querySelector(${JSON.stringify(selector)});
@@ -415,6 +472,7 @@ async function readDailyItems() {
   return evaluate(`Array.from(document.querySelectorAll('[data-report-item]')).map((el) => ({
     workItemId: el.getAttribute('data-work-item-id'),
     result: el.getAttribute('data-result'),
+    lifecycleCompleted: el.getAttribute('data-lifecycle-completed'),
     source: el.getAttribute('data-source'),
     title: el.querySelector('[data-report-item-title]')?.textContent?.trim() ?? '',
     text: (el.textContent ?? '').trim()
@@ -464,13 +522,24 @@ async function openPage(label) {
   await sleep(300);
 }
 
-async function selectHistoryFilters({ item = '', project = '', status = '', from = '', to = '' }) {
-  await setSelect('[data-history-filter="item"]', item);
-  await setSelect('[data-history-filter="project"]', project);
-  await setSelect('[data-history-filter="status"]', status);
-  await setInput('[data-history-filter="from"]', from);
-  await setInput('[data-history-filter="to"]', to);
-  await click('[data-action="history-query"]');
+/**
+ * 设置筛选条件并执行一次查询：先等到上一轮结束、按钮可点击，再点击；点击后必须
+ * 等到本轮加载真正开始并结束，调用方才校验本轮结果。
+ */
+async function selectHistoryFilters(filters, label = '历史查询') {
+  await setSelect('[data-history-filter="item"]', filters.item ?? '');
+  await setSelect('[data-history-filter="project"]', filters.project ?? '');
+  await setSelect('[data-history-filter="status"]', filters.status ?? '');
+  await setInput('[data-history-filter="from"]', filters.from ?? '');
+  await setInput('[data-history-filter="to"]', filters.to ?? '');
+  if (!(await armLoadingWatch('[data-action="history-query"]', '__m4HistoryQuery', label))) {
+    return false;
+  }
+  if (!(await click('[data-action="history-query"]'))) {
+    check(`${label}（点击查询）`, false, '未找到查询按钮');
+    return false;
+  }
+  return waitLoadingCycle('__m4HistoryQuery', label);
 }
 
 async function waitHistoryCounts(items, entries, label) {
@@ -486,9 +555,15 @@ async function waitHistoryCounts(items, entries, label) {
 }
 
 async function setReportDate(date, expectedLabel, expectedPlanned, expectedReview, label) {
+  if (!(await armLoadingWatch('[data-action="report-refresh"]', '__m4ReportLoad', label))) {
+    return;
+  }
   await setInput('[data-report-date]', date);
+  if (!(await waitLoadingCycle('__m4ReportLoad', label))) {
+    return;
+  }
   await waitText('[data-report-label]', expectedLabel, `${label}（日期）`);
-  await waitText('[data-report-count="planned"]', String(expectedPlanned), label);
+  await waitText('[data-report-count="planned"]', String(expectedPlanned), `${label}（计划数）`);
   await waitFor(
     `document.querySelector('[data-report-review]')?.getAttribute('data-report-review') === ${JSON.stringify(expectedReview)}`,
     `${label}（复盘状态）`
@@ -496,15 +571,46 @@ async function setReportDate(date, expectedLabel, expectedPlanned, expectedRevie
 }
 
 async function setWeekAnchor(date, expectedRange, expectedUnique, label) {
+  if (!(await armLoadingWatch('[data-action="report-refresh"]', '__m4ReportLoad', label))) {
+    return;
+  }
   await setInput('[data-report-anchor]', date);
+  if (!(await waitLoadingCycle('__m4ReportLoad', label))) {
+    return;
+  }
   await waitText('[data-period-range]', expectedRange, `${label}（范围）`);
-  await waitText('[data-period-stat="unique"]', String(expectedUnique), label);
+  await waitText('[data-period-stat="unique"]', String(expectedUnique), `${label}（唯一事项）`);
 }
 
 async function setMonthAnchor(month, expectedLabel, expectedUnique, label) {
+  if (!(await armLoadingWatch('[data-action="report-refresh"]', '__m4ReportLoad', label))) {
+    return;
+  }
   await setInput('[data-report-anchor]', month);
+  if (!(await waitLoadingCycle('__m4ReportLoad', label))) {
+    return;
+  }
   await waitText('[data-period-label]', expectedLabel, `${label}（月份）`);
-  await waitText('[data-period-stat="unique"]', String(expectedUnique), label);
+  await waitText('[data-period-stat="unique"]', String(expectedUnique), `${label}（唯一事项）`);
+}
+
+/** 点击「刷新」并等待本轮加载结束。 */
+async function refreshReport(label) {
+  if (!(await armLoadingWatch('[data-action="report-refresh"]', '__m4ReportLoad', label))) {
+    return false;
+  }
+  if (!(await click('[data-action="report-refresh"]'))) {
+    check(`${label}（点击刷新）`, false, '未找到刷新按钮');
+    return false;
+  }
+  return waitLoadingCycle('__m4ReportLoad', label);
+}
+
+async function readPeriodDayCounts(workDate) {
+  return evaluate(`(() => {
+    const el = document.querySelector('[data-period-day="' + ${JSON.stringify(workDate)} + '"]');
+    return el ? (el.textContent ?? '').replace(/\\s+/g, ' ').trim() : null;
+  })()`);
 }
 
 function recordFingerprint(name, value) {
@@ -532,11 +638,11 @@ async function stageFirst() {
   }
   check('a5.flow.history', true, '工作总览 → 历史记录');
 
-  await selectHistoryFilters({
+  if (!(await selectHistoryFilters({
     item: ITEM.dailyA,
     from: '2026-10-01',
     to: '2026-12-10'
-  });
+  }, 'A1 按事项查询'))) { return writeResult(); }
   if (!(await waitHistoryCounts(1, 1, 'A1 按事项查询完成'))) {
     return writeResult();
   }
@@ -558,11 +664,11 @@ async function stageFirst() {
   check('a1.byItem.statusHistory', detailText.includes('确认完成'));
   await screenshot('m4-first-history-item.png');
 
-  await selectHistoryFilters({
+  if (!(await selectHistoryFilters({
     project: 'm4-project-client',
     from: '2026-10-01',
     to: '2026-12-10'
-  });
+  }, 'A1 按项目查询'))) { return writeResult(); }
   if (!(await waitHistoryCounts(5, 9, 'A1 按项目查询完成'))) {
     return writeResult();
   }
@@ -578,10 +684,10 @@ async function stageFirst() {
     byProjectEntries.some((entry) => entry.title === '虚构日报推进事项')
   );
 
-  await selectHistoryFilters({
+  if (!(await selectHistoryFilters({
     from: '2026-12-08',
     to: '2026-12-08'
-  });
+  }, 'A1 按日期查询'))) { return writeResult(); }
   if (!(await waitHistoryCounts(17, 4, 'A1 按日期查询完成'))) {
     return writeResult();
   }
@@ -603,11 +709,11 @@ async function stageFirst() {
   );
   await screenshot('m4-first-history-date.png');
 
-  await selectHistoryFilters({
+  if (!(await selectHistoryFilters({
     status: 'completed',
     from: '2026-10-01',
     to: '2026-12-10'
-  });
+  }, 'A1 按状态查询'))) { return writeResult(); }
   if (!(await waitHistoryCounts(7, 9, 'A1 按状态查询完成'))) {
     return writeResult();
   }
@@ -631,11 +737,11 @@ async function stageFirst() {
   );
 
   // P2-02：放弃后恢复的事项，恢复前旧计划仍应出现在首次历史补齐结果中。
-  await selectHistoryFilters({
+  if (!(await selectHistoryFilters({
     item: ITEM.restoredPlan,
     from: '2026-09-15',
     to: '2026-09-15'
-  });
+  }, 'P2-02 恢复前历史计划查询'))) { return writeResult(); }
   if (!(await waitHistoryCounts(1, 1, 'P2-02 恢复前历史计划查询完成'))) {
     return writeResult();
   }
@@ -649,12 +755,12 @@ async function stageFirst() {
   );
 
   // P2-04：历史项目 A + 当前生命周期已完成，必须按两个条件分别计算后取 AND。
-  await selectHistoryFilters({
+  if (!(await selectHistoryFilters({
     project: 'm4-project-client',
     status: 'completed',
     from: '2026-09-16',
     to: '2026-09-16'
-  });
+  }, 'P2-04 历史项目+状态组合查询'))) { return writeResult(); }
   if (
     !(await waitFor(
       `Array.from(document.querySelectorAll('[data-history-entry]')).some(
@@ -676,11 +782,11 @@ async function stageFirst() {
       combinedEntries[0].title === '虚构改派事项',
     JSON.stringify(combinedEntries.map((entry) => [entry.workItemId, entry.title]))
   );
-  await selectHistoryFilters({
+  if (!(await selectHistoryFilters({
     project: 'm4-project-client',
     from: '2026-09-16',
     to: '2026-09-16'
-  });
+  }, 'P2-04 单独按历史项目查询'))) { return writeResult(); }
   if (!(await waitHistoryCounts(1, 1, 'P2-04 单独按历史项目查询完成'))) {
     return writeResult();
   }
@@ -706,7 +812,7 @@ async function stageFirst() {
   check(
     'a2.daily.counts',
     dailyCounts.planned === 3 &&
-      dailyCounts.completed === 1 &&
+      dailyCounts.completed === 2 &&
       dailyCounts.progressed === 1 &&
       dailyCounts.notExecuted === 1 &&
       dailyCounts.unplanned === 1 &&
@@ -732,13 +838,25 @@ async function stageFirst() {
     counts: await readDailyCounts(),
     items: await readDailyItems()
   });
-  await click('[data-action="report-refresh"]');
-  await sleep(800);
+  if (!(await refreshReport('A2 日报重复刷新'))) {
+    return writeResult();
+  }
   const secondRepeat = JSON.stringify({
     counts: await readDailyCounts(),
     items: await readDailyItems()
   });
   check('a2.daily.repeatGeneration', firstRepeat === secondRepeat);
+
+  // 日报与周报每日摘要必须使用同一完成口径：12-08 当天有 2 个完成事项。
+  await click('[data-report-tab="week"]');
+  await setWeekAnchor('2026-12-08', '2026-12-07 ~ 2026-12-13', 6, 'A2 周报每日摘要加载');
+  const dailyWeekDay = await readPeriodDayCounts('2026-12-08');
+  check(
+    'a2.daily.weekConsistency',
+    dailyWeekDay !== null && dailyWeekDay.includes('计划 3') && dailyWeekDay.includes('完成 2'),
+    dailyWeekDay ?? 'missing'
+  );
+  await click('[data-report-tab="daily"]');
 
   await setReportDate('2026-12-05', '12月5日 星期六', 1, 'completed', 'A2 无工作日加载');
   const noWorkCounts = await readDailyCounts();
@@ -856,6 +974,37 @@ async function stageFirst() {
     m1Items.some((item) => item.workItemId === ITEM.m1Completed && item.completed === 'true'),
     JSON.stringify(m1Items.map((item) => [item.workItemId, item.completed]))
   );
+  // 周报每日摘要与日报同一完成口径：09-22 当天完成 1、未确认 0。
+  const m1DayText = await readPeriodDayCounts('2026-09-22');
+  check(
+    'p2-03.m1DaySummary',
+    m1DayText !== null &&
+      m1DayText.includes('计划 1') &&
+      m1DayText.includes('完成 1') &&
+      m1DayText.includes('未确认 0'),
+    m1DayText ?? 'missing'
+  );
+
+  // P2-03 日报：M1 直接完成、没有复盘结果时显示已完成而不是未确认。
+  await click('[data-report-tab="daily"]');
+  await setReportDate('2026-09-22', '9月22日 星期二', 1, 'not_started', 'P2-03 M1 完成日报加载');
+  const m1DailyCounts = await readDailyCounts();
+  const m1DailyItems = await readDailyItems();
+  check(
+    'p2-03.m1Daily',
+    m1DailyCounts.planned === 1 &&
+      m1DailyCounts.completed === 1 &&
+      m1DailyCounts.unconfirmed === 0 &&
+      (await attr('[data-report-review]', 'data-report-review')) === 'not_started' &&
+      m1DailyItems.some(
+        (item) =>
+          item.workItemId === ITEM.m1Completed &&
+          item.lifecycleCompleted === 'true' &&
+          item.text.includes('已完成')
+      ),
+    JSON.stringify({ counts: m1DailyCounts, items: m1DailyItems })
+  );
+  await screenshot('m4-first-daily-m1-completion.png');
 
   // 保存下阶段对比指纹：日报条目、10 月周/月、11 月与 12 月月报。
   await click('[data-report-tab="month"]');
@@ -987,11 +1136,11 @@ async function stageRefresh() {
   if (!(await waitFor(`document.querySelector('[data-history-page]') !== null`, '历史页加载'))) {
     return writeResult();
   }
-  await selectHistoryFilters({
+  if (!(await selectHistoryFilters({
     item: ITEM.refresh,
     from: '2026-09-23',
     to: '2026-09-23'
-  });
+  }, 'P1 历史刷新查询'))) { return writeResult(); }
   if (!(await waitHistoryCounts(1, 1, 'P1 历史刷新查询完成'))) {
     return writeResult();
   }
@@ -1047,11 +1196,11 @@ async function stageCleaned() {
     ),
     JSON.stringify(cleanedOptions.filter((option) => option.value.startsWith('m4-item-')))
   );
-  await selectHistoryFilters({
+  if (!(await selectHistoryFilters({
     item: ITEM.dailyA,
     from: '2026-12-08',
     to: '2026-12-08'
-  });
+  }, 'P2-05 已清理事项按稳定 ID 查询'))) { return writeResult(); }
   if (!(await waitHistoryCounts(0, 1, 'P2-05 已清理事项按稳定 ID 查询完成'))) {
     return writeResult();
   }
@@ -1065,7 +1214,9 @@ async function stageCleaned() {
     JSON.stringify(cleanedEntries.map((entry) => [entry.workItemId, entry.title, entry.result]))
   );
 
-  await selectHistoryFilters({ from: '2026-12-08', to: '2026-12-08' });
+  if (!(await selectHistoryFilters({ from: '2026-12-08', to: '2026-12-08' }, 'A4 清理后按日期查询'))) {
+    return writeResult();
+  }
   if (!(await waitHistoryCounts(0, 4, 'A4 清理后按日期查询完成'))) {
     return writeResult();
   }
@@ -1097,7 +1248,7 @@ async function stageCleaned() {
   check(
     'a4.daily.preserved',
     daily.counts.planned === 3 &&
-      daily.counts.completed === 1 &&
+      daily.counts.completed === 2 &&
       daily.counts.progressed === 1 &&
       daily.counts.notExecuted === 1 &&
       daily.counts.unplanned === 1 &&
