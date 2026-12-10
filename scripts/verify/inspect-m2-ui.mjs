@@ -6,7 +6,7 @@
  *   `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=<port>`；
  * - 首次启动前，`<UatRoot>\app\data` 已由 `seed-m2-schema8.py` 创建真实 schema 8
  *   数据库（2 项目 / 7 事项 / 4 历史 / 2 子任务 / 1 创建组 2 成员），应用启动时执行
- *   0009～0012 migration 升级到 schema 12；
+ *   0009～0013 migration 升级到 schema 13；
  * - `<UatRoot>\evidence\m2-db-pre-upgrade.json` 是启动前的 schema 8 只读探针证据
  *   （`--upgrade` 时据此记录 A10 基线）。
  *
@@ -15,7 +15,7 @@
  *   node scripts/verify/inspect-m2-ui.mjs <port> <existingUatRoot> --restart
  *
  * 第一轮（A1～A7、A13～A15 审计修复回归、A9 普通窗口、A10 升级）：
- * - A10：健康检查 schema 12 / migrations 1～12 名称，真实 UI 打开升级前事项、状态历史、
+ * - A10：健康检查 schema 13 / migrations 1～13 名称，真实 UI 打开升级前事项、状态历史、
  *   子任务、副本；
  * - A1：待安排→今天计划（真实 UI）；同一事项第二个未来日期（当前 UI 无二次安排入口，
  *   用真实 IPC 补足并记录 UI 缺口）；另一事项安排今天；行内上移按钮换序并验证其他日期
@@ -88,7 +88,8 @@ const MIGRATION_NAMES = [
   '0009_daily_work_management',
   '0010_work_item_history_daily_events',
   '0011_daily_plan_restore_watermark',
-  '0012_daily_review_and_calendar'
+  '0012_daily_review_and_calendar',
+  '0013_daily_report_snapshots'
 ];
 
 /** 与 seed-m2-schema8.py 完全一致的稳定虚构 ID / 标题。 */
@@ -1982,19 +1983,19 @@ async function firstRound() {
 
   // ------------------------------ A10：升级基线 ------------------------------
   check('a10.health.runtimeMode', health.runtimeMode === 'debug-test', String(health.runtimeMode));
-  check('a10.health.schemaVersion12', health.database?.schemaVersion === 12, String(health.database?.schemaVersion));
-  check('a10.health.latestSchemaVersion12', health.database?.latestSchemaVersion === 12, String(health.database?.latestSchemaVersion));
+  check('a10.health.schemaVersion13', health.database?.schemaVersion === 13, String(health.database?.schemaVersion));
+  check('a10.health.latestSchemaVersion13', health.database?.latestSchemaVersion === 13, String(health.database?.latestSchemaVersion));
   check('a10.health.journalModeWal', health.database?.journalMode === 'wal', String(health.database?.journalMode));
   check('a10.health.integrityOk', health.database?.integrityCheck === 'ok', String(health.database?.integrityCheck));
   check('a10.health.foreignKeyClean', health.database?.foreignKeyViolations === 0, String(health.database?.foreignKeyViolations));
   const applied = Array.isArray(health.database?.appliedMigrations) ? health.database.appliedMigrations : [];
   const migrationsOk =
-    applied.length === 12 &&
+    applied.length === 13 &&
     applied.every(
       (row, index) => row.version === index + 1 && row.name === MIGRATION_NAMES[index]
     );
   check(
-    'a10.health.migrations1To12',
+    'a10.health.migrations1To13',
     migrationsOk,
     applied.map((row) => `${row.version}:${row.name}`).join(',')
   );
@@ -3531,8 +3532,8 @@ async function restartRound() {
 
   const expected = JSON.parse(fs.readFileSync(expectedPath, 'utf8'));
   check(
-    'a8.restart.schema12',
-    health.database?.schemaVersion === 12,
+    'a8.restart.schema13',
+    health.database?.schemaVersion === 13,
     String(health.database?.schemaVersion)
   );
 

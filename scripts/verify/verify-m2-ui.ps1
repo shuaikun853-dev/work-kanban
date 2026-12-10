@@ -23,7 +23,7 @@
 #   <UatRoot>\evidence\m2-ui-restart.json            重启轮检查证据（A8）
 #   <UatRoot>\evidence\m2-expected.json              重启轮读取的期望状态
 #   <UatRoot>\evidence\m2-db-pre-upgrade.json        schema 8 升级前只读探针（A10 基线）
-#   <UatRoot>\evidence\m2-db-after-main.json         首轮关闭后 schema 12 只读探针
+#   <UatRoot>\evidence\m2-db-after-main.json         首轮关闭后 schema 13 只读探针
 #   <UatRoot>\evidence\m2-db-after-restart.json      重启轮关闭后只读探针
 #   <UatRoot>\evidence\m2-ui-orchestration.json      编排汇总
 #   <UatRoot>\evidence\run-summary.json              E2E 结束时生成的最新运行汇总
@@ -45,7 +45,7 @@
 # 6. 编排脚本用 Win32 IsIconic 断言窗口已最小化并还原；-MinWindow 时调整到 860×640，
 #    运行 inspect-m2-min-window.mjs（最小窗口布局/标题栏/对话框检查，最后真实点击关闭）；
 #    非 -MinWindow 时由编排脚本发送标准关闭消息；
-# 7. 断言首轮进程真实退出码为 0；运行 probe-m2-db.py 只读探针（schema 12、migrations 1～12、
+# 7. 断言首轮进程真实退出码为 0；运行 probe-m2-db.py 只读探针（schema 13、migrations 1～13、
 #    种子数据保留、置顶/focus/每日顺序/work_logs 顺序），读取 m2-expected.json 比对期望状态；
 # 8. 重启同一 UAT 目录运行 `inspect-m2-ui.mjs --restart`（A8 持久化，最后真实点击关闭）；
 # 断言进程退出码 0，再次运行只读探针比对；
@@ -723,7 +723,7 @@ function Add-ProbeM2Checks([string]$Prefix, $Probe, $Expected) {
     Add-DbCheck -Name ($Prefix + '.noUnresolvedFollowUps') -Pass ([int]$m2.focus_switch_events.pending_unresolved -eq 0) -Detail ('pending_unresolved=' + [string]$m2.focus_switch_events.pending_unresolved + ' resolved=' + [string]$m2.focus_switch_events.resolved)
 }
 
-# 校验 schema 8 夹具数据在升级到 schema 12 后仍保留（A10）。
+# 校验 schema 8 夹具数据在升级到 schema 13 后仍保留（A10）。
 function Add-FixturePreservedChecks([string]$Prefix, $Probe) {
     if ($null -eq $Probe) { return }
     $historyCounts = $Probe.schema8.work_item_history.event_type_counts
@@ -949,7 +949,7 @@ $dbIdentityAfterMain = Assert-UatDatabasePathStillSafe -Stage 'after first app c
 Assert-SameDatabaseIdentity -Before $dbIdentityAfterSeed -After $dbIdentityAfterMain -Stage 'after first app close'
 $probeAfterMain = Invoke-DbProbe -PythonPath $pythonCommand.Source -ProbeScript $probeScript -Stage 'after-main'
 $expected = Read-JsonFile (Join-Path $script:EvidenceDir 'm2-expected.json')
-Add-ProbeBaseChecks -Prefix 'dbProbe.afterMain' -Probe $probeAfterMain.Probe -ExpectedSchemaVersion 12
+Add-ProbeBaseChecks -Prefix 'dbProbe.afterMain' -Probe $probeAfterMain.Probe -ExpectedSchemaVersion 13
 Add-ProbeSeedPreservationChecks -Prefix 'dbProbe.afterMain' -Probe $probeAfterMain.Probe -PreProbe $preUpgradeBaseline
 Add-ProbeM2Checks -Prefix 'dbProbe.afterMain' -Probe $probeAfterMain.Probe -Expected $expected
 Add-FixturePreservedChecks -Prefix 'dbProbe.afterMain' -Probe $probeAfterMain.Probe
@@ -1004,7 +1004,7 @@ else {
         $dbIdentityAfterRestart = Assert-UatDatabasePathStillSafe -Stage 'after restart app close'
         Assert-SameDatabaseIdentity -Before $dbIdentityBeforeRestart -After $dbIdentityAfterRestart -Stage 'after restart app close'
         $probeAfterRestart = Invoke-DbProbe -PythonPath $pythonCommand.Source -ProbeScript $probeScript -Stage 'after-restart'
-        Add-ProbeBaseChecks -Prefix 'dbProbe.afterRestart' -Probe $probeAfterRestart.Probe -ExpectedSchemaVersion 12
+        Add-ProbeBaseChecks -Prefix 'dbProbe.afterRestart' -Probe $probeAfterRestart.Probe -ExpectedSchemaVersion 13
         Add-ProbeSeedPreservationChecks -Prefix 'dbProbe.afterRestart' -Probe $probeAfterRestart.Probe -PreProbe $preUpgradeBaseline
         Add-ProbeM2Checks -Prefix 'dbProbe.afterRestart' -Probe $probeAfterRestart.Probe -Expected $expected
         Add-FixturePreservedChecks -Prefix 'dbProbe.afterRestart' -Probe $probeAfterRestart.Probe
@@ -1108,7 +1108,7 @@ function Get-DbProbeConclusion($Probe) {
         creationGroups       = [int]$Probe.schema8.creation_groups.total
         creationGroupMembers = [int]$Probe.schema8.creation_groups.members_total
     }
-    # 只有升级后的 schema 12 探针包含 M2 数据区；升级前 schema 8 探针 m2 为 null。
+    # 只有升级后的 schema 13 探针包含 M2 数据区；升级前 schema 8 探针 m2 为 null。
     $m2 = Get-EvidenceProperty $Probe 'm2'
     if ($null -ne $m2) {
         $conclusion['pinnedRanks'] = @($m2.pinned_ranks | ForEach-Object { [ordered]@{ id = [string]$_.id; pinnedRank = [int]$_.pinned_rank } })

@@ -425,7 +425,7 @@ function ConvertTo-M3SanitizedValue($Value) {
     if ($Value -is [System.Collections.IEnumerable] -and -not ($Value -is [string])) {
         $items = @()
         foreach ($item in $Value) { $items += ,(ConvertTo-M3SanitizedValue $item) }
-        return $items
+        return ,$items
     }
     if ($Value -is [pscustomobject]) {
         $result = [ordered]@{}

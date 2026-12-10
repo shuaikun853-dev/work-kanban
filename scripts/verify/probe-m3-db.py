@@ -20,7 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from t1_04_path_guard import PathGuardError, assert_guarded_path  # noqa: E402
 
 TEST_ROOT = Path(r"D:\WorkManager-test-data")
-SCHEMA_VERSION = 12
+SCHEMA_VERSION = 13
 
 ITEM_A_ID = "a2222222-2222-4222-8222-222222222222"
 ITEM_B_ID = "a3333333-3333-4333-8333-333333333333"
@@ -161,6 +161,7 @@ def main() -> None:
                     "integrity": integrity,
                     "migrationCount": len(migrations),
                     "hasMigration0012": "0012_daily_review_and_calendar" in migrations,
+                    "hasMigration0013": "0013_daily_report_snapshots" in migrations,
                     "attendance": [
                         {
                             "workDate": row[0],

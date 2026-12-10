@@ -255,7 +255,7 @@ async function waitForIpcReady(timeoutMs = 20000) {
     if (
       lastProbe.ok === true &&
       lastProbe.value?.database?.status === 'ok' &&
-      lastProbe.value?.database?.schemaVersion === 12
+      lastProbe.value?.database?.schemaVersion === 13
     ) {
       return lastProbe;
     }
@@ -604,11 +604,11 @@ try {
   const health = await directIpc('get_database_health');
   const healthDatabase = health.ok === true ? health.value?.database : null;
   check('ipc.diagnosticsAlive', health.ok === true && healthDatabase?.status === 'ok');
-  check('ipc.schemaVersion12', healthDatabase?.schemaVersion === 12);
+  check('ipc.schemaVersion13', healthDatabase?.schemaVersion === 13);
   check(
-    'ipc.migrations1To12',
+    'ipc.migrations1To13',
     Array.isArray(healthDatabase?.appliedMigrations) &&
-      healthDatabase.appliedMigrations.length === 12 &&
+      healthDatabase.appliedMigrations.length === 13 &&
       healthDatabase.appliedMigrations[0]?.version === 1 &&
       healthDatabase.appliedMigrations[0]?.name === '0001_initial_foundation' &&
       healthDatabase.appliedMigrations[1]?.version === 2 &&
@@ -632,7 +632,9 @@ try {
       healthDatabase.appliedMigrations[10]?.version === 11 &&
       healthDatabase.appliedMigrations[10]?.name === '0011_daily_plan_restore_watermark' &&
       healthDatabase.appliedMigrations[11]?.version === 12 &&
-      healthDatabase.appliedMigrations[11]?.name === '0012_daily_review_and_calendar'
+      healthDatabase.appliedMigrations[11]?.name === '0012_daily_review_and_calendar' &&
+      healthDatabase.appliedMigrations[12]?.version === 13 &&
+      healthDatabase.appliedMigrations[12]?.name === '0013_daily_report_snapshots'
   );
   check('ipc.integrityOk', healthDatabase?.integrityCheck === 'ok');
 
@@ -808,7 +810,7 @@ try {
   check('diagnostics.threePortablePaths', diagnostics.pathValues.length === 3);
   check(
     'diagnostics.migrationRows',
-    diagnostics.migrationRows.length === 12 &&
+    diagnostics.migrationRows.length === 13 &&
       diagnostics.migrationRows[0][0] === '1' &&
       diagnostics.migrationRows[0][1] === '0001_initial_foundation' &&
       diagnostics.migrationRows[1][0] === '2' &&
@@ -832,7 +834,9 @@ try {
       diagnostics.migrationRows[10][0] === '11' &&
       diagnostics.migrationRows[10][1] === '0011_daily_plan_restore_watermark' &&
       diagnostics.migrationRows[11][0] === '12' &&
-      diagnostics.migrationRows[11][1] === '0012_daily_review_and_calendar'
+      diagnostics.migrationRows[11][1] === '0012_daily_review_and_calendar' &&
+      diagnostics.migrationRows[12][0] === '13' &&
+      diagnostics.migrationRows[12][1] === '0013_daily_report_snapshots'
   );
   check('diagnostics.unencryptedNote', (diagnostics.note || '').includes('未加密'));
   await checkNoOverflow('diagnostics.noHorizontalOverflow');

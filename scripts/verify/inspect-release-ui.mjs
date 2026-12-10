@@ -266,7 +266,7 @@ const assertions = {
   ipcAppName: ipcResult !== null && ipcResult.appName === 'WorkManager',
   ipcAppVersion: ipcResult !== null && ipcResult.appVersion === '0.1.0',
   ipcRuntimeModeRelease: ipcResult !== null && ipcResult.runtimeMode === 'release',
-  ipcSchemaVersion: database !== null && database.schemaVersion === 12,
+  ipcSchemaVersion: database !== null && database.schemaVersion === 13,
   ipcIntegrityOk: database !== null && database.integrityCheck === 'ok',
   ipcJournalModeWal: database !== null && String(database.journalMode).toLowerCase() === 'wal',
   ipcForeignKeysEnabled: database !== null && database.foreignKeys === true,
@@ -275,7 +275,7 @@ const assertions = {
   ipcMigrationRecorded:
     database !== null &&
     Array.isArray(database.appliedMigrations) &&
-    database.appliedMigrations.length === 11 &&
+    database.appliedMigrations.length === 13 &&
     database.appliedMigrations[0].version === 1 &&
     database.appliedMigrations[0].name === '0001_initial_foundation' &&
     database.appliedMigrations[1].version === 2 &&
@@ -299,7 +299,9 @@ const assertions = {
     database.appliedMigrations[10].version === 11 &&
     database.appliedMigrations[10].name === '0011_daily_plan_restore_watermark' &&
     database.appliedMigrations[11].version === 12 &&
-    database.appliedMigrations[11].name === '0012_daily_review_and_calendar',
+    database.appliedMigrations[11].name === '0012_daily_review_and_calendar' &&
+    database.appliedMigrations[12].version === 13 &&
+    database.appliedMigrations[12].name === '0013_daily_report_snapshots',
   ipcDatabasePathPortable:
     database !== null &&
     String(database.databasePath).toLowerCase().endsWith('\\app\\data\\database\\work.db'),
