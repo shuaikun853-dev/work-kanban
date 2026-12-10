@@ -13,7 +13,7 @@ use workmanager_core::daily_review::DailyReviewService;
 use workmanager_core::reports::{HistoryQuery, PERIOD_MONTH, PERIOD_WEEK, ReportsService};
 use workmanager_core::{
     CalendarService, Database, PortablePaths, Project, ProjectService, ReviewSnapshot, WorkItem,
-    WorkItemService,
+    WorkItemAction, WorkItemService,
 };
 
 fn open(label: &str) -> (TestDir, PortablePaths, Database) {
@@ -808,11 +808,424 @@ fn history_work_items_lists_every_lifecycle_status() {
         .iter()
         .find(|item| item.id == pending.id)
         .expect("待安排项");
-    assert_eq!(pending_row.lifecycle_status, "pending");
+    assert_eq!(pending_row.lifecycle_status.as_deref(), Some("pending"));
     assert_eq!(pending_row.project_name.as_deref(), Some("虚构选项项目"));
     let in_progress_row = items
         .iter()
         .find(|item| item.id == in_progress.id)
         .expect("进行中项");
-    assert_eq!(in_progress_row.lifecycle_status, "in_progress");
+    assert_eq!(
+        in_progress_row.lifecycle_status.as_deref(),
+        Some("in_progress")
+    );
+}
+
+/// 直接写入一条 M1 生命周期完成事件，并同步当前状态（用于固定完成时刻的回归测试）。
+fn seed_completion_event(database: &Database, work_item_id: &str, occurred_at: &str) {
+    database
+        .connection()
+        .execute(
+            "INSERT INTO work_item_history \
+                 (id, work_item_id, event_type, old_status, new_status, occurred_at) \
+             VALUES (?1, ?2, 'completed', 'pending', 'completed', ?3)",
+            params![Uuid::new_v4().to_string(), work_item_id, occurred_at],
+        )
+        .expect("写入完成事件");
+    database
+        .connection()
+        .execute(
+            "UPDATE work_items SET lifecycle_status = 'completed', updated_at = ?2 WHERE id = ?1",
+            params![work_item_id, occurred_at],
+        )
+        .expect("同步完成状态");
+}
+
+#[test]
+fn period_and_history_refresh_after_review_without_opening_daily_page() {
+    let (_dir, paths, mut database) = open("m4-refresh-review");
+    let project = create_project(&mut database, "虚构刷新项目");
+    let item = create_item(&mut database, "虚构刷新事项", Some(&project.id));
+    let work_date = "2026-11-24";
+    seed_plan(&database, work_date, &[(&item, "虚构刷新事项")]);
+
+    // 先生成一份“复盘未确认”的日报快照。
+    let first = daily_report(&mut database, work_date);
+    assert_eq!(first.review_status, "not_started");
+    assert_eq!(first.unconfirmed_count, 1);
+    let first_generated_at = first.generated_at.clone();
+
+    review_and_confirm(
+        &mut database,
+        work_date,
+        "2026-11-25",
+        &[("虚构刷新事项", "completed")],
+    );
+
+    // 不读取日报页面，直接查询周报和历史记录。
+    let week = ReportsService::period(&mut database, PERIOD_WEEK, work_date).expect("周报");
+    assert_eq!(week.days.len(), 1);
+    assert_eq!(week.days[0].review_status, "completed");
+    assert!(week.days[0].review_confirmed);
+    assert_eq!(week.daily_execution_count, 1);
+    assert_eq!(week.completed_work_item_count, 1);
+    assert_eq!(week.items.len(), 1);
+    assert!(week.items[0].completed);
+
+    let history = ReportsService::history(
+        &mut database,
+        &HistoryQuery {
+            from_date: Some(work_date.to_string()),
+            to_date: Some(work_date.to_string()),
+            ..HistoryQuery::default()
+        },
+    )
+    .expect("历史查询");
+    assert_eq!(history.entries.len(), 1);
+    assert_eq!(history.entries[0].result.as_deref(), Some("completed"));
+    assert_eq!(history.entries[0].review_status, "completed");
+    assert!(history.entries[0].review_confirmed);
+
+    // 重复查询和重启后结果保持一致，首次生成时间不被刷新改写。
+    let repeated = ReportsService::period(&mut database, PERIOD_WEEK, work_date).expect("重复周报");
+    assert_eq!(repeated.completed_work_item_count, 1);
+    assert_eq!(repeated.days[0].review_status, "completed");
+    drop(database);
+    let mut reopened = Database::initialize(&paths).expect("重新打开测试数据库");
+    let restarted =
+        ReportsService::period(&mut reopened, PERIOD_WEEK, work_date).expect("重启周报");
+    assert_eq!(restarted.completed_work_item_count, 1);
+    assert_eq!(restarted.days[0].review_status, "completed");
+    assert_eq!(
+        daily_report(&mut reopened, work_date).generated_at,
+        first_generated_at
+    );
+}
+
+#[test]
+fn skipped_review_and_unplanned_backfill_refresh_period_and_history() {
+    let (_dir, _paths, mut database) = open("m4-refresh-skip-unplanned");
+    let project = create_project(&mut database, "虚构补录项目");
+    let item = create_item(&mut database, "虚构待确认事项", None);
+    let work_date = "2026-11-25";
+    seed_plan(&database, work_date, &[(&item, "虚构待确认事项")]);
+    let first = daily_report(&mut database, work_date);
+    assert_eq!(first.review_status, "not_started");
+
+    assert!(
+        DailyReviewService::ensure_due_review_as_of(&mut database, date("2026-11-26"))
+            .expect("创建待复盘")
+    );
+    DailyReviewService::start_review_as_of(&mut database, work_date, date("2026-11-26"))
+        .expect("开始复盘");
+    DailyReviewService::add_unplanned_item(
+        &mut database,
+        work_date,
+        "虚构计划外补录",
+        Some(&project.id),
+        "虚构补录进度",
+        "completed",
+    )
+    .expect("补录计划外工作");
+    DailyReviewService::skip_review(&mut database, work_date).expect("跳过复盘");
+
+    let week = ReportsService::period(&mut database, PERIOD_WEEK, work_date).expect("周报");
+    assert_eq!(week.days[0].review_status, "skipped");
+    assert!(!week.days[0].review_confirmed);
+    assert_eq!(week.daily_execution_count, 1);
+    assert_eq!(week.completed_work_item_count, 1);
+    let unplanned = week
+        .items
+        .iter()
+        .find(|row| row.title == "虚构计划外补录")
+        .expect("补录条目");
+    assert!(unplanned.completed);
+    let planned = week
+        .items
+        .iter()
+        .find(|row| row.title == "虚构待确认事项")
+        .expect("计划条目");
+    assert!(!planned.completed);
+
+    let history = ReportsService::history(
+        &mut database,
+        &HistoryQuery {
+            from_date: Some(work_date.to_string()),
+            to_date: Some(work_date.to_string()),
+            ..HistoryQuery::default()
+        },
+    )
+    .expect("历史查询");
+    assert_eq!(history.entries.len(), 2);
+    assert_eq!(history.entries[0].review_status, "skipped");
+    assert!(!history.entries[0].review_confirmed);
+    let unplanned_entry = history
+        .entries
+        .iter()
+        .find(|entry| entry.source == "unplanned")
+        .expect("补录历史条目");
+    assert_eq!(
+        unplanned_entry.result.as_deref(),
+        Some("completed"),
+        "跳过复盘不得抹掉已补录的确认结果"
+    );
+
+    let repeated = ReportsService::period(&mut database, PERIOD_WEEK, work_date).expect("重复周报");
+    assert_eq!(repeated.daily_execution_count, 1);
+    assert_eq!(repeated.days[0].review_status, "skipped");
+}
+
+#[test]
+fn restored_item_plan_survives_first_history_backfill() {
+    let (_dir, _paths, mut database) = open("m4-restored-plan");
+    let item = create_item(&mut database, "虚构恢复事项", None);
+    seed_plan(&database, "2026-11-19", &[(&item, "虚构恢复事项")]);
+    WorkItemService::transition(&mut database, &item.id, WorkItemAction::Abandon)
+        .expect("放弃事项");
+    let restored = WorkItemService::transition(&mut database, &item.id, WorkItemAction::Restore)
+        .expect("恢复事项");
+    assert_eq!(restored.lifecycle_status, "pending");
+
+    // 首次历史补齐：恢复前的旧计划仍然真实存在过，不得按 M2 当前可见性过滤。
+    let generated = ReportsService::backfill(&mut database).expect("首次补齐历史日报");
+    assert_eq!(generated, 1);
+    let report = daily_report(&mut database, "2026-11-19");
+    assert_eq!(report.planned_count, 1, "恢复前的历史计划必须保留");
+    assert_eq!(report.items.len(), 1);
+    assert_eq!(
+        report.items[0].work_item_id.as_deref(),
+        Some(item.id.as_str())
+    );
+    assert_eq!(report.items[0].title, "虚构恢复事项");
+}
+
+#[test]
+fn m1_direct_completion_counts_in_period_without_review_result() {
+    let (_dir, _paths, mut database) = open("m4-m1-completion-count");
+    let item = create_item(&mut database, "虚构 M1 直接完成", None);
+    let today = workmanager_core::business_time::today()
+        .format("%Y-%m-%d")
+        .to_string();
+    seed_plan(&database, &today, &[(&item, "虚构 M1 直接完成")]);
+    WorkItemService::transition(&mut database, &item.id, WorkItemAction::Complete)
+        .expect("M1 确认完成");
+
+    let week = ReportsService::period(&mut database, PERIOD_WEEK, &today).expect("周报");
+    assert_eq!(
+        week.daily_execution_count, 0,
+        "没有复盘结果时不得伪造每日执行次数"
+    );
+    assert_eq!(week.days[0].completed_count, 0);
+    assert_eq!(
+        week.completed_work_item_count, 1,
+        "M1 手动完成必须计入生命周期完成数量"
+    );
+    assert_eq!(week.items.len(), 1);
+    assert!(week.items[0].completed);
+
+    let month = ReportsService::period(&mut database, PERIOD_MONTH, &today).expect("月报");
+    assert_eq!(month.completed_work_item_count, 1);
+}
+
+#[test]
+fn completion_events_use_business_date_across_week_and_month_boundaries() {
+    let (_dir, _paths, mut database) = open("m4-completion-timezone");
+    let first = create_item(&mut database, "虚构周界完成事项", None);
+    let second = create_item(&mut database, "虚构月界完成事项", None);
+    // UTC 16:30 已是 Asia/Shanghai 次日 00:30：11-29 的事件属于 11-30 这一周。
+    seed_completion_event(&database, &first.id, "2026-11-29T16:30:00.000Z");
+    seed_completion_event(&database, &second.id, "2026-11-30T16:30:00.000Z");
+
+    let previous_week =
+        ReportsService::period(&mut database, PERIOD_WEEK, "2026-11-25").expect("上周");
+    assert_eq!(previous_week.completed_work_item_count, 0);
+
+    let boundary_week =
+        ReportsService::period(&mut database, PERIOD_WEEK, "2026-12-02").expect("跨周边界周");
+    assert_eq!(boundary_week.from_date, "2026-11-30");
+    assert_eq!(boundary_week.to_date, "2026-12-06");
+    assert_eq!(boundary_week.completed_work_item_count, 2);
+    assert_eq!(boundary_week.unique_work_item_count, 2);
+
+    let november =
+        ReportsService::period(&mut database, PERIOD_MONTH, "2026-11-15").expect("11 月");
+    assert_eq!(november.completed_work_item_count, 1);
+    let december =
+        ReportsService::period(&mut database, PERIOD_MONTH, "2026-12-15").expect("12 月");
+    assert_eq!(december.completed_work_item_count, 1);
+}
+
+#[test]
+fn m3_review_completion_follows_review_work_date_across_weeks() {
+    let (_dir, _paths, mut database) = open("m4-m3-completion-week");
+    let friday_item = create_item(&mut database, "虚构周五完成事项", None);
+    seed_plan(
+        &database,
+        "2026-11-27",
+        &[(&friday_item, "虚构周五完成事项")],
+    );
+    review_and_confirm(
+        &mut database,
+        "2026-11-27",
+        "2026-11-30",
+        &[("虚构周五完成事项", "completed")],
+    );
+
+    let monday_item = create_item(&mut database, "虚构周一完成事项", None);
+    seed_plan(
+        &database,
+        "2026-11-30",
+        &[(&monday_item, "虚构周一完成事项")],
+    );
+    review_and_confirm(
+        &mut database,
+        "2026-11-30",
+        "2026-12-01",
+        &[("虚构周一完成事项", "completed")],
+    );
+
+    let first_week =
+        ReportsService::period(&mut database, PERIOD_WEEK, "2026-11-27").expect("第一周");
+    assert_eq!(first_week.completed_work_item_count, 1);
+    let second_week =
+        ReportsService::period(&mut database, PERIOD_WEEK, "2026-11-30").expect("第二周");
+    assert_eq!(second_week.completed_work_item_count, 1);
+
+    let november =
+        ReportsService::period(&mut database, PERIOD_MONTH, "2026-11-15").expect("11 月");
+    assert_eq!(november.completed_work_item_count, 2);
+    let december =
+        ReportsService::period(&mut database, PERIOD_MONTH, "2026-12-15").expect("12 月");
+    assert_eq!(december.completed_work_item_count, 0);
+}
+
+#[test]
+fn history_combines_historical_project_with_current_lifecycle_status() {
+    let (_dir, _paths, mut database) = open("m4-history-project-status");
+    let project_a = create_project(&mut database, "虚构历史项目 A");
+    let project_b = create_project(&mut database, "虚构历史项目 B");
+    let item = create_item(&mut database, "虚构改派事项", Some(&project_a.id));
+    seed_plan(&database, "2026-11-19", &[(&item, "虚构改派事项")]);
+
+    // 计划快照属于项目 A；之后改派项目 B，再确认完成。
+    WorkItemService::update(
+        &mut database,
+        &item.id,
+        &workmanager_core::WorkItemUpdate {
+            title: "虚构改派事项".to_string(),
+            project_id: Some(project_b.id.clone()),
+            importance: None,
+            urgency: None,
+            due_date: None,
+            description: None,
+            work_link: None,
+        },
+    )
+    .expect("改派项目");
+    WorkItemService::transition(&mut database, &item.id, WorkItemAction::Complete)
+        .expect("确认完成");
+
+    let by_project = ReportsService::history(
+        &mut database,
+        &HistoryQuery {
+            project_id: Some(project_a.id.clone()),
+            from_date: Some("2026-11-19".to_string()),
+            to_date: Some("2026-11-19".to_string()),
+            ..HistoryQuery::default()
+        },
+    )
+    .expect("按历史项目查询");
+    assert_eq!(by_project.entries.len(), 1);
+    assert_eq!(
+        by_project.work_items.len(),
+        1,
+        "历史项目筛选不得使用当前项目"
+    );
+    assert_eq!(by_project.work_items[0].id, item.id);
+    assert_eq!(
+        by_project.entries[0].project_id.as_deref(),
+        Some(project_a.id.as_str())
+    );
+
+    let combined = ReportsService::history(
+        &mut database,
+        &HistoryQuery {
+            project_id: Some(project_a.id.clone()),
+            status: Some("completed".to_string()),
+            from_date: Some("2026-11-19".to_string()),
+            to_date: Some("2026-11-19".to_string()),
+            ..HistoryQuery::default()
+        },
+    )
+    .expect("历史项目 + 当前状态组合查询");
+    assert_eq!(combined.work_items.len(), 1);
+    assert_eq!(combined.entries.len(), 1);
+    assert_eq!(combined.entries[0].title, "虚构改派事项");
+    assert_eq!(
+        combined.entries[0].work_item_id.as_deref(),
+        Some(item.id.as_str())
+    );
+}
+
+#[test]
+fn cleaned_item_remains_selectable_and_queryable_by_stable_id() {
+    let (_dir, _paths, mut database) = open("m4-cleaned-history-query");
+    let project = create_project(&mut database, "虚构清理项目");
+    let item = create_item(&mut database, "虚构清理前标题", Some(&project.id));
+    seed_plan(&database, "2026-11-24", &[(&item, "虚构清理前标题")]);
+    review_and_confirm(
+        &mut database,
+        "2026-11-24",
+        "2026-11-25",
+        &[("虚构清理前标题", "completed")],
+    );
+    daily_report(&mut database, "2026-11-24");
+
+    // 模拟 M5 工作档案清理：删除 work_items；日报快照必须保留稳定 ID 与历史事实。
+    database
+        .connection()
+        .execute("DELETE FROM work_items WHERE id = ?1", [&item.id])
+        .expect("清理工作档案");
+
+    let options = ReportsService::history_work_items(&database).expect("历史事项选项");
+    let cleaned = options
+        .iter()
+        .find(|row| row.id == item.id)
+        .expect("已清理事项必须仍出现在历史筛选项");
+    assert_eq!(cleaned.title, "虚构清理前标题");
+    assert_eq!(cleaned.project_name.as_deref(), Some("虚构清理项目"));
+    assert_eq!(
+        cleaned.lifecycle_status, None,
+        "已清理事项不得虚构当前生命周期状态"
+    );
+
+    let history = ReportsService::history(
+        &mut database,
+        &HistoryQuery {
+            work_item_id: Some(item.id.clone()),
+            from_date: Some("2026-11-24".to_string()),
+            to_date: Some("2026-11-24".to_string()),
+            ..HistoryQuery::default()
+        },
+    )
+    .expect("按稳定 ID 查询已清理事项");
+    assert_eq!(history.entries.len(), 1);
+    assert_eq!(
+        history.entries[0].work_item_id.as_deref(),
+        Some(item.id.as_str())
+    );
+    assert_eq!(history.entries[0].title, "虚构清理前标题");
+    assert_eq!(
+        history.entries[0].project_name.as_deref(),
+        Some("虚构清理项目")
+    );
+    assert_eq!(history.entries[0].result.as_deref(), Some("completed"));
+    assert_eq!(history.entries[0].work_date, "2026-11-24");
+    assert!(history.work_logs.is_empty());
+    assert!(history.status_history.is_empty());
+
+    // 清理后刷新快照仍保留生命周期完成事实，周报完成数量不变。
+    let week =
+        ReportsService::period(&mut database, PERIOD_WEEK, "2026-11-24").expect("清理后周报");
+    assert_eq!(week.completed_work_item_count, 1);
+    assert_eq!(week.days[0].review_status, "completed");
 }

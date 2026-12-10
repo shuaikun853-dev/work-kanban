@@ -65,6 +65,14 @@ pub(crate) struct WorkItemRow {
     pub lifecycle_status: String,
 }
 
+/// 一次生命周期完成事件；`review_work_date` 是同一事务内确认复盘的日期。
+#[derive(Debug, Clone)]
+pub(crate) struct CompletionEventRow {
+    pub work_item_id: String,
+    pub occurred_at: String,
+    pub review_work_date: Option<String>,
+}
+
 pub(crate) fn find_snapshot(
     connection: &Connection,
     database_path: &Path,
@@ -130,6 +138,40 @@ pub(crate) fn list_snapshot_dates(
         .map_err(|error| map_error("读取日报日期", database_path, error))?;
     rows.collect::<Result<Vec<_>, _>>()
         .map_err(|error| map_error("解析日报日期", database_path, error))
+}
+
+/// 全部生命周期完成事件（按持久写入顺序）。
+///
+/// M3 复盘确认完成时，`daily_review_items.updated_at` 与完成事件的 `occurred_at`
+/// 在同一事务内写成同一时间戳；据此把完成事实归回被复盘的工作日期。
+pub(crate) fn list_completion_events(
+    connection: &Connection,
+    database_path: &Path,
+) -> Result<Vec<CompletionEventRow>, ReportError> {
+    let mut statement = connection
+        .prepare(
+            "SELECT h.work_item_id, h.occurred_at, (\
+                 SELECT ri.work_date FROM daily_review_items ri \
+                 WHERE ri.work_item_id = h.work_item_id \
+                   AND ri.result = 'completed' \
+                   AND ri.updated_at = h.occurred_at \
+                 LIMIT 1) \
+             FROM work_item_history h \
+             WHERE h.event_type = 'completed' \
+             ORDER BY h.write_order ASC",
+        )
+        .map_err(|error| map_error("准备查询生命周期完成事件", database_path, error))?;
+    let rows = statement
+        .query_map([], |row| {
+            Ok(CompletionEventRow {
+                work_item_id: row.get(0)?,
+                occurred_at: row.get(1)?,
+                review_work_date: row.get(2)?,
+            })
+        })
+        .map_err(|error| map_error("读取生命周期完成事件", database_path, error))?;
+    rows.collect::<Result<Vec<_>, _>>()
+        .map_err(|error| map_error("解析生命周期完成事件", database_path, error))
 }
 
 /// 写入或刷新一份日报；同一工作日只保留一行，首次生成时间不变。
@@ -216,7 +258,9 @@ pub(crate) fn review_status(
         .map_err(|error| map_error("查询复盘状态", database_path, error))
 }
 
-/// 某日的真实计划项（含恢复前隐藏规则），标题/项目只取计划当时的快照。
+/// 某日的真实计划项；标题/项目只取计划当时的快照。
+///
+/// 历史报表读取真实存在过的计划，不应用 M2 当前计划可见性的恢复水位规则。
 pub(crate) fn list_plan_rows(
     connection: &Connection,
     database_path: &Path,
@@ -229,9 +273,6 @@ pub(crate) fn list_plan_rows(
              FROM daily_plans dp \
              JOIN daily_plan_items dpi ON dpi.daily_plan_id = dp.id \
              WHERE dp.work_date = ?1 \
-               AND (dpi.work_item_id IS NULL OR dpi.restore_watermark = COALESCE((\
-                   SELECT MAX(rh.write_order) FROM work_item_history rh \
-                   WHERE rh.work_item_id = dpi.work_item_id AND rh.event_type = 'restored'), 0)) \
              ORDER BY dpi.sort_order ASC, dpi.id ASC",
         )
         .map_err(|error| map_error("准备查询每日计划快照", database_path, error))?;

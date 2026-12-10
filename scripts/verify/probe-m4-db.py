@@ -79,6 +79,7 @@ def main() -> None:
             except json.JSONDecodeError:
                 fail("invalid-snapshot-json", row[0])
             items = body.get("items", [])
+            completed_items = body.get("completedItems", [])
             snapshots.append(
                 {
                     "workDate": row[0],
@@ -88,6 +89,10 @@ def main() -> None:
                     "itemCount": len(items),
                     "workItemIds": [item.get("workItemId") for item in items],
                     "results": [item.get("result") for item in items],
+                    "completedItemCount": len(completed_items),
+                    "completedWorkItemIds": [
+                        item.get("workItemId") for item in completed_items
+                    ],
                 }
             )
         duplicate_dates = scalar(

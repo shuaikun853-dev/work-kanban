@@ -229,16 +229,20 @@ try {
     $seedLine = ($seedOutput -split "`r?`n" | Where-Object { $_ -like 'SEED_M4_OK=*' } | Select-Object -First 1)
     if (-not $seedLine) { throw ('种子脚本未返回 SEED_M4_OK：' + $seedOutput) }
     $seed = $seedLine.Substring('SEED_M4_OK='.Length) | ConvertFrom-Json
-    Add-Check '虚构数据写入 schema 13 隔离库' ($seed.schemaVersion -eq 13 -and $seed.workItems -eq 13) ($seedLine)
+    Add-Check '虚构数据写入 schema 13 隔离库' ($seed.schemaVersion -eq 13 -and $seed.workItems -eq 17) ($seedLine)
 
-    # 2. A1～A3/A5 真实界面联测。
+    # 2. A1～A3/A5、P2-02/P2-03/P2-04 真实界面联测。
     $second = Start-M4App
     Add-Check '第二轮启动：Debug 实例身份' $true ('pid=' + [string]$second.Process.Id)
     Invoke-NodeStage 'first' $second.Port
-    Add-Check 'A1～A3/A5 真实界面检查器通过' $true 'm4-ui-first.json'
+    Add-Check 'A1～A3/A5 与 P2-02/P2-03/P2-04 检查器通过' $true 'm4-ui-first.json'
     if (-not (Test-Path -LiteralPath $Fingerprint)) {
         throw '第一轮检查器未生成 m4-fingerprint.json'
     }
+
+    # 2.1 P1：完成 09-23 复盘后不打开该日日报，直接查周报和历史。
+    Invoke-NodeStage 'refresh' $second.Port
+    Add-Check 'P1 复盘后直接查询周报/历史检查器通过' $true 'm4-ui-refresh.json'
     Stop-M4App $second.Process
     Start-Sleep -Seconds 2
 
@@ -277,8 +281,18 @@ try {
         $probe.tableCounts.work_items -eq 0 -and
         $probe.tableCounts.daily_review_items -gt 0
     ) ('work_items=' + [string]$probe.tableCounts.work_items)
+    $refreshSnapshot = @($probe.snapshots | Where-Object { $_.workDate -eq '2026-09-23' })
+    $m1Snapshot = @($probe.snapshots | Where-Object { $_.workDate -eq '2026-09-22' })
+    Add-Check '只读探针：清理后快照仍保留生命周期完成事实' (
+        $refreshSnapshot.Count -eq 1 -and
+        $refreshSnapshot[0].reviewStatus -eq 'completed' -and
+        $refreshSnapshot[0].completedItemCount -eq 1 -and
+        $m1Snapshot.Count -eq 1 -and
+        $m1Snapshot[0].completedItemCount -eq 1
+    ) ('refreshCompleted=' + [string]$refreshSnapshot[0].completedItemCount + ' m1Completed=' + [string]$m1Snapshot[0].completedItemCount)
 
     $firstEvidence = Get-Content -LiteralPath (Join-Path $EvidenceDir 'm4-ui-first.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+    $refreshEvidence = Get-Content -LiteralPath (Join-Path $EvidenceDir 'm4-ui-refresh.json') -Raw -Encoding UTF8 | ConvertFrom-Json
     $cleanedEvidence = Get-Content -LiteralPath (Join-Path $EvidenceDir 'm4-ui-cleaned.json') -Raw -Encoding UTF8 | ConvertFrom-Json
     $summary = [pscustomobject]@{
         task = 'M4 历史查询与报表'
@@ -291,6 +305,7 @@ try {
         schemaVersion = $probe.schemaVersion
         migrationCount = $probe.migrationCount
         first = [pscustomobject]@{ passed = $firstEvidence.passed; total = $firstEvidence.total; failed = $firstEvidence.failed }
+        refresh = [pscustomobject]@{ passed = $refreshEvidence.passed; total = $refreshEvidence.total; failed = $refreshEvidence.failed }
         cleaned = [pscustomobject]@{ passed = $cleanedEvidence.passed; total = $cleanedEvidence.total; failed = $cleanedEvidence.failed }
         orchestratorChecks = $script:Checks.ToArray()
         snapshots = $probe.snapshots
@@ -304,8 +319,8 @@ try {
     Add-Check 'M4 阶段联测汇总写入' (Test-Path -LiteralPath $summaryPath) 'm4-e2e-summary.json'
 
     $failed = @($script:Checks | Where-Object { -not $_.pass })
-    $total = $firstEvidence.total + $cleanedEvidence.total + $script:Checks.Count
-    $passed = $firstEvidence.passed + $cleanedEvidence.passed + ($script:Checks.Count - $failed.Count)
+    $total = $firstEvidence.total + $refreshEvidence.total + $cleanedEvidence.total + $script:Checks.Count
+    $passed = $firstEvidence.passed + $refreshEvidence.passed + $cleanedEvidence.passed + ($script:Checks.Count - $failed.Count)
     Write-Host "M4_E2E_RESULT passed=$passed total=$total"
     Write-Host "M4_E2E_EVIDENCE=$summaryPath"
     if ($failed.Count -gt 0) {

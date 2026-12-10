@@ -4,6 +4,8 @@
 //! 和简要进度；工作档案清理后仍能还原历史并保持去重口径（PRD 8.3、9.2）。
 //! 生命周期状态与某日执行结果使用不同字段和不同 UI 语义，不互相推断。
 
+use std::collections::HashSet;
+
 use serde::{Deserialize, Serialize};
 
 use super::error::ReportError;
@@ -177,7 +179,9 @@ pub struct HistoryWorkItem {
     pub title: String,
     pub project_id: Option<String>,
     pub project_name: Option<String>,
-    pub lifecycle_status: String,
+    /// 当前仍存在的事项返回生命周期状态；只存在于日报快照的已清理事项为 `None`，
+    /// 不能为已清理档案虚构当前状态。
+    pub lifecycle_status: Option<String>,
 }
 
 /// 一条历史执行记录（来自日报快照，保留当时的标题和项目）。
@@ -237,6 +241,15 @@ pub(crate) struct SnapshotEntry {
     pub sort_order: i64,
 }
 
+/// 快照中冻结的生命周期完成事实；工作档案清理后仍据此统计“最终完成工作数量”。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct CompletedItem {
+    pub work_item_id: String,
+    pub title: String,
+    pub project_name: Option<String>,
+}
+
 /// 保存到 `summary_json` 的完整快照。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -246,6 +259,10 @@ pub(crate) struct SnapshotBody {
     pub review_status: String,
     pub no_work_confirmed: bool,
     pub items: Vec<SnapshotEntry>,
+    /// 该工作日期（Asia/Shanghai）实际进入“已完成”的唯一事项。
+    /// 旧快照没有该字段时按空集读取，刷新时由生命周期事件重新补齐。
+    #[serde(default)]
+    pub completed_items: Vec<CompletedItem>,
 }
 
 impl SnapshotBody {
@@ -264,6 +281,17 @@ impl SnapshotBody {
                         .is_none_or(|result| REPORT_RESULTS.contains(&result))
                     && item.sort_order >= 0
             })
+            && self
+                .completed_items
+                .iter()
+                .all(|item| !item.work_item_id.trim().is_empty() && !item.title.trim().is_empty())
+            && self
+                .completed_items
+                .iter()
+                .map(|item| item.work_item_id.as_str())
+                .collect::<HashSet<_>>()
+                .len()
+                == self.completed_items.len()
     }
 }
 

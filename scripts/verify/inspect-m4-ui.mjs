@@ -7,8 +7,11 @@
  *
  * 阶段：
  * - first：A1 四种历史维度、A2 日报结果与复盘未确认、A3 周报/月报四项口径与边界、
- *   A5 「历史 → 日报 → 周报 → 月报」真实界面流程；生成下阶段对比指纹。
- * - cleaned：A4 模拟工作档案清理后，历史、日报、周报仍能还原必要信息，去重口径不变。
+ *   A5 「历史 → 日报 → 周报 → 月报」真实界面流程，以及 P2-02/P2-03/P2-04 回归；
+ *   生成下阶段对比指纹。
+ * - refresh：P1 完成 2026-09-23 复盘后不打开该日日报，直接查周报和历史仍读取最新结果。
+ * - cleaned：A4 模拟工作档案清理后，历史、日报、周报仍能还原必要信息，去重口径不变；
+ *   已清理事项仍出现在历史筛选项并可按稳定 ID 查询。
  *
  * 只操作隔离 Debug 实例；证据写在 D:\WorkManager-test-data 下。
  */
@@ -50,7 +53,11 @@ const ITEM = {
   noReview: 'm4-item-no-review',
   noWork: 'm4-item-no-work',
   pending: 'm4-item-pending',
-  skipped: 'm4-item-skipped'
+  skipped: 'm4-item-skipped',
+  restoredPlan: 'm4-item-restored-plan',
+  reassigned: 'm4-item-reassigned',
+  m1Completed: 'm4-item-m1-completed',
+  refresh: 'm4-item-refresh'
 };
 
 function sanitizeText(value) {
@@ -575,7 +582,7 @@ async function stageFirst() {
     from: '2026-12-08',
     to: '2026-12-08'
   });
-  if (!(await waitHistoryCounts(13, 4, 'A1 按日期查询完成'))) {
+  if (!(await waitHistoryCounts(17, 4, 'A1 按日期查询完成'))) {
     return writeResult();
   }
   const byDateEntries = await readHistoryEntries();
@@ -601,7 +608,7 @@ async function stageFirst() {
     from: '2026-10-01',
     to: '2026-12-10'
   });
-  if (!(await waitHistoryCounts(5, 9, 'A1 按状态查询完成'))) {
+  if (!(await waitHistoryCounts(7, 9, 'A1 按状态查询完成'))) {
     return writeResult();
   }
   const byStatusEntries = await readHistoryEntries();
@@ -621,6 +628,68 @@ async function stageFirst() {
   check(
     'a1.sameDataset',
     byStatusEntries.some((entry) => entry.workItemId === ITEM.dailyA && entry.result === 'completed')
+  );
+
+  // P2-02：放弃后恢复的事项，恢复前旧计划仍应出现在首次历史补齐结果中。
+  await selectHistoryFilters({
+    item: ITEM.restoredPlan,
+    from: '2026-09-15',
+    to: '2026-09-15'
+  });
+  if (!(await waitHistoryCounts(1, 1, 'P2-02 恢复前历史计划查询完成'))) {
+    return writeResult();
+  }
+  const restoredEntries = await readHistoryEntries();
+  check(
+    'p2-02.restoredPlan',
+    restoredEntries.length === 1 &&
+      restoredEntries[0].workItemId === ITEM.restoredPlan &&
+      restoredEntries[0].title === '虚构恢复前计划事项',
+    JSON.stringify(restoredEntries.map((entry) => [entry.workItemId, entry.title]))
+  );
+
+  // P2-04：历史项目 A + 当前生命周期已完成，必须按两个条件分别计算后取 AND。
+  await selectHistoryFilters({
+    project: 'm4-project-client',
+    status: 'completed',
+    from: '2026-09-16',
+    to: '2026-09-16'
+  });
+  if (
+    !(await waitFor(
+      `Array.from(document.querySelectorAll('[data-history-entry]')).some(
+        (el) => el.getAttribute('data-work-item-id') === ${JSON.stringify(ITEM.reassigned)}
+      )`,
+      'P2-04 历史项目+状态组合查询完成'
+    ))
+  ) {
+    return writeResult();
+  }
+  if (!(await waitHistoryCounts(1, 1, 'P2-04 历史项目+状态组合计数'))) {
+    return writeResult();
+  }
+  const combinedEntries = await readHistoryEntries();
+  check(
+    'p2-04.combined',
+    combinedEntries.length === 1 &&
+      combinedEntries[0].workItemId === ITEM.reassigned &&
+      combinedEntries[0].title === '虚构改派事项',
+    JSON.stringify(combinedEntries.map((entry) => [entry.workItemId, entry.title]))
+  );
+  await selectHistoryFilters({
+    project: 'm4-project-client',
+    from: '2026-09-16',
+    to: '2026-09-16'
+  });
+  if (!(await waitHistoryCounts(1, 1, 'P2-04 单独按历史项目查询完成'))) {
+    return writeResult();
+  }
+  const historicalProjectEntries = await readHistoryEntries();
+  check(
+    'p2-04.historicalProject',
+    historicalProjectEntries.length === 1 &&
+      historicalProjectEntries[0].workItemId === ITEM.reassigned,
+    JSON.stringify(historicalProjectEntries.map((entry) => entry.workItemId))
   );
 
   // -------------------------------------------------------------------------
@@ -772,6 +841,22 @@ async function stageFirst() {
   check('a5.flow.week', true, '日报 → 周报');
   check('a5.flow.month', true, '周报 → 月报');
 
+  // P2-02：恢复前旧计划计入首次补齐的历史周报。
+  await setWeekAnchor('2026-09-16', '2026-09-14 ~ 2026-09-20', 2, 'P2-02 恢复前计划周加载');
+  const restoredWeek = await readPeriodStats();
+  check('p2-02.week', statText(restoredWeek) === '2/2/0/1', statText(restoredWeek));
+
+  // P2-03：M1 直接确认完成、没有复盘结果的完成事件也计入最终完成数量。
+  await setWeekAnchor('2026-09-23', '2026-09-21 ~ 2026-09-27', 2, 'P2-03 M1 完成周加载');
+  const m1Week = await readPeriodStats();
+  check('p2-03.m1Week', statText(m1Week) === '2/2/0/1', statText(m1Week));
+  const m1Items = await readPeriodItems();
+  check(
+    'p2-03.m1ItemCompleted',
+    m1Items.some((item) => item.workItemId === ITEM.m1Completed && item.completed === 'true'),
+    JSON.stringify(m1Items.map((item) => [item.workItemId, item.completed]))
+  );
+
   // 保存下阶段对比指纹：日报条目、10 月周/月、11 月与 12 月月报。
   await click('[data-report-tab="month"]');
   await setMonthAnchor('2026-11', '2026年11月', 4, 'A3 指纹 11 月加载');
@@ -808,6 +893,120 @@ async function stageFirst() {
   console.log(`INSPECT_M4_FINGERPRINT=${fingerprintPath}`);
 }
 
+async function stageRefresh() {
+  // P1：先生成待复盘日报快照，完成复盘后不打开该日报，直接查周报和历史。
+  await openPage('工作总览');
+  if (!(await waitFor(`document.querySelector('[data-review-panel]') !== null`, '复盘面板加载'))) {
+    return writeResult();
+  }
+  check(
+    'p1.reviewPanel',
+    (await textOf('[data-review-panel]'))?.includes('9月23日') === true,
+    (await textOf('[data-review-panel]')) ?? ''
+  );
+  if (!(await click('[data-action="start-review"]'))) {
+    check('p1.startReview', false, '未找到开始复盘按钮');
+    return writeResult();
+  }
+  if (
+    !(await waitFor(
+      `document.querySelector('dialog[data-dialog="review"]') !== null`,
+      '复盘对话框加载'
+    ))
+  ) {
+    return writeResult();
+  }
+  if (
+    !(await waitFor(
+      `document.querySelector('[data-review-item-id]') !== null`,
+      '复盘明细加载'
+    ))
+  ) {
+    return writeResult();
+  }
+  check(
+    'p1.reviewDate',
+    (await textOf('.dialog-subtitle'))?.includes('9月23日') === true,
+    (await textOf('.dialog-subtitle')) ?? ''
+  );
+  const confirmed = await evaluate(`(() => {
+    const item = document.querySelector('[data-review-item-id]');
+    const button = item?.querySelector('[data-result="completed"]');
+    if (!button || button.disabled) return false;
+    button.click();
+    return true;
+  })()`);
+  check('p1.confirmCompleted', confirmed);
+  if (
+    !(await waitFor(
+      `document.querySelector('[data-review-item-id]')?.getAttribute('data-unconfirmed') === 'false'`,
+      '复盘结果保存'
+    ))
+  ) {
+    return writeResult();
+  }
+  if (
+    !(await waitFor(
+      `!document.querySelector('[data-action="complete-review"]')?.disabled`,
+      '完成复盘按钮可用'
+    ))
+  ) {
+    return writeResult();
+  }
+  if (!(await click('[data-action="complete-review"]'))) {
+    check('p1.completeReview', false, '未找到完成复盘按钮');
+    return writeResult();
+  }
+  if (
+    !(await waitFor(
+      `document.querySelector('dialog[data-dialog="review"]')?.open !== true`,
+      '复盘对话框关闭'
+    ))
+  ) {
+    return writeResult();
+  }
+
+  // 直接进入报告周报，不打开 2026-09-23 日报。
+  await openPage('报告');
+  if (!(await waitFor(`document.querySelector('[data-report-page]') !== null`, '报告页加载'))) {
+    return writeResult();
+  }
+  await click('[data-report-tab="week"]');
+  await setWeekAnchor('2026-09-23', '2026-09-21 ~ 2026-09-27', 2, 'P1 复盘刷新周加载');
+  const week = await readPeriodStats();
+  check('p1.week.refreshed', statText(week) === '2/2/1/2', statText(week));
+  check(
+    'p1.week.reviewStatus',
+    await waitFor(
+      `document.querySelector('[data-period-day="2026-09-23"]')?.getAttribute('data-review-status') === 'completed'`,
+      'P1 周报复盘状态刷新'
+    )
+  );
+
+  await openPage('历史记录');
+  if (!(await waitFor(`document.querySelector('[data-history-page]') !== null`, '历史页加载'))) {
+    return writeResult();
+  }
+  await selectHistoryFilters({
+    item: ITEM.refresh,
+    from: '2026-09-23',
+    to: '2026-09-23'
+  });
+  if (!(await waitHistoryCounts(1, 1, 'P1 历史刷新查询完成'))) {
+    return writeResult();
+  }
+  const entries = await readHistoryEntries();
+  check(
+    'p1.history.refreshed',
+    entries.length === 1 &&
+      entries[0].workItemId === ITEM.refresh &&
+      entries[0].result === 'completed' &&
+      entries[0].text.includes('复盘已确认'),
+    JSON.stringify(entries.map((entry) => [entry.workItemId, entry.result, entry.text]))
+  );
+  await screenshot('m4-refresh-review.png');
+}
+
 async function stageCleaned() {
   let expected = null;
   if (comparePath !== null) {
@@ -830,6 +1029,42 @@ async function stageCleaned() {
   // A4：工作档案清理后，历史仍按原日期、原标题、稳定 ID 展示。
   await openPage('历史记录');
   await waitFor(`document.querySelector('[data-history-page]') !== null`, '清理后历史页加载');
+
+  // P2-05：已清理事项仍出现在历史筛选项，并可稳定 ID 查询。
+  const cleanedOptions = await evaluate(
+    `Array.from(document.querySelectorAll('[data-history-filter="item"] option')).map((option) => ({
+      value: option.value,
+      text: (option.textContent ?? '').trim()
+    }))`
+  );
+  check(
+    'p2-05.cleanedOptions',
+    cleanedOptions.some(
+      (option) =>
+        option.value === ITEM.dailyA &&
+        option.text.includes('虚构日报完成事项') &&
+        option.text.includes('档案已清理')
+    ),
+    JSON.stringify(cleanedOptions.filter((option) => option.value.startsWith('m4-item-')))
+  );
+  await selectHistoryFilters({
+    item: ITEM.dailyA,
+    from: '2026-12-08',
+    to: '2026-12-08'
+  });
+  if (!(await waitHistoryCounts(0, 1, 'P2-05 已清理事项按稳定 ID 查询完成'))) {
+    return writeResult();
+  }
+  const cleanedEntries = await readHistoryEntries();
+  check(
+    'p2-05.cleanedEntry',
+    cleanedEntries.length === 1 &&
+      cleanedEntries[0].workItemId === ITEM.dailyA &&
+      cleanedEntries[0].title === '虚构日报完成事项' &&
+      cleanedEntries[0].result === 'completed',
+    JSON.stringify(cleanedEntries.map((entry) => [entry.workItemId, entry.title, entry.result]))
+  );
+
   await selectHistoryFilters({ from: '2026-12-08', to: '2026-12-08' });
   if (!(await waitHistoryCounts(0, 4, 'A4 清理后按日期查询完成'))) {
     return writeResult();
@@ -953,6 +1188,8 @@ async function writeResult() {
 try {
   if (stage === 'first') {
     await stageFirst();
+  } else if (stage === 'refresh') {
+    await stageRefresh();
   } else if (stage === 'cleaned') {
     await stageCleaned();
   } else {

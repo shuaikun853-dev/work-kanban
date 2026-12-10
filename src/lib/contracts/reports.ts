@@ -123,13 +123,13 @@ export interface PeriodReportDto {
   readonly followUpPlans: readonly FollowUpPlanDto[];
 }
 
-/** 历史筛选项中的工作事项。 */
+/** 历史筛选项中的工作事项；仅存在于日报快照的已清理事项状态为 null。 */
 export interface HistoryWorkItemDto {
   readonly id: string;
   readonly title: string;
   readonly projectId: string | null;
   readonly projectName: string | null;
-  readonly lifecycleStatus: string;
+  readonly lifecycleStatus: string | null;
 }
 
 /** 一条历史执行记录。 */

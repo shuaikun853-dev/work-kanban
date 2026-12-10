@@ -11,7 +11,11 @@
 - 2026-11-16/17 同名不同 ID 的两项工作；
 - 2026-11-27、11-30 跨周；2026-11-30、12-01 跨月；
 - 2026-12-04 只有计划没有复盘；12-05 “昨天没有工作”；12-07 待复盘；12-09 跳过复盘；
-- 2026-12-08 完成、推进、未执行和计划外补录各一条。
+- 2026-12-08 完成、推进、未执行和计划外补录各一条；
+- 2026-09-15 安排后放弃再恢复的旧计划（历史补齐不得按 M2 当前可见性过滤）；
+- 2026-09-16 计划属于项目 A、当前已改派项目 B 且已完成的组合筛选数据；
+- 2026-09-22 M1 直接确认完成、没有复盘结果的生命周期完成事件；
+- 2026-09-23 待复盘，用于验证完成复盘后不打开日报页、直接查周报/历史仍读取最新结果。
 
 运行：
   python scripts/verify/seed-m4.py --database <path>
@@ -50,6 +54,10 @@ NO_REVIEW_ID = "m4-item-no-review"
 NO_WORK_ID = "m4-item-no-work"
 PENDING_ID = "m4-item-pending"
 SKIPPED_ID = "m4-item-skipped"
+RESTORED_PLAN_ID = "m4-item-restored-plan"
+REASSIGNED_ID = "m4-item-reassigned"
+M1_COMPLETED_ID = "m4-item-m1-completed"
+REFRESH_ID = "m4-item-refresh"
 
 WEEK_DATES = ["2026-10-05", "2026-10-06", "2026-10-07", "2026-10-08", "2026-10-09"]
 
@@ -376,6 +384,44 @@ def main() -> None:
             PROJECT_B_ID,
             [("planned", "pending", "not_started", "2026-12-09T00:00:00.000Z")],
         )
+        seed.insert_item(
+            RESTORED_PLAN_ID,
+            "虚构恢复前计划事项",
+            "pending",
+            None,
+            [
+                ("planned", "pending", "not_started", "2026-09-15T00:00:00.000Z"),
+                ("abandoned", "not_started", "abandoned", "2026-09-16T00:00:00.000Z"),
+                ("restored", "abandoned", "pending", "2026-09-16T01:00:00.000Z"),
+            ],
+        )
+        seed.insert_item(
+            REASSIGNED_ID,
+            "虚构改派事项",
+            "completed",
+            PROJECT_B_ID,
+            [
+                ("planned", "pending", "not_started", "2026-09-16T00:00:00.000Z"),
+                ("completed", "not_started", "completed", "2026-09-16T02:00:00.000Z"),
+            ],
+        )
+        seed.insert_item(
+            M1_COMPLETED_ID,
+            "虚构 M1 直接完成事项",
+            "completed",
+            PROJECT_A_ID,
+            [
+                ("planned", "pending", "not_started", "2026-09-22T00:00:00.000Z"),
+                ("completed", "not_started", "completed", "2026-09-22T02:00:00.000Z"),
+            ],
+        )
+        seed.insert_item(
+            REFRESH_ID,
+            "虚构待复盘刷新事项",
+            "not_started",
+            PROJECT_A_ID,
+            [("planned", "pending", "not_started", "2026-09-23T00:00:00.000Z")],
+        )
 
         for index, work_date in enumerate(WEEK_DATES):
             plan_item_ids = seed.add_plan(
@@ -604,6 +650,35 @@ def main() -> None:
             plan_item_ids=skipped_plan_ids,
         )
 
+        # 恢复前旧计划：restore_watermark 保持 0，而事项已有 restored 事件。
+        seed.add_plan("2026-09-15", [(RESTORED_PLAN_ID, "虚构恢复前计划事项", None, None)])
+
+        # 历史计划属于项目 A，事项当前已改派项目 B 并完成。
+        seed.add_plan(
+            "2026-09-16",
+            [(REASSIGNED_ID, "虚构改派事项", PROJECT_A_ID, PROJECT_A_NAME)],
+        )
+
+        # M1 直接完成：只有计划与生命周期完成事件，没有复盘结果。
+        seed.add_plan(
+            "2026-09-22",
+            [(M1_COMPLETED_ID, "虚构 M1 直接完成事项", PROJECT_A_ID, PROJECT_A_NAME)],
+        )
+
+        # 待复盘：启动补齐先生成 pending 快照，界面完成复盘后直接查周报/历史。
+        refresh_plan_ids = seed.add_plan(
+            "2026-09-23",
+            [(REFRESH_ID, "虚构待复盘刷新事项", PROJECT_A_ID, PROJECT_A_NAME)],
+        )
+        seed.add_review(
+            "2026-09-23",
+            "pending",
+            False,
+            [(REFRESH_ID, "虚构待复盘刷新事项", PROJECT_A_NAME, "planned", None, 1)],
+            plan_item_ids=refresh_plan_ids,
+            started=False,
+        )
+
         connection.commit()
         print(
             "SEED_M4_OK="
@@ -611,7 +686,7 @@ def main() -> None:
                 {
                     "schemaVersion": version,
                     "projects": 2,
-                    "workItems": 13,
+                    "workItems": 17,
                     "planDates": connection.execute(
                         "SELECT COUNT(*) FROM daily_plans"
                     ).fetchone()[0],

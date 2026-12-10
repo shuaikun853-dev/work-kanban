@@ -11,20 +11,23 @@
 //!   不根据当前生命周期状态推断某天做过什么；
 //! - 所有写操作在 `IMMEDIATE` 事务内完成。
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
-use chrono::{Datelike, Duration, NaiveDate};
+use chrono::{DateTime, Datelike, Duration, NaiveDate};
 
 use crate::business_time;
 use crate::database::Database;
 
 use super::error::ReportError;
 use super::model::{
-    DailyReport, FollowUpPlan, HistoryEntry, HistoryQuery, HistoryResult, HistoryWorkItem,
-    PERIOD_MONTH, PERIOD_WEEK, PeriodDay, PeriodItem, PeriodReport, ProjectDistribution,
-    REVIEW_STATUS_NOT_STARTED, SNAPSHOT_SCHEMA_VERSION, SnapshotBody, SnapshotEntry, parse_period,
+    CompletedItem, DailyReport, FollowUpPlan, HistoryEntry, HistoryQuery, HistoryResult,
+    HistoryWorkItem, PERIOD_MONTH, PERIOD_WEEK, PeriodDay, PeriodItem, PeriodReport,
+    ProjectDistribution, REVIEW_STATUS_NOT_STARTED, SNAPSHOT_SCHEMA_VERSION, SnapshotBody,
+    SnapshotEntry, parse_period,
 };
-use super::repository::{self, DateLogRow, PlanRow, ReviewItemRow, SnapshotRow, WorkItemRow};
+use super::repository::{
+    self, CompletionEventRow, DateLogRow, PlanRow, ReviewItemRow, SnapshotRow, WorkItemRow,
+};
 
 /// 历史与报表应用服务（无状态）。
 pub struct ReportsService;
@@ -43,7 +46,12 @@ impl ReportsService {
             &date_text,
         )?;
         if has_source {
-            Self::generate(database, &date_text)?;
+            let completions = completion_ids_by_date(database)?;
+            let completed_item_ids = completions
+                .get(&date_text)
+                .map(Vec::as_slice)
+                .unwrap_or(&[]);
+            Self::generate(database, &date_text, completed_item_ids)?;
         }
         let row =
             repository::find_snapshot(database.connection(), database.database_path(), &date_text)?;
@@ -150,28 +158,17 @@ impl ReportsService {
             None => None,
         };
 
-        let mut work_items: Vec<HistoryWorkItem> = all_items
+        // 生命周期状态只取事项当前值，与项目筛选分开计算；项目筛选始终依据历史快照。
+        let status_matching_ids: HashSet<&str> = all_items
             .iter()
-            .filter(|item| {
-                query.work_item_id.as_deref().is_none_or(|id| item.id == id)
-                    && query
-                        .project_id
-                        .as_deref()
-                        .is_none_or(|id| item.project_id.as_deref() == Some(id))
-                    && status.is_none_or(|status| item.lifecycle_status == status)
-            })
-            .map(history_work_item)
+            .filter(|item| status.is_none_or(|status| item.lifecycle_status == status))
+            .map(|item| item.id.as_str())
             .collect();
-        work_items.sort_by(|left, right| {
-            left.title
-                .cmp(&right.title)
-                .then_with(|| left.id.cmp(&right.id))
-        });
-        let matching_ids: HashSet<&str> = work_items.iter().map(|item| item.id.as_str()).collect();
 
         let rows =
             repository::list_snapshots(connection, database_path, from.as_deref(), to.as_deref())?;
         let mut entries = Vec::new();
+        let mut matched_item_ids: HashSet<String> = HashSet::new();
         for row in rows {
             let body = parse_snapshot(&row)?;
             for item in body.items {
@@ -195,9 +192,12 @@ impl ReportsService {
                     && !item
                         .work_item_id
                         .as_deref()
-                        .is_some_and(|id| matching_ids.contains(id))
+                        .is_some_and(|id| status_matching_ids.contains(id))
                 {
                     continue;
+                }
+                if let Some(id) = item.work_item_id.as_deref() {
+                    matched_item_ids.insert(id.to_string());
                 }
                 entries.push(HistoryEntry {
                     work_date: row.work_date.clone(),
@@ -220,6 +220,21 @@ impl ReportsService {
                 .then_with(|| left.title.cmp(&right.title))
         });
 
+        let mut work_items: Vec<HistoryWorkItem> = all_items
+            .iter()
+            .filter(|item| query.work_item_id.as_deref().is_none_or(|id| item.id == id))
+            .filter(|item| status.is_none_or(|status| item.lifecycle_status == status))
+            .filter(|item| {
+                query.project_id.is_none() || matched_item_ids.contains(item.id.as_str())
+            })
+            .map(history_work_item)
+            .collect();
+        work_items.sort_by(|left, right| {
+            left.title
+                .cmp(&right.title)
+                .then_with(|| left.id.cmp(&right.id))
+        });
+
         let (work_logs, status_history) = match query.work_item_id.as_deref() {
             Some(work_item_id) => (
                 repository::list_item_logs(connection, database_path, work_item_id)?,
@@ -236,10 +251,37 @@ impl ReportsService {
         })
     }
 
-    /// 历史筛选项：全部工作事项及其当前项目。
+    /// 历史筛选项：当前工作事项 + 只存在于日报快照中的已清理事项。
     pub fn history_work_items(database: &Database) -> Result<Vec<HistoryWorkItem>, ReportError> {
-        let rows = repository::list_work_items(database.connection(), database.database_path())?;
+        let database_path = database.database_path();
+        let connection = database.connection();
+        let rows = repository::list_work_items(connection, database_path)?;
         let mut items: Vec<HistoryWorkItem> = rows.iter().map(history_work_item).collect();
+        let current_ids: HashSet<String> = items.iter().map(|item| item.id.clone()).collect();
+
+        // 快照按日期升序返回；同一稳定 ID 用最后（最近）一次快照的标题和项目。
+        let mut historical: HashMap<String, HistoryWorkItem> = HashMap::new();
+        for row in repository::list_snapshots(connection, database_path, None, None)? {
+            for item in parse_snapshot(&row)?.items {
+                let Some(id) = item.work_item_id else {
+                    continue;
+                };
+                if current_ids.contains(&id) {
+                    continue;
+                }
+                historical.insert(
+                    id.clone(),
+                    HistoryWorkItem {
+                        id,
+                        title: item.title,
+                        project_id: item.project_id,
+                        project_name: item.project_name,
+                        lifecycle_status: None,
+                    },
+                );
+            }
+        }
+        items.extend(historical.into_values());
         items.sort_by(|left, right| {
             left.title
                 .cmp(&right.title)
@@ -249,9 +291,14 @@ impl ReportsService {
     }
 
     /// 生成或刷新一份日报快照。
-    fn generate(database: &mut Database, work_date: &str) -> Result<(), ReportError> {
+    fn generate(
+        database: &mut Database,
+        work_date: &str,
+        completed_item_ids: &[String],
+    ) -> Result<(), ReportError> {
         let database_path = database.database_path().to_path_buf();
         let work_date = work_date.to_string();
+        let completed_item_ids = completed_item_ids.to_vec();
         let timestamp = business_time::now_utc_string();
         database.write_transaction(move |transaction| {
             let review = repository::review_status(transaction, &database_path, &work_date)?;
@@ -268,6 +315,7 @@ impl ReportsService {
                 review_items,
                 logs,
                 work_items,
+                completed_item_ids,
                 existing.as_ref(),
             )?;
             let summary_json =
@@ -283,7 +331,11 @@ impl ReportsService {
         })
     }
 
-    /// 补齐范围内缺失的日报；`None` 表示不设日期边界。
+    /// 补齐范围内缺失的日报，并刷新已有快照；`None` 表示不设日期边界。
+    ///
+    /// 周报、月报和历史查询都经过这里，因此复盘完成、跳过复盘、计划外补录、
+    /// 进度摘要或生命周期完成事件发生变化后，不需要先打开日报页面也能读到最新结果。
+    /// 刷新不改变 `generated_at`，并沿用快照合并规则保留稳定信息。
     fn ensure_range(
         database: &mut Database,
         from: Option<&str>,
@@ -295,25 +347,74 @@ impl ReportsService {
             }
         }
         let today_text = business_time::today().format("%Y-%m-%d").to_string();
-        let (source_dates, existing_dates) = {
+        let source_dates = {
             let connection = database.connection();
             let database_path = database.database_path();
-            (
-                repository::list_source_dates(connection, database_path, from, to, &today_text)?,
-                repository::list_snapshot_dates(connection, database_path)?,
-            )
+            repository::list_source_dates(connection, database_path, from, to, &today_text)?
         };
+        let existing_dates = {
+            let connection = database.connection();
+            let database_path = database.database_path();
+            repository::list_snapshot_dates(connection, database_path)?
+        };
+        let completions = completion_ids_by_date(database)?;
+
+        let mut work_dates: BTreeSet<String> = source_dates.into_iter().collect();
+        for work_date in completions.keys() {
+            let in_range = from.is_none_or(|from| work_date.as_str() >= from)
+                && to.is_none_or(|to| work_date.as_str() <= to);
+            if in_range && work_date.as_str() <= today_text.as_str() {
+                work_dates.insert(work_date.clone());
+            }
+        }
+
         let existing: HashSet<String> = existing_dates.into_iter().collect();
         let mut generated = 0usize;
-        for work_date in source_dates {
-            if existing.contains(&work_date) {
-                continue;
+        for work_date in work_dates {
+            let is_new = !existing.contains(&work_date);
+            let completed_item_ids = completions
+                .get(&work_date)
+                .map(Vec::as_slice)
+                .unwrap_or(&[]);
+            Self::generate(database, &work_date, completed_item_ids)?;
+            if is_new {
+                generated += 1;
             }
-            Self::generate(database, &work_date)?;
-            generated += 1;
         }
         Ok(generated)
     }
+}
+
+/// 生命周期完成事件按业务日期分组；同一事项同一日期只保留一次。
+fn completion_ids_by_date(
+    database: &Database,
+) -> Result<BTreeMap<String, Vec<String>>, ReportError> {
+    let rows = repository::list_completion_events(database.connection(), database.database_path())?;
+    let mut map: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    for row in rows {
+        let work_date = completion_work_date(&row)?;
+        map.entry(work_date).or_default().push(row.work_item_id);
+    }
+    for ids in map.values_mut() {
+        ids.sort();
+        ids.dedup();
+    }
+    Ok(map)
+}
+
+/// 完成事件的业务日期：M3 复盘确认归回被复盘的工作日期；M1 直接完成按事件时刻的
+/// Asia/Shanghai 日期归属。不得用事项当前状态或缺省日期反推。
+fn completion_work_date(row: &CompletionEventRow) -> Result<String, ReportError> {
+    if let Some(work_date) = row.review_work_date.as_deref() {
+        return Ok(work_date.to_string());
+    }
+    let occurred_at =
+        DateTime::parse_from_rfc3339(&row.occurred_at).map_err(|_| ReportError::SnapshotInvalid)?;
+    Ok(occurred_at
+        .with_timezone(&business_time::business_offset())
+        .date_naive()
+        .format("%Y-%m-%d")
+        .to_string())
 }
 
 fn parse_required_date(raw: &str) -> Result<NaiveDate, ReportError> {
@@ -335,7 +436,7 @@ fn history_work_item(row: &WorkItemRow) -> HistoryWorkItem {
         title: row.title.clone(),
         project_id: row.project_id.clone(),
         project_name: row.project_name.clone(),
-        lifecycle_status: row.lifecycle_status.clone(),
+        lifecycle_status: Some(row.lifecycle_status.clone()),
     }
 }
 
@@ -348,6 +449,7 @@ fn build_snapshot_body(
     review_items: Vec<ReviewItemRow>,
     logs: Vec<DateLogRow>,
     work_items: Vec<WorkItemRow>,
+    completed_item_ids: Vec<String>,
     existing: Option<&SnapshotRow>,
 ) -> Result<SnapshotBody, ReportError> {
     let log_map = latest_log_summaries(logs);
@@ -420,6 +522,23 @@ fn build_snapshot_body(
         });
     }
 
+    // 生命周期完成事实：只来自 work_item_history 的 completed 事件，不依赖复盘结果。
+    let mut completed_by_id: BTreeMap<String, CompletedItem> = BTreeMap::new();
+    for work_item_id in completed_item_ids {
+        let (title, project_name) = item_map
+            .get(work_item_id.as_str())
+            .map(|item| (item.title.clone(), item.project_name.clone()))
+            .unwrap_or_else(|| (work_item_id.clone(), None));
+        completed_by_id.insert(
+            work_item_id.clone(),
+            CompletedItem {
+                work_item_id,
+                title,
+                project_name,
+            },
+        );
+    }
+
     // 合并已保存快照：冻结首次记录的标题/项目/事项 ID，保留已确认结果与摘要，
     // 工作档案清理导致新数据缺失时仍能还原历史。
     if let Some(existing) = existing {
@@ -443,6 +562,19 @@ fn build_snapshot_body(
         }
         // 已记录但当前来源不再返回的条目保留，不因同日调整或档案缺失丢失历史。
         items.extend(previous_by_key.into_values());
+
+        // 已完成事项同样是历史事实：档案清理后事件被级联删除时仍保留原记录。
+        for old in previous.completed_items {
+            match completed_by_id.get_mut(&old.work_item_id) {
+                Some(current) => {
+                    current.title = old.title;
+                    current.project_name = old.project_name.or(current.project_name.take());
+                }
+                None => {
+                    completed_by_id.insert(old.work_item_id.clone(), old);
+                }
+            }
+        }
     }
 
     items.sort_by(|left, right| {
@@ -464,6 +596,7 @@ fn build_snapshot_body(
         review_status,
         no_work_confirmed,
         items,
+        completed_items: completed_by_id.into_values().collect(),
     })
 }
 
@@ -524,7 +657,6 @@ fn aggregate_period(
     let mut items: BTreeMap<String, PeriodAccumulator> = BTreeMap::new();
     let mut project_counts: BTreeMap<(Option<String>, Option<String>), i64> = BTreeMap::new();
     let mut days: Vec<PeriodDay> = Vec::new();
-    let mut unique_ids: HashSet<String> = HashSet::new();
     let mut completed_ids: HashSet<String> = HashSet::new();
     let mut daily_plan_count = 0i64;
     let mut daily_execution_count = 0i64;
@@ -544,6 +676,26 @@ fn aggregate_period(
             not_executed_count: 0,
             unconfirmed_count: 0,
         };
+        // 生命周期完成事实来自快照冻结的事件记录，不要求当天有复盘 completed 结果。
+        for completed in &body.completed_items {
+            let key = format!("id:{}", completed.work_item_id);
+            completed_ids.insert(completed.work_item_id.clone());
+            items.entry(key).or_insert_with(|| PeriodAccumulator {
+                work_item_id: Some(completed.work_item_id.clone()),
+                title: completed.title.clone(),
+                project_name: completed.project_name.clone(),
+                planned_count: 0,
+                executed_count: 0,
+                completed: false,
+                progressed: false,
+                not_executed_count: 0,
+                unconfirmed_count: 0,
+                latest_date: row.work_date.clone(),
+                latest_sort_order: -1,
+                latest_next_step: None,
+                latest_next_step_date: String::new(),
+            });
+        }
         for item in &body.items {
             let key = work_item_key(item);
             let accumulator = items
@@ -576,7 +728,6 @@ fn aggregate_period(
                 accumulator.latest_next_step = item.next_step.clone();
                 accumulator.latest_next_step_date = row.work_date.clone();
             }
-            unique_ids.insert(key.clone());
             *project_counts
                 .entry((item.project_id.clone(), item.project_name.clone()))
                 .or_insert(0) += 1;
@@ -612,10 +763,7 @@ fn aggregate_period(
                 day.executed_count += 1;
                 daily_execution_count += 1;
                 match item.result.as_deref() {
-                    Some("completed") => {
-                        accumulator.completed = true;
-                        completed_ids.insert(key);
-                    }
+                    Some("completed") => {}
                     Some("progressed") => {
                         accumulator.progressed = true;
                     }
@@ -624,6 +772,14 @@ fn aggregate_period(
             }
         }
         days.push(day);
+    }
+
+    // 只有生命周期完成事件算“最终完成”；复盘 progressed 与已完成结果都不单独计数。
+    for item in items.values_mut() {
+        item.completed = item
+            .work_item_id
+            .as_deref()
+            .is_some_and(|id| completed_ids.contains(id));
     }
 
     let mut period_items: Vec<PeriodItem> = items
@@ -690,7 +846,7 @@ fn aggregate_period(
         label: label.to_string(),
         from_date: from_date.to_string(),
         to_date: to_date.to_string(),
-        unique_work_item_count: unique_ids.len() as i64,
+        unique_work_item_count: period_items.len() as i64,
         daily_plan_count,
         daily_execution_count,
         completed_work_item_count: completed_ids.len() as i64,

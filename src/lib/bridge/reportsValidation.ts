@@ -580,11 +580,11 @@ export function parseHistoryWorkItem(raw: unknown, path: string): HistoryWorkIte
     title: expectNonEmptyString(record.title, `${path}.title`),
     projectId: expectNullableNonEmptyString(record.projectId, `${path}.projectId`),
     projectName: expectNullableNonEmptyString(record.projectName, `${path}.projectName`),
-    lifecycleStatus: expectEnum<string>(
-      record.lifecycleStatus,
-      LIFECYCLE_STATUSES,
-      `${path}.lifecycleStatus`
-    )
+    // 已清理档案没有当前生命周期状态；不得由前端补一个假状态。
+    lifecycleStatus:
+      record.lifecycleStatus === null
+        ? null
+        : expectEnum<string>(record.lifecycleStatus, LIFECYCLE_STATUSES, `${path}.lifecycleStatus`)
   };
 }
 

@@ -329,6 +329,28 @@ test('历史结果校验执行结果、复盘状态和进度归属', () => {
   );
 });
 
+test('已清理事项的历史筛选项允许 null 生命周期状态', () => {
+  const cleaned = {
+    id: WORK_ITEM_ID,
+    title: '虚构已清理事项',
+    projectId: null,
+    projectName: null,
+    lifecycleStatus: null
+  };
+  const parsed = parseHistoryResult(historyResult({ workItems: [cleaned] }), null);
+  assert.equal(parsed.workItems.length, 1);
+  assert.equal(parsed.workItems[0].lifecycleStatus, null);
+
+  expectViolation(
+    () =>
+      parseHistoryResult(
+        historyResult({ workItems: [{ ...cleaned, lifecycleStatus: 'deleted' }] }),
+        null
+      ),
+    '已清理事项不得返回伪造状态'
+  );
+});
+
 test('历史查询条件在发 IPC 前校验日期、状态和范围', () => {
   const empty = normalizeHistoryQueryInput({});
   assert.deepEqual(empty, {
