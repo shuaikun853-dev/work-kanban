@@ -15,10 +15,11 @@ use std::sync::{Arc, Mutex};
 use chrono::{DateTime, NaiveDate, Utc};
 use serde::Serialize;
 use workmanager_core::{
-    AppSettings, CalendarDay, CalendarMonth, CreatedWorkItemCopies, DailyReviewService,
-    DailyWorkError, DailyWorkService, Database, DatabaseError, DatabaseHealth, PendingWorkItem,
-    PortablePaths, Project, ProjectError, ProjectService, ReminderMode, ReminderTick, ReviewError,
-    ReviewSnapshot, SettingsError, SettingsService, Subtask, WorkItem, WorkItemAction,
+    AppSettings, CalendarDay, CalendarMonth, CreatedWorkItemCopies, DailyReport,
+    DailyReviewService, DailyWorkError, DailyWorkService, Database, DatabaseError, DatabaseHealth,
+    HistoryQuery, HistoryResult, HistoryWorkItem, PendingWorkItem, PeriodReport, PortablePaths,
+    Project, ProjectError, ProjectService, ReminderMode, ReminderTick, ReportError, ReportsService,
+    ReviewError, ReviewSnapshot, SettingsError, SettingsService, Subtask, WorkItem, WorkItemAction,
     WorkItemError, WorkItemHistory, WorkItemService, WorkItemUpdate, WorkLog, WorkLogDraft,
     WorkspaceSnapshot,
 };
@@ -86,6 +87,13 @@ impl AppState {
     /// 创建可移动到 `spawn_blocking` 任务或后台提醒线程中的 M3 上下文。
     pub fn review_context(&self) -> ReviewContext {
         ReviewContext {
+            database: Arc::clone(&self.database),
+        }
+    }
+
+    /// 创建可移动到 `spawn_blocking` 任务中的 M4 历史与报表上下文。
+    pub fn report_context(&self) -> ReportContext {
+        ReportContext {
             database: Arc::clone(&self.database),
         }
     }
@@ -770,6 +778,68 @@ fn review_database_closed_error(context: &'static str) -> ReviewError {
     })
 }
 
+/// M4 历史查询与报表的命令上下文。
+///
+/// 与 M2/M3 共用同一把数据库锁，保证日报补齐和查询串行访问同一个 SQLite 连接。
+#[derive(Clone)]
+pub struct ReportContext {
+    database: Arc<Mutex<Option<Database>>>,
+}
+
+impl ReportContext {
+    /// 读取（必要时生成）某工作日日报。
+    pub fn daily(&self, work_date: &str) -> Result<DailyReport, ReportError> {
+        let mut guard = self.lock_database()?;
+        let database = guard
+            .as_mut()
+            .ok_or_else(|| report_database_closed_error("读取日报"))?;
+        ReportsService::daily(database, work_date)
+    }
+
+    /// 读取自然周或自然月报告。
+    pub fn period(&self, period: &str, anchor_date: &str) -> Result<PeriodReport, ReportError> {
+        let mut guard = self.lock_database()?;
+        let database = guard
+            .as_mut()
+            .ok_or_else(|| report_database_closed_error("读取周报或月报"))?;
+        ReportsService::period(database, period, anchor_date)
+    }
+
+    /// 历史查询（按事项、项目、日期、状态）。
+    pub fn history(&self, query: &HistoryQuery) -> Result<HistoryResult, ReportError> {
+        let mut guard = self.lock_database()?;
+        let database = guard
+            .as_mut()
+            .ok_or_else(|| report_database_closed_error("查询历史记录"))?;
+        ReportsService::history(database, query)
+    }
+
+    /// 历史筛选的工作事项选项。
+    pub fn history_work_items(&self) -> Result<Vec<HistoryWorkItem>, ReportError> {
+        let guard = self.lock_database()?;
+        let database = guard
+            .as_ref()
+            .ok_or_else(|| report_database_closed_error("读取历史筛选项"))?;
+        ReportsService::history_work_items(database)
+    }
+
+    fn lock_database(&self) -> Result<std::sync::MutexGuard<'_, Option<Database>>, ReportError> {
+        self.database.lock().map_err(|_| {
+            ReportError::Database(DatabaseError::Sqlite {
+                context: "数据库连接互斥锁",
+                detail: "数据库连接锁已中毒（前一次操作发生 panic），请重启 WorkManager"
+                    .to_string(),
+            })
+        })
+    }
+}
+
+fn report_database_closed_error(context: &'static str) -> ReportError {
+    ReportError::Database(DatabaseError::Sqlite {
+        context,
+        detail: "数据库连接已关闭（应用正在退出），无法处理历史与报表请求".to_string(),
+    })
+}
 #[cfg(test)]
 mod tests {
     use std::time::{SystemTime, UNIX_EPOCH};
