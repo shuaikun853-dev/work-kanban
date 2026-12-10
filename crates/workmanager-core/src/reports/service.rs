@@ -541,8 +541,10 @@ fn build_snapshot_body(
 
     // 合并已保存快照：冻结首次记录的标题/项目/事项 ID，保留已确认结果与摘要，
     // 工作档案清理导致新数据缺失时仍能还原历史。
+    let mut previous_review: Option<(String, bool)> = None;
     if let Some(existing) = existing {
         let previous = parse_snapshot(existing)?;
+        previous_review = Some((previous.review_status.clone(), previous.no_work_confirmed));
         let mut previous_by_key: HashMap<String, SnapshotEntry> = previous
             .items
             .into_iter()
@@ -588,7 +590,11 @@ fn build_snapshot_body(
 
     let (review_status, no_work_confirmed) = match review {
         Some((status, no_work)) => (status.clone(), *no_work),
-        None => (REVIEW_STATUS_NOT_STARTED.to_string(), false),
+        // 复盘来源被后续清理删除时，保留快照中已确认的复盘状态，不把已确认结果降级为未开始。
+        None => match previous_review {
+            Some((status, no_work)) if status != REVIEW_STATUS_NOT_STARTED => (status, no_work),
+            _ => (REVIEW_STATUS_NOT_STARTED.to_string(), false),
+        },
     };
     Ok(SnapshotBody {
         schema_version: SNAPSHOT_SCHEMA_VERSION,

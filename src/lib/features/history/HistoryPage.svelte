@@ -259,9 +259,7 @@
                 >
                   <span class="item-title">{item.title}</span>
                   <span class="item-meta">
-                    {item.projectName ?? '未归属项目'} · {item.lifecycleStatus === null
-                      ? '档案已清理'
-                      : workItemStatusLabel(item.lifecycleStatus)}
+                    {item.projectName ?? '未归属项目'} · {workItemStatusLabel(item.lifecycleStatus ?? '')}
                   </span>
                 </button>
               </li>

@@ -975,6 +975,51 @@ fn skipped_review_and_unplanned_backfill_refresh_period_and_history() {
 }
 
 #[test]
+fn refreshed_snapshot_keeps_confirmed_review_when_review_rows_are_removed() {
+    let (_dir, _paths, mut database) = open("m4-refresh-review-cleanup");
+    let item = create_item(&mut database, "虚构已确认清理事项", None);
+    let work_date = "2026-11-18";
+    seed_plan(&database, work_date, &[(&item, "虚构已确认清理事项")]);
+    review_and_confirm(
+        &mut database,
+        work_date,
+        "2026-11-19",
+        &[("虚构已确认清理事项", "completed")],
+    );
+    assert_eq!(
+        daily_report(&mut database, work_date).review_status,
+        "completed"
+    );
+
+    // 模拟后续数据清理：复盘行及其明细被删除，计划行和已生成日报快照仍在。
+    database
+        .connection()
+        .execute(
+            "DELETE FROM daily_reviews WHERE work_date = ?1",
+            [work_date],
+        )
+        .expect("清理复盘来源");
+
+    let week = ReportsService::period(&mut database, PERIOD_WEEK, work_date).expect("清理后周报");
+    assert_eq!(week.days[0].review_status, "completed");
+    assert!(week.days[0].review_confirmed);
+    assert_eq!(week.daily_execution_count, 1);
+    assert_eq!(week.completed_work_item_count, 1);
+    let history = ReportsService::history(
+        &mut database,
+        &HistoryQuery {
+            from_date: Some(work_date.to_string()),
+            to_date: Some(work_date.to_string()),
+            ..HistoryQuery::default()
+        },
+    )
+    .expect("清理后历史查询");
+    assert_eq!(history.entries.len(), 1);
+    assert_eq!(history.entries[0].review_status, "completed");
+    assert_eq!(history.entries[0].result.as_deref(), Some("completed"));
+}
+
+#[test]
 fn restored_item_plan_survives_first_history_backfill() {
     let (_dir, _paths, mut database) = open("m4-restored-plan");
     let item = create_item(&mut database, "虚构恢复事项", None);

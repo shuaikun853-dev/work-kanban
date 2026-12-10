@@ -155,6 +155,7 @@ pub(crate) fn list_completion_events(
                  WHERE ri.work_item_id = h.work_item_id \
                    AND ri.result = 'completed' \
                    AND ri.updated_at = h.occurred_at \
+                 ORDER BY ri.work_date ASC \
                  LIMIT 1) \
              FROM work_item_history h \
              WHERE h.event_type = 'completed' \
