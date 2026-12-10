@@ -560,4 +560,4 @@ M0-06-SUP-01 是独立补充修复，不是 M0-06 本身。M0-06 仍保持只读
 - P1：`ensure_range` 对范围内已有真实来源的日报快照也重新生成并合并，周报/月报/历史不先打开日报也能读到最新复盘结果；`generated_at` 不变。
 - P2-02：M4 历史计划读取不再套用 M2 恢复水位可见性；P2-03：完成数量改读 `work_item_history` 生命周期完成事件，按业务日期归入快照 `completedItems`，M3 复盘确认归回被复盘日期、M1 直接完成按事件时刻，清理后完成事实保留；P2-04：历史项目与当前生命周期状态分开计算后取 AND；P2-05：历史事项选项并入快照中的已清理事项，`lifecycleStatus=null` 并标注「档案已清理」。
 - 回归：TDD Red 11 passed / 7 failed → Green 19 passed；`cargo test --workspace` **321 passed / 0 failed / 2 ignored**；`npm run check`、`npm run build`、`cargo fmt --check`、`cargo check --workspace --all-targets`、`git diff --check` 退出码 0；Debug 真实 WebView2 **81/81 PASS**。
-- 状态：**第二轮定向修复完成，待重新独立审计**；PR #25 保持开放，未合并；M5 未启动。证据 [M4-REPORT.md](../testing/reports/M4-REPORT.md) 第 10 节与 `M4-assets/e2e-20261210-183514/`。
+- 状态：**第二轮定向修复完成，待重新独立审计**；PR #25 保持开放，未合并；M5 未启动。证据 [M4-REPORT.md](../testing/reports/M4-REPORT.md) 第 10 节与 `docs/testing/reports/M4-assets/e2e-20261210-185543/`。
