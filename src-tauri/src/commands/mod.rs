@@ -6,14 +6,18 @@
 //! - 工作事项创建 / 多项目独立副本批量创建 / 待安排列表（T1-03 / T1-04）；
 //! - 每日工作管理：工作台快照、安排日期、每日顺序、置顶、当前工作、暂时跳过、
 //!   工作进度记录（M2-01 ～ M2-04）；
-//! - 历史查询、日报、周报和月报（M4-01 ～ M4-03）。
+//! - 历史查询、日报、周报和月报（M4-01 ～ M4-03）；
+//! - 附件路径关联、原生文件选择与系统默认程序打开（M5-01）；
+//! - 数据保留清理、备份、轮转与恢复（M5-02 / M5-03）。
 //!
 //! 刻意不提供：`execute_sql`、`query_sql`、任意文件读写或任意命令执行接口（TD 6.1）。
 //!
 //! 数据库健康检查会在阻塞线程池中执行（`spawn_blocking`），避免完整
 //! `PRAGMA integrity_check` 阻塞 UI/主线程（审计 P2）。IPC DTO 契约保持不变。
 
+pub mod attachments;
 pub mod daily_work;
+pub mod maintenance;
 pub mod projects;
 pub mod reports;
 pub mod review;
@@ -22,8 +26,8 @@ pub mod work_items;
 use serde::Serialize;
 use tauri::Manager;
 use workmanager_core::{
-    DailyWorkError, DatabaseError, ProjectError, ReportError, ReviewError, SettingsError,
-    WorkItemError,
+    AttachmentError, DailyWorkError, DatabaseError, MaintenanceError, ProjectError, ReportError,
+    ReviewError, SettingsError, WorkItemError,
 };
 
 use crate::app_state::{AppState, DatabaseHealthResponse};
@@ -92,6 +96,24 @@ impl From<ReportError> for CommandError {
 
 impl From<SettingsError> for CommandError {
     fn from(error: SettingsError) -> Self {
+        Self {
+            code: error.code().to_string(),
+            message: error.to_string(),
+        }
+    }
+}
+
+impl From<AttachmentError> for CommandError {
+    fn from(error: AttachmentError) -> Self {
+        Self {
+            code: error.code().to_string(),
+            message: error.to_string(),
+        }
+    }
+}
+
+impl From<MaintenanceError> for CommandError {
+    fn from(error: MaintenanceError) -> Self {
         Self {
             code: error.code().to_string(),
             message: error.to_string(),

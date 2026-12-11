@@ -1,0 +1,50 @@
+﻿{
+    "schemaVersion":  13,
+    "today":  "2026-12-11",
+    "workItems":  5,
+    "dates":  {
+                  "w":  "2026-11-11",
+                  "o":  "2025-12-11",
+                  "k":  "2026-01-11"
+              },
+    "week":  {
+                 "from":  "2026-11-09",
+                 "to":  "2026-11-15"
+             },
+    "month":  {
+                  "value":  "2026-11",
+                  "label":  "2026年11月"
+              },
+    "dueItemId":  "m5-item-due",
+    "freshItemId":  "m5-item-fresh",
+    "abandonedItemId":  "m5-item-abandoned",
+    "openItemId":  "m5-item-open",
+    "attachItemId":  "m5-item-attach",
+    "oldBackupItemId":  "m5-old-backup-item",
+    "dueEnteredOn":  "2026-09-11",
+    "freshEnteredOn":  "2026-10-11",
+    "abandonedEnteredOn":  "2026-08-11",
+    "expectedDueOn":  "2026-12-11",
+    "dueOnIsToday":  true,
+    "titles":  {
+                   "due":  "虚构到期已完成工作",
+                   "fresh":  "虚构未到期已完成工作",
+                   "abandoned":  "虚构到期已放弃工作",
+                   "open":  "虚构长期进行中工作",
+                   "attach":  "虚构附件关联工作",
+                   "oldBackup":  "虚构旧备份事项",
+                   "created":  "虚构恢复验证工作"
+               },
+    "attachmentNames":  {
+                            "original":  "虚构附件-原始.txt",
+                            "replacement":  "虚构附件-重选.txt"
+                        },
+    "hashes":  {
+                   "original":  "78e55a4b5269ad1297138fcdafaa204b6ba9899435d7d3fa9be99e01e5461959",
+                   "replacement":  "9385701c32704fb7205b7b6d3092e6d0909eb8cd146485e522e9b11f7f8d80a6"
+               },
+    "backupFiles":  {
+                        "corrupt":  "workmanager-backup-20260101T010101123-dead.db",
+                        "oldSchema":  "workmanager-backup-20260102T020202456-beef.db"
+                    }
+}

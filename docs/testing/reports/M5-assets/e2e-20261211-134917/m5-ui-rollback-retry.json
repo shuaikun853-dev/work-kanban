@@ -1,0 +1,24 @@
+{
+  "stage": "rollback-retry",
+  "generatedAt": "2026-12-11T05:54:03.958Z",
+  "passed": 3,
+  "total": 3,
+  "failed": 0,
+  "checks": [
+    {
+      "name": "导航.设置",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "rb-retry.cleanup.result",
+      "pass": true,
+      "detail": "清理完成：删除工作档案 2 项、详细日志\n          1 条、状态历史 4 条、附件路径\n          0 条、子任务 1 条。 每日数据清理到 2025-12-11：每日计划 1 条、复盘明细\n          0 条、日报快照 1 条、执行日志\n          0 条；执行前刷新快照\n          3 个日期。"
+    },
+    {
+      "name": "rb-retry.cleanup.noError",
+      "pass": true,
+      "detail": ""
+    }
+  ]
+}

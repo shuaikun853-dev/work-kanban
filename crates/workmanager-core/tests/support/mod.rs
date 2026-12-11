@@ -378,3 +378,203 @@ pub fn wait_for_file(path: &Path, timeout: std::time::Duration) -> bool {
     }
     path.is_file()
 }
+
+// ---------------------------------------------------------------------------
+// M5 夹具：直接写入数据库构造固定业务日期场景（时间戳由调用方显式指定）
+// ---------------------------------------------------------------------------
+
+/// 写入一条工作事项；`updated_at` 由调用方显式指定。
+pub fn insert_work_item(
+    connection: &rusqlite::Connection,
+    id: &str,
+    project_id: Option<&str>,
+    title: &str,
+    lifecycle_status: &str,
+    created_at: &str,
+    updated_at: &str,
+) {
+    connection
+        .execute(
+            "INSERT INTO work_items \
+                 (id, project_id, title, lifecycle_status, importance, urgency, due_date, \
+                  description, work_link, pinned_rank, created_at, updated_at) \
+             VALUES (?1, ?2, ?3, ?4, NULL, NULL, NULL, NULL, NULL, NULL, ?5, ?6)",
+            rusqlite::params![
+                id,
+                project_id,
+                title,
+                lifecycle_status,
+                created_at,
+                updated_at
+            ],
+        )
+        .expect("写入测试工作事项");
+}
+
+/// 追加一条状态历史（`write_order` 由 SQLite 分配）。
+pub fn insert_status_event(
+    connection: &rusqlite::Connection,
+    event_id: &str,
+    work_item_id: &str,
+    event_type: &str,
+    old_status: &str,
+    new_status: &str,
+    occurred_at: &str,
+) {
+    connection
+        .execute(
+            "INSERT INTO work_item_history \
+                 (id, work_item_id, event_type, old_status, new_status, occurred_at) \
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            rusqlite::params![
+                event_id,
+                work_item_id,
+                event_type,
+                old_status,
+                new_status,
+                occurred_at
+            ],
+        )
+        .expect("写入测试状态历史");
+}
+
+/// 写入每日计划。
+pub fn insert_daily_plan(connection: &rusqlite::Connection, plan_id: &str, work_date: &str) {
+    connection
+        .execute(
+            "INSERT INTO daily_plans (id, work_date, created_at, updated_at) \
+             VALUES (?1, ?2, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')",
+            rusqlite::params![plan_id, work_date],
+        )
+        .expect("写入测试每日计划");
+}
+
+/// 写入每日计划项（带标题/项目快照）。
+pub fn insert_plan_item(
+    connection: &rusqlite::Connection,
+    id: &str,
+    plan_id: &str,
+    work_item_id: &str,
+    title: &str,
+    sort_order: i64,
+) {
+    connection
+        .execute(
+            "INSERT INTO daily_plan_items \
+                 (id, daily_plan_id, work_item_id, project_id, work_title_snapshot, \
+                  project_name_snapshot, sort_order, created_at, updated_at, restore_watermark) \
+             VALUES (?1, ?2, ?3, NULL, ?4, NULL, ?5, '2026-01-01T00:00:00.000Z', \
+                     '2026-01-01T00:00:00.000Z', 0)",
+            rusqlite::params![id, plan_id, work_item_id, title, sort_order],
+        )
+        .expect("写入测试计划项");
+}
+
+/// 写入每日复盘。
+pub fn insert_daily_review(connection: &rusqlite::Connection, work_date: &str, status: &str) {
+    connection
+        .execute(
+            "INSERT INTO daily_reviews \
+                 (work_date, status, no_work_confirmed, started_at, completed_at, skipped_at, \
+                  updated_at) \
+             VALUES (?1, ?2, 0, NULL, NULL, NULL, '2026-01-01T00:00:00.000Z')",
+            rusqlite::params![work_date, status],
+        )
+        .expect("写入测试复盘");
+}
+
+/// 写入每日复盘明细。
+pub fn insert_review_item(
+    connection: &rusqlite::Connection,
+    id: &str,
+    work_date: &str,
+    work_item_id: &str,
+    title: &str,
+    result: &str,
+    sort_order: i64,
+) {
+    connection
+        .execute(
+            "INSERT INTO daily_review_items \
+                 (id, work_date, plan_item_id, work_item_id, title_snapshot, \
+                  project_name_snapshot, source, result, sort_order, created_at, updated_at) \
+             VALUES (?1, ?2, NULL, ?3, ?4, NULL, 'unplanned', ?5, ?6, \
+                     '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')",
+            rusqlite::params![id, work_date, work_item_id, title, result, sort_order],
+        )
+        .expect("写入测试复盘明细");
+}
+
+/// 写入工作进度记录。
+pub fn insert_work_log(
+    connection: &rusqlite::Connection,
+    id: &str,
+    work_item_id: &str,
+    work_date: &str,
+    what_done: &str,
+) {
+    connection
+        .execute(
+            "INSERT INTO work_logs \
+                 (id, work_item_id, work_date, what_done, current_progress, problem, solution, \
+                  next_step, created_at) \
+             VALUES (?1, ?2, ?3, ?4, NULL, NULL, NULL, NULL, '2026-01-01T00:00:00.000Z')",
+            rusqlite::params![id, work_item_id, work_date, what_done],
+        )
+        .expect("写入测试进度记录");
+}
+
+/// 写入一条执行事件（`focus_switch_events`）；`write_order` 由 SQLite 分配。
+pub fn insert_focus_event(
+    connection: &rusqlite::Connection,
+    id: &str,
+    event_type: &str,
+    from_work_item_id: Option<&str>,
+    to_work_item_id: Option<&str>,
+    occurred_at: &str,
+) {
+    connection
+        .execute(
+            "INSERT INTO focus_switch_events \
+                 (id, event_type, from_work_item_id, to_work_item_id, occurred_at, pending_follow_up) \
+             VALUES (?1, ?2, ?3, ?4, ?5, 0)",
+            rusqlite::params![
+                id,
+                event_type,
+                from_work_item_id,
+                to_work_item_id,
+                occurred_at
+            ],
+        )
+        .expect("写入测试执行事件");
+}
+
+/// 统计满足条件的行数（SQL 必须返回单列整数）。
+pub fn count(connection: &rusqlite::Connection, sql: &str, params: &[&dyn rusqlite::ToSql]) -> i64 {
+    connection
+        .query_row(sql, params, |row| row.get::<_, i64>(0))
+        .expect("统计行数")
+}
+
+/// 业务日期 12:00 对应的 UTC 时间戳（固定业务时区，测试夹具使用）。
+pub fn business_noon_utc(date: chrono::NaiveDate) -> String {
+    business_datetime_utc(date, 12, 0, 0, 0)
+}
+
+/// 指定业务日期与时刻对应的 UTC 时间戳（固定业务时区，测试夹具使用）。
+pub fn business_datetime_utc(
+    date: chrono::NaiveDate,
+    hour: u32,
+    minute: u32,
+    second: u32,
+    millis: u32,
+) -> String {
+    let offset = chrono::FixedOffset::east_opt(8 * 3600).expect("业务时区");
+    date.and_hms_milli_opt(hour, minute, second, millis)
+        .expect("时刻有效")
+        .and_local_timezone(offset)
+        .single()
+        .expect("业务时区无夏令时")
+        .with_timezone(&chrono::Utc)
+        .to_rfc3339_opts(chrono::SecondsFormat::Millis, true)
+}

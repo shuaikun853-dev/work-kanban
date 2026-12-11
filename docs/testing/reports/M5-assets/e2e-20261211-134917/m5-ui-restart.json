@@ -1,0 +1,89 @@
+{
+  "stage": "restart",
+  "generatedAt": "2026-12-11T05:52:06.312Z",
+  "passed": 16,
+  "total": 16,
+  "failed": 0,
+  "checks": [
+    {
+      "name": "导航.历史记录",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "r1.oHistory.empty",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "导航.历史记录",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "r2.kHistory.readable",
+      "pass": true,
+      "detail": "[[\"m5-item-due\",\"虚构到期已完成工作\"]]"
+    },
+    {
+      "name": "导航.报告",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "r3.oDaily.empty",
+      "pass": true,
+      "detail": "{\"review\":\"not_started\",\"items\":0}"
+    },
+    {
+      "name": "r3.oMonth.empty",
+      "pass": true,
+      "detail": "{\"unique\":null,\"plans\":null,\"executions\":null,\"completed\":null}"
+    },
+    {
+      "name": "r4.kDaily.readable",
+      "pass": true,
+      "detail": "{\"counts\":{\"planned\":1,\"completed\":0,\"progressed\":0,\"notExecuted\":0,\"unplanned\":0,\"unconfirmed\":1},\"items\":[{\"workItemId\":\"m5-item-due\",\"result\":\"unconfirmed\",\"lifecycleCompleted\":\"false\",\"source\":\"planned\",\"title\":\"虚构到期已完成工作\"}]}"
+    },
+    {
+      "name": "今日工作 → 待安排视图",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "待安排状态筛选.in_progress",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "待安排状态筛选.completed",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "r5.lifecycleState",
+      "pass": true,
+      "detail": "[[\"m5-item-fresh\",\"虚构未到期已完成工作\"]]"
+    },
+    {
+      "name": "导航.设置",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "r6.backups.retained",
+      "pass": true,
+      "detail": "[\"workmanager-prerestore-20261211T055126708-92d3.db\",\"workmanager-backup-20261211T055116574-bb51.db\",\"workmanager-backup-20260102T020202456-beef.db\",\"workmanager-backup-20260101T010101123-dead.db\"]"
+    },
+    {
+      "name": "r6.backups.prerestoreBadge",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a5.restart",
+      "pass": true,
+      "detail": "重启后 O 未重新生成、K/OPEN/FRESH 与备份均保留"
+    }
+  ]
+}

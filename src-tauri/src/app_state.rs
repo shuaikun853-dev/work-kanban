@@ -15,13 +15,14 @@ use std::sync::{Arc, Mutex};
 use chrono::{DateTime, NaiveDate, Utc};
 use serde::Serialize;
 use workmanager_core::{
-    AppSettings, CalendarDay, CalendarMonth, CreatedWorkItemCopies, DailyReport,
+    AppSettings, Attachment, AttachmentError, AttachmentService, BackupList, BackupService,
+    CalendarDay, CalendarMonth, CleanupPreview, CleanupResult, CreatedWorkItemCopies, DailyReport,
     DailyReviewService, DailyWorkError, DailyWorkService, Database, DatabaseError, DatabaseHealth,
-    HistoryQuery, HistoryResult, HistoryWorkItem, PendingWorkItem, PeriodReport, PortablePaths,
-    Project, ProjectError, ProjectService, ReminderMode, ReminderTick, ReportError, ReportsService,
-    ReviewError, ReviewSnapshot, SettingsError, SettingsService, Subtask, WorkItem, WorkItemAction,
-    WorkItemError, WorkItemHistory, WorkItemService, WorkItemUpdate, WorkLog, WorkLogDraft,
-    WorkspaceSnapshot,
+    HistoryQuery, HistoryResult, HistoryWorkItem, MaintenanceError, PendingWorkItem, PeriodReport,
+    PortablePaths, Project, ProjectError, ProjectService, ReminderMode, ReminderTick, ReportError,
+    ReportsService, RestoreResult, RetentionService, ReviewError, ReviewSnapshot, SettingsError,
+    SettingsService, Subtask, WorkItem, WorkItemAction, WorkItemError, WorkItemHistory,
+    WorkItemService, WorkItemUpdate, WorkLog, WorkLogDraft, WorkspaceSnapshot,
 };
 
 use crate::APP_NAME;
@@ -94,6 +95,21 @@ impl AppState {
     /// 创建可移动到 `spawn_blocking` 任务中的 M4 历史与报表上下文。
     pub fn report_context(&self) -> ReportContext {
         ReportContext {
+            database: Arc::clone(&self.database),
+        }
+    }
+
+    /// 创建可移动到 `spawn_blocking` 任务中的 M5 附件命令上下文。
+    pub fn attachment_context(&self) -> AttachmentContext {
+        AttachmentContext {
+            database: Arc::clone(&self.database),
+        }
+    }
+
+    /// 创建可移动到 `spawn_blocking` 任务中的 M5 清理与备份上下文。
+    pub fn maintenance_context(&self) -> MaintenanceContext {
+        MaintenanceContext {
+            paths: Arc::clone(&self.paths),
             database: Arc::clone(&self.database),
         }
     }
@@ -1256,4 +1272,162 @@ mod tests {
 
         let _ = std::fs::remove_dir_all(&data_root);
     }
+}
+
+/// M5-01 附件命令的线程安全上下文（`Send + 'static`，供 `spawn_blocking` 使用）。
+///
+/// 只暴露附件路径记录的读取与写入；不提供任意文件读写，也不返回 SQLite 连接。
+#[derive(Clone)]
+pub struct AttachmentContext {
+    database: Arc<Mutex<Option<Database>>>,
+}
+
+impl AttachmentContext {
+    /// 读取某工作事项的附件路径关联（含实时存在性检查）。
+    pub fn list(&self, work_item_id: &str) -> Result<Vec<Attachment>, AttachmentError> {
+        let guard = self.lock_database()?;
+        let database = guard
+            .as_ref()
+            .ok_or_else(|| attachment_closed_error("读取附件列表"))?;
+        AttachmentService::list(database, work_item_id)
+    }
+
+    /// 关联一个已存在的原始文件路径。
+    pub fn add(&self, work_item_id: &str, path: &str) -> Result<Attachment, AttachmentError> {
+        let mut guard = self.lock_database()?;
+        let database = guard
+            .as_mut()
+            .ok_or_else(|| attachment_closed_error("关联附件"))?;
+        AttachmentService::add(database, work_item_id, path)
+    }
+
+    /// 路径失效后重新选择，更新同一关联记录。
+    pub fn relink(&self, attachment_id: &str, path: &str) -> Result<Attachment, AttachmentError> {
+        let mut guard = self.lock_database()?;
+        let database = guard
+            .as_mut()
+            .ok_or_else(|| attachment_closed_error("重新选择附件路径"))?;
+        AttachmentService::relink(database, attachment_id, path)
+    }
+
+    /// 解除附件关联（只删除数据库记录）。
+    pub fn remove(&self, attachment_id: &str) -> Result<(), AttachmentError> {
+        let mut guard = self.lock_database()?;
+        let database = guard
+            .as_mut()
+            .ok_or_else(|| attachment_closed_error("解除附件关联"))?;
+        AttachmentService::remove(database, attachment_id)
+    }
+
+    /// 取得可交给系统默认程序打开的原始文件路径。
+    pub fn open_path(&self, attachment_id: &str) -> Result<String, AttachmentError> {
+        let guard = self.lock_database()?;
+        let database = guard
+            .as_ref()
+            .ok_or_else(|| attachment_closed_error("打开附件"))?;
+        AttachmentService::path_for_open(database, attachment_id)
+    }
+
+    fn lock_database(
+        &self,
+    ) -> Result<std::sync::MutexGuard<'_, Option<Database>>, AttachmentError> {
+        self.database.lock().map_err(|_| {
+            attachment_database_error(
+                "数据库连接互斥锁",
+                "数据库连接锁已中毒（前一次操作发生 panic），请重启 WorkManager",
+            )
+        })
+    }
+}
+
+fn attachment_closed_error(context: &'static str) -> AttachmentError {
+    attachment_database_error(
+        context,
+        "数据库连接已关闭（应用正在退出），无法处理附件请求",
+    )
+}
+
+fn attachment_database_error(context: &'static str, detail: &str) -> AttachmentError {
+    AttachmentError::Database(DatabaseError::Sqlite {
+        context,
+        detail: detail.to_string(),
+    })
+}
+
+/// M5-02 / M5-03 清理与备份命令的线程安全上下文。
+///
+/// 备份目录来自便携路径；恢复会显式关闭并重新打开唯一数据库连接。
+#[derive(Clone)]
+pub struct MaintenanceContext {
+    paths: Arc<PortablePaths>,
+    database: Arc<Mutex<Option<Database>>>,
+}
+
+impl MaintenanceContext {
+    /// 生成清理预览（只读）。
+    pub fn preview_cleanup(&self) -> Result<CleanupPreview, MaintenanceError> {
+        let mut guard = self.lock_database()?;
+        let database = guard
+            .as_mut()
+            .ok_or_else(|| maintenance_closed_error("生成清理预览"))?;
+        RetentionService::preview(database)
+    }
+
+    /// 执行清理；事务内复核到期条件与当前状态。
+    pub fn execute_cleanup(
+        &self,
+        previewed_on: &str,
+        work_item_ids: &[String],
+    ) -> Result<CleanupResult, MaintenanceError> {
+        let mut guard = self.lock_database()?;
+        let database = guard
+            .as_mut()
+            .ok_or_else(|| maintenance_closed_error("执行清理"))?;
+        RetentionService::execute(database, previewed_on, work_item_ids)
+    }
+
+    /// 读取备份目录列表。
+    pub fn list_backups(&self) -> Result<BackupList, MaintenanceError> {
+        BackupService::list(&self.paths)
+    }
+
+    /// 立即创建一份手动备份。
+    pub fn create_backup(&self) -> Result<BackupList, MaintenanceError> {
+        let guard = self.lock_database()?;
+        let database = guard
+            .as_ref()
+            .ok_or_else(|| maintenance_closed_error("创建备份"))?;
+        BackupService::create(database, &self.paths)
+    }
+
+    /// 从备份恢复数据库（恢复期间会关闭并重新打开连接）。
+    pub fn restore_backup(&self, file_name: &str) -> Result<RestoreResult, MaintenanceError> {
+        let mut guard = self.lock_database()?;
+        BackupService::restore(&self.paths, &mut guard, file_name)
+    }
+
+    fn lock_database(
+        &self,
+    ) -> Result<std::sync::MutexGuard<'_, Option<Database>>, MaintenanceError> {
+        self.database.lock().map_err(|_| {
+            maintenance_database_error(
+                "数据库连接互斥锁",
+                "数据库连接锁已中毒（前一次操作发生 panic），请重启 WorkManager",
+            )
+        })
+    }
+}
+
+fn maintenance_closed_error(context: &'static str) -> MaintenanceError {
+    maintenance_database_error(
+        context,
+        "数据库连接已关闭（应用正在退出），无法处理数据维护请求",
+    )
+}
+
+fn maintenance_database_error(context: &'static str, detail: &str) -> MaintenanceError {
+    MaintenanceError::Database(DatabaseError::Sqlite {
+        context,
+        detail: detail.to_string(),
+    })
 }

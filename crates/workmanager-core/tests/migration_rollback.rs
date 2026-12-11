@@ -227,6 +227,7 @@ fn latest_schema_creates_only_authorized_business_tables() {
     assert_eq!(
         tables,
         vec![
+            "attachments".to_string(),
             "attendance_records".to_string(),
             "calendar_days".to_string(),
             "daily_plan_items".to_string(),
@@ -250,10 +251,10 @@ fn latest_schema_creates_only_authorized_business_tables() {
         "当前 schema 包含 M1～M3 已实现业务表，不得提前创建其余业务表"
     );
 
-    for business_table in ["attachments", "daily_reports", "work_item_archives"] {
+    for business_table in ["daily_reports", "work_item_archives", "backups"] {
         assert!(
             !tables.contains(&business_table.to_string()),
-            "M3 不得提前创建后续阶段业务表 {business_table}"
+            "M5 不得提前创建后续阶段业务表 {business_table}"
         );
     }
 }

@@ -1,0 +1,34 @@
+{
+  "stage": "rollback",
+  "generatedAt": "2026-12-11T05:53:36.709Z",
+  "passed": 5,
+  "total": 5,
+  "failed": 0,
+  "checks": [
+    {
+      "name": "导航.设置",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "rb.preview.scope",
+      "pass": true,
+      "detail": "[\"m5-item-due\",\"m5-item-abandoned\"]"
+    },
+    {
+      "name": "rb.cleanup.errorCode",
+      "pass": true,
+      "detail": "数据库错误 错误码：database-sqlite-error"
+    },
+    {
+      "name": "rb.cleanup.noResult",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "rb.cleanup.previewRetained",
+      "pass": true,
+      "detail": ""
+    }
+  ]
+}
