@@ -167,6 +167,6 @@ PendingWorkItemsView               （待安排列表进入同一详情的附件
 ## 9. 交付与下一步
 
 - 分支：`task/M5-attachments-cleanup-backup`；开工基线 `48f39f7474684194e1b58df2863e1fe0b6d2f3f8`；实现提交 `bbcb7ed`；本报告与联测脚本、证据随后续提交进入同一分支。
-- PR：<!-- PR_LINK -->
+- PR：[#27](https://github.com/shuaikun853-dev/work-kanban/pull/27)（OPEN，等待独立审计；不合并）
 - 独立审计：未开始；用户验收：未开始；合并授权：未取得。
 - 下一步：把本报告、`STATUS.md`、开发计划与决策记录同步到分支后交独立审计；审计通过后由用户安排验收与合并。
