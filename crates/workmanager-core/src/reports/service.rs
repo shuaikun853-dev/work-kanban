@@ -13,7 +13,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
-use chrono::{DateTime, Datelike, Duration, NaiveDate};
+use chrono::{DateTime, Datelike, Duration, Months, NaiveDate};
 
 use crate::business_time;
 use crate::database::Database;
@@ -32,6 +32,20 @@ use super::repository::{
 /// 历史与报表应用服务（无状态）。
 pub struct ReportsService;
 
+/// 每日数据的保留期（12 个日历月，DEC-039）：早于或等于该日期的历史不再重新生成。
+///
+/// M5-02 要求：重启、刷新或补齐日报时，已按保留规则清理的过期历史不得重新生成。
+/// 读取已有快照仍允许（清理尚未执行时用户仍可查看），但不为过期日期新建或刷新快照。
+pub(crate) fn daily_data_cutoff(today: NaiveDate) -> NaiveDate {
+    today
+        .checked_sub_months(Months::new(12))
+        .unwrap_or(NaiveDate::MIN)
+}
+
+fn is_expired(work_date: &str, cutoff: NaiveDate) -> bool {
+    business_time::parse_date(work_date).is_some_and(|date| date <= cutoff)
+}
+
 impl ReportsService {
     /// 读取某工作日的日报；有真实计划/复盘时先按当前数据刷新快照。
     pub fn daily(database: &mut Database, work_date: &str) -> Result<DailyReport, ReportError> {
@@ -40,6 +54,26 @@ impl ReportsService {
             return Err(ReportError::FutureDate);
         }
         let date_text = date.format("%Y-%m-%d").to_string();
+        // 超过保留期的日期只读取已有快照，不为它重新生成历史。
+        if is_expired(&date_text, daily_data_cutoff(business_time::today())) {
+            let row = repository::find_snapshot(
+                database.connection(),
+                database.database_path(),
+                &date_text,
+            )?;
+            return match row {
+                Some(row) => {
+                    let body = parse_snapshot(&row)?;
+                    DailyReport::from_snapshot(
+                        &row.work_date,
+                        &row.review_status,
+                        &row.generated_at,
+                        body,
+                    )
+                }
+                None => Ok(DailyReport::empty(&date_text)),
+            };
+        }
         let has_source = repository::has_source_data(
             database.connection(),
             database.database_path(),
@@ -365,6 +399,10 @@ impl ReportsService {
                 work_dates.insert(work_date.clone());
             }
         }
+        // M5-02：超过 12 个日历月保留期的日期不再补齐或刷新日报；已清理的历史
+        // 不会在重启、刷新或周报/月报聚合时重新生成。已有快照仍可被读取和聚合。
+        let cutoff = daily_data_cutoff(business_time::today());
+        work_dates.retain(|work_date| !is_expired(work_date, cutoff));
 
         let existing: HashSet<String> = existing_dates.into_iter().collect();
         let mut generated = 0usize;

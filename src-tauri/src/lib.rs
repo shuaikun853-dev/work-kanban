@@ -10,8 +10,10 @@
 
 mod app_state;
 mod commands;
+mod file_dialog;
 mod power_monitor;
 mod scheduler;
+mod shell_open;
 mod startup_error;
 mod system_integration;
 mod toast;
@@ -264,6 +266,17 @@ pub fn run() {
             commands::reports::get_period_report,
             commands::reports::query_history,
             commands::reports::list_history_work_items,
+            commands::attachments::list_attachments,
+            commands::attachments::add_attachment,
+            commands::attachments::relink_attachment,
+            commands::attachments::remove_attachment,
+            commands::attachments::open_attachment,
+            commands::attachments::pick_attachment_file,
+            commands::maintenance::preview_cleanup,
+            commands::maintenance::execute_cleanup,
+            commands::maintenance::list_backups,
+            commands::maintenance::create_backup,
+            commands::maintenance::restore_backup,
         ])
         .setup(|app| {
             setup_app(app)?;

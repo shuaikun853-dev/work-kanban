@@ -26,6 +26,16 @@
     transitionWorkItem,
     updateWorkItem
   } from '../../bridge/workItems';
+  import {
+    AttachmentIpcError,
+    addAttachment,
+    listAttachments,
+    openAttachment,
+    pickAttachmentFile,
+    relinkAttachment,
+    removeAttachment
+  } from '../../bridge/attachments';
+  import type { AttachmentDto } from '../../contracts/attachments';
   import type { WorkLogDto, WorkspaceSnapshotDto } from '../../contracts/dailyWork';
   import type { ProjectDto } from '../../contracts/projects';
   import { normalizeWorkItemTitle } from '../../contracts/workItemTitle';
@@ -147,6 +157,12 @@
   let editWorkLogsLoading = $state(false);
   let editWorkLogsLoaded = $state(false);
   let editWorkLogsError = $state<ViewFailure | null>(null);
+  /** 附件路径关联（M5）；读取失败只影响该区域。 */
+  let editAttachments = $state<AttachmentDto[]>([]);
+  let editAttachmentsLoading = $state(false);
+  let editAttachmentsLoaded = $state(false);
+  let editAttachmentsError = $state<ViewFailure | null>(null);
+  let attachmentBusy = $state(false);
 
   /** 安排日期对话框状态。 */
   let planDateOpen = $state(false);
@@ -226,6 +242,9 @@
       return { code: cause.code, message: cause.message };
     }
     if (cause instanceof DailyWorkIpcError) {
+      return { code: cause.code, message: cause.message };
+    }
+    if (cause instanceof AttachmentIpcError) {
       return { code: cause.code, message: cause.message };
     }
     if (cause instanceof Error && cause.message.trim().length > 0) {
@@ -365,11 +384,15 @@
     editWorkLogs = [];
     editWorkLogsError = null;
     editWorkLogsLoaded = false;
+    editAttachments = [];
+    editAttachmentsError = null;
+    editAttachmentsLoaded = false;
     editOpen = true;
     editLoading = true;
     editHistoryLoading = true;
     editSubtasksLoading = true;
     editWorkLogsLoading = true;
+    editAttachmentsLoading = true;
     const projectsPromise = loadEditProjects();
 
     // 子任务读取失败只影响子任务区域：字段和状态历史仍应可查看。
@@ -384,13 +407,20 @@
       workLogFailure = toFailure(cause);
       return [] as WorkLogDto[];
     });
+    // 附件读取失败只影响附件区域，不阻塞事项字段与状态操作。
+    let attachmentFailure: ViewFailure | null = null;
+    const attachmentsPromise = listAttachments(workItemId).catch((cause: unknown) => {
+      attachmentFailure = toFailure(cause);
+      return [] as AttachmentDto[];
+    });
 
     try {
-      const [item, history, subtasks, workLogs] = await Promise.all([
+      const [item, history, subtasks, workLogs, attachments] = await Promise.all([
         getWorkItem(workItemId),
         listWorkItemHistory(workItemId),
         subtasksPromise,
-        workLogsPromise
+        workLogsPromise,
+        attachmentsPromise
       ]);
       await projectsPromise;
       if (request !== editRequest || !editOpen) {
@@ -404,6 +434,9 @@
       editWorkLogs = workLogs;
       editWorkLogsError = workLogFailure;
       editWorkLogsLoaded = workLogFailure === null;
+      editAttachments = attachments;
+      editAttachmentsError = attachmentFailure;
+      editAttachmentsLoaded = attachmentFailure === null;
     } catch (cause: unknown) {
       await projectsPromise;
       if (request !== editRequest || !editOpen) {
@@ -416,12 +449,13 @@
         editHistoryLoading = false;
         editSubtasksLoading = false;
         editWorkLogsLoading = false;
+        editAttachmentsLoading = false;
       }
     }
   }
 
   function closeEditDialog(): void {
-    if (editSubmitting || statusBusy || subtaskBusy) {
+    if (editSubmitting || statusBusy || subtaskBusy || attachmentBusy) {
       return;
     }
     editRequest += 1;
@@ -436,10 +470,15 @@
     editWorkLogs = [];
     editWorkLogsError = null;
     editWorkLogsLoaded = false;
+    editAttachments = [];
+    editAttachmentsError = null;
+    editAttachmentsLoaded = false;
     editLoading = false;
     editHistoryLoading = false;
     editSubtasksLoading = false;
     editWorkLogsLoading = false;
+    editAttachmentsLoading = false;
+    attachmentBusy = false;
     subtaskBusy = false;
   }
 
@@ -523,6 +562,7 @@
     if (
       editSubmitting ||
       subtaskBusy ||
+      attachmentBusy ||
       !editOpen ||
       editingItem === null ||
       editingItem.id !== input.id
@@ -570,6 +610,7 @@
   function subtaskMutationTarget(): string | null {
     if (
       subtaskBusy ||
+      attachmentBusy ||
       editSubmitting ||
       statusBusy ||
       editHistoryLoading ||
@@ -706,6 +747,7 @@
     if (
       statusBusy ||
       subtaskBusy ||
+      attachmentBusy ||
       editSubmitting ||
       editHistoryLoading ||
       !editOpen ||
@@ -828,6 +870,160 @@
     } finally {
       if (request === editRequest) {
         editWorkLogsLoading = false;
+      }
+    }
+  }
+
+  /** 附件操作目标：读取成功、无并发提交且对话框仍打开时才允许改动。 */
+  function attachmentMutationTarget(): string | null {
+    if (
+      attachmentBusy ||
+      editSubmitting ||
+      statusBusy ||
+      !editAttachmentsLoaded ||
+      !editOpen ||
+      editingItem === null
+    ) {
+      return null;
+    }
+    return editingItem.id;
+  }
+
+  /** 选择原始文件并只保存路径记录；用户取消选择时不做任何改动。 */
+  async function addAttachmentEntry(): Promise<boolean> {
+    const workItemId = attachmentMutationTarget();
+    if (workItemId === null) {
+      return false;
+    }
+    const request = editRequest;
+    attachmentBusy = true;
+    editAttachmentsError = null;
+    try {
+      const chosen = await pickAttachmentFile();
+      if (chosen === null || request !== editRequest || !editOpen) {
+        return false;
+      }
+      const created = await addAttachment(workItemId, chosen);
+      if (request !== editRequest || !editOpen) {
+        return false;
+      }
+      editAttachments = [...editAttachments, created];
+      return true;
+    } catch (cause: unknown) {
+      if (request === editRequest && editOpen) {
+        editAttachmentsError = toFailure(cause);
+      }
+      return false;
+    } finally {
+      if (request === editRequest) {
+        attachmentBusy = false;
+      }
+    }
+  }
+
+  /** 路径失效后重新选择文件，更新同一关联记录，不删除旧文件。 */
+  async function relinkAttachmentEntry(attachmentId: string): Promise<boolean> {
+    if (attachmentMutationTarget() === null) {
+      return false;
+    }
+    const request = editRequest;
+    attachmentBusy = true;
+    editAttachmentsError = null;
+    try {
+      const chosen = await pickAttachmentFile();
+      if (chosen === null || request !== editRequest || !editOpen) {
+        return false;
+      }
+      const updated = await relinkAttachment(attachmentId, chosen);
+      if (request !== editRequest || !editOpen) {
+        return false;
+      }
+      editAttachments = editAttachments.map((row) => (row.id === attachmentId ? updated : row));
+      return true;
+    } catch (cause: unknown) {
+      if (request === editRequest && editOpen) {
+        editAttachmentsError = toFailure(cause);
+      }
+      return false;
+    } finally {
+      if (request === editRequest) {
+        attachmentBusy = false;
+      }
+    }
+  }
+
+  /** 用系统默认程序打开原始文件；路径失效时显示稳定错误码并允许重新选择。 */
+  async function openAttachmentEntry(attachmentId: string): Promise<void> {
+    if (attachmentBusy || !editOpen) {
+      return;
+    }
+    const request = editRequest;
+    attachmentBusy = true;
+    editAttachmentsError = null;
+    try {
+      await openAttachment(attachmentId);
+    } catch (cause: unknown) {
+      if (request === editRequest && editOpen) {
+        editAttachmentsError = toFailure(cause);
+      }
+    } finally {
+      if (request === editRequest) {
+        attachmentBusy = false;
+      }
+    }
+  }
+
+  /** 解除关联只删除数据库记录，绝不触碰磁盘原始文件。 */
+  async function removeAttachmentEntry(attachmentId: string): Promise<void> {
+    if (attachmentMutationTarget() === null) {
+      return;
+    }
+    const request = editRequest;
+    attachmentBusy = true;
+    editAttachmentsError = null;
+    try {
+      await removeAttachment(attachmentId);
+      if (request !== editRequest || !editOpen) {
+        return;
+      }
+      editAttachments = editAttachments.filter((row) => row.id !== attachmentId);
+    } catch (cause: unknown) {
+      if (request === editRequest && editOpen) {
+        editAttachmentsError = toFailure(cause);
+      }
+    } finally {
+      if (request === editRequest) {
+        attachmentBusy = false;
+      }
+    }
+  }
+
+  /** 只重读附件路径；失败时保留错误并允许重试，不伪造空列表。 */
+  async function reloadAttachments(): Promise<void> {
+    if (!editOpen || editingItem === null || editAttachmentsLoading || attachmentBusy) {
+      return;
+    }
+    const request = editRequest;
+    const workItemId = editingItem.id;
+    editAttachmentsLoading = true;
+    editAttachmentsError = null;
+    try {
+      const attachments = await listAttachments(workItemId);
+      if (request !== editRequest || !editOpen) {
+        return;
+      }
+      editAttachments = attachments;
+      editAttachmentsLoaded = true;
+    } catch (cause: unknown) {
+      if (request !== editRequest || !editOpen) {
+        return;
+      }
+      editAttachments = [];
+      editAttachmentsLoaded = false;
+      editAttachmentsError = toFailure(cause);
+    } finally {
+      if (request === editRequest) {
+        editAttachmentsLoading = false;
       }
     }
   }
@@ -1183,6 +1379,11 @@
   workLogsLoading={editWorkLogsLoading}
   workLogsLoaded={editWorkLogsLoaded}
   workLogsError={editWorkLogsError}
+  attachments={editAttachments}
+  attachmentsLoading={editAttachmentsLoading}
+  attachmentsLoaded={editAttachmentsLoaded}
+  attachmentsBusy={attachmentBusy}
+  attachmentsError={editAttachmentsError}
   error={editError}
   onSubmit={(input) => void submitEdit(input)}
   onStatusAction={(action) => void submitStatus(action)}
@@ -1192,6 +1393,11 @@
   onDeleteSubtask={(id) => void removeSubtask(id)}
   onReloadSubtasks={() => void reloadSubtasks()}
   onReloadWorkLogs={() => void reloadWorkLogs()}
+  onAddAttachment={() => addAttachmentEntry()}
+  onRelinkAttachment={(id) => relinkAttachmentEntry(id)}
+  onOpenAttachment={(id) => void openAttachmentEntry(id)}
+  onRemoveAttachment={(id) => void removeAttachmentEntry(id)}
+  onReloadAttachments={() => void reloadAttachments()}
   onCancel={closeEditDialog}
 />
 

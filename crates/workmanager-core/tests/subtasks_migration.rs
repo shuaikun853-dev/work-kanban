@@ -128,7 +128,7 @@ fn upgrades_schema_seven_and_preserves_work_items_history_and_copies() {
     prepare_schema_seven(&paths);
 
     let mut database = Database::initialize(&paths).expect("升级到 schema 8");
-    assert_eq!(LATEST_SCHEMA_VERSION, 13);
+    assert_eq!(LATEST_SCHEMA_VERSION, 14);
     assert_eq!(
         database.schema_version().expect("升级后版本"),
         LATEST_SCHEMA_VERSION
@@ -262,7 +262,7 @@ fn upgrades_schema_seven_and_preserves_work_items_history_and_copies() {
             .collect::<Result<_, _>>()
             .expect("收集迁移")
     };
-    assert_eq!(names.len(), 13);
+    assert_eq!(names.len(), 14);
     assert_eq!(names[7], "0008_subtasks");
     assert_eq!(names[12], "0013_daily_report_snapshots");
 

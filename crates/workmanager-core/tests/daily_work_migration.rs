@@ -148,7 +148,7 @@ fn upgrades_schema_eight_and_preserves_existing_business_data() {
     prepare_schema_eight(&paths);
 
     let database = Database::initialize(&paths).expect("升级到 schema 11");
-    assert_eq!(LATEST_SCHEMA_VERSION, 13);
+    assert_eq!(LATEST_SCHEMA_VERSION, 14);
     assert_eq!(
         database.schema_version().expect("升级后版本"),
         LATEST_SCHEMA_VERSION
@@ -322,7 +322,7 @@ fn upgrades_schema_eight_and_preserves_existing_business_data() {
             .collect::<Result<_, _>>()
             .expect("收集迁移")
     };
-    assert_eq!(names.len(), 13);
+    assert_eq!(names.len(), 14);
     assert_eq!(names[8], "0009_daily_work_management");
     assert_eq!(names[9], "0010_work_item_history_daily_events");
     assert_eq!(names[10], "0011_daily_plan_restore_watermark");
@@ -564,7 +564,7 @@ fn upgrades_schema_ten_and_backfills_restore_watermark_without_changing_visibili
         database.schema_version().expect("升级后版本"),
         LATEST_SCHEMA_VERSION
     );
-    assert_eq!(LATEST_SCHEMA_VERSION, 13);
+    assert_eq!(LATEST_SCHEMA_VERSION, 14);
 
     // 旧规则下可见的行回填为最新恢复写入顺序；旧规则下隐藏的行回填为 0。
     let active_watermark = plan_item_watermark(&database, ACTIVE_PLAN_ITEM_ID);
