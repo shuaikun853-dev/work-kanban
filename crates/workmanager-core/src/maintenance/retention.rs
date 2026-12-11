@@ -232,7 +232,11 @@ impl RetentionService {
     }
 
     /// 需要刷新/核对日报快照的工作日期：保留期内的事项计划、复盘、进度记录日期，
-    /// 加上进入完成/放弃状态的日期；未来日期不参与（尚未形成历史）。
+    /// 加上进入**已完成**状态的日期；未来日期不参与（尚未形成历史）。
+    ///
+    /// 已放弃状态没有对应的日报完成事实（M4 只为生命周期完成事件生成快照），
+    /// 因此不把进入已放弃状态的日期列为必须存在快照的日期，否则没有计划/复盘的那一天
+    /// 会让清理永远以 `cleanup-snapshot-missing` 失败。
     fn refresh_dates(
         candidates: &[DueCandidate],
         scope_dates: &[String],
@@ -246,7 +250,9 @@ impl RetentionService {
             .cloned()
             .collect();
         for candidate in candidates {
-            if !candidate.entered_from_history {
+            if !candidate.entered_from_history
+                || candidate.item.lifecycle_status != crate::work_items::WORK_ITEM_STATUS_COMPLETED
+            {
                 continue;
             }
             let entered_text = date_text(candidate.entered);

@@ -608,6 +608,63 @@ fn expired_history_is_not_regenerated_after_cleanup() {
 }
 
 #[test]
+fn abandoned_item_without_a_daily_snapshot_can_still_be_cleaned() {
+    let dir = TestDir::new("m5-retention-abandoned");
+    let paths = dir.release_paths();
+    let mut database = prepare(&paths);
+    let entered = months_before(3);
+    {
+        let connection = database.connection();
+        insert_work_item(
+            connection,
+            ABANDONED_ITEM,
+            None,
+            "虚构到期已放弃工作",
+            "abandoned",
+            &business_noon_utc(entered),
+            &business_noon_utc(entered),
+        );
+        insert_status_event(
+            connection,
+            "9c000000-0000-4000-8000-0000000000a1",
+            ABANDONED_ITEM,
+            "abandoned",
+            "pending",
+            "abandoned",
+            &business_noon_utc(entered),
+        );
+    }
+
+    let preview = RetentionService::preview(&mut database).expect("预览");
+    assert_eq!(
+        preview
+            .work_items
+            .iter()
+            .map(|item| item.id.as_str())
+            .collect::<Vec<_>>(),
+        vec![ABANDONED_ITEM]
+    );
+    assert_eq!(
+        preview.snapshot_dates, 0,
+        "已放弃状态没有日报完成事实，不应要求该日期存在快照"
+    );
+    RetentionService::execute(
+        &mut database,
+        &preview.previewed_on,
+        &[ABANDONED_ITEM.to_string()],
+    )
+    .expect("没有快照的已放弃档案也必须可以清理");
+    assert_eq!(
+        count(
+            database.connection(),
+            "SELECT count(*) FROM work_items WHERE id = ?1",
+            &[&ABANDONED_ITEM],
+        ),
+        0
+    );
+}
+
+#[test]
 fn failure_inside_the_transaction_rolls_back_the_whole_cleanup() {
     let dir = TestDir::new("m5-retention-rollback");
     let paths = dir.release_paths();
