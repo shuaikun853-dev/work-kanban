@@ -2,10 +2,10 @@
 
 **版本：** V3.2\
 **制定日期：** 2026-11-25\
-**计划状态：** V1 正式路线基线。main 已包含 M3 PR #24（合并提交 a07be52b73c44f37e6ab8904d71df129cd3bff40）；M3 用户验收通过并已合入。M4-01～M4-03 已完成第四轮最终独立复核和用户验收；用户于 2026-12-11 明确授权合并 PR #25，实际合并状态以 GitHub PR 元数据为准。M5 仍未启动，需用户另行启动。M0 遗留事项仍按本计划状态表跟踪。\
+**计划状态：** V1 正式路线基线。main 已包含 M3 PR #24（合并提交 a07be52b73c44f37e6ab8904d71df129cd3bff40）和 M4 PR #25（合并提交 bcf5cde069d334acf9f38a90e2d406c73e7afbd4）；M3、M4 均已完成独立复核、用户验收并合入。M5 仍未启动，需用户另行启动。M0 遗留事项仍按本计划状态表跟踪。\
 **产品定位：** Windows 个人本地工作管理软件\
 **开发方式：** DeepSeek Harness 负责实际代码实现、自测和提交；独立审计由独立审计对话负责；独立审计、用户验收和合并授权分别管理\
-**最近修订：** 2026-12-11。M4 第四轮最终独立复核通过，用户验收通过并授权合并 PR #25；schema 保持 13。M5 未启动。
+**最近修订：** 2026-12-11。M4 第四轮最终独立复核通过、用户验收通过，PR #25 已合并至 main（`bcf5cde069d334acf9f38a90e2d406c73e7afbd4`）；schema 保持 13。M5 未启动。
 
 ---
 
@@ -121,7 +121,7 @@ T1-01～T1-04 保留为历史实现和审计编号。后续新业务开发统一
 | M1 | 完整工作事项管理 | 工作字段与编辑、状态流转与历史、恢复已放弃事项、轻量子任务 | 已完成。[PR #18](https://github.com/shuaikun853-dev/work-kanban/pull/18)、[PR #19](https://github.com/shuaikun853-dev/work-kanban/pull/19)、[PR #20](https://github.com/shuaikun853-dev/work-kanban/pull/20) 已合入 main |
 | M2 | 每日工作管理 | 全局优先级与置顶、每日计划、当前工作、进度记录、四个真实页面 | **已验收、已合并。** 复核基线 `2d69e608`，R2 修复 `ddaaede`，复核实测 `ad8725d`，用户验收 2026-12-07 通过；[PR #22](https://github.com/shuaikun853-dev/work-kanban/pull/22) 合入 main `4ac65db`；schema 8 → 11 |
 | M3 | 每日复盘与提醒 | 工作日历、到岗记录、逐项复盘、提醒、托盘后台与开机启动 | **R8 独立复核通过；2026-12-10 用户验收通过；PR #24 已合并 main**（合并提交 a07be52b73c44f37e6ab8904d71df129cd3bff40；schema 11 → 12；migration `0012_daily_review_and_calendar` 已进入 main；R8 时钟 16/16、隔离 97/97（含 E2E 82/82）、Toast 32/32；遗留边界见 STATUS.md / M3-REPORT.md；M4 已在后续任务中启动，状态见 M4 记录） |
-| M4 | 历史查询与报表 | 四种维度查询、日报、周报、月报和统计口径 | **第四轮最终独立复核通过；2026-12-11 用户验收通过；用户已授权合并 PR #25。** 分支 `task/M4-history-reports`，最终产品代码/测试基线 `c67ec6f`，schema 保持 13，migration `0013_daily_report_snapshots`；独立门禁通过，Debug 真实 WebView2 E2E 83/83 PASS。PR 实际合并状态以 GitHub 元数据为准。证据见 [M4-REPORT.md](../testing/reports/M4-REPORT.md) 第 13 节 |
+| M4 | 历史查询与报表 | 四种维度查询、日报、周报、月报和统计口径 | **第四轮最终独立复核通过；2026-12-11 用户验收通过；已合并 main。** 分支 `task/M4-history-reports`，最终产品代码/测试基线 `c67ec6f`，合并提交 `bcf5cde069d334acf9f38a90e2d406c73e7afbd4`；schema 12 → 13，migration `0013_daily_report_snapshots`。独立门禁通过，Debug 真实 WebView2 E2E 83/83 PASS。证据见 [M4-REPORT.md](../testing/reports/M4-REPORT.md) 第 13 节 |
 | M5 | 附件、清理与备份 | 附件路径、保留期清理、用户确认后的备份恢复 | 未开始 |
 | M6 | 发布与最终验收 | 便携包、断网、D 盘审计、Windows 实机验收 | 未开始 |
 
@@ -573,10 +573,10 @@ M0-06-SUP-01 是独立补充修复，不是 M0-06 本身。M0-06 仍保持只读
 - 回归：`cargo test --package workmanager-core --test reports` **22 passed**、`reports_migration` 2 passed；`cargo test --workspace` **324 passed / 0 failed / 2 ignored**；`npm run check`、`npm run build`、`cargo fmt --check`、`cargo check --workspace --all-targets`、`git diff --check` 退出码 0；Debug 真实 WebView2 连续两轮 **83/83 PASS**（隔离库 `m4-e2e-20261210-211903`、`m4-e2e-20261210-212109`）。
 - 状态：**第三轮定向修复完成，待第三轮独立审计**；PR #25 保持开放，未合并；M5 未启动。证据 [M4-REPORT.md](../testing/reports/M4-REPORT.md) 第 11 节与 `docs/testing/reports/M4-assets/e2e-20261210-212109/`。
 
-### 2026-12-11：M4 第四轮最终独立复核、用户验收与合并授权
+### 2026-12-11：M4 第四轮最终独立复核、用户验收与合并收口
 
 - 第四轮最终独立复核在产品代码/测试基线 `c67ec6f21aedb7a04aab39a416b70600f2a49746` 上通过；独立代码核对确认日报完成事实与周报/月报生命周期最终完成统计分离正确。
 - 独立门禁：Reports 23/23、Reports Migration 2/2、Workspace 325 passed / 0 failed / 2 ignored（33 个套件）；前端检查、构建、Rust fmt/check、Git diff check 通过。
 - 独立 Debug 真实 WebView2 E2E **83/83 PASS**（first 45、refresh 9、cleaned 14、编排 15），全新隔离数据库；schema 13、migration 13、重复快照日期 0。
-- 用户于 2026-12-11 明确确认 M4 用户验收通过，并授权合并 PR #25。合并操作及最终合并提交以 GitHub PR 元数据为准。
+- 用户于 2026-12-11 明确确认 M4 用户验收通过，并授权合并 PR #25；PR #25 已以 Merge Commit 合并至 main，合并提交 `bcf5cde069d334acf9f38a90e2d406c73e7afbd4`。
 - M4 遗留 Release 便携包、DPI、最小窗口及历史边界继续保留；不把 Debug 结果写成 Release 通过。M5 未启动，须用户另行启动。
