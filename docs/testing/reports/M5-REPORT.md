@@ -194,6 +194,8 @@ PendingWorkItemsView               （待安排列表进入同一详情的附件
 | M5-A05 一年保留边界差一天 | `maintenance/retention.rs` 用到期业务日期次日零点（业务时区转 UTC）作为排他上界，与 `work_date <= daily_cutoff` 一致；预览与实际删除共用同一 `cutoff_utc` | `tests/retention.rs::one_year_boundary_is_the_next_business_midnight_and_preview_matches_deletion` | 修复前断言 `left: 1, right: 4` |
 | M5-A06 恢复确认缺少数据丢失提示 | `DataMaintenance.svelte` 现有恢复确认补充：替换当前数据库、备份后新增/修改数据可能丢失、恢复前副本、恢复后仍执行 3 个月/1 年保留规则 | `scripts/quality/maintenance-bridge.test.mjs::恢复确认必须披露数据覆盖、丢失风险与保留规则`（源级披露检查，不是组件渲染测试） | `red-a06.txt`（旧文案缺少披露，测试失败） |
 
+**M5-A05 边界口径冲突记录：** 审计测试要点第 1 条写“到期日前一天的事件：保留”，与同一缺陷的修复要求 1/3/4（“使用到期业务日期的次日零点作为排他上界”、与每日数据 `work_date <= daily_cutoff` 对齐）以及 PRD-AT-32 的“每日数据按业务日期到期”矛盾：到期日前一天同样早于保留期，按统一排他上界必须删除。本轮按修复要求 1/3/4 实现并测试：截止日之前（含前一天）删除、截止日当天零点/中午/最后一刻删除、次日零点保留。若审计坚持“前一天保留”，需要先调整 1 年保留期定义和每日数据边界，不能只改执行事件。
+
 ### 10.2 Migration 与旧数据保留
 
 - 新增 `crates/workmanager-core/migrations/0015_focus_events_independent_retention.sql`；`LATEST_SCHEMA_VERSION` 14 → 15。
