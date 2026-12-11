@@ -4,7 +4,8 @@
 设计目标（与本轮 M5 UI 联测一一对应）：
 - 自己执行仓库真实 migration 0001～0013（`crates/workmanager-core/migrations/*.sql`），
   写入 `schema_migrations` 并设置 `PRAGMA user_version=13`；应用首次启动后由真实
-  migration 引擎升级到 schema 14（0014_attachments）。schema 13 没有 attachments 表，
+  migration 引擎升级到 schema 15（0014_attachments → 0015_focus_events_independent_retention）。
+  schema 13 没有 attachments 表，
   因此本种子绝不写附件行；附件只能由 UI 启动后通过真实命令新增。
 - 日期全部相对“今天”的 Asia/Shanghai 业务日期计算，任意运行日都成立：
   * DUE      已完成，进入完成状态 = 今天 - 3 个日历月（到期日 = 进入日 + 3 月，当天即到期）；

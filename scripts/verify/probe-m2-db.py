@@ -410,7 +410,7 @@ def build_report(connection: sqlite3.Connection) -> dict:
         "status": "ok",
         "scope": "uat",
         "schema_version": schema_version,
-        "schema_stage": "schema14" if schema_version == 14 else "schema8",
+        "schema_stage": "schema15" if schema_version == 15 else "schema8",
         "integrity_check": integrity_check,
         "journal_mode": str(scalar(connection, "PRAGMA journal_mode")),
         "foreign_keys": bool(scalar(connection, "PRAGMA foreign_keys")),

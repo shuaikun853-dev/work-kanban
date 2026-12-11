@@ -75,7 +75,7 @@ fn upgrades_real_schema_two_database_and_preserves_projects() {
         database.schema_version().expect("schema version"),
         LATEST_SCHEMA_VERSION
     );
-    assert_eq!(LATEST_SCHEMA_VERSION, 14);
+    assert_eq!(LATEST_SCHEMA_VERSION, 15);
 
     // 项目数据完整保留，归档标记不变。
     let projects: Vec<(String, String, i64)> = {
@@ -125,7 +125,7 @@ fn upgrades_real_schema_two_database_and_preserves_projects() {
     };
     assert_eq!(
         migrations,
-        vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
+        vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
     );
 
     database.check_foreign_keys().expect("升级后外键检查");
@@ -356,7 +356,7 @@ fn upgrades_schema_four_database_and_preserves_work_items_with_null_work_link() 
         database.schema_version().expect("schema version"),
         LATEST_SCHEMA_VERSION
     );
-    assert_eq!(LATEST_SCHEMA_VERSION, 14);
+    assert_eq!(LATEST_SCHEMA_VERSION, 15);
 
     let row: (
         Option<String>,
@@ -420,7 +420,7 @@ fn upgrades_schema_four_database_and_preserves_work_items_with_null_work_link() 
     };
     assert_eq!(
         migrations,
-        vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
+        vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
     );
     database.check_foreign_keys().expect("升级后外键检查");
     let health = database.health_report().expect("升级后健康检查");

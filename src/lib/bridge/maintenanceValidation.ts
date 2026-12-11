@@ -131,7 +131,6 @@ const COUNT_FIELDS = [
   'attachments',
   'subtasks',
   'creationGroupMembers',
-  'workFocusEvents',
   'emptyCreationGroups',
   'dailyPlans',
   'dailyReviewItems',
@@ -155,7 +154,6 @@ export function parseCleanupCounts(raw: unknown, label = '清理数量'): Cleanu
     counts.attachments +
     counts.subtasks +
     counts.creationGroupMembers +
-    counts.workFocusEvents +
     counts.emptyCreationGroups +
     counts.dailyPlans +
     counts.dailyReviewItems +

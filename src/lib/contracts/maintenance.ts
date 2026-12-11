@@ -31,7 +31,6 @@ export interface CleanupCountsDto {
   readonly attachments: number;
   readonly subtasks: number;
   readonly creationGroupMembers: number;
-  readonly workFocusEvents: number;
   readonly emptyCreationGroups: number;
   readonly dailyPlans: number;
   readonly dailyReviewItems: number;

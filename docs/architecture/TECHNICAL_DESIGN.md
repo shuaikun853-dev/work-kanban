@@ -1,7 +1,7 @@
 # WorkManager 技术架构设计说明书
 
 **版本：** V0.4.4（普通 SQLite 决策版 + UI 架构基线 + 2026-12-10 M4 日报快照、统计口径与第二轮定向修复补充）\
-**状态：** 开发设计基线（2026-11-17 已取消应用密码、SQLCipher 和 DPAPI；2026-11-25 同步 V1 范围、合并门禁与待确认状态；2026-12-10 补充 M4 日报快照、历史查询和四项统计口径，并按第一轮独立审计补正完成事件归属、快照刷新、历史项目/状态筛选和已清理事项查询；备份策略仍待确认）\
+**状态：** 开发设计基线（2026-11-17 已取消应用密码、SQLCipher 和 DPAPI；2026-11-25 同步 V1 范围、合并门禁与待确认状态；2026-12-10 补充 M4 日报快照、历史查询和四项统计口径，并按第一轮独立审计补正完成事件归属、快照刷新、历史项目/状态筛选和已清理事项查询；2026-12-11 补充 M5 附件、保留清理、备份恢复设计及最终独立审计修复：执行事件独立 1 年保留、恢复状态持久化与启动自动恢复、一年边界与每日数据对齐）\
 **基线：**《WorkManager — Windows 本地工作管理软件 PRD V0.4》\
 **目标平台：** Windows 10（建议最低版本 Windows 10 1803）\
 **部署方式：** 绿色便携版，默认目录 `D:\WorkManager\`\
@@ -542,7 +542,7 @@ priority_score = importance + urgency
 
   `focus_state`                        唯一当前工作指针           `singleton_id=1`、`current_work_item_id`
 
-  `focus_switch_events`                当前工作切换/跳过事件      来源工作、目标工作、事件类型、待补充状态
+  `focus_switch_events`                当前工作切换/跳过事件      来源工作、目标工作、事件类型、待补充状态；独立保留 1 年，不随工作档案级联删除
 
   `attachments`                        原始附件路径关联           `work_item_id`、`original_path`、`display_name`、检测状态
 
@@ -1205,7 +1205,7 @@ Windows 桌面 Toast 通常还需要：
 
 WorkManager 只保存用户原始文件路径，不复制文件内容。
 
-字段（M5-01 实现，schema 14 `attachments` 表）：
+字段（M5-01 实现，migration `0014_attachments` 的 `attachments` 表，schema 15 保持）：
 
 -   `id`
 -   `work_item_id`（`ON DELETE CASCADE`：档案清理只删关联记录）
@@ -1256,12 +1256,15 @@ WorkManager 只保存用户原始文件路径，不复制文件内容。
   已放弃工作             3 个日历月       删除工作档案及关联详细日志
   工作事项详细进度日志   随工作档案       工作档案清理时删除
   附件路径关联           随工作档案       只删数据库关联，原始文件永久保留
+  执行事件（focus_switch_events） 1 年     到期清理；不随工作档案级联删除，保留原始事项 ID
   每日计划快照           1 年             到期清理
   每日复盘明细           1 年             到期清理
   每日日报快照           1 年             到期清理
   周报/月报              由每日快照派生   不必重复保存，除非用户需要固定历史版本
 
 "3 个月"按**日历月**计算（DEC-039，2026-12-11 确认），不是固定 90 天：进入已完成/已放弃状态的业务日期 + 3 个日历月为到期日，业务日期到达到期日当天即视为到期；该月无对应日时取该月最后一天。每日数据的一年按 12 个日历月同样处理。
+
+工作档案“进入当前状态”的日期取状态历史中 `write_order` 最大的事件（不是 `occurred_at` 最大值）：`write_order` 是 SQLite 持久化的真实写入顺序，系统时钟回拨时仍能判断事件先后；历史缺失的旧数据才回退 `updated_at`。执行事件的 1 年边界与每日计划/复盘/快照一致：到期业务日期当天即到期，按业务时区当天结束后的次日零点作为 UTC 排他上界（不是简单取 UTC 零点）。
 
 ### 13.2 清理顺序
 
@@ -1270,9 +1273,9 @@ WorkManager 只保存用户原始文件路径，不复制文件内容。
 3.  根据备份策略执行备份或确认。
 4.  开启数据库事务。
 5.  删除已到期工作事项。
-6.  通过外键规则清理详细日志、历史记录和附件关联。
+6.  通过外键规则清理详细日志、历史记录、子任务和附件关联；执行事件不级联删除。
 7.  保留每日计划和每日复盘中的标题/项目快照。
-8.  删除超过一年的每日快照。
+8.  删除超过一年的执行事件和每日快照（同一到期边界）。
 9.  记录本次清理结果。
 10. 提交事务。
 
@@ -1281,6 +1284,7 @@ WorkManager 只保存用户原始文件路径，不复制文件内容。
 -   `work_logs.work_item_id`：`ON DELETE CASCADE`。
 -   `work_item_history.work_item_id`：`ON DELETE CASCADE`。
 -   `attachments.work_item_id`：`ON DELETE CASCADE`。
+-   `focus_switch_events.from_work_item_id` / `to_work_item_id`：**无外键**（migration `0015_focus_events_independent_retention`）。执行事件独立保留 1 年，删除工作档案后保留原始事项 ID 供追溯；写入前的工作事项存在性与状态校验由 Rust Core 在同一写事务内完成。不能改为 `ON DELETE SET NULL`：原 CHECK 要求 started/switched 的 `to_work_item_id` 非空、其他事件的 `from_work_item_id` 非空。
 -   `daily_plan_items.work_item_id`：`ON DELETE SET NULL`。
 -   `daily_review_entries.work_item_id`：`ON DELETE SET NULL`。
 -   每日快照必须保留标题和项目名称，不能依赖已删除的外键对象。
@@ -1310,7 +1314,9 @@ WorkManager 只保存用户原始文件路径，不复制文件内容。
 - 使用 `rusqlite::backup` 在线备份 API（SQLite `sqlite3_backup`），包含 WAL 中已提交的数据；禁止简单复制正在运行的 `work.db` 作为可靠备份。
 - 备份写入临时文件，完成后执行 `PRAGMA integrity_check` 和 `PRAGMA user_version` 校验；验证通过后再原子重命名（`fs::rename`）为正式备份。
 - 文件名格式 `workmanager-backup-YYYYMMDDTHHMMSSmmm-XXXX.db`（UTC 时间戳 + 随机后缀），只删除匹配该格式且位于备份目录内的普通文件；轮转保留最近 5 份。
-- 恢复流程：只读打开候选库 → `integrity_check` → schema 版本范围校验 → SQLite 备份 API 生成 `workmanager-prerestore-*.db`（保留最近 1 份）→ 关闭当前连接 → 清理 `-wal`/`-shm` → 复制候选库到临时文件并原子替换正式库 → `Database::initialize` 重新打开并迁移 → 完整性/外键检查 → 立即执行保留规则清理。任一步失败都把恢复前副本装回并重新打开，当前库保持可用。
+- 恢复流程：只读打开候选库 → `integrity_check` → schema 版本范围校验 → SQLite 备份 API 生成 `workmanager-prerestore-*.db` → **原子持久化恢复状态（记录可验证的恢复前副本文件名）** → 轮转旧恢复前副本（保留最近 1 份，但保护本次候选文件与新建副本）→ 关闭当前连接 → 清理 `-wal`/`-shm` → 复制候选库到临时文件并原子替换正式库 → `Database::initialize` 重新打开并迁移 → 完整性/外键检查 → 立即执行保留规则清理 → 按轮转规则清理旧恢复前副本 → 清除恢复状态。任一步失败都把恢复前副本装回并重新打开，当前库保持可用；已成功装回时在状态中记录 `rolledBack`，下次启动只清状态、不覆盖失败后新增的数据。
+- 恢复中断自动恢复：启动时必须在正常 `Database::initialize`、migration 和日报补齐**之前**检查 `data/database/.workmanager-restore-state.json`。若存在未完成恢复状态，装回状态记录的恢复前副本、重新初始化并做完整性检查，成功后才清除状态；恢复前副本缺失/无效或装回失败时保留恢复状态与副本并停止启动，不得静默打开不完整数据库。该状态只服务于 SQLite 备份恢复，不是通用恢复框架或通用状态机。
+- 恢复状态字段只有 `preRestoreFile`（恢复前副本文件名）和 `rolledBack`（是否已成功装回）；状态文件位于数据库目录，替换 `work.db` 时不会被覆盖。Debug 构建提供 `WORKMANAGER_TEST_RESTORE_FAULT` 测试接缝在 pre-install / post-install / post-migration / post-cleanup 阶段模拟进程强制结束；Release 不读取该变量。
 - 备份文件是普通 SQLite 文件，不加密；必须如实提示并保存在 D 盘便携目录。
 - 不得在备份文件名、日志或错误信息中写入客户信息或工作内容。
 

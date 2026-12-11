@@ -8,10 +8,11 @@ mod support;
 
 use std::fs;
 
-use chrono::{Months, NaiveDate};
+use chrono::{Days, Months, NaiveDate};
 use support::{
-    TestDir, business_noon_utc, count, file_sha256, insert_daily_plan, insert_daily_review,
-    insert_plan_item, insert_review_item, insert_status_event, insert_work_item, insert_work_log,
+    TestDir, business_datetime_utc, business_noon_utc, count, file_sha256, insert_daily_plan,
+    insert_daily_review, insert_focus_event, insert_plan_item, insert_review_item,
+    insert_status_event, insert_work_item, insert_work_log,
 };
 use workmanager_core::{Database, PortablePaths, RetentionService};
 
@@ -608,6 +609,140 @@ fn expired_history_is_not_regenerated_after_cleanup() {
 }
 
 #[test]
+fn latest_status_entry_is_chosen_by_write_order_not_occurred_at() {
+    let dir = TestDir::new("m5-retention-write-order");
+    let paths = dir.release_paths();
+    let mut database = prepare(&paths);
+
+    // 系统时钟回拨：第一次完成事件的 occurred_at 更晚，但第二次完成事件写入顺序更大。
+    // 进入当前状态的时刻必须取写入顺序最新的事件（M5-A01）。
+    let first_written_later = months_before(1);
+    let second_written_earlier = months_before(4);
+    {
+        let connection = database.connection();
+        insert_work_item(
+            connection,
+            DUE_ITEM,
+            None,
+            "虚构时钟回拨已完成工作",
+            "completed",
+            &business_noon_utc(second_written_earlier),
+            &business_noon_utc(second_written_earlier),
+        );
+        insert_status_event(
+            connection,
+            "9a000000-0000-4000-8000-0000000000a5",
+            DUE_ITEM,
+            "completed",
+            "in_progress",
+            "completed",
+            &business_noon_utc(first_written_later),
+        );
+        insert_status_event(
+            connection,
+            "9a000000-0000-4000-8000-0000000000a6",
+            DUE_ITEM,
+            "completed",
+            "in_progress",
+            "completed",
+            &business_noon_utc(second_written_earlier),
+        );
+    }
+
+    let preview = RetentionService::preview(&mut database).expect("生成清理预览");
+    let due = preview
+        .work_items
+        .iter()
+        .find(|item| item.id == DUE_ITEM)
+        .expect("写入顺序最新的完成事件已到期，事项必须进入清理范围");
+    assert_eq!(
+        due.entered_on,
+        day_text(second_written_earlier),
+        "进入状态日期必须取 write_order 最大的完成事件，而不是 occurred_at 最大值"
+    );
+    assert_eq!(
+        due.due_on,
+        day_text(
+            second_written_earlier
+                .checked_add_months(Months::new(3))
+                .expect("日期可计算")
+        )
+    );
+}
+
+#[test]
+fn one_year_boundary_is_the_next_business_midnight_and_preview_matches_deletion() {
+    let dir = TestDir::new("m5-retention-year-boundary");
+    let paths = dir.release_paths();
+    let mut database = prepare(&paths);
+    let cutoff = months_before(12);
+    let day_before = cutoff.checked_sub_days(Days::new(1)).expect("日期可计算");
+    let day_after = cutoff.checked_add_days(Days::new(1)).expect("日期可计算");
+    {
+        let connection = database.connection();
+        insert_work_item(
+            connection,
+            OPEN_ITEM,
+            None,
+            "虚构长期保留进行中工作",
+            "in_progress",
+            &business_noon_utc(months_before(6)),
+            &business_noon_utc(months_before(6)),
+        );
+        for (index, occurred_at) in [
+            // 到期日前一天：同样早于一年保留期，必须删除。
+            business_datetime_utc(day_before, 23, 59, 59, 999),
+            // 到期业务日期当天：零点、中午、最后一刻都属于到期日。
+            business_datetime_utc(cutoff, 0, 0, 0, 0),
+            business_datetime_utc(cutoff, 12, 0, 0, 0),
+            business_datetime_utc(cutoff, 23, 59, 59, 999),
+            // 到期业务日期的次日零点：保留。
+            business_datetime_utc(day_after, 0, 0, 0, 0),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            insert_focus_event(
+                connection,
+                &format!("9a000000-0000-4000-8000-0000000001{index:02}"),
+                "ended",
+                Some(OPEN_ITEM),
+                None,
+                &occurred_at,
+            );
+        }
+    }
+
+    let preview = RetentionService::preview(&mut database).expect("生成清理预览");
+    assert_eq!(preview.daily_cutoff, day_text(cutoff));
+    assert_eq!(
+        preview.counts.expired_focus_events, 4,
+        "到期日次零点之前的执行事件全部到期"
+    );
+
+    let result =
+        RetentionService::execute(&mut database, &preview.previewed_on, &[]).expect("执行清理");
+    assert_eq!(
+        result.deleted.expired_focus_events, preview.counts.expired_focus_events,
+        "预览数量与实际删除数量必须使用同一个边界"
+    );
+
+    let remaining: Vec<String> = database
+        .connection()
+        .prepare("SELECT id FROM focus_switch_events ORDER BY id")
+        .expect("准备读取剩余执行事件")
+        .query_map([], |row| row.get(0))
+        .expect("查询剩余执行事件")
+        .collect::<Result<_, _>>()
+        .expect("收集剩余执行事件");
+    assert_eq!(
+        remaining,
+        vec!["9a000000-0000-4000-8000-000000000104".to_string()],
+        "只有到期业务日期次日零点的执行事件保留"
+    );
+}
+
+#[test]
 fn abandoned_item_without_a_daily_snapshot_can_still_be_cleaned() {
     let dir = TestDir::new("m5-retention-abandoned");
     let paths = dir.release_paths();
@@ -662,6 +797,135 @@ fn abandoned_item_without_a_daily_snapshot_can_still_be_cleaned() {
         ),
         0
     );
+}
+
+#[test]
+fn execution_events_survive_archive_cleanup_and_follow_their_own_one_year_rule() {
+    let dir = TestDir::new("m5-retention-focus-events");
+    let paths = dir.release_paths();
+    let mut database = prepare(&paths);
+    seed_due_item(
+        &database,
+        &dir.join("虚构到期附件.txt").display().to_string(),
+    );
+
+    let recent = business_noon_utc(today());
+    let expired = business_noon_utc(months_before(13));
+    let recent_ids = [
+        "9a000000-0000-4000-8000-0000000000f1",
+        "9a000000-0000-4000-8000-0000000000f2",
+    ];
+    let expired_id = "9a000000-0000-4000-8000-0000000000f3";
+    let recent_write_orders: Vec<i64> = {
+        let connection = database.connection();
+        // 与到期档案关联、但未满一年的执行事件必须独立保留。
+        insert_focus_event(
+            connection,
+            recent_ids[0],
+            "started",
+            None,
+            Some(DUE_ITEM),
+            &recent,
+        );
+        insert_focus_event(
+            connection,
+            recent_ids[1],
+            "ended",
+            Some(DUE_ITEM),
+            None,
+            &recent,
+        );
+        // 已满一年的执行事件按自己的保留规则删除。
+        insert_focus_event(
+            connection,
+            expired_id,
+            "ended",
+            Some(DUE_ITEM),
+            None,
+            &expired,
+        );
+        recent_ids
+            .iter()
+            .map(|id| {
+                connection
+                    .query_row(
+                        "SELECT write_order FROM focus_switch_events WHERE id = ?1",
+                        [id],
+                        |row| row.get(0),
+                    )
+                    .expect("读取执行事件写入顺序")
+            })
+            .collect()
+    };
+
+    let preview = RetentionService::preview(&mut database).expect("生成清理预览");
+    assert_eq!(preview.counts.expired_focus_events, 1);
+    let ids: Vec<String> = preview
+        .work_items
+        .iter()
+        .map(|item| item.id.clone())
+        .collect();
+    assert_eq!(ids, vec![DUE_ITEM.to_string()]);
+
+    let result =
+        RetentionService::execute(&mut database, &preview.previewed_on, &ids).expect("执行清理");
+    assert_eq!(result.deleted.work_items, 1);
+    assert_eq!(
+        result.deleted.expired_focus_events, 1,
+        "一年前的执行事件仍按一年保留规则删除"
+    );
+    assert_eq!(
+        count(
+            database.connection(),
+            "SELECT count(*) FROM focus_switch_events WHERE id = ?1",
+            &[&expired_id],
+        ),
+        0,
+        "超过一年的执行事件必须删除"
+    );
+
+    // 工作档案删除不得级联删除未满一年的执行事件，原始事项 ID 仍可追溯来源。
+    for (index, id) in recent_ids.iter().enumerate() {
+        let (event_type, from_id, to_id, occurred_at, write_order): (
+            String,
+            Option<String>,
+            Option<String>,
+            String,
+            i64,
+        ) = database
+            .connection()
+            .query_row(
+                "SELECT event_type, from_work_item_id, to_work_item_id, occurred_at, write_order \
+                 FROM focus_switch_events WHERE id = ?1",
+                [id],
+                |row| {
+                    Ok((
+                        row.get(0)?,
+                        row.get(1)?,
+                        row.get(2)?,
+                        row.get(3)?,
+                        row.get(4)?,
+                    ))
+                },
+            )
+            .expect("未满一年的执行事件必须保留");
+        assert_eq!(event_type, if index == 0 { "started" } else { "ended" });
+        assert!(from_id.is_none() || from_id.as_deref() == Some(DUE_ITEM));
+        assert!(to_id.is_none() || to_id.as_deref() == Some(DUE_ITEM));
+        assert!(
+            from_id.as_deref() == Some(DUE_ITEM) || to_id.as_deref() == Some(DUE_ITEM),
+            "执行事件必须保留原始工作事项 ID"
+        );
+        assert_eq!(occurred_at, recent);
+        assert_eq!(
+            write_order, recent_write_orders[index],
+            "执行事件的 write_order 不得因档案清理改变"
+        );
+    }
+
+    database.check_foreign_keys().expect("清理后外键检查");
+    let health = database.health_report().expect("清理后完整性");
+    assert_eq!(health.integrity_check, "ok");
 }
 
 #[test]

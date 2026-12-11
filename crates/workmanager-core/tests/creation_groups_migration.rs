@@ -135,7 +135,7 @@ fn upgrades_real_schema_three_database_and_preserves_existing_rows() {
         database.schema_version().expect("schema version"),
         LATEST_SCHEMA_VERSION
     );
-    assert_eq!(LATEST_SCHEMA_VERSION, 14);
+    assert_eq!(LATEST_SCHEMA_VERSION, 15);
 
     // 项目与 work_items 数据完整保留（含归档项目与已存在状态）。
     let projects: Vec<(String, String, i64)> = {
@@ -230,7 +230,7 @@ fn upgrades_real_schema_three_database_and_preserves_existing_rows() {
     };
     assert_eq!(
         migrations,
-        vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
+        vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
     );
 
     database.check_foreign_keys().expect("升级后外键检查");
@@ -439,7 +439,7 @@ fn real_0004_migration_failure_rolls_back_all_changes() {
     assert_eq!(outcome.current_version, LATEST_SCHEMA_VERSION);
     assert_eq!(
         outcome.applied_versions,
-        vec![4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
+        vec![4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
     );
     assert_eq!(
         read_schema_version(&connection, paths.database_file()).expect("升级后 schema version"),

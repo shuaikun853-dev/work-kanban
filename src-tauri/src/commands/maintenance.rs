@@ -130,6 +130,10 @@ mod tests {
             (MaintenanceError::BackupMissing, "backup-not-found"),
             (MaintenanceError::BackupInvalid, "backup-invalid"),
             (MaintenanceError::RestoreFailed, "backup-restore-failed"),
+            (
+                MaintenanceError::RestoreRecoveryFailed,
+                "backup-restore-recovery-failed",
+            ),
         ] {
             let command = CommandError::from(error);
             assert_eq!(command.code, expected);

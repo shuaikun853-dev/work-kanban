@@ -10,12 +10,13 @@
 //! - 任一失败都保留/恢复当前库，绝不让应用失去可用数据库。
 
 use std::fs;
-use std::io;
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use chrono::{DateTime, SecondsFormat, Utc};
 use rusqlite::{Connection, OpenFlags, params};
+use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::business_time;
@@ -34,10 +35,31 @@ const PRE_RESTORE_KEEP_LIMIT: usize = 1;
 const BACKUP_PREFIX: &str = "workmanager-backup-";
 const PRE_RESTORE_PREFIX: &str = "workmanager-prerestore-";
 
+/// 恢复操作进行中的持久化状态文件；位于数据库目录，替换正式库时不会被覆盖。
+const RESTORE_STATE_FILE_NAME: &str = ".workmanager-restore-state.json";
+/// Debug 构建专用的恢复中断注入环境变量（Release 不读取）。
+#[cfg(debug_assertions)]
+const RESTORE_FAULT_ENV: &str = "WORKMANAGER_TEST_RESTORE_FAULT";
+/// 故障注入模拟进程被强制结束时的退出码。
+#[cfg(debug_assertions)]
+const RESTORE_INTERRUPT_EXIT_CODE: i32 = 70;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum BackupKind {
     Manual,
     PreRestore,
+}
+
+/// 未完成恢复的持久化状态：记录可验证的恢复前副本文件名。
+///
+/// `rolled_back` 表示恢复失败后已经成功装回恢复前副本；此时数据库是一致的，启动时只需
+/// 清除状态，不能再覆盖恢复后新增的数据。进程中断时该字段保持 false，启动时必须装回。
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct RestoreState {
+    pre_restore_file: String,
+    #[serde(default)]
+    rolled_back: bool,
 }
 
 /// SQLite 备份服务（无状态）。
@@ -60,7 +82,12 @@ impl BackupService {
         paths: &PortablePaths,
     ) -> Result<BackupList, MaintenanceError> {
         Self::write_snapshot(database, &paths.backups_dir, BackupKind::Manual)?;
-        Self::rotate(&paths.backups_dir, BackupKind::Manual, BACKUP_KEEP_LIMIT)?;
+        Self::rotate(
+            &paths.backups_dir,
+            BackupKind::Manual,
+            BACKUP_KEEP_LIMIT,
+            &[],
+        )?;
         Self::list(paths)
     }
 
@@ -68,6 +95,10 @@ impl BackupService {
     ///
     /// `database_slot` 是应用持有的唯一数据库连接槽：恢复期间连接会被显式关闭并重新打开。
     /// 恢复失败时尽量把当前库放回槽位；调用方必须把返回的槽位状态视为权威。
+    ///
+    /// 恢复前副本创建成功后先把恢复状态写入磁盘，再替换正式库；只有 schema、完整性检查与
+    /// 保留期清理全部成功后才清除状态。进程在任一步被强制结束时，启动阶段由
+    /// [`Self::recover_interrupted_restore`] 装回恢复前副本（M5-A03）。
     pub fn restore(
         paths: &PortablePaths,
         database_slot: &mut Option<Database>,
@@ -86,46 +117,79 @@ impl BackupService {
                 .ok_or(MaintenanceError::RestoreFailed)?;
             Self::write_snapshot(current, &paths.backups_dir, BackupKind::PreRestore)?
         };
-        Self::rotate(
-            &paths.backups_dir,
-            BackupKind::PreRestore,
-            PRE_RESTORE_KEEP_LIMIT,
-        )?;
         let pre_restore_path = paths.backups_dir.join(&pre_restore_file);
 
-        // 2. 关闭当前连接（正常关闭会 checkpoint 并清理 -wal/-shm）。
-        drop(database_slot.take());
-
-        // 3. 安装候选库；失败时原库未被覆盖，直接重新打开原库。
-        if install_candidate(paths, &candidate).is_err() {
-            reopen_current(paths, database_slot);
+        // 2. 替换正式库之前先持久化恢复状态；写入失败时当前库尚未改动。
+        if Self::write_restore_state(paths, &pre_restore_file, false).is_err() {
+            let _ = fs::remove_file(&pre_restore_path);
             return Err(MaintenanceError::RestoreFailed);
         }
 
-        // 4. 重新打开、迁移并复核完整性。
+        // 3. 轮转旧的恢复前副本，但保护本次候选文件与刚生成的恢复前副本。
+        if Self::rotate(
+            &paths.backups_dir,
+            BackupKind::PreRestore,
+            PRE_RESTORE_KEEP_LIMIT,
+            &[file_name, pre_restore_file.as_str()],
+        )
+        .is_err()
+        {
+            record_rolled_back(paths, database_slot, &pre_restore_file);
+            return Err(MaintenanceError::RestoreFailed);
+        }
+
+        inject_restore_interruption("pre-install");
+
+        // 4. 关闭当前连接（正常关闭会 checkpoint 并清理 -wal/-shm）。
+        drop(database_slot.take());
+
+        // 5. 安装候选库；失败时原库未被覆盖，直接重新打开原库。
+        if install_candidate(paths, &candidate).is_err() {
+            reopen_current(paths, database_slot);
+            record_rolled_back(paths, database_slot, &pre_restore_file);
+            return Err(MaintenanceError::RestoreFailed);
+        }
+
+        inject_restore_interruption("post-install");
+
+        // 6. 重新打开、迁移并复核完整性。
         let reopened = match Database::initialize(paths) {
             Ok(database) => database,
             Err(_) => {
-                rollback(paths, database_slot, &pre_restore_path);
-                return Err(MaintenanceError::RestoreFailed);
+                return Err(rollback_and_record(
+                    paths,
+                    database_slot,
+                    &pre_restore_path,
+                    &pre_restore_file,
+                ));
             }
         };
         let schema_version = match reopened.schema_version() {
             Ok(version) => version,
             Err(_) => {
                 drop(reopened);
-                rollback(paths, database_slot, &pre_restore_path);
-                return Err(MaintenanceError::RestoreFailed);
+                return Err(rollback_and_record(
+                    paths,
+                    database_slot,
+                    &pre_restore_path,
+                    &pre_restore_file,
+                ));
             }
         };
         if reopened.health_report().is_err() {
             drop(reopened);
-            rollback(paths, database_slot, &pre_restore_path);
-            return Err(MaintenanceError::RestoreFailed);
+            return Err(rollback_and_record(
+                paths,
+                database_slot,
+                &pre_restore_path,
+                &pre_restore_file,
+            ));
         }
         *database_slot = Some(reopened);
 
-        // 5. 恢复后立即执行保留规则：旧备份不能让到期数据留在正常使用的库中。
+        inject_restore_interruption("post-migration");
+
+        // 7. 恢复后立即执行保留规则：旧备份不能让到期数据留在正常使用的库中。
         let cleanup = match database_slot
             .as_mut()
             .ok_or(MaintenanceError::RestoreFailed)
@@ -134,10 +198,43 @@ impl BackupService {
             Ok(result) => result,
             Err(_) => {
                 drop(database_slot.take());
-                rollback(paths, database_slot, &pre_restore_path);
-                return Err(MaintenanceError::RestoreFailed);
+                return Err(rollback_and_record(
+                    paths,
+                    database_slot,
+                    &pre_restore_path,
+                    &pre_restore_file,
+                ));
             }
         };
+
+        inject_restore_interruption("post-cleanup");
+
+        // 8. 全部步骤成功后：先按轮转规则清理旧恢复前副本，再清除恢复状态。
+        if Self::rotate(
+            &paths.backups_dir,
+            BackupKind::PreRestore,
+            PRE_RESTORE_KEEP_LIMIT,
+            &[pre_restore_file.as_str()],
+        )
+        .is_err()
+        {
+            drop(database_slot.take());
+            return Err(rollback_and_record(
+                paths,
+                database_slot,
+                &pre_restore_path,
+                &pre_restore_file,
+            ));
+        }
+        if Self::clear_restore_state(paths).is_err() {
+            drop(database_slot.take());
+            return Err(rollback_and_record(
+                paths,
+                database_slot,
+                &pre_restore_path,
+                &pre_restore_file,
+            ));
+        }
 
         Ok(RestoreResult {
             file_name: file_name.to_string(),
@@ -146,6 +243,108 @@ impl BackupService {
             pre_restore_file,
             cleanup,
         })
+    }
+
+    /// 恢复状态文件路径（位于数据库目录，供启动恢复与测试读取）。
+    pub fn restore_state_path(paths: &PortablePaths) -> PathBuf {
+        paths.database_dir.join(RESTORE_STATE_FILE_NAME)
+    }
+
+    /// 启动时检查未完成的恢复，并用恢复前副本装回操作前的数据库状态。
+    ///
+    /// 必须在正常数据库初始化、migration 和日报补齐之前调用。返回 `Ok(Some(database))`
+    /// 表示已完成自动恢复，调用方应直接使用该连接；返回 `Ok(None)` 表示没有待恢复状态。
+    /// 恢复前副本缺失、无效或装回失败时返回错误并保留恢复状态，调用方必须停止启动，
+    /// 不得静默打开可能不完整的数据库。
+    pub fn recover_interrupted_restore(
+        paths: &PortablePaths,
+    ) -> Result<Option<Database>, MaintenanceError> {
+        let Some(state) = Self::read_restore_state(paths)? else {
+            return Ok(None);
+        };
+        // 恢复失败后已成功装回恢复前副本：数据库一致且可能已有新数据，只清除状态。
+        if state.rolled_back {
+            Self::clear_restore_state(paths)
+                .map_err(|_| MaintenanceError::RestoreRecoveryFailed)?;
+            return Ok(None);
+        }
+        if parse_kind(&state.pre_restore_file) != Some(BackupKind::PreRestore) {
+            return Err(MaintenanceError::RestoreRecoveryFailed);
+        }
+        let pre_restore = Self::resolve(&paths.backups_dir, &state.pre_restore_file)
+            .map_err(|_| MaintenanceError::RestoreRecoveryFailed)?;
+        Self::validate(&pre_restore).map_err(|_| MaintenanceError::RestoreRecoveryFailed)?;
+        install_candidate(paths, &pre_restore)
+            .map_err(|_| MaintenanceError::RestoreRecoveryFailed)?;
+        let database =
+            Database::initialize(paths).map_err(|_| MaintenanceError::RestoreRecoveryFailed)?;
+        if database.health_report().is_err() {
+            return Err(MaintenanceError::RestoreRecoveryFailed);
+        }
+        Self::clear_restore_state(paths).map_err(|_| MaintenanceError::RestoreRecoveryFailed)?;
+        Ok(Some(database))
+    }
+
+    /// 原子写入恢复状态；成功返回后状态文件已落盘。
+    fn write_restore_state(
+        paths: &PortablePaths,
+        pre_restore_file: &str,
+        rolled_back: bool,
+    ) -> Result<(), MaintenanceError> {
+        let state_path = Self::restore_state_path(paths);
+        let temp_path = state_path.with_file_name(format!(
+            ".workmanager-restore-state-{}.tmp",
+            Uuid::new_v4().simple()
+        ));
+        let bytes = serde_json::to_vec(&RestoreState {
+            pre_restore_file: pre_restore_file.to_string(),
+            rolled_back,
+        })
+        .map_err(|_| MaintenanceError::RestoreFailed)?;
+        let written = (|| -> io::Result<()> {
+            let mut file = fs::File::create(&temp_path)?;
+            file.write_all(&bytes)?;
+            file.sync_all()?;
+            drop(file);
+            fs::rename(&temp_path, &state_path)
+        })();
+        match written {
+            Ok(()) => Ok(()),
+            Err(error) => {
+                let _ = fs::remove_file(&temp_path);
+                Err(io_error("写入恢复状态", &state_path, error))
+            }
+        }
+    }
+
+    /// 读取恢复状态；文件不存在表示没有未完成的恢复。
+    fn read_restore_state(paths: &PortablePaths) -> Result<Option<RestoreState>, MaintenanceError> {
+        let state_path = Self::restore_state_path(paths);
+        match fs::read(&state_path) {
+            Ok(bytes) => serde_json::from_slice(&bytes)
+                .map(Some)
+                .map_err(|_| MaintenanceError::RestoreRecoveryFailed),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
+            Err(error) => Err(io_error("读取恢复状态", &state_path, error)),
+        }
+    }
+
+    /// 记录恢复失败后已成功装回恢复前副本；启动时只清除状态，不再覆盖数据库。
+    fn mark_restore_rolled_back(
+        paths: &PortablePaths,
+        pre_restore_file: &str,
+    ) -> Result<(), MaintenanceError> {
+        Self::write_restore_state(paths, pre_restore_file, true)
+    }
+
+    /// 清除恢复状态；文件已不存在时视为成功。
+    fn clear_restore_state(paths: &PortablePaths) -> Result<(), MaintenanceError> {
+        let state_path = Self::restore_state_path(paths);
+        match fs::remove_file(&state_path) {
+            Ok(()) => Ok(()),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
+            Err(error) => Err(io_error("清除恢复状态", &state_path, error)),
+        }
     }
 
     /// 备份目录中的文件条目；不打开备份、不读取内容。
@@ -245,10 +444,13 @@ impl BackupService {
     }
 
     /// 按保留数量删除最旧的同类备份；删除失败的文件保留（不影响新备份）。
+    ///
+    /// `protected` 中的文件名在本次恢复完成前不能被轮转删除。
     fn rotate(
         backups_dir: &Path,
         kind: BackupKind,
         keep: usize,
+        protected: &[&str],
     ) -> Result<usize, MaintenanceError> {
         let mut names: Vec<String> = Self::entries(backups_dir)?
             .into_iter()
@@ -258,6 +460,9 @@ impl BackupService {
         names.sort_by(|left, right| right.cmp(left));
         let mut removed = 0;
         for name in names.into_iter().skip(keep) {
+            if protected.contains(&name.as_str()) {
+                continue;
+            }
             let path = backups_dir.join(&name);
             let Ok(metadata) = fs::symlink_metadata(&path) else {
                 continue;
@@ -365,6 +570,29 @@ fn rollback(paths: &PortablePaths, database_slot: &mut Option<Database>, pre_res
     }
 }
 
+/// 数据库已确认可用时记录“已装回恢复前副本”，避免下次启动覆盖恢复失败后新增的数据。
+fn record_rolled_back(
+    paths: &PortablePaths,
+    database_slot: &Option<Database>,
+    pre_restore_file: &str,
+) {
+    if database_slot.is_some() {
+        let _ = BackupService::mark_restore_rolled_back(paths, pre_restore_file);
+    }
+}
+
+/// 装回恢复前副本并记录回滚结果；返回统一的恢复失败错误。
+fn rollback_and_record(
+    paths: &PortablePaths,
+    database_slot: &mut Option<Database>,
+    pre_restore: &Path,
+    pre_restore_file: &str,
+) -> MaintenanceError {
+    rollback(paths, database_slot, pre_restore);
+    record_rolled_back(paths, database_slot, pre_restore_file);
+    MaintenanceError::RestoreFailed
+}
+
 fn kind_prefix(kind: BackupKind) -> &'static str {
     match kind {
         BackupKind::Manual => BACKUP_PREFIX,
@@ -413,6 +641,19 @@ fn file_token() -> String {
         now.timestamp_subsec_millis(),
         &suffix[..4]
     )
+}
+
+/// Debug 构建专用：在恢复指定阶段模拟进程被强制结束。
+///
+/// 与附件测试接缝一致，只在 Debug 构建读取环境变量；Release 构建为空实现，不是 IPC，
+/// 也不改变正常恢复语义。
+fn inject_restore_interruption(stage: &str) {
+    #[cfg(debug_assertions)]
+    if std::env::var(RESTORE_FAULT_ENV).ok().as_deref() == Some(stage) {
+        std::process::exit(RESTORE_INTERRUPT_EXIT_CODE);
+    }
+    #[cfg(not(debug_assertions))]
+    let _ = stage;
 }
 
 fn io_error(context: &'static str, path: &Path, source: io::Error) -> MaintenanceError {

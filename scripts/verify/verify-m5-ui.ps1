@@ -1,8 +1,8 @@
-﻿# M5 数据清理 / 备份恢复 / 附件路径真实 WebView2 界面联测编排（Windows / PowerShell 7）
+# M5 数据清理 / 备份恢复 / 附件路径真实 WebView2 界面联测编排（Windows / PowerShell 7）
 #
 # 覆盖：
 # 1. 原生路径守卫与新建隔离根；seed-m5.py 用真实 migration 0001～0013 创建 schema 13 库；
-# 2. 启动 Debug EXE，应用真实 migration 升级到 schema 14 后先跑只读探针；
+# 2. 启动 Debug EXE，应用真实 migration 升级到 schema 15 后先跑只读探针；
 # 3. inspect-m5-ui.mjs stage first：附件新增/打开/失效/重读/重选、清理预览与执行、
 #    清理前后历史与报表指纹、备份/恢复/损坏备份/旧 schema 备份；
 # 4. 停止后 probe after-restore 与重启后 node restart + probe restart；
@@ -391,18 +391,19 @@ print("PY_AST_OK")
     $pythonAstOutput = Invoke-M5PythonInline $pythonAst @((Join-Path $PSScriptRoot 'probe-m5-db.py'))
     Add-M5Check 'Python AST 校验 probe-m5-db.py' ($pythonAstOutput -match 'PY_AST_OK') 'ok'
 
-    # 1. schema 13 种子 → 启动 → schema 14 → 启动后只读探针。
+    # 1. schema 13 种子 → 启动 → schema 15 → 启动后只读探针。
     $mainSeed = Seed-M5Round $main
     $firstApp = Start-M5App $main.Root $main.PickPath
-    Add-M5Check '首次启动：Debug 实例身份与 schema 14 数据库' $true (Get-M3DisplayPath $main.Database)
+    Add-M5Check '首次启动：Debug 实例身份与 schema 15 数据库' $true (Get-M3DisplayPath $main.Database)
 
     $probeFirst = Invoke-M5Probe $main.Database 'first' $main.FactsPath $main.BackupsDir
-    Add-M5Check '只读探针(first)：schema 14 / attachments / 0014' (
-        [int]$probeFirst.schemaVersion -eq 14 -and
+    Add-M5Check '只读探针(first)：schema 15 / attachments / 0014 / 0015' (
+        [int]$probeFirst.schemaVersion -eq 15 -and
         [string]$probeFirst.integrity -eq 'ok' -and
-        [int]$probeFirst.migrationCount -eq 14 -and
+        [int]$probeFirst.migrationCount -eq 15 -and
         $probeFirst.hasAttachmentTable -eq $true -and
-        $probeFirst.migrationHas0014 -eq $true
+        $probeFirst.migrationHas0014 -eq $true -and
+        $probeFirst.migrationHas0015 -eq $true
     ) ('schema=' + [string]$probeFirst.schemaVersion + ' migrations=' + [string]$probeFirst.migrationCount)
     Add-M5Check '只读探针(first)：五个夹具事项全部存在且附件表为空' (
         $probeFirst.dueItemPresent -eq $true -and

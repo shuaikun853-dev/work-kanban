@@ -32,7 +32,7 @@ from urllib.parse import quote
 
 from t1_04_path_guard import PathGuardError, assert_guarded_path
 
-SUPPORTED_SCHEMA_VERSION = 14
+SUPPORTED_SCHEMA_VERSION = 15
 
 
 class PatchError(RuntimeError):

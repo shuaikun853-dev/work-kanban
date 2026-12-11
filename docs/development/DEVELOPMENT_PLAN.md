@@ -293,6 +293,8 @@ M0-06-SUP-01 是独立补充修复，不是 M0-06 本身。M0-06 仍保持只读
 
 **M5-01～M5-03 实现范围（2026-12-11）：** 分支 `task/M5-attachments-cleanup-backup`，开工基线 main `48f39f7474684194e1b58df2863e1fe0b6d2f3f8`（schema 13）。用户 2026-12-11 确认 OPEN-007（DEC-039 日历月）、OPEN-001（DEC-041 仅手动 + 5 份）、OPEN-002/003（DEC-042 恢复确认与立即清理）。追加 migration `0014_attachments`（schema 13 → 14，附件只存路径/展示名/关联，`ON DELETE CASCADE`）；新增 Rust Core `attachments` 与 `maintenance`（保留清理 + SQLite 在线备份/轮转/恢复）；新增 11 个 typed IPC 和严格 Bridge；工作详情加入附件区域，设置页加入「数据清理」和「数据备份与恢复」。**开发自测与阶段联测完成（自测通过，待独立审计）：** `cargo test --workspace` 352 passed / 0 failed / 2 ignored；前端检查 0 错误 0 警告 + 162 项 Bridge 测试；真实 Debug WebView2 E2E **142/142 PASS**（first 77、restart 16、rollback 5、rollback-retry 3、编排 41）；联测发现并修复 `M5-ABANDONED-ENTRY-SNAPSHOT`。详细证据见 [M5-REPORT.md](../testing/reports/M5-REPORT.md)。
 
+**M5 最终独立审计定向修复（2026-12-11）：** 审计基线 HEAD `caa3c960e4fe60017d0f4149e3b41dfb52e72680`。按审计意见定向修复 M5-A01～A06：状态历史按 `write_order` 判断最新状态；新增 migration `0015_focus_events_independent_retention`（schema 14 → 15，执行事件独立一年保留、不随工作档案级联删除并保留原始事项 ID）；恢复状态持久化与启动自动装回恢复前副本；恢复完成前保护候选文件不被轮转删除；一年边界改为到期业务日期次日零点；恢复确认补齐数据丢失与保留规则披露。修复后 `cargo test --workspace` **360 passed / 0 failed / 2 ignored**（38 个套件），前端 0 错误 0 警告 + **163** 项 Bridge 测试；修复后未重跑 Windows E2E/Release/真实断电。当前状态：**定向修复完成，等待独立审计**；未验收、未合并。
+
 ## 12. M6：发布与最终验收
 
 **目标：** 交付能够长期日常使用的 Windows 10 绿色便携版。
@@ -592,3 +594,11 @@ M0-06-SUP-01 是独立补充修复，不是 M0-06 本身。M0-06 仍保持只读
 - 自测：`cargo test --workspace` **352 passed / 0 failed / 2 ignored**（37 个套件）；`npm run check` svelte-check 0 错误 0 警告 + Node 契约测试 **162 passed**；`npm run build`、`cargo fmt --all -- --check`、`cargo check --workspace --all-targets`、`git diff --check` 退出码 0。
 - 阶段联测：`powershell.exe -File scripts\verify\verify-m5-ui.ps1` 退出码 0，真实 Debug WebView2 **142/142 PASS**；被测 EXE `E9B2DFA6…`（`npm run tauri -- build --debug --no-bundle`），schema 14；证据 [M5-assets/e2e-20261211-134917](../testing/reports/M5-assets/e2e-20261211-134917/)。
 - 联测发现并修复 `M5-ABANDONED-ENTRY-SNAPSHOT`（已放弃事项进入日无每日数据时清理返回 cleanup-snapshot-missing），新增回归测试并复验。当前状态：**自测通过，待独立审计**；未验收、未合并。详见 [M5-REPORT.md](../testing/reports/M5-REPORT.md)。
+
+### 2026-12-11：M5 最终独立审计 M5-A01～A06 定向修复完成
+
+- 审计基线 HEAD `caa3c960e4fe60017d0f4149e3b41dfb52e72680`；只修复审计发现的问题，未重新开发 M5、未合并 PR #27、未修改 main、未启动 M6。
+- 缺陷修复：A01 状态历史按 `write_order DESC LIMIT 1` 判断最新状态；A02 新增 migration `0015_focus_events_independent_retention`（schema 14 → 15）使执行事件独立保留一年并保留原始事项 ID；A03 恢复前副本创建后持久化恢复状态，启动先于数据库初始化/migration/日报补齐自动装回；A04 恢复完成前保护用户选中的候选备份不被轮转删除；A05 一年保留边界改为到期业务日期次日零点（业务时区转 UTC）；A06 恢复确认补齐数据丢失、恢复前副本与 3 个月/1 年保留规则披露。
+- 自测：`cargo test --workspace` 360 passed / 0 failed / 2 ignored（38 个套件）；`npm run check` 0 错误 0 警告 + 163 项 Node 契约测试；`npm run build`、`cargo fmt --all -- --check`、`git diff --check` 退出码 0。恢复中断使用独立子进程在 pre-install / post-install / post-migration / post-cleanup 四个阶段强制结束进程并验证启动自动恢复。
+- 未验证：修复后 Windows Debug/Release E2E、Release 便携包、真实断电/任务管理器杀进程、DPI/最小窗口、原生选择器真实对话框、M1～M4 检查器在 schema 15 上重跑；E2E 脚本只机械更新 schema 期望为 15，未执行。
+- 当前状态：**定向修复完成，等待独立审计**；PR [#27](https://github.com/shuaikun853-dev/work-kanban/pull/27) 保持 OPEN。详细证据见 [M5-REPORT.md](../testing/reports/M5-REPORT.md) 第 10 节。

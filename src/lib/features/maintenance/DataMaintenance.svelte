@@ -388,8 +388,9 @@
             {#if restoreTarget?.fileName === entry.fileName}
               <div class="confirm" role="alertdialog" data-backup-confirm>
                 <p>
-                  确认用这份备份替换当前数据库？恢复前会自动保留当前库；恢复成功后立即按保留规则清理到期数据。
-                  无效备份或恢复失败时，当前库保持可用。
+                  确认用所选备份替换当前数据库？备份生成之后新增或修改的数据可能丢失。
+                  恢复前会自动生成当前库的恢复前副本；恢复成功后仍会执行 3 个月工作档案和
+                  1 年每日数据的保留规则。无效备份或恢复失败时，当前库保持可用。
                 </p>
                 <div class="confirm-actions">
                   <Button

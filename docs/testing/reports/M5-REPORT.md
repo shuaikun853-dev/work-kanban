@@ -3,8 +3,8 @@
 **任务：** M5-01 附件路径关联、M5-02 工作档案与历史数据清理、M5-03 SQLite 一致性备份与恢复\
 **分支：** `task/M5-attachments-cleanup-backup`\
 **开工基线：** main `48f39f7474684194e1b58df2863e1fe0b6d2f3f8`（schema 13）\
-**当前状态：** 开发自测与阶段联测完成，状态「自测通过，待独立审计」；独立审计、用户验收、合并均未开始\
-**报告更新：** 2026-12-11
+**当前状态：** 最终独立审计六项缺陷 M5-A01～A06 定向修复完成，状态「定向修复完成，等待独立审计」；独立审计通过、用户验收、合并均未发生\
+**报告更新：** 2026-12-11（第 1～9 节为审计修复前基线；第 10 节为本轮定向修复记录）
 
 > 本报告只记录实际执行的命令、退出码和可复核证据。未执行或未验证的内容明确写为「未验证」，不写成通过。
 
@@ -80,7 +80,7 @@ PendingWorkItemsView               （待安排列表进入同一详情的附件
 
 上游 commit SHA 无法由 `web_fetch` 提供，按开发理念记录实际 URL 与读取日期（2026-12-11）。
 
-## 5. 自动化自测
+## 5. 自动化自测（审计修复前基线）
 
 ### 5.1 Rust
 
@@ -114,7 +114,7 @@ PendingWorkItemsView               （待安排列表进入同一详情的附件
 
 **Debug EXE 构建方式（自测流程注意）：** 真实界面联测必须使用 `npm run tauri -- build --debug --no-bundle` 生成的独立 Debug EXE；直接 `cargo build` 的 Debug 二进制使用 `devUrl`（`http://localhost:1420`），在没有常驻 Vite 时无法独立加载界面（本次自测第一次用了 `cargo build` 产物，启动后 WebView2 报 `ERR_CONNECTION_REFUSED`，已改用 Tauri CLI 产物重跑，证据见 E2E 证据目录）。该坑与 M4-REPORT 第 195 行记录一致。
 
-## 6. 阶段联测 A1～A5（真实 Debug WebView2）
+## 6. 阶段联测 A1～A5（真实 Debug WebView2，审计修复前基线）
 
 证据目录：[M5-assets/e2e-20261211-134917](M5-assets/e2e-20261211-134917/)（汇总、各阶段 JSON、截图、缺陷修复前后证据）\
 编排脚本：`scripts/verify/verify-m5-ui.ps1`（`seed-m5.py` / `probe-m5-db.py` / `inspect-m5-ui.mjs`）\
@@ -143,7 +143,10 @@ PendingWorkItemsView               （待安排列表进入同一详情的附件
 
 直接 `cargo build` 的 Debug EXE 使用 devUrl `http://localhost:1420`，没有常驻 Vite 时 WebView2 报 `ERR_CONNECTION_REFUSED`，不能用于独立联测；本轮改由 `npm run tauri -- build --debug --no-bundle` 构建。证据：[m5-debug-artifact-devurl-evidence.json](M5-assets/e2e-20261211-134917/m5-debug-artifact-devurl-evidence.json)、[m5-debug-artifact-devurl.png](M5-assets/e2e-20261211-134917/m5-debug-artifact-devurl.png)。该坑与 M4-REPORT 第 195 行记录一致。
 
-## 7. 未验证 / 遗留事项
+## 7. 未验证 / 遗留事项（审计修复前基线）
+
+> 以下为本轮定向修复前记录的边界。其中“恢复中断未做进程级注入”已在第 10 节修复并用真实子进程验证；
+> 其余 Windows E2E、Release 和真实断电项在本轮修复后仍未重跑，仍按未验证披露。
 
 1. **Release 便携包未验证：** 附件原生选择器、系统默认程序打开、清理、备份与恢复只在 Debug 构建和隔离数据库上验证；Release 构建的 `debug_assertions` 关闭，测试接缝不存在，需要单独验证原生选择器真实行为。最小窗口/DPI 也未验证（沿用 M4 遗留）。
 2. **原生文件选择器真实对话框未自动化：** E2E 通过 Debug 接缝 `WORKMANAGER_TEST_ATTACHMENT_PATH=@<file>` 返回测试路径，覆盖“选择→关联→失效→重选”业务链路；`IFileOpenDialog` 的对话框本身（过滤器、取消、长路径）没有 UI Automation 实测。取消分支只有代码审查。
@@ -161,8 +164,8 @@ PendingWorkItemsView               （待安排列表进入同一详情的附件
 - **普通 SQLite 不加密（DEC-028）：** 备份同样是普通 SQLite 文件；拥有文件访问权限的人可以读取数据库和备份内容。
 - **路径边界：** 附件路径可以位于任意本地/网络位置；程序只保存和打开该路径，不复制也不写入。清理只删除数据库记录。
 - **Debug 测试接缝：** `WORKMANAGER_TEST_ATTACHMENT_PATH` 仅存在于 Debug 构建；Release 构建必须重新验证原生选择器真实行为（未验证项）。
-- **恢复的原子性：** 恢复先保留当前库，再替换正式库并重新打开；若进程在替换中途被强制结束，正式库可能处于候选库或缺失状态，需要人工用 `data/backups/` 中的恢复前副本恢复（未做进程级断电注入验证）。
-- **回滚：** 本次只新增 migration 0014 与新模块；回滚代码即回退分支。已升级到 schema 14 的数据库不能由旧版本打开（`schema-version-too-new` fail-closed），需要恢复备份。
+- **恢复的原子性：** 恢复先保留当前库，再替换正式库并重新打开；第 10 节已补充持久化恢复状态与启动自动装回，若进程在替换/迁移/清理途中被强制结束，下次启动会用恢复前副本回到操作前状态（真实断电仍属未验证项）。
+- **回滚：** 本任务新增 migration 0014（附件）与审计修复 0015（执行事件独立保留）；回滚代码即回退分支。已升级到 schema 15 的数据库不能由旧版本打开（`schema-version-too-new` fail-closed），需要恢复备份。
 
 ## 9. 交付与下一步
 
@@ -170,3 +173,66 @@ PendingWorkItemsView               （待安排列表进入同一详情的附件
 - PR：[#27](https://github.com/shuaikun853-dev/work-kanban/pull/27)（OPEN，等待独立审计；不合并）
 - 独立审计：未开始；用户验收：未开始；合并授权：未取得。
 - 下一步：把本报告、`STATUS.md`、开发计划与决策记录同步到分支后交独立审计；审计通过后由用户安排验收与合并。
+
+---
+
+## 10. 最终独立审计六项缺陷定向修复（2026-12-11，定向修复完成，等待独立审计）
+
+**审计基线 HEAD：** `caa3c960e4fe60017d0f4149e3b41dfb52e72680`（分支 `task/M5-attachments-cleanup-backup`，PR #27 保持 OPEN）\
+**本轮性质：** 定向修复，不重新开发 M5；未合并 PR #27、未修改 main、未启动 M6。\
+**强制 Skill：** Ponytail full（`https://raw.githubusercontent.com/DietrichGebert/ponytail/main/skills/ponytail/SKILL.md`，HTTP 200）、Matt Pocock Implement（`https://raw.githubusercontent.com/mattpocock/skills/main/skills/engineering/implement/SKILL.md`，HTTP 200）、TDD Skill（本会话加载）。\
+**红色/绿色证据目录：** [M5-fix-assets](M5-fix-assets/)（红阶段说明、workspace/前端日志）。
+
+### 10.1 逐项修复结果
+
+| 缺陷 | 修复 | 回归测试（实际通过） | 红色证据 |
+|---|---|---|---|
+| M5-A01 状态历史用时间戳判断最新状态 | `maintenance/repository.rs` 改为按 `write_order DESC LIMIT 1` 取进入当前状态的最近事件；无历史时仍回退 `updated_at` | `tests/retention.rs::latest_status_entry_is_chosen_by_write_order_not_occurred_at` | `red-a01.txt`（修复前事项未进入清理范围） |
+| M5-A02 执行事件随档案级联删除 | 新增 migration `0015_focus_events_independent_retention`：重建 `focus_switch_events`，去掉对 `work_items` 的两个级联外键、保留原事项 ID/`write_order`/全部字段；原 CHECK 与索引保留；移除已不再删除的 `workFocusEvents` 统计字段 | `tests/retention.rs::execution_events_survive_archive_cleanup_and_follow_their_own_one_year_rule`；`tests/m5_focus_events_migration.rs::schema_fourteen_upgrades_to_fifteen_and_preserves_every_event_row` | 修复前断言 `left: 0, right: 1`（级联清空事件） |
+| M5-A03 恢复中途进程中断 | `maintenance/backup.rs` 在恢复前副本创建后原子持久化恢复状态（恢复前副本文件名，含 `rolledBack` 安全标记）；启动时 `BackupService::recover_interrupted_restore` 先于 `Database::initialize`/migration/日报补齐执行，装回恢复前副本并清理状态；失败保留状态与副本 | `tests/backup.rs::interrupted_restore_is_recovered_from_the_pre_restore_copy_on_restart`（pre-install / post-install / post-migration / post-cleanup 四阶段真实子进程强制结束）；`failed_automatic_recovery_keeps_state_and_database`；扩展 `failed_migration_during_restore_keeps_the_current_database_usable` | `red-a03.txt`（修复前 API 不存在，测试编译失败） |
+| M5-A04 恢复前副本被轮转删除 | `rotate` 增加保护文件名列表；恢复中途保护候选文件与新建恢复前副本，恢复全部完成后才按既有“保留最新 1 份”规则轮转 | `tests/backup.rs::restoring_an_old_pre_restore_copy_is_not_deleted_by_rotation_mid_restore` | 修复前 `选择旧恢复前副本必须可以恢复: RestoreFailed` |
+| M5-A05 一年保留边界差一天 | `maintenance/retention.rs` 用到期业务日期次日零点（业务时区转 UTC）作为排他上界，与 `work_date <= daily_cutoff` 一致；预览与实际删除共用同一 `cutoff_utc` | `tests/retention.rs::one_year_boundary_is_the_next_business_midnight_and_preview_matches_deletion` | 修复前断言 `left: 1, right: 4` |
+| M5-A06 恢复确认缺少数据丢失提示 | `DataMaintenance.svelte` 现有恢复确认补充：替换当前数据库、备份后新增/修改数据可能丢失、恢复前副本、恢复后仍执行 3 个月/1 年保留规则 | `scripts/quality/maintenance-bridge.test.mjs::恢复确认必须披露数据覆盖、丢失风险与保留规则`（源级披露检查，不是组件渲染测试） | `red-a06.txt`（旧文案缺少披露，测试失败） |
+
+### 10.2 Migration 与旧数据保留
+
+- 新增 `crates/workmanager-core/migrations/0015_focus_events_independent_retention.sql`；`LATEST_SCHEMA_VERSION` 14 → 15。
+- 0015 在单个 migration 事务内：创建同构新表 → 全量复制 `write_order`、事件 ID、事项 ID、`occurred_at`、`pending_follow_up`、`resolved_at`、`resolved_by_work_log_id` → 删除旧表 → 重命名 → 重建两个原索引。
+- 未修改任何已发布历史 migration；未清空、未伪造用户数据。
+- 旧数据验证：`schema_fourteen_upgrades_to_fifteen_and_preserves_every_event_row` 逐字段比较升级前后事件行一致，并验证删除工作档案后事件与原始事项 ID 保留、`PRAGMA foreign_key_check` 无违规、`integrity_check=ok`、原 CHECK 仍拒绝非法 `started`/`ended`。
+- 旧 schema 备份恢复后的 migration 链由 `tests/backup.rs::restore_migrates_an_older_schema_backup` 与 workspace 全量测试覆盖。
+
+### 10.3 实际执行的命令与结果
+
+| 命令 | 结果 |
+|---|---|
+| `cargo fmt --all -- --check` | 退出码 0 |
+| `cargo test -p workmanager-core --no-fail-fast` | 301 passed / 0 failed / 2 ignored |
+| `cargo test --workspace --no-fail-fast` | **360 passed / 0 failed / 2 ignored，38 个套件，退出码 0** |
+| `npm run check` | svelte-check **0 errors / 0 warnings**；Node 契约测试 **163 passed / 0 failed**（新增恢复确认披露检查 1 项） |
+| `npm run build` | 成功（`dist/index.html` 0.41 kB、CSS 109.39 kB、JS 345.94 kB） |
+| `git diff --check` | 退出码 0 |
+
+新增/更新的 Rust 测试：`tests/retention.rs`（+3）、`tests/backup.rs`（+3，含四阶段中断与恢复失败状态）、`tests/m5_focus_events_migration.rs`（+1）；其余 migration/项目测试仅机械更新 schema 15 期望。
+
+### 10.4 已验证与未验证（不写成通过）
+
+**已验证：**
+- A01～A06 的自动化回归测试（真实 SQLite、真实文件系统；恢复中断使用真实独立子进程 `std::process::exit(70)` 模拟强制结束，非仅 Mock）。
+- migration 14 → 15 旧数据逐字段保留、CHECK/索引/外键检查。
+- 正常恢复、替换前/替换后/Migration 后/清理后四阶段中断、启动自动恢复、恢复失败保留状态、恢复后新增数据不被过期状态覆盖。
+- 前端类型检查、Bridge/契约测试、构建。
+
+**未验证：**
+- 修复后未重跑 Windows Debug/Release E2E；`verify-m5-ui.ps1`、`inspect-m5-ui.mjs`、`probe-m5-db.py` 的 schema 期望已更新为 15，但脚本未执行。
+- Release 便携包、DPI、最小窗口、原生文件选择器真实对话框、系统默认程序打开未重跑。
+- 真实断电/任务管理器杀进程未做；本轮中断验证是在测试子进程内以 `std::process::exit` 跳过程序析构，不是操作系统级断电。
+- 恢复状态在 lib.rs 的启动顺序只做了编译验证和 Core 层直接调用验证，没有 Tauri 真实启动进程的故障注入。
+- M1～M4 既有验证脚本只做了 schema 常量机械同步，未在 schema 15 上重跑。
+- 月末钳制边界、规模性能未重新验证。
+
+### 10.5 文档与 PR
+
+- 已同步：`docs/STATUS.md`、本报告、`docs/architecture/TECHNICAL_DESIGN.md`、`docs/development/DEVELOPMENT_PLAN.md` M5 记录；`docs/decisions/DECISIONS.md` 无需新增或调整（DEC-020 已规定执行日志独立保留 1 年，DEC-039～042 规则未变化）。
+- PR [#27](https://github.com/shuaikun853-dev/work-kanban/pull/27) 保持 OPEN，描述已更新为本轮修复范围与验证结果。
+- **最终状态：定向修复完成，等待独立审计。** 未合并、未修改 main、未启动 M6。

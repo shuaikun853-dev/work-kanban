@@ -33,7 +33,6 @@ pub struct CleanupCounts {
     pub attachments: i64,
     pub subtasks: i64,
     pub creation_group_members: i64,
-    pub work_focus_events: i64,
     pub empty_creation_groups: i64,
     pub daily_plans: i64,
     pub daily_review_items: i64,
@@ -50,7 +49,6 @@ impl CleanupCounts {
             + self.attachments
             + self.subtasks
             + self.creation_group_members
-            + self.work_focus_events
             + self.empty_creation_groups
             + self.daily_plans
             + self.daily_review_items

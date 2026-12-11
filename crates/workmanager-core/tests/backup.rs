@@ -7,6 +7,8 @@
 mod support;
 
 use std::fs;
+use std::path::Path;
+use std::process::{Command, Stdio};
 use std::thread;
 use std::time::Duration;
 
@@ -150,6 +152,10 @@ fn restore_replaces_the_database_and_keeps_a_pre_restore_copy() {
             .starts_with("workmanager-prerestore-")
     );
     assert!(backup_path(&paths, &result.pre_restore_file).is_file());
+    assert!(
+        !BackupService::restore_state_path(&paths).exists(),
+        "正常恢复成功后必须清除恢复状态"
+    );
     assert_eq!(result.cleanup.deleted.work_items, 0);
 
     let database = slot.as_ref().expect("恢复后数据库可用");
@@ -190,6 +196,84 @@ fn restore_replaces_the_database_and_keeps_a_pre_restore_copy() {
         .query_row("SELECT count(*) FROM work_items", [], |row| row.get(0))
         .expect("恢复前副本事项数");
     assert_eq!(pre_restore_items, 2);
+}
+
+#[test]
+fn restoring_an_old_pre_restore_copy_is_not_deleted_by_rotation_mid_restore() {
+    let dir = TestDir::new("m5-backup-restore-prerestore-candidate");
+    let paths = dir.release_paths();
+    let mut slot = Some(Database::initialize(&paths).expect("初始化数据库"));
+    seed_item(slot.as_ref().unwrap(), ITEM_ID, "虚构候选备份事项");
+    let list = BackupService::create(slot.as_ref().unwrap(), &paths).expect("创建备份");
+    let manual_name = list.entries[0].file_name.clone();
+
+    // 用户选择一份旧的恢复前副本；这份副本即将被新的恢复前副本轮转掉。
+    let old_candidate = "workmanager-prerestore-20250101T000000000-abcd.db";
+    copy_into_backups(&paths, &backup_path(&paths, &manual_name), old_candidate);
+    copy_into_backups(
+        &paths,
+        &backup_path(&paths, &manual_name),
+        "workmanager-prerestore-20240101T000000000-abcd.db",
+    );
+    // 候选备份之后新增的数据在恢复后必须消失，证明恢复确实使用了候选文件。
+    seed_item(
+        slot.as_ref().unwrap(),
+        LATER_ITEM_ID,
+        "虚构候选之后新增事项",
+    );
+    assert_eq!(
+        count(
+            slot.as_ref().unwrap().connection(),
+            "SELECT count(*) FROM work_items",
+            &[]
+        ),
+        2
+    );
+
+    let result = BackupService::restore(&paths, &mut slot, old_candidate)
+        .expect("选择旧恢复前副本必须可以恢复");
+    assert_eq!(result.file_name, old_candidate);
+    let database = slot.as_ref().expect("恢复后数据库可用");
+    assert_eq!(
+        count(
+            database.connection(),
+            "SELECT count(*) FROM work_items WHERE id = ?1",
+            &[&ITEM_ID],
+        ),
+        1
+    );
+    assert_eq!(
+        count(
+            database.connection(),
+            "SELECT count(*) FROM work_items WHERE id = ?1",
+            &[&LATER_ITEM_ID],
+        ),
+        0,
+        "恢复必须使用用户选择的候选备份"
+    );
+
+    // 恢复完成后才按既有轮转规则只保留最新的一份恢复前副本。
+    let entries = BackupService::list(&paths).expect("恢复后备份列表");
+    let pre_restore: Vec<&str> = entries
+        .entries
+        .iter()
+        .filter(|entry| entry.is_pre_restore)
+        .map(|entry| entry.file_name.as_str())
+        .collect();
+    assert_eq!(
+        pre_restore,
+        vec![result.pre_restore_file.as_str()],
+        "恢复前副本必须保留一份，候选文件不得在恢复中途消失"
+    );
+    assert!(backup_path(&paths, &result.pre_restore_file).is_file());
+    assert!(
+        !backup_path(&paths, old_candidate).exists(),
+        "恢复完成后的轮转同样遵守只保留最新一份的规则"
+    );
+    assert!(
+        backup_path(&paths, &manual_name).is_file(),
+        "候选来自恢复前副本时不得影响手动备份"
+    );
 }
 
 #[test]
@@ -362,6 +446,38 @@ fn failed_migration_during_restore_keeps_the_current_database_usable() {
         ),
         0
     );
+
+    // 恢复失败后已装回恢复前副本：保留恢复状态供审计，但重启不得覆盖失败后新增的数据。
+    let state_path = BackupService::restore_state_path(&paths);
+    assert!(state_path.is_file(), "恢复失败必须保留恢复状态");
+    let state: serde_json::Value =
+        serde_json::from_slice(&fs::read(&state_path).expect("读取恢复状态")).expect("状态 JSON");
+    assert_eq!(
+        state["rolledBack"], true,
+        "已装回恢复前副本必须记录在状态中"
+    );
+    seed_item(
+        slot.as_ref().unwrap(),
+        "aa000000-0000-4000-8000-0000000000f3",
+        "虚构恢复失败后新增事项",
+    );
+    drop(slot.take());
+    let recovered = BackupService::recover_interrupted_restore(&paths).expect("启动恢复检查");
+    assert!(
+        recovered.is_none(),
+        "已回滚的恢复只清除状态，不再覆盖数据库"
+    );
+    assert!(!state_path.exists(), "启动检查后必须清除已回滚的恢复状态");
+    let database = Database::initialize(&paths).expect("正常启动");
+    assert_eq!(
+        count(
+            database.connection(),
+            "SELECT count(*) FROM work_items WHERE id = ?1",
+            &[&"aa000000-0000-4000-8000-0000000000f3"],
+        ),
+        1,
+        "恢复失败后新增的数据不得因过期恢复状态丢失"
+    );
 }
 
 #[test]
@@ -447,6 +563,170 @@ fn restore_enforces_retention_so_an_old_backup_cannot_bring_back_expired_archive
             .expect("日期可计算")
             .format("%Y-%m-%d")
             .to_string()
+    );
+}
+
+/// 子进程辅助：在真实进程中执行恢复，并由 Debug 构建的故障注入在指定阶段强制结束进程。
+///
+/// 父进程通过 `--exact child_interrupted_restore` 启动；普通测试运行（无环境变量）直接返回。
+#[test]
+fn child_interrupted_restore() {
+    let Ok(root) = std::env::var(CHILD_ROOT_ENV) else {
+        return;
+    };
+    let backup_name = std::env::var(CHILD_BACKUP_ENV).expect("child backup environment");
+    let paths = support::prepare_debug_paths(Path::new(&root));
+    let mut slot = Some(Database::initialize(&paths).expect("child open database"));
+    let _ = BackupService::restore(&paths, &mut slot, &backup_name);
+    std::process::exit(0);
+}
+
+const CHILD_ROOT_ENV: &str = "WM_M5_RESTORE_CHILD_ROOT";
+const CHILD_BACKUP_ENV: &str = "WM_M5_RESTORE_CHILD_BACKUP";
+/// 与 `maintenance::backup` 的 Debug 构建故障注入对应的中断阶段。
+const RESTORE_FAULT_ENV: &str = "WORKMANAGER_TEST_RESTORE_FAULT";
+const INTERRUPT_EXIT_CODE: i32 = 70;
+
+fn run_child_restore(data_root: &Path, backup_name: &str, stage: &str) -> std::process::ExitStatus {
+    Command::new(std::env::current_exe().expect("current test executable"))
+        .args(["--exact", "child_interrupted_restore", "--nocapture"])
+        .env(CHILD_ROOT_ENV, data_root)
+        .env(CHILD_BACKUP_ENV, backup_name)
+        .env(RESTORE_FAULT_ENV, stage)
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .expect("spawn interrupted restore child")
+}
+
+/// 在真实子进程中于四个恢复阶段强制结束进程，模拟重新启动后的自动恢复：
+/// 恢复状态必须在替换数据库前持久化；重新启动先装回恢复前副本，再清除状态。
+#[test]
+fn interrupted_restore_is_recovered_from_the_pre_restore_copy_on_restart() {
+    for stage in [
+        "pre-install",
+        "post-install",
+        "post-migration",
+        "post-cleanup",
+    ] {
+        let dir = TestDir::new(&format!("m5-restore-interrupt-{stage}"));
+        let data_root = dir.join("data-root");
+        fs::create_dir_all(&data_root).expect("创建子进程数据根目录");
+        let paths = support::prepare_debug_paths(&data_root);
+
+        let slot = Some(Database::initialize(&paths).expect("初始化数据库"));
+        seed_item(slot.as_ref().unwrap(), ITEM_ID, "虚构恢复前已有事项");
+        let list = BackupService::create(slot.as_ref().unwrap(), &paths).expect("创建候选备份");
+        let backup_name = list.entries[0].file_name.clone();
+        seed_item(slot.as_ref().unwrap(), LATER_ITEM_ID, "虚构恢复前新增事项");
+        drop(slot);
+
+        let status = run_child_restore(&data_root, &backup_name, stage);
+        assert_eq!(
+            status.code(),
+            Some(INTERRUPT_EXIT_CODE),
+            "阶段 {stage} 必须在子进程中被强制结束"
+        );
+
+        // 正式数据库替换前恢复状态已持久化，并记录可验证的恢复前副本文件名。
+        let state_path = BackupService::restore_state_path(&paths);
+        assert!(state_path.is_file(), "阶段 {stage} 必须已持久化恢复状态");
+        let state: serde_json::Value =
+            serde_json::from_slice(&fs::read(&state_path).expect("读取恢复状态"))
+                .expect("恢复状态必须是有效 JSON");
+        let pre_restore_file = state["preRestoreFile"]
+            .as_str()
+            .expect("恢复状态必须包含恢复前副本文件名")
+            .to_string();
+        assert!(pre_restore_file.starts_with("workmanager-prerestore-"));
+        assert!(
+            backup_path(&paths, &pre_restore_file).is_file(),
+            "恢复前副本必须存在"
+        );
+
+        // 模拟重新启动：必须在正常数据库初始化之前先恢复。
+        let recovered = BackupService::recover_interrupted_restore(&paths)
+            .expect("重新启动必须能自动恢复")
+            .expect("必须检测到未完成的恢复状态");
+        assert_eq!(
+            recovered.schema_version().expect("恢复后 schema"),
+            LATEST_SCHEMA_VERSION
+        );
+        let health = recovered.health_report().expect("恢复后完整性");
+        assert_eq!(health.integrity_check, "ok");
+        assert_eq!(
+            count(
+                recovered.connection(),
+                "SELECT count(*) FROM work_items WHERE id = ?1",
+                &[&ITEM_ID],
+            ),
+            1
+        );
+        assert_eq!(
+            count(
+                recovered.connection(),
+                "SELECT count(*) FROM work_items WHERE id = ?1",
+                &[&LATER_ITEM_ID],
+            ),
+            1,
+            "重新启动必须回到恢复操作前的数据库状态"
+        );
+        drop(recovered);
+
+        assert!(
+            !state_path.exists(),
+            "恢复成功后必须清除恢复状态，保证数据库正常启动"
+        );
+        assert!(
+            backup_path(&paths, &pre_restore_file).is_file(),
+            "恢复完成后保留恢复前副本"
+        );
+        // 恢复状态清除后，正常启动不再重复恢复。
+        let database = Database::initialize(&paths).expect("恢复状态清除后正常启动");
+        assert_eq!(
+            database.schema_version().expect("正常启动 schema"),
+            LATEST_SCHEMA_VERSION
+        );
+        assert_eq!(
+            count(
+                database.connection(),
+                "SELECT count(*) FROM work_items WHERE id = ?1",
+                &[&LATER_ITEM_ID],
+            ),
+            1
+        );
+    }
+}
+
+/// 恢复前副本缺失或无效时，自动恢复必须失败并保留状态，不得静默打开不完整的数据库。
+#[test]
+fn failed_automatic_recovery_keeps_state_and_database() {
+    let dir = TestDir::new("m5-restore-recovery-failure");
+    let paths = dir.release_paths();
+    let database = Database::initialize(&paths).expect("初始化数据库");
+    seed_item(&database, ITEM_ID, "虚构恢复失败事项");
+    drop(database);
+
+    let state_path = BackupService::restore_state_path(&paths);
+    fs::write(
+        &state_path,
+        br#"{"preRestoreFile":"workmanager-prerestore-20250101T000000000-abcd.db"}"#,
+    )
+    .expect("写入指向缺失副本的恢复状态");
+
+    let error = BackupService::recover_interrupted_restore(&paths)
+        .expect_err("缺失恢复前副本必须停止自动恢复");
+    assert_eq!(error.code(), "backup-restore-recovery-failed");
+    assert!(state_path.is_file(), "恢复失败必须保留恢复状态");
+
+    let database = Database::initialize(&paths).expect("当前数据库仍可正常打开");
+    assert_eq!(
+        count(
+            database.connection(),
+            "SELECT count(*) FROM work_items WHERE id = ?1",
+            &[&ITEM_ID],
+        ),
+        1
     );
 }
 

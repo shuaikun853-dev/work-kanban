@@ -13,6 +13,7 @@
  */
 
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 import {
@@ -48,7 +49,6 @@ function counts(overrides = {}) {
     attachments: 1,
     subtasks: 0,
     creationGroupMembers: 0,
-    workFocusEvents: 0,
     emptyCreationGroups: 0,
     dailyPlans: 4,
     dailyReviewItems: 2,
@@ -232,4 +232,27 @@ test('清理执行请求校验预览日期、事项 ID 和备份文件名', () =
   expectFailure(() => expectBackupFileName('..\\work.db'), MAINTENANCE_INVALID_INPUT_CODE);
   expectFailure(() => expectBackupFileName('sub/dir.db'), MAINTENANCE_INVALID_INPUT_CODE);
   expectFailure(() => expectBackupFileName(''), MAINTENANCE_INVALID_INPUT_CODE);
+});
+
+/**
+ * 源级披露检查（不是渲染后的组件测试）：恢复确认必须明确数据覆盖、丢失风险、
+ * 恢复前副本与恢复后仍生效的保留规则（M5-A06）。
+ */
+test('恢复确认必须披露数据覆盖、丢失风险与保留规则', () => {
+  const source = readFileSync(
+    new URL('../../src/lib/features/maintenance/DataMaintenance.svelte', import.meta.url),
+    'utf8'
+  );
+  const match = /data-backup-confirm[\s\S]*?<p>([\s\S]*?)<\/p>/.exec(source);
+  assert.ok(match, '恢复确认块必须存在');
+  const text = match[1].replace(/\s+/g, ' ');
+  for (const required of [
+    '所选备份替换当前数据库',
+    '备份生成之后新增或修改的数据可能丢失',
+    '恢复前副本',
+    '3 个月工作档案',
+    '1 年每日数据'
+  ]) {
+    assert.ok(text.includes(required), `恢复确认缺少披露：${required}`);
+  }
 });

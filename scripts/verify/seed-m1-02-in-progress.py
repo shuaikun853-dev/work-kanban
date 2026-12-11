@@ -29,7 +29,7 @@ if str(SCRIPT_DIR) not in sys.path:
 
 from t1_04_path_guard import PathGuardError, assert_guarded_path  # noqa: E402
 
-EXPECTED_SCHEMA_VERSION = 14
+EXPECTED_SCHEMA_VERSION = 15
 DEFAULT_TITLE = "虚构进行中事项"
 
 

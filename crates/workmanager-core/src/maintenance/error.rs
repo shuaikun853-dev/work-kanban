@@ -27,6 +27,10 @@ pub enum MaintenanceError {
     BackupCreateFailed,
     #[error("恢复备份失败，当前数据库已保留")]
     RestoreFailed,
+    #[error(
+        "上次备份恢复未完成，无法用恢复前副本自动恢复；恢复状态与恢复前副本均已保留，请人工处理"
+    )]
+    RestoreRecoveryFailed,
     #[error("数据库中的时间戳无效")]
     InvalidTimestamp,
     #[error("数据库错误")]
@@ -48,6 +52,7 @@ impl MaintenanceError {
             Self::BackupSchemaTooNew { .. } => "backup-schema-too-new",
             Self::BackupCreateFailed => "backup-create-failed",
             Self::RestoreFailed => "backup-restore-failed",
+            Self::RestoreRecoveryFailed => "backup-restore-recovery-failed",
             Self::InvalidTimestamp => "maintenance-timestamp-invalid",
             Self::Database(error) => error.code(),
             Self::Reports(error) => error.code(),

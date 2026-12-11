@@ -26,8 +26,10 @@ pub(crate) struct TerminalRow {
 
 /// 读取所有已完成 / 已放弃事项，并取出“进入当前状态”的最近历史时刻。
 ///
-/// 优先使用状态历史中 `new_status` 等于当前状态的最新事件；历史缺失（理论上的旧数据）
-/// 时退回 `work_items.updated_at`，避免把没有历史的记录当成永远不到期。
+/// 状态历史按 `write_order DESC LIMIT 1` 取最近一次进入当前状态的事件：`write_order` 是
+/// 数据库持久化的真实写入顺序，`occurred_at` 只记录事件时间，系统时钟回拨时不能靠时间戳
+/// 判断先后（migration 0011 / M5-A01）。历史缺失（理论上的旧数据）时退回
+/// `work_items.updated_at`，避免把没有历史的记录当成永远不到期。
 pub(crate) fn terminal_items(
     connection: &Connection,
     database_path: &Path,
@@ -35,15 +37,17 @@ pub(crate) fn terminal_items(
     let mut statement = connection
         .prepare(
             "SELECT w.id, w.title, p.name, w.lifecycle_status, \
-                    COALESCE((SELECT MAX(h.occurred_at) FROM work_item_history h \
+                    COALESCE((SELECT h.occurred_at FROM work_item_history h \
                               WHERE h.work_item_id = w.id \
                                 AND h.event_type = w.lifecycle_status \
-                                AND h.new_status = w.lifecycle_status), \
+                                AND h.new_status = w.lifecycle_status \
+                              ORDER BY h.write_order DESC LIMIT 1), \
                              w.updated_at) AS entered_at, \
-                    (SELECT MAX(h.occurred_at) FROM work_item_history h \
+                    (SELECT h.occurred_at FROM work_item_history h \
                      WHERE h.work_item_id = w.id \
                        AND h.event_type = w.lifecycle_status \
-                       AND h.new_status = w.lifecycle_status) AS history_entered_at \
+                       AND h.new_status = w.lifecycle_status \
+                     ORDER BY h.write_order DESC LIMIT 1) AS history_entered_at \
              FROM work_items w \
              LEFT JOIN projects p ON p.id = w.project_id \
              WHERE w.lifecycle_status IN ('completed', 'abandoned') \
@@ -121,14 +125,6 @@ pub(crate) fn counts(
         database_path,
         "SELECT count(*) FROM work_item_creation_group_members \
          WHERE work_item_id IN (SELECT value FROM json_each(?1))",
-        &ids_json,
-    )?;
-    counts.work_focus_events = count_in(
-        connection,
-        database_path,
-        "SELECT count(DISTINCT write_order) FROM focus_switch_events \
-         WHERE from_work_item_id IN (SELECT value FROM json_each(?1)) \
-            OR to_work_item_id IN (SELECT value FROM json_each(?1))",
         &ids_json,
     )?;
     counts.empty_creation_groups = count_in(
@@ -247,7 +243,8 @@ pub(crate) fn snapshot_contains(
 }
 
 /// 删除到期工作档案。外键 `ON DELETE CASCADE` 负责详细日志、状态历史、子任务、
-/// 附件路径关联、创建组成员关系和相关当前工作事件；每日计划/复盘明细的行保留为快照。
+/// 附件路径关联和创建组成员关系；执行事件独立保留 1 年（migration 0015），
+/// 每日计划/复盘明细的行保留为快照。
 pub(crate) fn delete_work_items(
     transaction: &Transaction<'_>,
     database_path: &Path,

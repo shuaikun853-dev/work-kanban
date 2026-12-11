@@ -43,7 +43,7 @@ impl RetentionService {
             Self::due_candidates(database.connection(), database.database_path(), today)?;
         let ids: Vec<String> = candidates.iter().map(|row| row.item.id.clone()).collect();
         let cutoff_text = date_text(daily_cutoff);
-        let cutoff_utc = business_day_start_utc(daily_cutoff);
+        let cutoff_utc = business_day_end_exclusive_utc(daily_cutoff)?;
 
         let connection = database.connection();
         let database_path = database.database_path();
@@ -85,7 +85,7 @@ impl RetentionService {
         }
         let daily_cutoff = sub_months(today, DAILY_DATA_RETENTION_MONTHS)?;
         let cutoff_text = date_text(daily_cutoff);
-        let cutoff_utc = business_day_start_utc(daily_cutoff);
+        let cutoff_utc = business_day_end_exclusive_utc(daily_cutoff)?;
 
         // 1. 事务前复核范围，并补齐保留期内的历史快照（发现变化立即终止）。
         let candidates =
@@ -300,6 +300,15 @@ fn sorted_ids<'a>(ids: impl Iterator<Item = &'a str>) -> Vec<String> {
     let mut ids: Vec<String> = ids.map(str::to_string).collect();
     ids.sort();
     ids
+}
+
+/// 保留截止业务日期的次日零点（业务时区 → UTC）作为执行日志的排他上界。
+///
+/// 每日计划、复盘明细和日报快照按 `work_date <= daily_cutoff` 清理；执行日志必须使用同一
+/// 到期口径，否则到期业务日期当天的事件会多保留一天（M5-A05）。
+fn business_day_end_exclusive_utc(date: NaiveDate) -> Result<String, MaintenanceError> {
+    let next = date.succ_opt().ok_or(MaintenanceError::InvalidTimestamp)?;
+    Ok(business_day_start_utc(next))
 }
 
 /// 业务日期 00:00 对应的 UTC 时间戳；用于比较 UTC 存储的执行日志时间。

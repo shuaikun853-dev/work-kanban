@@ -131,7 +131,7 @@ fn schema_twelve_upgrades_to_thirteen_and_preserves_existing_data() {
         database.schema_version().expect("升级后版本"),
         LATEST_SCHEMA_VERSION
     );
-    assert_eq!(LATEST_SCHEMA_VERSION, 14);
+    assert_eq!(LATEST_SCHEMA_VERSION, 15);
     assert!(
         table_exists(database.connection(), "daily_report_snapshots"),
         "缺少日报快照表"
@@ -244,8 +244,9 @@ fn schema_twelve_upgrades_to_thirteen_and_preserves_existing_data() {
         .expect("读取迁移名")
         .collect::<Result<_, _>>()
         .expect("收集迁移名");
-    assert_eq!(names.len(), 14);
+    assert_eq!(names.len(), 15);
     assert_eq!(names[12], "0013_daily_report_snapshots");
+    assert_eq!(names[14], "0015_focus_events_independent_retention");
 
     database.check_foreign_keys().expect("升级后外键");
     let health = database.health_report().expect("健康检查");

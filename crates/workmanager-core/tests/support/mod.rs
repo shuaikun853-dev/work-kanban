@@ -524,6 +524,31 @@ pub fn insert_work_log(
         .expect("写入测试进度记录");
 }
 
+/// 写入一条执行事件（`focus_switch_events`）；`write_order` 由 SQLite 分配。
+pub fn insert_focus_event(
+    connection: &rusqlite::Connection,
+    id: &str,
+    event_type: &str,
+    from_work_item_id: Option<&str>,
+    to_work_item_id: Option<&str>,
+    occurred_at: &str,
+) {
+    connection
+        .execute(
+            "INSERT INTO focus_switch_events \
+                 (id, event_type, from_work_item_id, to_work_item_id, occurred_at, pending_follow_up) \
+             VALUES (?1, ?2, ?3, ?4, ?5, 0)",
+            rusqlite::params![
+                id,
+                event_type,
+                from_work_item_id,
+                to_work_item_id,
+                occurred_at
+            ],
+        )
+        .expect("写入测试执行事件");
+}
+
 /// 统计满足条件的行数（SQL 必须返回单列整数）。
 pub fn count(connection: &rusqlite::Connection, sql: &str, params: &[&dyn rusqlite::ToSql]) -> i64 {
     connection
@@ -533,8 +558,19 @@ pub fn count(connection: &rusqlite::Connection, sql: &str, params: &[&dyn rusqli
 
 /// 业务日期 12:00 对应的 UTC 时间戳（固定业务时区，测试夹具使用）。
 pub fn business_noon_utc(date: chrono::NaiveDate) -> String {
+    business_datetime_utc(date, 12, 0, 0, 0)
+}
+
+/// 指定业务日期与时刻对应的 UTC 时间戳（固定业务时区，测试夹具使用）。
+pub fn business_datetime_utc(
+    date: chrono::NaiveDate,
+    hour: u32,
+    minute: u32,
+    second: u32,
+    millis: u32,
+) -> String {
     let offset = chrono::FixedOffset::east_opt(8 * 3600).expect("业务时区");
-    date.and_hms_opt(12, 0, 0)
+    date.and_hms_milli_opt(hour, minute, second, millis)
         .expect("时刻有效")
         .and_local_timezone(offset)
         .single()

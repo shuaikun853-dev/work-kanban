@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """M4 阶段联测种子：向隔离 Debug 数据库写入虚构历史、计划、复盘和进度记录。
 
-- 只接受位于 D:\\WorkManager-test-data 下、已存在且 schema=14 的数据库；
+- 只接受位于 D:\\WorkManager-test-data 下、已存在且 schema=15 的数据库；
 - 使用 mode=rw 打开既有数据库，不创建新库；
 - 只写虚构数据，不输出 SQL 参数或业务正文；
 - 不删除任何既有数据库文件，不修改正式运行目录。
@@ -33,7 +33,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from t1_04_path_guard import PathGuardError, assert_guarded_path  # noqa: E402
 
 TEST_ROOT = Path(r"D:\WorkManager-test-data")
-SCHEMA_VERSION = 14
+SCHEMA_VERSION = 15
 TIMESTAMP = "2026-10-01T00:00:00.000Z"
 
 PROJECT_A_ID = "m4-project-client"

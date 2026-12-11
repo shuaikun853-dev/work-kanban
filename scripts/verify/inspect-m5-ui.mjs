@@ -7,7 +7,7 @@
  *   stage ∈ first | restart | rollback | rollback-retry
  *
  * 运行前已由 verify-m5-ui.ps1 通过种子脚本创建 schema 13 数据库并启动应用；应用启动时
- * 由真实 migration 引擎升级到 schema 14（attachments 表）。
+ * 由真实 migration 引擎升级到 schema 15（attachments 表与执行事件独立保留）。
  *
  * 探索结论（以实际页面为准，写入脚本以免后来者重复探索）：
  * - 一级导航没有「待安排」；入口在侧边栏「今日工作」→ 页面内视图切换
@@ -1266,7 +1266,7 @@ async function stageFirst() {
   check(
     'a4.restore.result',
     (restoreText ?? '').includes('已恢复') &&
-      (restoreText ?? '').includes('schema 14') &&
+      (restoreText ?? '').includes('schema 15') &&
       !(restoreText ?? '').includes('已从旧版本迁移'),
     restoreText ?? ''
   );
@@ -1339,7 +1339,7 @@ async function stageFirst() {
   const oldSchemaText = await textOf('[data-restore-result]');
   check(
     'a4.oldSchema.migrated',
-    (oldSchemaText ?? '').includes('schema 14') &&
+    (oldSchemaText ?? '').includes('schema 15') &&
       (oldSchemaText ?? '').includes('已从旧版本迁移'),
     oldSchemaText ?? ''
   );
@@ -1368,7 +1368,7 @@ async function stageFirst() {
   const finalRestoreText = await textOf('[data-restore-result]');
   check(
     'a4.finalRestore.result',
-    (finalRestoreText ?? '').includes('schema 14') &&
+    (finalRestoreText ?? '').includes('schema 15') &&
       !(finalRestoreText ?? '').includes('已从旧版本迁移'),
     finalRestoreText ?? ''
   );

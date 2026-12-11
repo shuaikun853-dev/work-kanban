@@ -1,8 +1,9 @@
-//! M5 schema 13 → 14 migration 专项测试。
+//! M5 schema 13 → 最新版本 migration 专项测试。
 //!
 //! 覆盖：既有项目、工作事项、状态历史、每日计划、复盘和进度记录原样保留；
-//! `user_version` 前进到 14 并记录 0014；附件表初始为空；表约束拒绝空路径、未知事项和
-//! 同一事项重复路径；0014 内任意语句失败时整个 migration 回滚，旧版本与既有数据不变。
+//! `user_version` 前进到最新版本并记录 0014 / 0015；附件表初始为空；表约束拒绝空路径、
+//! 未知事项和同一事项重复路径；0014 内任意语句失败时整个 migration 回滚，旧版本与既有数据
+//! 不变。
 
 mod support;
 
@@ -99,17 +100,17 @@ fn prepare_schema_thirteen(paths: &workmanager_core::PortablePaths) {
 }
 
 #[test]
-fn schema_thirteen_upgrades_to_fourteen_and_preserves_existing_data() {
+fn schema_thirteen_upgrades_to_latest_and_preserves_existing_data() {
     let dir = TestDir::new("m5-migration-schema-thirteen");
     let paths = dir.release_paths();
     prepare_schema_thirteen(&paths);
 
-    let database = Database::initialize(&paths).expect("升级到 schema 14");
+    let database = Database::initialize(&paths).expect("升级到最新 schema");
     assert_eq!(
         database.schema_version().expect("升级后版本"),
         LATEST_SCHEMA_VERSION
     );
-    assert_eq!(LATEST_SCHEMA_VERSION, 14);
+    assert_eq!(LATEST_SCHEMA_VERSION, 15);
     assert!(
         table_exists(database.connection(), "attachments"),
         "缺少附件表"
@@ -155,8 +156,9 @@ fn schema_thirteen_upgrades_to_fourteen_and_preserves_existing_data() {
         .expect("读取迁移名")
         .collect::<Result<_, _>>()
         .expect("收集迁移名");
-    assert_eq!(names.len(), 14);
+    assert_eq!(names.len(), 15);
     assert_eq!(names[13], "0014_attachments");
+    assert_eq!(names[14], "0015_focus_events_independent_retention");
 
     database.check_foreign_keys().expect("升级后外键");
     let health = database.health_report().expect("健康检查");

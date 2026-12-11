@@ -15,7 +15,7 @@ use super::connection::map_sqlite_error;
 use crate::error::DatabaseError;
 
 /// 当前应用支持的最新 schema 版本。
-pub const LATEST_SCHEMA_VERSION: i64 = 14;
+pub const LATEST_SCHEMA_VERSION: i64 = 15;
 
 /// 一个编号 SQL migration。
 #[derive(Debug, Clone, Copy)]
@@ -96,6 +96,11 @@ pub const MIGRATIONS: &[Migration] = &[
         version: 14,
         name: "0014_attachments",
         sql: include_str!("../../migrations/0014_attachments.sql"),
+    },
+    Migration {
+        version: 15,
+        name: "0015_focus_events_independent_retention",
+        sql: include_str!("../../migrations/0015_focus_events_independent_retention.sql"),
     },
 ];
 

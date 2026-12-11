@@ -2,7 +2,7 @@
 """M5 阶段联测只读数据库探针。
 
 只读打开隔离 Debug 数据库（`mode=ro` + `PRAGMA query_only`），输出：
-- schema 版本、完整性、migration 数量、attachments 表 / 0014 migration 是否存在；
+- schema 版本、完整性、migration 数量、attachments 表 / 0014、0015 migration 是否存在；
 - 关键表行数（work_items / attachments / work_logs / work_item_history / subtasks /
   daily_plans / daily_review_items / daily_report_snapshots / focus_switch_events）；
 - 夹具事项是否存在（DUE / FRESH / ABANDONED / OPEN）；
@@ -31,7 +31,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from t1_04_path_guard import PathGuardError, assert_guarded_path  # noqa: E402
 
 TEST_ROOT = Path(r"D:\WorkManager-test-data")
-SCHEMA_VERSION = 14
+SCHEMA_VERSION = 15
 BUSINESS_TZ = ZoneInfo("Asia/Shanghai")
 DEFAULT_IDS = {
     "dueItemId": "m5-item-due",
@@ -225,6 +225,7 @@ def main() -> None:
                     "migrationNames": migrations,
                     "hasAttachmentTable": has_attachment_table,
                     "migrationHas0014": any(name.startswith("0014_") for name in migrations),
+                    "migrationHas0015": any(name.startswith("0015_") for name in migrations),
                     "tableCounts": table_counts,
                     "dueItemPresent": item_present(connection, due_id),
                     "freshItemPresent": item_present(connection, fresh_id),
