@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """M4 A4 隔离测试：模拟 M5 工作档案清理，只删除 work_items 行。
 
-- 只接受位于 D:\\WorkManager-test-data 下、schema=13 的隔离数据库；
+- 只接受位于 D:\\WorkManager-test-data 下、schema=14 的隔离数据库；
 - 必须已生成 2026-12-08 日报快照，避免在未验证日报前清理；
 - 只执行 `DELETE FROM work_items`；每日计划、复盘明细、日报快照保持不动；
 - 不触碰附件路径（M5 才实现）、不删除数据库文件、不访问正式运行目录。
@@ -22,7 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from t1_04_path_guard import PathGuardError, assert_guarded_path  # noqa: E402
 
 TEST_ROOT = Path(r"D:\WorkManager-test-data")
-SCHEMA_VERSION = 13
+SCHEMA_VERSION = 14
 REQUIRED_SNAPSHOT_DATE = "2026-12-08"
 
 

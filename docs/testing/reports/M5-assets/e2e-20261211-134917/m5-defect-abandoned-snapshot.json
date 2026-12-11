@@ -1,0 +1,17 @@
+﻿{
+    "task":  "M5-ABANDONED-ENTRY-SNAPSHOT 产品缺陷复现",
+    "generatedAt":  "2026-12-11T05:34:59.1838925Z",
+    "defectId":  "M5-ABANDONED-ENTRY-SNAPSHOT",
+    "fixture":  "scratch round: seed-m5.py 后删除 abandoned 进入日的 daily_plan/daily_plan_item 与 daily_report_snapshot（模拟该日无每日数据）",
+    "previewDue":  [
+                       "m5-item-due",
+                       "m5-item-abandoned"
+                   ],
+    "cleanupError":  "历史快照不完整，已取消清理并回滚；请先刷新日报后重试 错误码：cleanup-snapshot-missing",
+    "cleanupResultPresent":  false,
+    "expected":  "已放弃事项到期时，即使进入日没有计划/复盘/快照，清理也应正常执行并删除档案",
+    "observed":  "执行清理返回 cleanup-snapshot-missing，未删除任何数据；预览仍保留",
+    "rootKind":  "isolated scratch round under \u003ctest-root\u003e",
+    "screenshot":  "m5-defect-abandoned-snapshot.png",
+    "conclusion":  "RetentionService::refresh_dates 将 abandoned 进入日加入必须存在快照的集合，但 ReportsService::daily 不会为该日生成快照，导致 execute 在事务内 snapshot_exists 检查失败并回滚。"
+}

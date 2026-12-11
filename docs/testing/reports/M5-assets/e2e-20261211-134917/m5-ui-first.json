@@ -1,0 +1,456 @@
+{
+  "stage": "first",
+  "generatedAt": "2026-12-11T05:51:27.553Z",
+  "passed": 77,
+  "total": 77,
+  "failed": 0,
+  "fingerprint": {
+    "daily": {
+      "workDate": "2026-11-11",
+      "reviewStatus": "completed",
+      "counts": {
+        "planned": 1,
+        "completed": 1,
+        "progressed": 0,
+        "notExecuted": 0,
+        "unplanned": 0,
+        "unconfirmed": 0
+      },
+      "items": [
+        {
+          "workItemId": "m5-item-due",
+          "title": "虚构到期已完成工作（复盘时标题）",
+          "result": "completed",
+          "source": "planned"
+        }
+      ]
+    },
+    "week": {
+      "label": "自然周",
+      "range": "2026-11-09 ~ 2026-11-15",
+      "stats": {
+        "unique": 1,
+        "plans": 1,
+        "executions": 1,
+        "completed": 0
+      },
+      "items": [
+        {
+          "workItemId": "m5-item-due",
+          "completed": "false",
+          "title": "虚构到期已完成工作（复盘时标题）"
+        }
+      ]
+    },
+    "month": {
+      "label": "2026年11月",
+      "stats": {
+        "unique": 1,
+        "plans": 1,
+        "executions": 1,
+        "completed": 0
+      },
+      "items": [
+        {
+          "workItemId": "m5-item-due",
+          "completed": "false",
+          "title": "虚构到期已完成工作（复盘时标题）"
+        }
+      ]
+    },
+    "history": [
+      {
+        "workItemId": "m5-item-due",
+        "result": "completed",
+        "title": "虚构到期已完成工作（复盘时标题）"
+      }
+    ]
+  },
+  "checks": [
+    {
+      "name": "今日工作 → 待安排视图",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "待安排状态筛选.in_progress",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a1.pending.inProgressRow",
+      "pass": true,
+      "detail": "[[\"m5-item-attach\",\"虚构附件关联工作\"],[\"m5-item-open\",\"虚构长期进行中工作\"]]"
+    },
+    {
+      "name": "A1 打开 ATTACH 详情（点击查看/编辑）",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "A1 添加附件（点击 add-attachment）",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a1.add.record",
+      "pass": true,
+      "detail": "[[\"虚构附件-原始.txt\",\"false\"]]"
+    },
+    {
+      "name": "a1.add.attachmentId",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "A1 打开原始附件（点击 open-attachment）",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a1.open.original.noError",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a1.original.deletedByTest",
+      "pass": true,
+      "detail": "虚构附件-原始.txt"
+    },
+    {
+      "name": "A1 打开失效附件（点击 open-attachment）",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a1.open.missing.errorCode",
+      "pass": true,
+      "detail": "附件路径指向的文件不存在，请重新选择 错误码：attachment-file-missing  重读附件"
+    },
+    {
+      "name": "a1.reload.clicked",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a1.reload.missingBadge",
+      "pass": true,
+      "detail": "[[\"虚构附件-原始.txt 路径失效\",\"true\",\"路径失效\"]]"
+    },
+    {
+      "name": "A1 重新选择附件（点击 relink-attachment）",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a1.relink.sameIdUpdated",
+      "pass": true,
+      "detail": "[[true,\"虚构附件-重选.txt\",\"false\"]]"
+    },
+    {
+      "name": "a1.files.state",
+      "pass": true,
+      "detail": "原始文件已由测试删除；重选文件存在且哈希不变"
+    },
+    {
+      "name": "A1（关闭详情）",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a5.flow.attachment",
+      "pass": true,
+      "detail": "附件 → 打开 → 失效 → 重读 → 重新选择"
+    },
+    {
+      "name": "导航.设置",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a2.preview.dueScope",
+      "pass": true,
+      "detail": "[\"m5-item-due\",\"m5-item-abandoned\"]"
+    },
+    {
+      "name": "a2.preview.titles",
+      "pass": true,
+      "detail": "[\"m5-item-due\",\"m5-item-abandoned\"]"
+    },
+    {
+      "name": "a2.preview.dueOn",
+      "pass": true,
+      "detail": "enteredOn=2026-09-11 dueOn=2026-12-11 expected=2026-12-11 today=2026-12-11"
+    },
+    {
+      "name": "a2.preview.counts",
+      "pass": true,
+      "detail": "[{\"label\":\"工作档案\",\"value\":2},{\"label\":\"详细日志\",\"value\":1},{\"label\":\"状态历史\",\"value\":4},{\"label\":\"附件路径\",\"value\":0},{\"label\":\"子任务\",\"value\":1},{\"label\":\"每日计划\",\"value\":1},{\"label\":\"复盘明细\",\"value\":0},{\"label\":\"日报快照\",\"value\":1},{\"label\":\"执行日志\",\"value\":0},{\"label\":\"合计\",\"value\":10}]"
+    },
+    {
+      "name": "a2.preview.notEmptyHint",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "导航.历史记录",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a3.before.history",
+      "pass": true,
+      "detail": "[[\"m5-item-due\",\"completed\",\"虚构到期已完成工作（复盘时标题）\"]]"
+    },
+    {
+      "name": "导航.报告",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a3.before.daily",
+      "pass": true,
+      "detail": "{\"reviewStatus\":\"completed\",\"counts\":{\"planned\":1,\"completed\":1,\"progressed\":0,\"notExecuted\":0,\"unplanned\":0,\"unconfirmed\":0},\"items\":[{\"workItemId\":\"m5-item-due\",\"result\":\"completed\",\"lifecycleCompleted\":\"true\",\"source\":\"planned\",\"title\":\"虚构到期已完成工作（复盘时标题）\"}]}"
+    },
+    {
+      "name": "a3.before.week",
+      "pass": true,
+      "detail": "{\"stats\":{\"unique\":1,\"plans\":1,\"executions\":1,\"completed\":0},\"items\":[{\"workItemId\":\"m5-item-due\",\"completed\":\"false\",\"title\":\"虚构到期已完成工作（复盘时标题）\"}]}"
+    },
+    {
+      "name": "a3.before.month",
+      "pass": true,
+      "detail": "{\"label\":\"2026年11月\",\"stats\":{\"unique\":1,\"plans\":1,\"executions\":1,\"completed\":0},\"items\":[{\"workItemId\":\"m5-item-due\",\"completed\":\"false\",\"title\":\"虚构到期已完成工作（复盘时标题）\"}]}"
+    },
+    {
+      "name": "导航.设置",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a2.execute.result",
+      "pass": true,
+      "detail": "清理完成：删除工作档案 2 项、详细日志\n          1 条、状态历史 4 条、附件路径\n          0 条、子任务 1 条。 每日数据清理到 2025-12-11：每日计划 1 条、复盘明细\n          0 条、日报快照 1 条、执行日志\n          0 条；执行前刷新快照\n          3 个日期。"
+    },
+    {
+      "name": "a2.execute.previewCleared",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a2.execute.noError",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "导航.历史记录",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a3.after.history",
+      "pass": true,
+      "detail": "[[\"m5-item-due\",\"completed\",\"虚构到期已完成工作（复盘时标题）\"]]"
+    },
+    {
+      "name": "导航.报告",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a3.after.dailyStable",
+      "pass": true,
+      "detail": "{\"reviewStatus\":\"completed\",\"counts\":{\"planned\":1,\"completed\":1,\"progressed\":0,\"notExecuted\":0,\"unplanned\":0,\"unconfirmed\":0},\"items\":[{\"workItemId\":\"m5-item-due\",\"title\":\"虚构到期已完成工作（复盘时标题）\",\"result\":\"completed\",\"source\":\"planned\"}]}"
+    },
+    {
+      "name": "a3.after.weekStable",
+      "pass": true,
+      "detail": "{\"unique\":1,\"plans\":1,\"executions\":1,\"completed\":0}"
+    },
+    {
+      "name": "a3.after.monthStable",
+      "pass": true,
+      "detail": "{\"unique\":1,\"plans\":1,\"executions\":1,\"completed\":0}"
+    },
+    {
+      "name": "a3.after.oDailyEmpty",
+      "pass": true,
+      "detail": "{\"review\":\"not_started\",\"items\":0}"
+    },
+    {
+      "name": "a3.after.kDailyReadable",
+      "pass": true,
+      "detail": "{\"counts\":{\"planned\":1,\"completed\":0,\"progressed\":0,\"notExecuted\":0,\"unplanned\":0,\"unconfirmed\":1},\"items\":[{\"workItemId\":\"m5-item-due\",\"result\":\"unconfirmed\",\"lifecycleCompleted\":\"false\",\"source\":\"planned\",\"title\":\"虚构到期已完成工作\"}]}"
+    },
+    {
+      "name": "a5.flow.historyReports",
+      "pass": true,
+      "detail": "清理前 → 清理 → 历史/报表仍可还原"
+    },
+    {
+      "name": "导航.设置",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a4.backup.seededFiles",
+      "pass": true,
+      "detail": "[\"workmanager-backup-20260102T020202456-beef.db\",\"workmanager-backup-20260101T010101123-dead.db\"]"
+    },
+    {
+      "name": "a4.backup.created",
+      "pass": true,
+      "detail": "workmanager-backup-20261211T055116574-bb51.db"
+    },
+    {
+      "name": "a4.backup.message",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "今日工作 → 待安排视图",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a4.create.click",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a4.create.row",
+      "pass": true,
+      "detail": "{\"id\":\"fb800ffe-24ff-49ec-a5cf-1489b97b5983\"}"
+    },
+    {
+      "name": "导航.设置",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a4.restore.result",
+      "pass": true,
+      "detail": "已恢复 workmanager-backup-20261211T055116574-bb51.db：schema 14\n          ；恢复前当前库已保留为\n          workmanager-prerestore-20261211T055117413-5f11.db。 恢复后立即按保留规则清理：到期工作档案 0 项、每日计划\n          0 条、日报快照\n          0 条。 其他页面会在重新进入时读取恢复后的数据库。"
+    },
+    {
+      "name": "今日工作 → 待安排视图",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a4.restore.newItemGone",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "待安排状态筛选.in_progress",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a4.restore.openStillPresent",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "导航.设置",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a4.restore.preRestoreEntry",
+      "pass": true,
+      "detail": "[\"workmanager-prerestore-20261211T055117413-5f11.db\",\"workmanager-backup-20261211T055116574-bb51.db\",\"workmanager-backup-20260102T020202456-beef.db\",\"workmanager-backup-20260101T010101123-dead.db\"]"
+    },
+    {
+      "name": "a4.invalid.errorCode",
+      "pass": true,
+      "detail": "备份文件不是有效的 WorkManager 数据库备份 错误码：backup-invalid"
+    },
+    {
+      "name": "a4.invalid.noResult",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "今日工作 → 待安排视图",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "待安排状态筛选.in_progress",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a4.invalid.dbStillUsable",
+      "pass": true,
+      "detail": "损坏备份失败后 OPEN 仍在待安排"
+    },
+    {
+      "name": "导航.设置",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a4.oldSchema.migrated",
+      "pass": true,
+      "detail": "已恢复 workmanager-backup-20260102T020202456-beef.db：schema 14\n          （已从旧版本迁移）；恢复前当前库已保留为\n          workmanager-prerestore-20261211T055125588-e2c5.db。 恢复后立即按保留规则清理：到期工作档案 0 项、每日计划\n          0 条、日报快照\n          0 条。 其他页面会在重新进入时读取恢复后的数据库。"
+    },
+    {
+      "name": "今日工作 → 待安排视图",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "待安排状态筛选.in_progress",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a4.oldSchema.itemVisible",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "导航.设置",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a4.finalRestore.result",
+      "pass": true,
+      "detail": "已恢复 workmanager-backup-20261211T055116574-bb51.db：schema 14\n          ；恢复前当前库已保留为\n          workmanager-prerestore-20261211T055126708-92d3.db。 恢复后立即按保留规则清理：到期工作档案 0 项、每日计划\n          0 条、日报快照\n          0 条。 其他页面会在重新进入时读取恢复后的数据库。"
+    },
+    {
+      "name": "今日工作 → 待安排视图",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "待安排状态筛选.in_progress",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "待安排状态筛选.completed",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a4.finalState",
+      "pass": true,
+      "detail": "[[\"m5-item-fresh\",\"虚构未到期已完成工作\"]]"
+    },
+    {
+      "name": "a5.noUnexpectedErrorBlocks",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "a5.flow.backup",
+      "pass": true,
+      "detail": "备份 → 新增 → 恢复 → 损坏 → 旧 schema → 恢复正常"
+    }
+  ]
+}

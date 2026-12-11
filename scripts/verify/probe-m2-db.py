@@ -44,7 +44,7 @@ from urllib.parse import quote
 
 from t1_04_path_guard import PathGuardError, assert_guarded_path
 
-SUPPORTED_SCHEMA_VERSIONS = (8, 13)
+SUPPORTED_SCHEMA_VERSIONS = (8, 14)
 SCHEMA8_TABLES = {
     "schema_migrations",
     "settings",
@@ -376,7 +376,7 @@ def build_report(connection: sqlite3.Connection) -> dict:
     if schema_version not in SUPPORTED_SCHEMA_VERSIONS:
         raise ProbeError(
             f"user_version={schema_version} 不在 M2 探针支持范围 "
-            f"{SUPPORTED_SCHEMA_VERSIONS}（升级前 8 / 当前 13）"
+            f"{SUPPORTED_SCHEMA_VERSIONS}（升级前 8 / 当前 14）"
         )
 
     tables = table_names(connection)
@@ -410,7 +410,7 @@ def build_report(connection: sqlite3.Connection) -> dict:
         "status": "ok",
         "scope": "uat",
         "schema_version": schema_version,
-        "schema_stage": "schema13" if schema_version == 13 else "schema8",
+        "schema_stage": "schema14" if schema_version == 14 else "schema8",
         "integrity_check": integrity_check,
         "journal_mode": str(scalar(connection, "PRAGMA journal_mode")),
         "foreign_keys": bool(scalar(connection, "PRAGMA foreign_keys")),

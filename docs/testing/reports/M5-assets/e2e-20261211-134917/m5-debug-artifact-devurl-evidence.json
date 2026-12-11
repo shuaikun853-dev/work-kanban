@@ -1,0 +1,17 @@
+﻿{
+    "task":  "M5 联测前置：cargo build 产物无法独立启动的证据",
+    "generatedAt":  "2026-12-11T05:32:03.2301131Z",
+    "artifactSha256":  "0CE6FB5CED7E11948CAE16DAA0C9B9E54AD071E8A9C9713DF9A9B0B4BB2C74E6",
+    "artifactSizeBytes":  20361216,
+    "artifactLastWriteTime":  "2026-12-11T05:16:50.0335624Z",
+    "artifactPath":  "\u003ctest-root\u003e/m5-e2e-20261211-132107/app/workmanager.exe",
+    "buildKind":  "cargo build Debug（devUrl 模式，未内嵌前端资源）",
+    "expectedDevUrl":  "http://localhost:1420",
+    "observedUrl":  "chrome-error://chromewebdata/",
+    "observedTitle":  "localhost",
+    "observedBody":  "嗯… 无法访问此页面\n\nlocalhost 拒绝连接。\n\n请尝试：\n\n检查连接\n检查代理和防火墙\nERR_CONNECTION_REFUSED\n刷新\nMicrosoft Edge",
+    "startupLog":  "[WorkManager][startup] mode=debug-test source=debug-env exe=\u003ctest-root\u003e\\m5-e2e-20261211-132107\\app\\workmanager.exe data_root=\u003ctest-root\u003e\\m5-e2e-20261211-132107\\app\\data database=\u003ctest-root\u003e\\m5-e2e-20261211-132107\\app\\data\\database\\work.db schema_version=14 created_new=false official_calendar_days=106 due_review_created=false backfilled_reports=0\n[WorkManager][startup] webview2_data_directory=\u003ctest-root\u003e\\m5-e2e-20261211-132107\\app\\data\\cache\\webview2\n",
+    "stderrLog":  "[WorkManager][power] resume_monitor_ready\n",
+    "conclusion":  "该 EXE 未内嵌 dist 资源，独立启动时 WebView2 访问 devUrl localhost:1420 被拒绝；因此改用 npm run tauri -- build --debug --no-bundle 生成独立 Debug EXE 再做 M5 界面联测。",
+    "screenshot":  "m5-debug-artifact-devurl.png"
+}
