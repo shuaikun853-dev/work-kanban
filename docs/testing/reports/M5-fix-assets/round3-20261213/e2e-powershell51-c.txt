@@ -1,0 +1,182 @@
+M5_E2E_ROOT=<test-root>\m5-e2e-ps51-20261213-c
+M5_E2E_ROLLBACK_ROOT=<test-root>\m5-e2e-rollback-20261213-213605
+M5_E2E_EXE=target/debug/workmanager.exe
+M5_E2E_EXE_SHA256=5F77C26480E4D2B49CD7E4E022D712488291209FF5EA8E6F148FBA78D5DB31CF
+PASS 原生路径守卫：测试根信任锚 - <test-root>
+PASS 原生路径守卫：M5 用例根创建目标 - <test-root>/m5-e2e-ps51-20261213-c
+PASS M5 用例根为新建或空目录 - 拒绝复用旧数据库/旧证据
+PASS 原生路径守卫：数据库/附件/备份/证据目标 - database/files/backups/evidence
+PASS PowerShell 解析器校验 verify-m5-ui.ps1 - errors=0
+PASS node --check inspect-m5-ui.mjs
+PASS Python AST 校验 seed-m5.py - ok
+PASS Python AST 校验 probe-m5-db.py - ok
+PASS seed-m5.py 创建 schema 13 隔离库 - schema=13 items=5 W=2026-11-13
+IDENTITY_VERIFIED=true
+VERIFY_ONLY=true
+PASS 首次启动：Debug 实例身份与 schema 15 数据库 - <test-root>/m5-e2e-ps51-20261213-c/app/data/database/work.db
+PASS 只读探针(first)：schema 15 / attachments / 0014 / 0015 - schema=15 migrations=15
+PASS 只读探针(first)：五个夹具事项全部存在且附件表为空 - items=5 attachments=0
+PASS 只读探针(first)：W/K/O 快照与 W 快照稳定 ID/标题 - snapshots=5
+PASS 只读探针(first)：两份种子备份可枚举 - workmanager-backup-20260101T010101123-dead.db, workmanager-backup-20260102T020202456-beef.db
+PASS 只读探针(first)：ABANDONED 进入日无计划/无快照（覆盖修复后真实路径） - abandonedEnteredOn=2026-08-13 snapshots=2025-12-13,2026-01-13,2026-09-13,2026-10-13,2026-11-13 plans=2025-12-13,2026-01-13,2026-11-13
+PASS 今日工作 → 待安排视图
+PASS 待安排状态筛选.in_progress
+PASS a1.pending.inProgressRow - [["m5-item-attach","虚构附件关联工作"],["m5-item-open","虚构长期进行中工作"]]
+PASS A1 打开 ATTACH 详情（点击查看/编辑）
+PASS A1 添加附件（点击 add-attachment）
+PASS a1.add.record - [["虚构附件-原始.txt","false"]]
+PASS a1.add.attachmentId
+PASS A1 打开原始附件（点击 open-attachment）
+PASS a1.open.original.noError
+PASS a1.original.deletedByTest - 虚构附件-原始.txt
+PASS A1 打开失效附件（点击 open-attachment）
+PASS a1.open.missing.errorCode - 附件路径指向的文件不存在，请重新选择 错误码：attachment-file-missing  重读附件
+PASS a1.reload.clicked
+PASS a1.reload.missingBadge - [["虚构附件-原始.txt 路径失效","true","路径失效"]]
+PASS A1 重新选择附件（点击 relink-attachment）
+PASS a1.relink.sameIdUpdated - [[true,"虚构附件-重选.txt","false"]]
+PASS a1.files.state - 原始文件已由测试删除；重选文件存在且哈希不变
+PASS A1（关闭详情）
+PASS a5.flow.attachment - 附件 → 打开 → 失效 → 重读 → 重新选择
+PASS 导航.设置
+PASS a2.preview.dueScope - ["m5-item-due","m5-item-abandoned"]
+PASS a2.preview.titles - ["m5-item-due","m5-item-abandoned"]
+PASS a2.preview.dueOn - enteredOn=2026-09-13 dueOn=2026-12-13 expected=2026-12-13 today=2026-12-13
+PASS a2.preview.counts - [{"label":"工作档案","value":2},{"label":"详细日志","value":1},{"label":"状态历史","value":4},{"label":"附件路径","value":0},{"label":"子任务","value":1},{"label":"每日计划","value":1},{"label":"复盘明细","value":0},{"label":"日报快照","value":1},{"label":"执行日志","value":0},{"label":"合计","value":10}]
+PASS a2.preview.notEmptyHint
+PASS 导航.历史记录
+PASS a3.before.history - [["m5-item-due","completed","虚构到期已完成工作（复盘时标题）"]]
+PASS 导航.报告
+PASS a3.before.daily - {"reviewStatus":"completed","counts":{"planned":1,"completed":1,"progressed":0,"notExecuted":0,"unplanned":0,"unconfirmed":0},"items":[{"workItemId":"m5-item-due","result":"completed","lifecycleCompleted":"true","source":"planned","title":"虚构到期已完成工作（复盘时标题）"}]}
+PASS a3.before.week - {"stats":{"unique":1,"plans":1,"executions":1,"completed":0},"items":[{"workItemId":"m5-item-due","completed":"false","title":"虚构到期已完成工作（复盘时标题）"}]}
+PASS a3.before.month - {"label":"2026年11月","stats":{"unique":1,"plans":1,"executions":1,"completed":0},"items":[{"workItemId":"m5-item-due","completed":"false","title":"虚构到期已完成工作（复盘时标题）"}]}
+PASS 导航.设置
+PASS a2.execute.result - 清理完成：删除工作档案 2 项、详细日志
+          1 条、状态历史 4 条、附件路径
+          0 条、子任务 1 条。 每日数据清理到 2025-12-13：每日计划 1 条、复盘明细
+          0 条、日报快照 1 条、执行日志
+          0 条；执行前刷新快照
+          3 个日期。
+PASS a2.execute.previewCleared
+PASS a2.execute.noError
+PASS 导航.历史记录
+PASS a3.after.history - [["m5-item-due","completed","虚构到期已完成工作（复盘时标题）"]]
+PASS 导航.报告
+PASS a3.after.dailyStable - {"reviewStatus":"completed","counts":{"planned":1,"completed":1,"progressed":0,"notExecuted":0,"unplanned":0,"unconfirmed":0},"items":[{"workItemId":"m5-item-due","title":"虚构到期已完成工作（复盘时标题）","result":"completed","source":"planned"}]}
+PASS a3.after.weekStable - {"unique":1,"plans":1,"executions":1,"completed":0}
+PASS a3.after.monthStable - {"unique":1,"plans":1,"executions":1,"completed":0}
+PASS a3.after.oDailyEmpty - {"review":"not_started","items":0}
+PASS a3.after.kDailyReadable - {"counts":{"planned":1,"completed":0,"progressed":0,"notExecuted":0,"unplanned":0,"unconfirmed":1},"items":[{"workItemId":"m5-item-due","result":"unconfirmed","lifecycleCompleted":"false","source":"planned","title":"虚构到期已完成工作"}]}
+PASS a5.flow.historyReports - 清理前 → 清理 → 历史/报表仍可还原
+PASS 导航.设置
+PASS a4.backup.seededFiles - ["workmanager-backup-20260102T020202456-beef.db","workmanager-backup-20260101T010101123-dead.db"]
+PASS a4.backup.created - workmanager-backup-20261213T133710501-18ce.db
+PASS a4.backup.message
+PASS 今日工作 → 待安排视图
+PASS a4.create.click
+PASS a4.create.row - {"id":"a02b08b4-e39b-40d7-8048-0f6ed678fb24"}
+PASS 导航.设置
+PASS a4.restore.result - 已恢复 workmanager-backup-20261213T133710501-18ce.db：schema 15
+          ；恢复前当前库已保留为
+          workmanager-prerestore-20261213T133711310-c6d9.db。 恢复后立即按保留规则清理：到期工作档案 0 项、每日计划
+          0 条、日报快照
+          0 条。 其他页面会在重新进入时读取恢复后的数据库。
+PASS 今日工作 → 待安排视图
+PASS a4.restore.newItemGone - []
+PASS 待安排状态筛选.in_progress
+PASS a4.restore.openStillPresent
+PASS 导航.设置
+PASS a4.restore.preRestoreEntry - ["workmanager-prerestore-20261213T133711310-c6d9.db","workmanager-backup-20261213T133710501-18ce.db","workmanager-backup-20260102T020202456-beef.db","workmanager-backup-20260101T010101123-dead.db"]
+PASS a4.invalid.errorCode - 备份文件不是有效的 WorkManager 数据库备份 错误码：backup-invalid
+PASS a4.invalid.noResult
+PASS 今日工作 → 待安排视图
+PASS 待安排状态筛选.in_progress
+PASS a4.invalid.dbStillUsable - 损坏备份失败后 OPEN 仍在待安排
+PASS 导航.设置
+PASS a4.oldSchema.migrated - 已恢复 workmanager-backup-20260102T020202456-beef.db：schema 15
+          （已从旧版本迁移）；恢复前当前库已保留为
+          workmanager-prerestore-20261213T133716610-a22d.db。 恢复后立即按保留规则清理：到期工作档案 0 项、每日计划
+          0 条、日报快照
+          0 条。 其他页面会在重新进入时读取恢复后的数据库。
+PASS 今日工作 → 待安排视图
+PASS 待安排状态筛选.in_progress
+PASS a4.oldSchema.itemVisible
+PASS 导航.设置
+PASS a4.finalRestore.result - 已恢复 workmanager-backup-20261213T133710501-18ce.db：schema 15
+          ；恢复前当前库已保留为
+          workmanager-prerestore-20261213T133717644-9c95.db。 恢复后立即按保留规则清理：到期工作档案 0 项、每日计划
+          0 条、日报快照
+          0 条。 其他页面会在重新进入时读取恢复后的数据库。
+PASS 今日工作 → 待安排视图
+PASS 待安排状态筛选.in_progress
+PASS 待安排状态筛选.completed
+PASS a4.finalState - [["m5-item-fresh","虚构未到期已完成工作"]]
+PASS a5.noUnexpectedErrorBlocks - []
+PASS a5.flow.backup - 备份 → 新增 → 恢复 → 损坏 → 旧 schema → 恢复正常
+INSPECT_M5_RESULT stage=first passed=77 total=77
+PASS 检查器阶段 first - passed=77 total=77
+PASS 只读探针(after-restore)：清理/恢复后生命周期与 schema - work_items=3 attachments=1
+PASS 只读探针(after-restore)：O 计划/快照已删除、K 保留、W 快照仍含 DUE - snapshotDates=2026-01-13, 2026-09-13, 2026-10-13, 2026-11-13
+PASS 只读探针(after-restore)：DUE/ABANDONED 关联记录已清理，附件路径保留 1 条 - logs=0 subtasks=0 attachments=1
+PASS 只读探针(after-restore)：备份列表含 prerestore 与新建手动备份 - workmanager-backup-20260101T010101123-dead.db, workmanager-backup-20260102T020202456-beef.db, workmanager-backup-20261213T133710501-18ce.db, workmanager-prerestore-20261213T133717644-9c95.db
+PASS 只读探针(after-restore)：备份列表只含可恢复文件（排除 WAL/SHM 附属文件）
+IDENTITY_VERIFIED=true
+VERIFY_ONLY=true
+PASS 重启：Debug 实例身份 - pid=26064
+PASS 导航.历史记录
+PASS r1.oHistory.empty
+PASS 导航.历史记录
+PASS r2.kHistory.readable - [["m5-item-due","虚构到期已完成工作"]]
+PASS 导航.报告
+PASS r3.oDaily.empty - {"review":"not_started","items":0}
+PASS r3.oMonth.empty - {"unique":null,"plans":null,"executions":null,"completed":null}
+PASS r4.kDaily.readable - {"counts":{"planned":1,"completed":0,"progressed":0,"notExecuted":0,"unplanned":0,"unconfirmed":1},"items":[{"workItemId":"m5-item-due","result":"unconfirmed","lifecycleCompleted":"false","source":"planned","title":"虚构到期已完成工作"}]}
+PASS 今日工作 → 待安排视图
+PASS 待安排状态筛选.in_progress
+PASS 待安排状态筛选.completed
+PASS r5.lifecycleState - [["m5-item-fresh","虚构未到期已完成工作"]]
+PASS 导航.设置
+PASS r6.backups.retained - ["workmanager-prerestore-20261213T133717644-9c95.db","workmanager-backup-20261213T133710501-18ce.db","workmanager-backup-20260102T020202456-beef.db","workmanager-backup-20260101T010101123-dead.db"]
+PASS r6.backups.prerestoreBadge
+PASS a5.restart - 重启后 O 未重新生成、K/OPEN/FRESH 与备份均保留
+INSPECT_M5_RESULT stage=restart passed=16 total=16
+PASS 检查器阶段 restart - passed=16 total=16
+PASS 只读探针(restart)：重启后 schema/事项/附件 - schema=15 attachments=1
+PASS 只读探针(restart)：backfill 后 O 日期仍无快照/计划，K 仍可读 - snapshots=2026-01-13, 2026-09-13, 2026-10-13, 2026-11-13
+PASS 只读探针(restart)：备份保留 prerestore 条目 - workmanager-backup-20260101T010101123-dead.db, workmanager-backup-20260102T020202456-beef.db, workmanager-backup-20261213T133710501-18ce.db, workmanager-prerestore-20261213T133717644-9c95.db
+PASS 附件文件：原始文件已被测试删除，重选文件哈希不变 - replacementSha256=9385701c32704fb7205b7b6d3092e6d0909eb8cd146485e522e9b11f7f8d80a6
+PASS 附件文件：pick-path.txt 已指向重选文件 - pick-path 已更新
+PASS 原生路径守卫：测试根信任锚 - <test-root>
+PASS 原生路径守卫：M5 用例根创建目标 - <test-root>/m5-e2e-rollback-20261213-213605
+PASS M5 用例根为新建或空目录 - 拒绝复用旧数据库/旧证据
+PASS 原生路径守卫：数据库/附件/备份/证据目标 - database/files/backups/evidence
+PASS seed-m5.py 创建 schema 13 隔离库 - schema=13 items=5 W=2026-11-13
+PASS 回滚场景：注入 m5_fail_delete SQLite 触发器 - trigger ready
+IDENTITY_VERIFIED=true
+VERIFY_ONLY=true
+PASS 回滚场景：Debug 实例身份 - pid=56280
+PASS 导航.设置
+PASS rb.preview.scope - ["m5-item-due","m5-item-abandoned"]
+PASS rb.cleanup.errorCode - 数据库错误 错误码：database-sqlite-error
+PASS rb.cleanup.noResult
+PASS rb.cleanup.previewRetained
+INSPECT_M5_RESULT stage=rollback passed=5 total=5
+PASS 检查器阶段 rollback - passed=5 total=5
+PASS 只读探针(rollback)：清理失败后 DUE/ABANDONED 与日志仍在 - work_items=5 logs=1
+PASS 回滚场景：移除故障注入触发器 - trigger removed
+IDENTITY_VERIFIED=true
+VERIFY_ONLY=true
+PASS 重试场景：Debug 实例身份 - pid=49980
+PASS 导航.设置
+PASS rb-retry.cleanup.result - 清理完成：删除工作档案 2 项、详细日志
+          1 条、状态历史 4 条、附件路径
+          0 条、子任务 1 条。 每日数据清理到 2025-12-13：每日计划 1 条、复盘明细
+          0 条、日报快照 1 条、执行日志
+          0 条；执行前刷新快照
+          3 个日期。
+PASS rb-retry.cleanup.noError
+INSPECT_M5_RESULT stage=rollback-retry passed=3 total=3
+PASS 检查器阶段 rollback-retry - passed=3 total=3
+PASS 只读探针(retry)：移除触发器后 DUE/ABANDONED 已删除，O 已清理 - work_items=3 logs=0
+M5_E2E_RESULT passed=142 total=142
+M5_E2E_EVIDENCE=<test-root>\m5-e2e-ps51-20261213-c\evidence\m5-e2e-summary.json

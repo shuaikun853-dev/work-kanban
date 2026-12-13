@@ -2,10 +2,10 @@
 
 **版本：** V3.2\
 **制定日期：** 2026-11-25\
-**计划状态：** V1 正式路线基线。main 已包含 M3 PR #24（合并提交 a07be52b73c44f37e6ab8904d71df129cd3bff40）和 M4 PR #25（合并提交 bcf5cde069d334acf9f38a90e2d406c73e7afbd4）；M3、M4 均已完成独立复核、用户验收并合入。M5 仍未启动，需用户另行启动。M0 遗留事项仍按本计划状态表跟踪。\
+**计划状态：** V1 正式路线基线。main 已包含 M3 PR #24（合并提交 a07be52b73c44f37e6ab8904d71df129cd3bff40）和 M4 PR #25（合并提交 bcf5cde069d334acf9f38a90e2d406c73e7afbd4）；M3、M4 均已完成独立复核、用户验收并合入。M5 主体开发已完成，当前处于最终独立审计前的定向修复收尾，PR #27 保持 OPEN、未合并。M0 遗留事项仍按本计划状态表跟踪。\
 **产品定位：** Windows 个人本地工作管理软件\
 **开发方式：** DeepSeek Harness 负责实际代码实现、自测和提交；独立审计由独立审计对话负责；独立审计、用户验收和合并授权分别管理\
-**最近修订：** 2026-12-11。M4 第四轮最终独立复核通过、用户验收通过，PR #25 已合并至 main（`bcf5cde069d334acf9f38a90e2d406c73e7afbd4`）；schema 保持 13。M5 未启动。
+**最近修订：** 2026-12-13。M4 第四轮最终独立复核通过、用户验收通过，PR #25 已合并至 main（`bcf5cde069d334acf9f38a90e2d406c73e7afbd4`）；schema 保持 13。M5 已在分支 `task/M5-attachments-cleanup-backup` 完成主体开发（schema 14 → 15）并完成两轮定向修复；当前处于最终独立审计前的定向修复收尾，等待第三轮最终独立审计，未验收、未合并。
 
 ---
 
@@ -122,7 +122,7 @@ T1-01～T1-04 保留为历史实现和审计编号。后续新业务开发统一
 | M2 | 每日工作管理 | 全局优先级与置顶、每日计划、当前工作、进度记录、四个真实页面 | **已验收、已合并。** 复核基线 `2d69e608`，R2 修复 `ddaaede`，复核实测 `ad8725d`，用户验收 2026-12-07 通过；[PR #22](https://github.com/shuaikun853-dev/work-kanban/pull/22) 合入 main `4ac65db`；schema 8 → 11 |
 | M3 | 每日复盘与提醒 | 工作日历、到岗记录、逐项复盘、提醒、托盘后台与开机启动 | **R8 独立复核通过；2026-12-10 用户验收通过；PR #24 已合并 main**（合并提交 a07be52b73c44f37e6ab8904d71df129cd3bff40；schema 11 → 12；migration `0012_daily_review_and_calendar` 已进入 main；R8 时钟 16/16、隔离 97/97（含 E2E 82/82）、Toast 32/32；遗留边界见 STATUS.md / M3-REPORT.md；M4 已在后续任务中启动，状态见 M4 记录） |
 | M4 | 历史查询与报表 | 四种维度查询、日报、周报、月报和统计口径 | **第四轮最终独立复核通过；2026-12-11 用户验收通过；已合并 main。** 分支 `task/M4-history-reports`，最终产品代码/测试基线 `c67ec6f`，合并提交 `bcf5cde069d334acf9f38a90e2d406c73e7afbd4`；schema 12 → 13，migration `0013_daily_report_snapshots`。独立门禁通过，Debug 真实 WebView2 E2E 83/83 PASS。证据见 [M4-REPORT.md](../testing/reports/M4-REPORT.md) 第 13 节 |
-| M5 | 附件、清理与备份 | 附件路径、保留期清理、用户确认后的备份恢复 | 未开始 |
+| M5 | 附件、清理与备份 | 附件路径、保留期清理、用户确认后的备份恢复 | **主体开发完成，定向修复收尾，等待最终独立审计；未验收、未合并。** 分支 `task/M5-attachments-cleanup-backup`，PR [#27](https://github.com/shuaikun853-dev/work-kanban/pull/27) 保持 OPEN；开工基线 main `48f39f7`（schema 13），migration `0014_attachments`（schema 14）与 `0015_focus_events_independent_retention`（schema 15）；用户 2026-12-11 确认 DEC-039（日历月保留期）、DEC-041（手动备份 5 份）、DEC-042（恢复确认 + 恢复后立即清理）。逐项证据见 [M5-REPORT.md](../testing/reports/M5-REPORT.md) |
 | M6 | 发布与最终验收 | 便携包、断网、D 盘审计、Windows 实机验收 | 未开始 |
 
 ---

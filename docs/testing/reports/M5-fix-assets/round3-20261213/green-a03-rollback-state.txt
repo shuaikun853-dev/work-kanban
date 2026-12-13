@@ -1,0 +1,28 @@
+cargo :    Compiling workmanager-core v0.1.0 (<repo>\crates\workmanager-core)
+所在位置 行:1 字符: 200
++ ... lback.log'; cargo test -p workmanager-core --test backup 2>&1 | Tee-O ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (   Compiling wo...rkmanager-core):String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 4.61s
+     Running tests\backup.rs (target\debug\build\workmanager-core/18f04dd150666ec2\out\backup-18f04dd150666ec2.exe)
+
+running 14 tests
+test child_restore_rollback_fault ... ok
+test child_interrupted_restore ... ok
+test failed_automatic_recovery_keeps_state_and_database ... ok
+test invalid_or_newer_backups_are_rejected_and_the_current_database_stays_usable ... ok
+test backup_file_is_a_plain_sqlite_database ... ok
+test restore_enforces_retention_so_an_old_backup_cannot_bring_back_expired_archives ... ok
+test restoring_an_old_pre_restore_copy_is_not_deleted_by_rotation_mid_restore ... ok
+test manual_backup_contains_wal_committed_data_and_is_plain_sqlite ... ok
+test restore_replaces_the_database_and_keeps_a_pre_restore_copy ... ok
+test restore_migrates_an_older_schema_backup ... ok
+test rotation_keeps_only_the_latest_manual_backups ... ok
+test restore_failure_that_cannot_persist_rolled_back_state_closes_the_database ... ok
+test failed_migration_during_restore_keeps_the_current_database_usable ... ok
+test interrupted_restore_is_recovered_from_the_pre_restore_copy_on_restart ... ok
+
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.68s
+

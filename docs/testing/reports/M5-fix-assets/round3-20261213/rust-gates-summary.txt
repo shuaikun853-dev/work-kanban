@@ -1,0 +1,4 @@
+fmt EXIT=0
+core EXIT=0
+workspace EXIT=0
+release-check EXIT=0

@@ -3,8 +3,8 @@
 **任务：** M5-01 附件路径关联、M5-02 工作档案与历史数据清理、M5-03 SQLite 一致性备份与恢复\
 **分支：** `task/M5-attachments-cleanup-backup`\
 **开工基线：** main `48f39f7474684194e1b58df2863e1fe0b6d2f3f8`（schema 13）\
-**当前状态：** 最终独立审计六项缺陷 M5-A01～A06 定向修复完成，状态「定向修复完成，等待独立审计」；独立审计通过、用户验收、合并均未发生\
-**报告更新：** 2026-12-11（第 1～9 节为审计修复前基线；第 10 节为本轮定向修复记录）
+**当前状态：** 第二轮独立审计遗留 P1/P2 定向修复完成，状态「定向修复完成，等待第三轮最终独立审计」；独立审计通过、用户验收、合并均未发生\
+**报告更新：** 2026-12-13（第 1～9 节为审计修复前基线；第 10 节为 2026-12-11 六项缺陷定向修复；第 11 节为本轮 A03 收尾、E2E 与文档口径修复）
 
 > 本报告只记录实际执行的命令、退出码和可复核证据。未执行或未验证的内容明确写为「未验证」，不写成通过。
 
@@ -194,7 +194,7 @@ PendingWorkItemsView               （待安排列表进入同一详情的附件
 | M5-A05 一年保留边界差一天 | `maintenance/retention.rs` 用到期业务日期次日零点（业务时区转 UTC）作为排他上界，与 `work_date <= daily_cutoff` 一致；预览与实际删除共用同一 `cutoff_utc` | `tests/retention.rs::one_year_boundary_is_the_next_business_midnight_and_preview_matches_deletion` | 修复前断言 `left: 1, right: 4` |
 | M5-A06 恢复确认缺少数据丢失提示 | `DataMaintenance.svelte` 现有恢复确认补充：替换当前数据库、备份后新增/修改数据可能丢失、恢复前副本、恢复后仍执行 3 个月/1 年保留规则 | `scripts/quality/maintenance-bridge.test.mjs::恢复确认必须披露数据覆盖、丢失风险与保留规则`（源级披露检查，不是组件渲染测试） | `red-a06.txt`（旧文案缺少披露，测试失败） |
 
-**M5-A05 边界口径冲突记录：** 审计测试要点第 1 条写“到期日前一天的事件：保留”，与同一缺陷的修复要求 1/3/4（“使用到期业务日期的次日零点作为排他上界”、与每日数据 `work_date <= daily_cutoff` 对齐）以及 PRD-AT-32 的“每日数据按业务日期到期”矛盾：到期日前一天同样早于保留期，按统一排他上界必须删除。本轮按修复要求 1/3/4 实现并测试：截止日之前（含前一天）删除、截止日当天零点/中午/最后一刻删除、次日零点保留。若审计坚持“前一天保留”，需要先调整 1 年保留期定义和每日数据边界，不能只改执行事件。
+**M5-A05 统一保留口径（DEC-039；2026-12-13 按用户确认口径更正）：** 一年保留期按 12 个日历月计算，与三个月档案保留期使用同一日历月规则。**到期日之前的业务日期属于过期数据；到期日当天也属于过期数据**；到期日次日零点（业务时区 Asia/Shanghai 换算为 UTC）作为排他上界，**次日零点之后的数据保留**。预览与实际删除使用同一个 `cutoff_utc`，因此预览展示的范围就是实际删除的范围。审计测试要点第 1 条“到期日前一天的事件：保留”的旧表述不再采用：到期日前一天仍早于次日零点排他上界，属于过期数据，必须删除；如需保留该天，必须先调整保留期定义，不能只改执行事件。
 
 ### 10.2 Migration 与旧数据保留
 
@@ -238,3 +238,67 @@ PendingWorkItemsView               （待安排列表进入同一详情的附件
 - 已同步：`docs/STATUS.md`、本报告、`docs/architecture/TECHNICAL_DESIGN.md`、`docs/development/DEVELOPMENT_PLAN.md` M5 记录；`docs/decisions/DECISIONS.md` 无需新增或调整（DEC-020 已规定执行日志独立保留 1 年，DEC-039～042 规则未变化）。
 - PR [#27](https://github.com/shuaikun853-dev/work-kanban/pull/27) 保持 OPEN，描述已更新为本轮修复范围与验证结果。
 - **最终状态：定向修复完成，等待独立审计。** 未合并、未修改 main、未启动 M6。
+
+---
+
+## 11. 第二轮独立审计遗留问题定向修复（2026-12-13，等待第三轮最终独立审计）
+
+**修复前 HEAD：** `dfdc7abdbb98cc5a9a1fb480a3b1339aaa59ba44`（分支 `task/M5-attachments-cleanup-backup`，PR #27 保持 OPEN）\
+**本轮代码/测试提交：** `489fcc356a200fe04d12298f3e91b66290b23766`（4 个文件：`maintenance/backup.rs`、`tests/backup.rs`、`verify-m5-ui.ps1`、`inspect-m5-ui.mjs`）\
+**本轮性质：** 只修复已确认的 P1（A03 回滚状态持久化）与 P2（Windows E2E、权威文档状态与口径）；不重构备份恢复架构，不修改 A01/A02/A04/A05/A06 实现，未修改 main、未合并 PR #27、未启动 M6。\
+**Skill：** Ponytail full（`skills/ponytail/SKILL.md`，raw 直连失败，经 GitHub Contents API 读取，blob `d64edd32265ba21cbf5270158f04e97d96925f27`）；Matt Pocock Implement（`skills/engineering/implement/SKILL.md`，HTTP 200）。本轮先复现红灯再修根因，收尾执行完整测试套件。\
+**证据目录：** [M5-fix-assets/round3-20261213](M5-fix-assets/round3-20261213/)（脱敏后的命令日志与本轮 E2E JSON）。
+
+### 11.1 P1：A03 回滚状态持久化失败（数据丢失风险）
+
+**根因：** `record_rolled_back` 用 `let _ = BackupService::mark_restore_rolled_back(...)` 丢弃持久化错误。恢复失败并成功装回恢复前副本后，如果 `rolledBack=true` 状态写不进去，状态文件仍然指向“未回滚”的恢复前副本；应用继续持有可写连接，用户在该状态下新增的数据会在下一次启动时被自动恢复覆盖。
+
+**修复（唯一根因点，最小改动）：** `record_rolled_back` 改为接收 `&mut Option<Database>`；`mark_restore_rolled_back` 失败时从连接槽 `take()` 并 drop 连接。恢复仍返回 `backup-restore-failed`。业务层（项目、工作事项、每日工作、复盘、报表、附件、维护）在连接槽为空时返回既有的“数据库连接已关闭”结构化错误，不再提供可写连接；重启后启动阶段按仍然有效的 `rolledBack=false` 状态用恢复前副本自动恢复。未改动恢复状态格式、自动恢复机制、失败状态保留与恢复前副本，未新增抽象层。
+
+**新增真实故障注入测试：** `tests/backup.rs::restore_failure_that_cannot_persist_rolled_back_state_closes_the_database`（子进程 `child_restore_rollback_fault`）。Debug 接缝 `WORKMANAGER_TEST_RESTORE_ROLLBACK_STATE_FAULT` 把已写入的状态文件设为只读，`write_restore_state` 的原子替换按真实 `ERROR_ACCESS_DENIED` 失败。子进程断言恢复返回失败且连接槽为空；父进程断言状态文件保持 `rolledBack=false`、只读属性存在、解除注入后重启自动恢复成功、恢复前副本数据完整且状态被清除。Release 构建不读取该接缝，也不新增 IPC。
+
+**红灯证据：** `red-a03-rollback-state.txt` —— 修复前子进程 panic“回滚状态无法持久化时必须关闭数据库连接，业务层不得继续写入”，父进程 `left: Some(101) right: Some(0)`（0 passed / 1 failed，退出码 101）。
+**绿灯证据：** `green-a03-rollback-state.txt` —— 修复后 `backup` 套件 14 passed / 0 failed（含原有用例）。
+
+### 11.2 P2：Windows E2E schema 与编码
+
+- `verify-m5-ui.ps1` 共 4 处最终 schema 断言（after-restore / restart / rollback / rollback-retry）由 14 改为 15；seed 仍用 migration 0001～0013 创建 schema 13 库（历史夹具保持真实），应用启动后经真实 migration 升级到 15。
+- `inspect-m5-ui.mjs` 旧 schema 备份迁移注释同步为 15（其断言此前已是 15）。
+- 恢复 UTF-8 BOM：`scripts/verify/*.ps1` 中只有该文件丢失 BOM；恢复后字节数 35758 → 35761、内容不变；提交 blob 首字节为 `EF BB BF`。
+- Windows PowerShell 5.1 实际执行：`powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/verify/verify-m5-ui.ps1`；脚本内解析器检查 `errors=0`，中文检查名与输出正常。
+
+**执行结果：** 第一次执行在第二场景 `seed-m5.py` 处异常终止（exit=-1，无任何输出；原因未能确认；`e2e-powershell51.txt` 保留该次证据，同一命令手工执行成功）。随后三次完整执行全部 142/142：B、C（同一 Debug EXE）与最终源码重建 Debug EXE 后的 D。D 的 EXE SHA-256 `B3056E461C5F25342FC5636CDBA171C2533FEE05D897454BE523ABC832DC14CC`；41 项编排检查 + first 77 + restart 16 + rollback 5 + rollback-retry 3 = 142，0 FAIL。
+
+### 11.3 权威文档口径
+
+- `DEVELOPMENT_PLAN.md`：计划状态、最近修订、第 5 节 M5 行由“未启动/未开始”改为“主体开发完成、定向修复收尾、等待最终独立审计；PR #27 OPEN，未验收、未合并”。
+- `TECHNICAL_DESIGN.md` 第 1701 行旧结论按 DEC-039、DEC-041、DEC-042 及实际实现更正（手动备份 5 份、恢复确认 + 恢复后立即清理、日历月保留期到期日当天即到期）；上班时间默认值与日历数据来源改引 DEC-038/DEC-037，不改已确认决策正文。
+- `M5-REPORT.md` 第 10.1 节 A05 口径统一为：到期日前的业务日期与到期日当天均属过期数据，到期日次日零点（业务时区转 UTC）为排他上界，次日零点之后保留，预览与实际删除共用同一 `cutoff_utc`；不再保留“前一天保留”的冲突表述。
+- `docs/STATUS.md` 同步本轮实际状态与证据。
+
+### 11.4 实际执行的命令与结果
+
+| 命令 | 结果 |
+|---|---|
+| `cargo fmt --all -- --check` | 退出码 0 |
+| `cargo test -p workmanager-core --no-fail-fast` | **303 passed / 0 failed / 2 ignored**（35 个套件），退出码 0 |
+| `cargo test --workspace --no-fail-fast` | **362 passed / 0 failed / 2 ignored**（38 个套件），退出码 0 |
+| `cargo check -p workmanager-core --release` | 退出码 0 |
+| `npm run check` | svelte-check **0 errors / 0 warnings**；Node 契约测试 **163 passed / 0 failed** |
+| `npm run build` | 成功（`dist/index.html` 0.41 kB、CSS 109.39 kB、JS 345.94 kB） |
+| `npm run tauri -- build --debug --no-bundle` | 退出码 0，内嵌资源 Debug EXE |
+| Windows PowerShell 5.1 完整 M5 E2E | **142/142 PASS**（连续三次，最终 EXE SHA-256 `B3056E46…`） |
+| migration 14 → 15 | `tests/m5_focus_events_migration.rs::schema_fourteen_upgrades_to_fifteen_and_preserves_every_event_row ... ok`（真实 SQLite 逐字段比对） |
+| 恢复中断与启动自动恢复 | `tests/backup.rs::interrupted_restore_is_recovered_from_the_pre_restore_copy_on_restart ... ok`（四阶段真实子进程） |
+| 正常/失败恢复与数据完整性 | `restore_replaces_the_database_and_keeps_a_pre_restore_copy`、`failed_migration_during_restore_keeps_the_current_database_usable`、`restore_failure_that_cannot_persist_rolled_back_state_closes_the_database` 全部 ok |
+| `git diff --check` | 退出码 0 |
+
+### 11.5 已验证与未验证（不写成通过）
+
+**已验证：** A03 根因修复的红灯/绿灯；真实文件系统写入失败下的 fail-closed；重启自动恢复与数据完整性；完整 Rust 与前端门禁；Windows PowerShell 5.1 下 Debug 真实 WebView2 E2E 142/142；schema 14 → 15 migration。
+
+**未验证：** Release 便携包的备份/恢复/清理/附件；真实断电或任务管理器杀进程（A03 注入是真实子进程 + 真实文件系统，不是操作系统级断电）；Tauri 真实启动进程内的 A03 故障注入（本轮在 Core 层子进程验证）；原生文件选择器真实对话框；DPI 与最小窗口；M1～M4 既有验证脚本在 schema 15 上重跑。
+
+**观察项（未修改）：** fail-closed 之后业务层错误文案仍是“数据库连接已关闭（应用正在退出）”，不区分本次故障原因；为避免扩大改动未调整文案，数据安全行为不受影响。
+
+**最终状态：定向修复完成，等待第三轮最终独立审计。** 未审计通过、未验收、未合并、未修改 main、未启动 M6。

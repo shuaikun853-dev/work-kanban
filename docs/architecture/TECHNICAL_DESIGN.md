@@ -1698,4 +1698,4 @@ ADR。
 
 ------------------------------------------------------------------------
 
-**当前结论：** 本文 V0.4.2 已合并截至 2026-11-25 的用户确认决策，作为技术设计基线；自动备份、备份轮转与恢复策略、上班时间默认值、工作日历数据来源及三个月保留期边界等仍待确认。OPEN-012 的确认结果见 Q12。V1 正式阶段、任务编号和合并门禁以 [DEVELOPMENT_PLAN.md](../development/DEVELOPMENT_PLAN.md)、[AGENTS.md](../../AGENTS.md) 和 [DEVELOPMENT_PHILOSOPHY.md](../development/DEVELOPMENT_PHILOSOPHY.md) 为准。本文不代表功能已经实现，也不应被视为所有细节均已批准的最终架构。
+**当前结论：** 本文 V0.4.2 已合并截至 2026-11-25 的用户确认决策，作为技术设计基线；备份与恢复策略已由用户 2026-12-11 确认（DEC-041：仅手动备份、保留最近 5 份；DEC-042：恢复前显式确认、自动保留当前库、恢复成功后立即按保留规则清理），三个月保留期边界按 DEC-039 采用日历月（到期日当天即视为到期，每日数据一年期同样按 12 个日历月计算）。上班时间默认值与工作日历数据来源以 [DECISIONS.md](../decisions/DECISIONS.md) 的确认记录（DEC-038、DEC-037）为准。OPEN-012 的确认结果见 Q12。V1 正式阶段、任务编号和合并门禁以 [DEVELOPMENT_PLAN.md](../development/DEVELOPMENT_PLAN.md)、[AGENTS.md](../../AGENTS.md) 和 [DEVELOPMENT_PHILOSOPHY.md](../development/DEVELOPMENT_PHILOSOPHY.md) 为准。本文不代表功能已经实现，也不应被视为所有细节均已批准的最终架构。

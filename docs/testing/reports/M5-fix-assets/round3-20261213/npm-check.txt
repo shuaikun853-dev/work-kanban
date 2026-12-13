@@ -1,0 +1,1113 @@
+
+> workmanager@0.1.0 check
+> svelte-check --tsconfig ./tsconfig.json && npm run test:work-item-bridge && npm run test:title-cross-contract && npm run test:daily-work-bridge && npm run test:review-bridge && npm run test:reports-bridge && npm run test:attachments-bridge && npm run test:maintenance-bridge && npm run check:design-tokens && npm run test:design-tokens
+
+Loading svelte-check in workspace: <repo>
+Getting Svelte diagnostics...
+
+svelte-check found 0 errors and 0 warnings
+
+> workmanager@0.1.0 test:work-item-bridge
+> node --test scripts/quality/work-item-bridge.test.mjs
+
+TAP version 13
+# Subtest: 完整合法创建 DTO（11 字段，五个可空字段为 null）通过校验
+ok 1 - 完整合法创建 DTO（11 字段，五个可空字段为 null）通过校验
+  ---
+  duration_ms: 12.4952
+  type: 'test'
+  ...
+# Subtest: 创建 DTO 的五个可空字段为 NULL 时语义正确保留
+ok 2 - 创建 DTO 的五个可空字段为 NULL 时语义正确保留
+  ---
+  duration_ms: 0.8669
+  type: 'test'
+  ...
+# Subtest: 创建 DTO 的可空字段具有合法值时通过校验
+ok 3 - 创建 DTO 的可空字段具有合法值时通过校验
+  ---
+  duration_ms: 0.6719
+  type: 'test'
+  ...
+# Subtest: 创建 DTO 缺少任一字段都被拒绝（11 字段逐一验证）
+ok 4 - 创建 DTO 缺少任一字段都被拒绝（11 字段逐一验证）
+  ---
+  duration_ms: 2.7534
+  type: 'test'
+  ...
+# Subtest: 创建 DTO 数字字段类型/范围错误被拒绝
+ok 5 - 创建 DTO 数字字段类型/范围错误被拒绝
+  ---
+  duration_ms: 1.8667
+  type: 'test'
+  ...
+# Subtest: 创建 DTO 可空字段类型错误被拒绝
+ok 6 - 创建 DTO 可空字段类型错误被拒绝
+  ---
+  duration_ms: 1.0557
+  type: 'test'
+  ...
+# Subtest: 创建 DTO 非法 lifecycleStatus 被拒绝
+ok 7 - 创建 DTO 非法 lifecycleStatus 被拒绝
+  ---
+  duration_ms: 0.7336
+  type: 'test'
+  ...
+# Subtest: 查看和保存接受后端返回的合法生命周期状态
+ok 8 - 查看和保存接受后端返回的合法生命周期状态
+  ---
+  duration_ms: 0.8788
+  type: 'test'
+  ...
+# Subtest: 查看和保存拒绝 schema 之外的生命周期状态
+ok 9 - 查看和保存拒绝 schema 之外的生命周期状态
+  ---
+  duration_ms: 1.3636
+  type: 'test'
+  ...
+# Subtest: 创建 DTO 未知字段被严格拒绝（不静默忽略）
+ok 10 - 创建 DTO 未知字段被严格拒绝（不静默忽略）
+  ---
+  duration_ms: 1.7135
+  type: 'test'
+  ...
+# Subtest: 创建 DTO 必需字符串字段为空或类型错误被拒绝
+ok 11 - 创建 DTO 必需字符串字段为空或类型错误被拒绝
+  ---
+  duration_ms: 1.078
+  type: 'test'
+  ...
+# Subtest: 合法待安排列表 DTO 通过校验（未归属 + 已归档项目）
+ok 12 - 合法待安排列表 DTO 通过校验（未归属 + 已归档项目）
+  ---
+  duration_ms: 2.1843
+  type: 'test'
+  ...
+# Subtest: 空列表通过校验，非数组返回值被拒绝
+ok 13 - 空列表通过校验，非数组返回值被拒绝
+  ---
+  duration_ms: 0.5055
+  type: 'test'
+  ...
+# Subtest: 待安排列表 DTO 缺少任一字段都被拒绝（8 字段逐一验证）
+ok 14 - 待安排列表 DTO 缺少任一字段都被拒绝（8 字段逐一验证）
+  ---
+  duration_ms: 0.8705
+  type: 'test'
+  ...
+# Subtest: 待安排列表 DTO 未知字段被严格拒绝
+ok 15 - 待安排列表 DTO 未知字段被严格拒绝
+  ---
+  duration_ms: 0.8193
+  type: 'test'
+  ...
+# Subtest: 待安排列表 DTO 字段类型错误被拒绝
+ok 16 - 待安排列表 DTO 字段类型错误被拒绝
+  ---
+  duration_ms: 1.0542
+  type: 'test'
+  ...
+# Subtest: 待安排列表 DTO 非 pending 状态被拒绝
+ok 17 - 待安排列表 DTO 非 pending 状态被拒绝
+  ---
+  duration_ms: 0.6127
+  type: 'test'
+  ...
+# Subtest: 按状态筛选列表只接受与查询状态一致且合法的生命周期状态
+ok 18 - 按状态筛选列表只接受与查询状态一致且合法的生命周期状态
+  ---
+  duration_ms: 0.9267
+  type: 'test'
+  ...
+# Subtest: 待安排列表 DTO 项目字段语义不一致被拒绝
+ok 19 - 待安排列表 DTO 项目字段语义不一致被拒绝
+  ---
+  duration_ms: 0.4705
+  type: 'test'
+  ...
+# Subtest: 拒绝时错误信息包含字段路径且错误码稳定
+ok 20 - 拒绝时错误信息包含字段路径且错误码稳定
+  ---
+  duration_ms: 0.4779
+  type: 'test'
+  ...
+# Subtest: 合法批量创建响应（两项目）通过严格校验
+ok 21 - 合法批量创建响应（两项目）通过严格校验
+  ---
+  duration_ms: 4.6974
+  type: 'test'
+  ...
+# Subtest: 合法批量创建响应（三项目、乱序返回）通过严格校验
+ok 22 - 合法批量创建响应（三项目、乱序返回）通过严格校验
+  ---
+  duration_ms: 1.0359
+  type: 'test'
+  ...
+# Subtest: 请求上下文完整一致（requestId 用作 groupId、title 已规范化）时通过校验
+ok 23 - 请求上下文完整一致（requestId 用作 groupId、title 已规范化）时通过校验
+  ---
+  duration_ms: 0.6803
+  type: 'test'
+  ...
+# Subtest: 批量创建响应的 groupId 必须是规范 UUID
+ok 24 - 批量创建响应的 groupId 必须是规范 UUID
+  ---
+  duration_ms: 1.8236
+  type: 'test'
+  ...
+# Subtest: 批量创建响应 groupId 与请求 requestId 不一致时被拒绝（即使语法合法的不同 UUID）
+ok 25 - 批量创建响应 groupId 与请求 requestId 不一致时被拒绝（即使语法合法的不同 UUID）
+  ---
+  duration_ms: 5.3988
+  type: 'test'
+  ...
+# Subtest: 请求 requestId 不是规范小写连字符 UUID 时被拒绝
+ok 26 - 请求 requestId 不是规范小写连字符 UUID 时被拒绝
+  ---
+  duration_ms: 1.1376
+  type: 'test'
+  ...
+# Subtest: 批量创建响应缺少/多出顶层字段被拒绝
+ok 27 - 批量创建响应缺少/多出顶层字段被拒绝
+  ---
+  duration_ms: 4.097
+  type: 'test'
+  ...
+# Subtest: 批量创建响应 workItems 非数组或数量与请求项目数不一致被拒绝
+ok 28 - 批量创建响应 workItems 非数组或数量与请求项目数不一致被拒绝
+  ---
+  duration_ms: 1.0628
+  type: 'test'
+  ...
+# Subtest: 批量创建响应的工作事项 ID 必须唯一，副本数量必须与请求一致
+ok 29 - 批量创建响应的工作事项 ID 必须唯一，副本数量必须与请求一致
+  ---
+  duration_ms: 0.5246
+  type: 'test'
+  ...
+# Subtest: 批量创建重试可以返回已保存的标题、改派项目和清空后的归属
+ok 30 - 批量创建重试可以返回已保存的标题、改派项目和清空后的归属
+  ---
+  duration_ms: 0.7982
+  type: 'test'
+  ...
+# Subtest: 批量创建重试在副本已流转后仍返回原批次和原 ID
+ok 31 - 批量创建重试在副本已流转后仍返回原批次和原 ID
+  ---
+  duration_ms: 1.288
+  type: 'test'
+  ...
+# Subtest: 状态历史只接受六字段、六种事件，且必须属于所查询事项
+ok 32 - 状态历史只接受六字段、六种事件，且必须属于所查询事项
+  ---
+  duration_ms: 1.2759
+  type: 'test'
+  ...
+# Subtest: M2 状态历史接受 planned 与 started 事件（migration 0010 新增事件类型）
+ok 33 - M2 状态历史接受 planned 与 started 事件（migration 0010 新增事件类型）
+  ---
+  duration_ms: 0.6525
+  type: 'test'
+  ...
+# Subtest: M3 状态历史接受 progressed 与旧事件整组读取并保持顺序
+ok 34 - M3 状态历史接受 progressed 与旧事件整组读取并保持顺序
+  ---
+  duration_ms: 0.6932
+  type: 'test'
+  ...
+# Subtest: 批量创建响应中任一副本缺字段/多字段被拒绝
+ok 35 - 批量创建响应中任一副本缺字段/多字段被拒绝
+  ---
+  duration_ms: 0.6507
+  type: 'test'
+  ...
+# Subtest: 调用方请求项目列表本身不合法时拒绝
+ok 36 - 调用方请求项目列表本身不合法时拒绝
+  ---
+  duration_ms: 0.8093
+  type: 'test'
+  ...
+# Subtest: 请求上下文不是对象或缺少上下文时被拒绝
+ok 37 - 请求上下文不是对象或缺少上下文时被拒绝
+  ---
+  duration_ms: 1.0206
+  type: 'test'
+  ...
+# Subtest: 请求 title 类型错误或去除首尾空白后为空时被拒绝
+ok 38 - 请求 title 类型错误或去除首尾空白后为空时被拒绝
+  ---
+  duration_ms: 1.8718
+  type: 'test'
+  ...
+# Subtest: 请求 title 带首尾空白时，响应 title 等于 Unicode White_Space 规范化结果即可通过校验
+ok 39 - 请求 title 带首尾空白时，响应 title 等于 Unicode White_Space 规范化结果即可通过校验
+  ---
+  duration_ms: 0.6989
+  type: 'test'
+  ...
+# Subtest: 批量创建响应契约错误包含字段路径且错误码稳定
+ok 40 - 批量创建响应契约错误包含字段路径且错误码稳定
+  ---
+  duration_ms: 0.5442
+  type: 'test'
+  ...
+# Subtest: R6-01 权威 Unicode White_Space 字符集合为 25 个字符且不含 U+FEFF
+ok 41 - R6-01 权威 Unicode White_Space 字符集合为 25 个字符且不含 U+FEFF
+  ---
+  duration_ms: 0.5278
+  type: 'test'
+  ...
+# Subtest: R6-01 每个 Unicode White_Space 字符均在两端被删除
+ok 42 - R6-01 每个 Unicode White_Space 字符均在两端被删除
+  ---
+  duration_ms: 0.5474
+  type: 'test'
+  ...
+# Subtest: R6-01 标题规范化：U+0085 首尾空白
+ok 43 - R6-01 标题规范化：U+0085 首尾空白
+  ---
+  duration_ms: 0.5392
+  type: 'test'
+  ...
+# Subtest: R6-01 标题规范化：U+FEFF 首尾字符保留
+ok 44 - R6-01 标题规范化：U+FEFF 首尾字符保留
+  ---
+  duration_ms: 0.4375
+  type: 'test'
+  ...
+# Subtest: R6-01 标题规范化：U+3000 首尾空白
+ok 45 - R6-01 标题规范化：U+3000 首尾空白
+  ---
+  duration_ms: 0.8002
+  type: 'test'
+  ...
+# Subtest: R6-01 标题规范化：TAB 首尾空白
+ok 46 - R6-01 标题规范化：TAB 首尾空白
+  ---
+  duration_ms: 0.3306
+  type: 'test'
+  ...
+# Subtest: R6-01 标题规范化：CR/LF 首尾空白
+ok 47 - R6-01 标题规范化：CR/LF 首尾空白
+  ---
+  duration_ms: 0.3606
+  type: 'test'
+  ...
+# Subtest: R6-01 标题规范化：普通 ASCII 空格首尾空白
+ok 48 - R6-01 标题规范化：普通 ASCII 空格首尾空白
+  ---
+  duration_ms: 0.2446
+  type: 'test'
+  ...
+# Subtest: R6-01 标题规范化：内部多个空格原样保留
+ok 49 - R6-01 标题规范化：内部多个空格原样保留
+  ---
+  duration_ms: 0.2365
+  type: 'test'
+  ...
+# Subtest: R6-01 标题规范化：内部 TAB 原样保留
+ok 50 - R6-01 标题规范化：内部 TAB 原样保留
+  ---
+  duration_ms: 0.2472
+  type: 'test'
+  ...
+# Subtest: R6-01 标题规范化：混合 Unicode 空白两端完全一致
+ok 51 - R6-01 标题规范化：混合 Unicode 空白两端完全一致
+  ---
+  duration_ms: 0.443
+  type: 'test'
+  ...
+# Subtest: R6-01 U+FEFF 单独作为标题时两端一致保留（不得按 JS trim 判空）
+ok 52 - R6-01 U+FEFF 单独作为标题时两端一致保留（不得按 JS trim 判空）
+  ---
+  duration_ms: 0.5151
+  type: 'test'
+  ...
+# Subtest: R6-01 混合空白规范化不改变大小写，也不做 Unicode NFC/NFKC 转换
+ok 53 - R6-01 混合空白规范化不改变大小写，也不做 Unicode NFC/NFKC 转换
+  ---
+  duration_ms: 0.5219
+  type: 'test'
+  ...
+# Subtest: M1-03 子任务 DTO（4 字段）通过校验且字段集合精确
+ok 54 - M1-03 子任务 DTO（4 字段）通过校验且字段集合精确
+  ---
+  duration_ms: 0.6054
+  type: 'test'
+  ...
+# Subtest: M1-03 子任务 DTO 缺少字段、未知字段、snake_case 一律拒绝
+ok 55 - M1-03 子任务 DTO 缺少字段、未知字段、snake_case 一律拒绝
+  ---
+  duration_ms: 0.6134
+  type: 'test'
+  ...
+# Subtest: M1-03 子任务 DTO 校验类型、非空标题与所属事项
+ok 56 - M1-03 子任务 DTO 校验类型、非空标题与所属事项
+  ---
+  duration_ms: 0.7349
+  type: 'test'
+  ...
+# Subtest: M1-03 子任务清单保持后端顺序、拒绝重复 ID 与非数组
+ok 57 - M1-03 子任务清单保持后端顺序、拒绝重复 ID 与非数组
+  ---
+  duration_ms: 0.9167
+  type: 'test'
+  ...
+1..57
+# tests 57
+# suites 0
+# pass 57
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1348.1384
+
+> workmanager@0.1.0 test:title-cross-contract
+> node --test scripts/quality/work-item-title-cross-contract.test.mjs
+
+TAP version 13
+# CROSS_CONTRACT_BRIDGE=PASS case=u0085-edges
+# CROSS_CONTRACT_BRIDGE=PASS case=ufeff-edges
+# CROSS_CONTRACT_BRIDGE=PASS case=u3000-edges
+# CROSS_CONTRACT_BRIDGE=PASS case=tab-edges
+# CROSS_CONTRACT_BRIDGE=PASS case=crlf-edges
+# CROSS_CONTRACT_BRIDGE=PASS case=ascii-edges
+# CROSS_CONTRACT_BRIDGE=PASS case=internal-spaces
+# CROSS_CONTRACT_BRIDGE=PASS case=internal-tab
+# CROSS_CONTRACT_BRIDGE=PASS case=mixed-unicode
+# CROSS_CONTRACT_BRIDGE=PASS case=ufeff-only
+# Subtest: R6-01 Rust Core 真实保存/返回标题与 Bridge 规范化完全一致
+ok 1 - R6-01 Rust Core 真实保存/返回标题与 Bridge 规范化完全一致
+  ---
+  duration_ms: 1848.8646
+  type: 'test'
+  ...
+1..1
+# tests 1
+# suites 0
+# pass 1
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 2782.8615
+
+> workmanager@0.1.0 test:daily-work-bridge
+> node --test scripts/quality/daily-work-bridge.test.mjs
+
+TAP version 13
+# Subtest: 空快照（8 字段齐全、7 天日期正确）通过严格校验
+ok 1 - 空快照（8 字段齐全、7 天日期正确）通过严格校验
+  ---
+  duration_ms: 6.3102
+  type: 'test'
+  ...
+# Subtest: 完整快照（计划/当前工作/已完成/待跟进/全局优先级/待安排）通过校验
+ok 2 - 完整快照（计划/当前工作/已完成/待跟进/全局优先级/待安排）通过校验
+  ---
+  duration_ms: 2.8912
+  type: 'test'
+  ...
+# Subtest: 快照缺少任一顶层字段都被拒绝（8 字段逐一验证）
+ok 3 - 快照缺少任一顶层字段都被拒绝（8 字段逐一验证）
+  ---
+  duration_ms: 2.1904
+  type: 'test'
+  ...
+# Subtest: 快照顶层未知字段被严格拒绝（含 snake_case 漂移）
+ok 4 - 快照顶层未知字段被严格拒绝（含 snake_case 漂移）
+  ---
+  duration_ms: 0.9556
+  type: 'test'
+  ...
+# Subtest: 快照非对象或 businessDate 非法时被拒绝
+ok 5 - 快照非对象或 businessDate 非法时被拒绝
+  ---
+  duration_ms: 1.2097
+  type: 'test'
+  ...
+# Subtest: upcomingDays 必须恰好 7 天且为今天 + 1 … 今天 + 7
+ok 6 - upcomingDays 必须恰好 7 天且为今天 + 1 … 今天 + 7
+  ---
+  duration_ms: 2.6937
+  type: 'test'
+  ...
+# Subtest: 今日计划项 9 字段缺字段/类型错误/未知字段被拒绝
+ok 7 - 今日计划项 9 字段缺字段/类型错误/未知字段被拒绝
+  ---
+  duration_ms: 2.0499
+  type: 'test'
+  ...
+# Subtest: 计划项生命周期状态与工作事项 ID 语义必须一致
+ok 8 - 计划项生命周期状态与工作事项 ID 语义必须一致
+  ---
+  duration_ms: 5.3519
+  type: 'test'
+  ...
+# Subtest: 计划项评分范围与可空字段类型被严格校验
+ok 9 - 计划项评分范围与可空字段类型被严格校验
+  ---
+  duration_ms: 2.2352
+  type: 'test'
+  ...
+# Subtest: 同一快照内动态列表业务 ID 必须唯一
+ok 10 - 同一快照内动态列表业务 ID 必须唯一
+  ---
+  duration_ms: 3.4368
+  type: 'test'
+  ...
+# Subtest: 当前工作为 null 或合法对象；字段类型错误被拒绝
+ok 11 - 当前工作为 null 或合法对象；字段类型错误被拒绝
+  ---
+  duration_ms: 2.6141
+  type: 'test'
+  ...
+# Subtest: 今日已完成与待跟进 DTO 逐字段严格校验
+ok 12 - 今日已完成与待跟进 DTO 逐字段严格校验
+  ---
+  duration_ms: 3.5351
+  type: 'test'
+  ...
+# Subtest: 全局优先级项：状态、置顶顺序与评分被严格校验
+ok 13 - 全局优先级项：状态、置顶顺序与评分被严格校验
+  ---
+  duration_ms: 2.7551
+  type: 'test'
+  ...
+# Subtest: 快照中的待安排列表复用既有 8 字段严格校验并被统一为 DailyWorkIpcError
+ok 14 - 快照中的待安排列表复用既有 8 字段严格校验并被统一为 DailyWorkIpcError
+  ---
+  duration_ms: 1.3757
+  type: 'test'
+  ...
+# Subtest: 合法进度记录（可空字段全为 null）通过校验并保留字段集合
+ok 15 - 合法进度记录（可空字段全为 null）通过校验并保留字段集合
+  ---
+  duration_ms: 0.7988
+  type: 'test'
+  ...
+# Subtest: 进度记录缺少任一字段、未知字段、类型错误被拒绝
+ok 16 - 进度记录缺少任一字段、未知字段、类型错误被拒绝
+  ---
+  duration_ms: 1.6737
+  type: 'test'
+  ...
+# Subtest: 进度记录必须属于所操作事项，且 whatDone 去除首尾空白后非空
+ok 17 - 进度记录必须属于所操作事项，且 whatDone 去除首尾空白后非空
+  ---
+  duration_ms: 0.9912
+  type: 'test'
+  ...
+# Subtest: 进度记录清单保持后端追加顺序、拒绝重复 ID 与非数组
+ok 18 - 进度记录清单保持后端追加顺序、拒绝重复 ID 与非数组
+  ---
+  duration_ms: 1.1053
+  type: 'test'
+  ...
+# Subtest: append_work_log 请求：whatDone 必填，可空字段保留 null
+ok 19 - append_work_log 请求：whatDone 必填，可空字段保留 null
+  ---
+  duration_ms: 0.9099
+  type: 'test'
+  ...
+# Subtest: 排序/日期/事项 ID 请求参数防御式校验
+ok 20 - 排序/日期/事项 ID 请求参数防御式校验
+  ---
+  duration_ms: 1.073
+  type: 'test'
+  ...
+# Subtest: 契约错误码稳定且包含字段路径
+ok 21 - 契约错误码稳定且包含字段路径
+  ---
+  duration_ms: 0.6493
+  type: 'test'
+  ...
+# Subtest: 当前业务日期固定按 +08:00 计算，不依赖本地时区
+ok 22 - 当前业务日期固定按 +08:00 计算，不依赖本地时区
+  ---
+  duration_ms: 0.593
+  type: 'test'
+  ...
+# Subtest: 业务日期加减天、跨月跨年、相对日期与星期展示
+ok 23 - 业务日期加减天、跨月跨年、相对日期与星期展示
+  ---
+  duration_ms: 2.0081
+  type: 'test'
+  ...
+# Subtest: 非法业务日期输入退化展示原字符串而不崩溃
+ok 24 - 非法业务日期输入退化展示原字符串而不崩溃
+  ---
+  duration_ms: 0.4481
+  type: 'test'
+  ...
+1..24
+# tests 24
+# suites 0
+# pass 24
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 430.9089
+
+> workmanager@0.1.0 test:review-bridge
+> node --test scripts/quality/review-bridge.test.mjs
+
+TAP version 13
+# Subtest: valid snapshot parses and keeps generic counts
+ok 1 - valid snapshot parses and keeps generic counts
+  ---
+  duration_ms: 7.5036
+  type: 'test'
+  ...
+# Subtest: 快照允许无计划的上个工作日主动开始空复盘
+ok 2 - 快照允许无计划的上个工作日主动开始空复盘
+  ---
+  duration_ms: 3.7896
+  type: 'test'
+  ...
+# Subtest: snapshot rejects missing, extra and wrong-typed fields
+ok 3 - snapshot rejects missing, extra and wrong-typed fields
+  ---
+  duration_ms: 3.2799
+  type: 'test'
+  ...
+# Subtest: snapshot enforces previous workday, attendance date and active review bounds
+ok 4 - snapshot enforces previous workday, attendance date and active review bounds
+  ---
+  duration_ms: 1.9396
+  type: 'test'
+  ...
+# Subtest: reminder state fields are strict and nullable
+ok 5 - reminder state fields are strict and nullable
+  ---
+  duration_ms: 1.0723
+  type: 'test'
+  ...
+# Subtest: review rejects inconsistent counts, duplicate ids and invalid unplanned items
+ok 6 - review rejects inconsistent counts, duplicate ids and invalid unplanned items
+  ---
+  duration_ms: 1.5528
+  type: 'test'
+  ...
+# Subtest: no-work confirmation is only allowed on completed reviews
+ok 7 - no-work confirmation is only allowed on completed reviews
+  ---
+  duration_ms: 0.6018
+  type: 'test'
+  ...
+# Subtest: app settings are strict and reminder end is fixed at 18:30
+ok 8 - app settings are strict and reminder end is fixed at 18:30
+  ---
+  duration_ms: 1.1418
+  type: 'test'
+  ...
+# Subtest: calendar month requires every day in order and valid sources
+ok 9 - calendar month requires every day in order and valid sources
+  ---
+  duration_ms: 3.5705
+  type: 'test'
+  ...
+# Subtest: official and manual calendar rows keep their notes
+ok 10 - official and manual calendar rows keep their notes
+  ---
+  duration_ms: 1.4675
+  type: 'test'
+  ...
+# Subtest: request validators reject malformed input before IPC
+ok 11 - request validators reject malformed input before IPC
+  ---
+  duration_ms: 3.0555
+  type: 'test'
+  ...
+# Subtest: contract errors expose the stable code
+ok 12 - contract errors expose the stable code
+  ---
+  duration_ms: 0.6528
+  type: 'test'
+  ...
+1..12
+# tests 12
+# suites 0
+# pass 12
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 373.2106
+
+> workmanager@0.1.0 test:reports-bridge
+> node --test scripts/quality/reports-bridge.test.mjs
+
+TAP version 13
+# Subtest: 合法日报通过严格校验
+ok 1 - 合法日报通过严格校验
+  ---
+  duration_ms: 14.161
+  type: 'test'
+  ...
+# Subtest: M1 直接完成的日报接受未确认复盘结果与生命周期完成事实
+ok 2 - M1 直接完成的日报接受未确认复盘结果与生命周期完成事实
+  ---
+  duration_ms: 3.3576
+  type: 'test'
+  ...
+# Subtest: 日报缺字段、未知字段、汇总不一致和未确认矛盾全部拒绝
+ok 3 - 日报缺字段、未知字段、汇总不一致和未确认矛盾全部拒绝
+  ---
+  duration_ms: 6.0667
+  type: 'test'
+  ...
+# Subtest: 周报和月报按自然周/自然月边界校验
+ok 4 - 周报和月报按自然周/自然月边界校验
+  ---
+  duration_ms: 13.4493
+  type: 'test'
+  ...
+# Subtest: 历史结果校验执行结果、复盘状态和进度归属
+ok 5 - 历史结果校验执行结果、复盘状态和进度归属
+  ---
+  duration_ms: 6.4279
+  type: 'test'
+  ...
+# Subtest: 已清理事项的历史筛选项允许 null 生命周期状态
+ok 6 - 已清理事项的历史筛选项允许 null 生命周期状态
+  ---
+  duration_ms: 2.4971
+  type: 'test'
+  ...
+# Subtest: 历史查询条件在发 IPC 前校验日期、状态和范围
+ok 7 - 历史查询条件在发 IPC 前校验日期、状态和范围
+  ---
+  duration_ms: 4.2841
+  type: 'test'
+  ...
+1..7
+# tests 7
+# suites 0
+# pass 7
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 520.5861
+
+> workmanager@0.1.0 test:attachments-bridge
+> node --test scripts/quality/attachments-bridge.test.mjs
+
+TAP version 13
+# Subtest: 合法附件记录被完整解析
+ok 1 - 合法附件记录被完整解析
+  ---
+  duration_ms: 3.7596
+  type: 'test'
+  ...
+# Subtest: 附件记录字段集合、类型或空值不符合契约时拒绝
+ok 2 - 附件记录字段集合、类型或空值不符合契约时拒绝
+  ---
+  duration_ms: 2.3328
+  type: 'test'
+  ...
+# Subtest: 附件列表必须是数组且每条都有效
+ok 3 - 附件列表必须是数组且每条都有效
+  ---
+  duration_ms: 0.9775
+  type: 'test'
+  ...
+# Subtest: 文件选择器返回值只接受非空路径或取消
+ok 4 - 文件选择器返回值只接受非空路径或取消
+  ---
+  duration_ms: 0.6369
+  type: 'test'
+  ...
+# Subtest: 请求参数在发 IPC 前校验空值与空白
+ok 5 - 请求参数在发 IPC 前校验空值与空白
+  ---
+  duration_ms: 0.4836
+  type: 'test'
+  ...
+# Subtest: 契约错误信息不回显附件路径或工作内容
+ok 6 - 契约错误信息不回显附件路径或工作内容
+  ---
+  duration_ms: 0.6474
+  type: 'test'
+  ...
+1..6
+# tests 6
+# suites 0
+# pass 6
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 311.965
+
+> workmanager@0.1.0 test:maintenance-bridge
+> node --test scripts/quality/maintenance-bridge.test.mjs
+
+TAP version 13
+# Subtest: 清理数量必须一致且 total 等于各项之和
+ok 1 - 清理数量必须一致且 total 等于各项之和
+  ---
+  duration_ms: 4.4871
+  type: 'test'
+  ...
+# Subtest: 清理预览逐字段校验，到期状态和日期合法
+ok 2 - 清理预览逐字段校验，到期状态和日期合法
+  ---
+  duration_ms: 3.9917
+  type: 'test'
+  ...
+# Subtest: 清理结果与恢复后的清理结果使用同一套数量契约
+ok 3 - 清理结果与恢复后的清理结果使用同一套数量契约
+  ---
+  duration_ms: 1.2182
+  type: 'test'
+  ...
+# Subtest: 备份列表受限保留数量与文件名约束
+ok 4 - 备份列表受限保留数量与文件名约束
+  ---
+  duration_ms: 1.3912
+  type: 'test'
+  ...
+# Subtest: 恢复结果包含迁移标记、恢复前副本和保留清理结果
+ok 5 - 恢复结果包含迁移标记、恢复前副本和保留清理结果
+  ---
+  duration_ms: 2.1885
+  type: 'test'
+  ...
+# Subtest: 清理执行请求校验预览日期、事项 ID 和备份文件名
+ok 6 - 清理执行请求校验预览日期、事项 ID 和备份文件名
+  ---
+  duration_ms: 1.0788
+  type: 'test'
+  ...
+# Subtest: 恢复确认必须披露数据覆盖、丢失风险与保留规则
+ok 7 - 恢复确认必须披露数据覆盖、丢失风险与保留规则
+  ---
+  duration_ms: 4.2959
+  type: 'test'
+  ...
+1..7
+# tests 7
+# suites 0
+# pass 7
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 335.2471
+
+> workmanager@0.1.0 check:design-tokens
+> node scripts/quality/check-design-tokens.mjs
+
+DESIGN_TOKEN_CHECK=PASS files=42 violations=0 tokenFile=src/lib/ui/tokens.css
+
+> workmanager@0.1.0 test:design-tokens
+> node --test scripts/quality/design-tokens.test.mjs
+
+TAP version 13
+# Subtest: 使用 Design Token 的组件与 CSS 通过检查
+ok 1 - 使用 Design Token 的组件与 CSS 通过检查
+  ---
+  duration_ms: 6378.4741
+  type: 'test'
+  ...
+# Subtest: Svelte <style> 块中的 HEX 原始颜色导致检查失败
+ok 2 - Svelte <style> 块中的 HEX 原始颜色导致检查失败
+  ---
+  duration_ms: 5688.732
+  type: 'test'
+  ...
+# Subtest: 内联 style 属性中的 RGBA 原始颜色导致检查失败
+ok 3 - 内联 style 属性中的 RGBA 原始颜色导致检查失败
+  ---
+  duration_ms: 5416.1987
+  type: 'test'
+  ...
+# Subtest: Feature/UI CSS 文件中的 RGB/HSL 原始颜色不得被目录豁免
+ok 4 - Feature/UI CSS 文件中的 RGB/HSL 原始颜色不得被目录豁免
+  ---
+  duration_ms: 4741.8827
+  type: 'test'
+  ...
+# Subtest: 中央 Token 定义文件中的原始颜色不会被误报
+ok 5 - 中央 Token 定义文件中的原始颜色不会被误报
+  ---
+  duration_ms: 10388.3399
+  type: 'test'
+  ...
+# Subtest: 检查报告包含可复核的文件、行号、类型与原始值
+ok 6 - 检查报告包含可复核的文件、行号、类型与原始值
+  ---
+  duration_ms: 5646.5229
+  type: 'test'
+  ...
+# Subtest: --root 不存在 src/ 时检查以错误码 2 失败而不是静默通过
+ok 7 - --root 不存在 src/ 时检查以错误码 2 失败而不是静默通过
+  ---
+  duration_ms: 4288.2517
+  type: 'test'
+  ...
+# Subtest: 真实仓库当前代码通过 Design Token 静态检查
+ok 8 - 真实仓库当前代码通过 Design Token 静态检查
+  ---
+  duration_ms: 5385.6523
+  type: 'test'
+  ...
+# Subtest: style:color 静态硬编码 HEX 导致检查失败
+ok 9 - style:color 静态硬编码 HEX 导致检查失败
+  ---
+  duration_ms: 6145.8013
+  type: 'test'
+  ...
+# Subtest: style:background-color 静态硬编码 HEX 导致检查失败
+ok 10 - style:background-color 静态硬编码 HEX 导致检查失败
+  ---
+  duration_ms: 4754.3677
+  type: 'test'
+  ...
+# Subtest: StyleDirective 自定义 CSS 属性的静态硬编码颜色导致检查失败
+ok 11 - StyleDirective 自定义 CSS 属性的静态硬编码颜色导致检查失败
+  ---
+  duration_ms: 4914.6048
+  type: 'test'
+  ...
+# Subtest: 动态 style:color={rawColor} 引用硬编码颜色常量导致检查失败
+ok 12 - 动态 style:color={rawColor} 引用硬编码颜色常量导致检查失败
+  ---
+  duration_ms: 4526.2431
+  type: 'test'
+  ...
+# Subtest: 动态 style:color={alias} 引用颜色常量别名链导致检查失败
+ok 13 - 动态 style:color={alias} 引用颜色常量别名链导致检查失败
+  ---
+  duration_ms: 3737.3677
+  type: 'test'
+  ...
+# Subtest: 动态 style:color 直接使用硬编码字面量导致检查失败
+ok 14 - 动态 style:color 直接使用硬编码字面量导致检查失败
+  ---
+  duration_ms: 3498.2918
+  type: 'test'
+  ...
+# Subtest: 动态内联 style 属性引用硬编码颜色常量导致检查失败
+ok 15 - 动态内联 style 属性引用硬编码颜色常量导致检查失败
+  ---
+  duration_ms: 3759.6361
+  type: 'test'
+  ...
+# Subtest: 动态 StyleDirective 违规报告包含文件、行号、类型、原始值与常量信息
+ok 16 - 动态 StyleDirective 违规报告包含文件、行号、类型、原始值与常量信息
+  ---
+  duration_ms: 3746.5725
+  type: 'test'
+  ...
+# Subtest: StyleDirective 使用 Design Token 静态值通过检查
+ok 17 - StyleDirective 使用 Design Token 静态值通过检查
+  ---
+  duration_ms: 3277.8138
+  type: 'test'
+  ...
+# Subtest: 动态 style:color 引用 var(--color-text) 常量通过检查
+ok 18 - 动态 style:color 引用 var(--color-text) 常量通过检查
+  ---
+  duration_ms: 4354.787
+  type: 'test'
+  ...
+# Subtest: 常量别名链最终指向 Design Token 时通过检查
+ok 19 - 常量别名链最终指向 Design Token 时通过检查
+  ---
+  duration_ms: 4305.267
+  type: 'test'
+  ...
+# Subtest: 与样式无关的普通字符串即使包含 HEX 也不误报
+ok 20 - 与样式无关的普通字符串即使包含 HEX 也不误报
+  ---
+  duration_ms: 3781.084
+  type: 'test'
+  ...
+# Subtest: 同一文件中无关颜色字符串不影响合法 Token 动态样式通过
+ok 21 - 同一文件中无关颜色字符串不影响合法 Token 动态样式通过
+  ---
+  duration_ms: 4073.3585
+  type: 'test'
+  ...
+# Subtest: Svelte AST 解析失败时检查器明确报错且退出码为 2
+ok 22 - Svelte AST 解析失败时检查器明确报错且退出码为 2
+  ---
+  duration_ms: 3924.5612
+  type: 'test'
+  ...
+# Subtest: HTML 元素上的 STYLE 大写属性包含硬编码 HEX 导致检查失败
+ok 23 - HTML 元素上的 STYLE 大写属性包含硬编码 HEX 导致检查失败
+  ---
+  duration_ms: 4409.4924
+  type: 'test'
+  ...
+# Subtest: HTML 元素上的 Style 混合大小写属性包含硬编码 HEX 导致检查失败
+ok 24 - HTML 元素上的 Style 混合大小写属性包含硬编码 HEX 导致检查失败
+  ---
+  duration_ms: 4105.1292
+  type: 'test'
+  ...
+# Subtest: 大小写变体 style 属性使用合法 Design Token 通过检查
+ok 25 - 大小写变体 style 属性使用合法 Design Token 通过检查
+  ---
+  duration_ms: 3442.7335
+  type: 'test'
+  ...
+# Subtest: 普通 Svelte 组件自定义属性 Style/STYLE 不得误报
+ok 26 - 普通 Svelte 组件自定义属性 Style/STYLE 不得误报
+  ---
+  duration_ms: 3706.0481
+  type: 'test'
+  ...
+# Subtest: 大写 STYLE 的动态表达式保留原有常量检测能力
+ok 27 - 大写 STYLE 的动态表达式保留原有常量检测能力
+  ---
+  duration_ms: 4006.355
+  type: 'test'
+  ...
+# Subtest: 三元表达式包含硬编码 HEX 分支导致检查失败
+ok 28 - 三元表达式包含硬编码 HEX 分支导致检查失败
+  ---
+  duration_ms: 4008.7932
+  type: 'test'
+  ...
+# Subtest: 三元表达式两个结果分支均为硬编码颜色导致检查失败
+ok 29 - 三元表达式两个结果分支均为硬编码颜色导致检查失败
+  ---
+  duration_ms: 4080.1152
+  type: 'test'
+  ...
+# Subtest: 三元表达式结果分支引用硬编码 const 导致检查失败
+ok 30 - 三元表达式结果分支引用硬编码 const 导致检查失败
+  ---
+  duration_ms: 3925.8197
+  type: 'test'
+  ...
+# Subtest: 三元表达式结果分支引用 const 别名链导致检查失败
+ok 31 - 三元表达式结果分支引用 const 别名链导致检查失败
+  ---
+  duration_ms: 3979.5388
+  type: 'test'
+  ...
+# Subtest: 嵌套条件表达式结果分支包含硬编码颜色导致检查失败
+ok 32 - 嵌套条件表达式结果分支包含硬编码颜色导致检查失败
+  ---
+  duration_ms: 3761.9876
+  type: 'test'
+  ...
+# Subtest: 条件判断比较字符串包含 HEX 但结果分支全部为 Token 时通过检查
+ok 33 - 条件判断比较字符串包含 HEX 但结果分支全部为 Token 时通过检查
+  ---
+  duration_ms: 3832.6541
+  type: 'test'
+  ...
+# Subtest: 三元表达式两个结果分支都是合法 Token 时通过检查
+ok 34 - 三元表达式两个结果分支都是合法 Token 时通过检查
+  ---
+  duration_ms: 3580.4689
+  type: 'test'
+  ...
+# Subtest: 条件表达式与无关普通字符串共存时通过检查
+ok 35 - 条件表达式与无关普通字符串共存时通过检查
+  ---
+  duration_ms: 3677.2729
+  type: 'test'
+  ...
+# Subtest: 内联 style 属性中的三元表达式硬编码分支导致检查失败
+ok 36 - 内联 style 属性中的三元表达式硬编码分支导致检查失败
+  ---
+  duration_ms: 3635.0863
+  type: 'test'
+  ...
+# Subtest: 条件表达式分支中无法静态求值的表达式仍按未知处理
+ok 37 - 条件表达式分支中无法静态求值的表达式仍按未知处理
+  ---
+  duration_ms: 3948.5356
+  type: 'test'
+  ...
+# Subtest: HTML 原生元素小写 style 属性包含硬编码 HEX 导致检查失败
+ok 38 - HTML 原生元素小写 style 属性包含硬编码 HEX 导致检查失败
+  ---
+  duration_ms: 3479.8438
+  type: 'test'
+  ...
+# Subtest: Svelte 组件小写 style prop 包含 HEX 不得被识别为原生内联样式
+ok 39 - Svelte 组件小写 style prop 包含 HEX 不得被识别为原生内联样式
+  ---
+  duration_ms: 3747.4427
+  type: 'test'
+  ...
+# Subtest: 组件 style prop 与原生 div style 属性得到不同的检查结果
+ok 40 - 组件 style prop 与原生 div style 属性得到不同的检查结果
+  ---
+  duration_ms: 8231.6433
+  type: 'test'
+  ...
+# Subtest: Svelte 组件动态 style prop 引用硬编码颜色常量不得误报
+ok 41 - Svelte 组件动态 style prop 引用硬编码颜色常量不得误报
+  ---
+  duration_ms: 3877.3171
+  type: 'test'
+  ...
+# Subtest: Svelte 组件 Style 混合大小写 prop 包含 HEX 不得误报
+ok 42 - Svelte 组件 Style 混合大小写 prop 包含 HEX 不得误报
+  ---
+  duration_ms: 4993.7914
+  type: 'test'
+  ...
+# Subtest: Svelte 组件 STYLE 大写 prop 包含 HEX 不得误报
+ok 43 - Svelte 组件 STYLE 大写 prop 包含 HEX 不得误报
+  ---
+  duration_ms: 3964.9804
+  type: 'test'
+  ...
+# Subtest: Svelte 组件合法普通自定义属性不得误报
+ok 44 - Svelte 组件合法普通自定义属性不得误报
+  ---
+  duration_ms: 3811.7423
+  type: 'test'
+  ...
+# Subtest: svelte:element 上的原生 style 属性仍会被检查
+ok 45 - svelte:element 上的原生 style 属性仍会被检查
+  ---
+  duration_ms: 3730.512
+  type: 'test'
+  ...
+# Subtest: svelte:component 上的 style prop 不得被识别为原生内联样式
+ok 46 - svelte:component 上的 style prop 不得被识别为原生内联样式
+  ---
+  duration_ms: 3654.2694
+  type: 'test'
+  ...
+# Subtest: 组件 style prop 与原生 style 属性同文件时只报告原生元素
+ok 47 - 组件 style prop 与原生 style 属性同文件时只报告原生元素
+  ---
+  duration_ms: 3108.2078
+  type: 'test'
+  ...
+# Subtest: 原生元素 style 属性名大小写变体全部检查且不重复报告
+ok 48 - 原生元素 style 属性名大小写变体全部检查且不重复报告
+  ---
+  duration_ms: 3100.9409
+  type: 'test'
+  ...
+# Subtest: slot 与 title 原生元素的内联 style 检查能力不退化
+ok 49 - slot 与 title 原生元素的内联 style 检查能力不退化
+  ---
+  duration_ms: 3694.7458
+  type: 'test'
+  ...
+1..49
+# tests 49
+# suites 0
+# pass 49
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 215297.3437
