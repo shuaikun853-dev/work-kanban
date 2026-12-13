@@ -1,4 +1,4 @@
-# M5 数据清理 / 备份恢复 / 附件路径真实 WebView2 界面联测编排（Windows / PowerShell 7）
+﻿# M5 数据清理 / 备份恢复 / 附件路径真实 WebView2 界面联测编排（Windows / PowerShell 7）
 #
 # 覆盖：
 # 1. 原生路径守卫与新建隔离根；seed-m5.py 用真实 migration 0001～0013 创建 schema 13 库；
@@ -440,7 +440,7 @@ print("PY_AST_OK")
     # 3. 主场景最终状态（附件重选后保留 1 条；清理/恢复后 DUE 等已删除，O 已清空）。
     $probeAfterRestore = Invoke-M5Probe $main.Database 'after-restore' $main.FactsPath $main.BackupsDir
     Add-M5Check '只读探针(after-restore)：清理/恢复后生命周期与 schema' (
-        [int]$probeAfterRestore.schemaVersion -eq 14 -and
+        [int]$probeAfterRestore.schemaVersion -eq 15 -and
         [string]$probeAfterRestore.integrity -eq 'ok' -and
         $probeAfterRestore.dueItemPresent -eq $false -and
         $probeAfterRestore.abandonedItemPresent -eq $false -and
@@ -488,7 +488,7 @@ print("PY_AST_OK")
 
     $probeRestart = Invoke-M5Probe $main.Database 'restart' $main.FactsPath $main.BackupsDir
     Add-M5Check '只读探针(restart)：重启后 schema/事项/附件' (
-        [int]$probeRestart.schemaVersion -eq 14 -and
+        [int]$probeRestart.schemaVersion -eq 15 -and
         [string]$probeRestart.integrity -eq 'ok' -and
         $probeRestart.dueItemPresent -eq $false -and
         $probeRestart.abandonedItemPresent -eq $false -and
@@ -548,7 +548,7 @@ print("TRIGGER_INJECTED_OK")
 
     $probeRollback = Invoke-M5Probe $rollback.Database 'after-cleanup' $rollback.FactsPath $rollback.BackupsDir
     Add-M5Check '只读探针(rollback)：清理失败后 DUE/ABANDONED 与日志仍在' (
-        [int]$probeRollback.schemaVersion -eq 14 -and
+        [int]$probeRollback.schemaVersion -eq 15 -and
         [string]$probeRollback.integrity -eq 'ok' -and
         $probeRollback.dueItemPresent -eq $true -and
         $probeRollback.abandonedItemPresent -eq $true -and
@@ -579,7 +579,7 @@ print("TRIGGER_DROPPED_OK")
 
     $probeRetry = Invoke-M5Probe $rollback.Database 'after-restore' $rollback.FactsPath $rollback.BackupsDir
     Add-M5Check '只读探针(retry)：移除触发器后 DUE/ABANDONED 已删除，O 已清理' (
-        [int]$probeRetry.schemaVersion -eq 14 -and
+        [int]$probeRetry.schemaVersion -eq 15 -and
         [string]$probeRetry.integrity -eq 'ok' -and
         $probeRetry.dueItemPresent -eq $false -and
         $probeRetry.abandonedItemPresent -eq $false -and

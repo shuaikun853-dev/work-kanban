@@ -7,7 +7,8 @@
 //! - 备份是普通 SQLite 文件，不加密（DEC-028）。
 //! - 恢复前显式校验候选库并自动保留当前库；恢复成功后立即按保留规则清理，
 //!   旧备份不能让到期数据重新出现在正常使用的库中。
-//! - 任一失败都保留/恢复当前库，绝不让应用失去可用数据库。
+//! - 恢复失败时装回恢复前副本；回滚状态必须可靠持久化，写不进去时关闭数据库连接
+//!   （fail-closed），绝不让状态不明确的数据库继续被业务层写入。
 
 use std::fs;
 use std::io::{self, Write};
@@ -40,6 +41,9 @@ const RESTORE_STATE_FILE_NAME: &str = ".workmanager-restore-state.json";
 /// Debug 构建专用的恢复中断注入环境变量（Release 不读取）。
 #[cfg(debug_assertions)]
 const RESTORE_FAULT_ENV: &str = "WORKMANAGER_TEST_RESTORE_FAULT";
+/// Debug 构建专用的回滚状态写入失败注入环境变量（Release 不读取）。
+#[cfg(debug_assertions)]
+const ROLLBACK_STATE_FAULT_ENV: &str = "WORKMANAGER_TEST_RESTORE_ROLLBACK_STATE_FAULT";
 /// 故障注入模拟进程被强制结束时的退出码。
 #[cfg(debug_assertions)]
 const RESTORE_INTERRUPT_EXIT_CODE: i32 = 70;
@@ -94,7 +98,8 @@ impl BackupService {
     /// 从备份文件恢复数据库。
     ///
     /// `database_slot` 是应用持有的唯一数据库连接槽：恢复期间连接会被显式关闭并重新打开。
-    /// 恢复失败时尽量把当前库放回槽位；调用方必须把返回的槽位状态视为权威。
+    /// 恢复失败时尽量把当前库放回槽位；调用方必须把返回的槽位状态视为权威。回滚状态无法
+    /// 持久化时槽位保持为空，业务层不得再使用数据库，必须重启走启动阶段的自动恢复。
     ///
     /// 恢复前副本创建成功后先把恢复状态写入磁盘，再替换正式库；只有 schema、完整性检查与
     /// 保留期清理全部成功后才清除状态。进程在任一步被强制结束时，启动阶段由
@@ -334,6 +339,7 @@ impl BackupService {
         paths: &PortablePaths,
         pre_restore_file: &str,
     ) -> Result<(), MaintenanceError> {
+        inject_rollback_state_write_failure(paths);
         Self::write_restore_state(paths, pre_restore_file, true)
     }
 
@@ -571,13 +577,20 @@ fn rollback(paths: &PortablePaths, database_slot: &mut Option<Database>, pre_res
 }
 
 /// 数据库已确认可用时记录“已装回恢复前副本”，避免下次启动覆盖恢复失败后新增的数据。
+///
+/// 回滚状态写入失败时关闭数据库连接：状态不明确还继续提供可写连接，下次启动的自动恢复会
+/// 用恢复前副本覆盖回滚后新增的数据（M5-A03）。关闭后业务层立即失去连接，只能重启由启动
+/// 阶段按仍然有效的状态装回恢复前副本。
 fn record_rolled_back(
     paths: &PortablePaths,
-    database_slot: &Option<Database>,
+    database_slot: &mut Option<Database>,
     pre_restore_file: &str,
 ) {
-    if database_slot.is_some() {
-        let _ = BackupService::mark_restore_rolled_back(paths, pre_restore_file);
+    if database_slot.is_none() {
+        return;
+    }
+    if BackupService::mark_restore_rolled_back(paths, pre_restore_file).is_err() {
+        drop(database_slot.take());
     }
 }
 
@@ -654,6 +667,27 @@ fn inject_restore_interruption(stage: &str) {
     }
     #[cfg(not(debug_assertions))]
     let _ = stage;
+}
+
+/// Debug 构建专用：把已存在的恢复状态文件设为只读，让随后的原子替换按真实 I/O 失败。
+///
+/// 只用于验证“回滚状态无法持久化时数据库必须 fail-closed”；Release 构建为空实现，
+/// 不是 IPC，也不改变正常恢复语义。
+fn inject_rollback_state_write_failure(paths: &PortablePaths) {
+    #[cfg(debug_assertions)]
+    {
+        if std::env::var(ROLLBACK_STATE_FAULT_ENV).is_err() {
+            return;
+        }
+        let state_path = BackupService::restore_state_path(paths);
+        if let Ok(metadata) = fs::metadata(&state_path) {
+            let mut permissions = metadata.permissions();
+            permissions.set_readonly(true);
+            let _ = fs::set_permissions(&state_path, permissions);
+        }
+    }
+    #[cfg(not(debug_assertions))]
+    let _ = paths;
 }
 
 fn io_error(context: &'static str, path: &Path, source: io::Error) -> MaintenanceError {

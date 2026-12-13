@@ -480,6 +480,128 @@ fn failed_migration_during_restore_keeps_the_current_database_usable() {
     );
 }
 
+/// 回滚状态无法持久化时必须 fail-closed：恢复仍返回失败，但数据库连接被关闭，业务层不能
+/// 继续写入；重新启动按仍然有效的状态装回恢复前副本，不会覆盖任何回滚后新增的数据。
+///
+/// 写入失败使用真实文件系统故障：Debug 构建的测试接缝把已写入的状态文件设为只读，让
+/// `write_restore_state` 的原子替换按真实 `ERROR_ACCESS_DENIED` 失败（M5-A03）。
+#[test]
+fn restore_failure_that_cannot_persist_rolled_back_state_closes_the_database() {
+    let dir = TestDir::new("m5-restore-rollback-state-failure");
+    let data_root = dir.join("data-root");
+    fs::create_dir_all(&data_root).expect("创建故障注入数据根目录");
+    let paths = support::prepare_debug_paths(&data_root);
+
+    // 恢复前副本包含 ITEM 与 LATER；候选备份是 schema 13 且已存在 attachments 表，
+    // 0014 迁移必然失败，从而进入“装回恢复前副本”的分支。
+    {
+        let slot = Some(Database::initialize(&paths).expect("初始化数据库"));
+        seed_item(slot.as_ref().unwrap(), ITEM_ID, "虚构恢复前事项");
+        BackupService::create(slot.as_ref().unwrap(), &paths).expect("创建候选备份");
+        seed_item(slot.as_ref().unwrap(), LATER_ITEM_ID, "虚构恢复前新增事项");
+    }
+    let candidate_name = "workmanager-backup-20260105T010101001-abcd.db";
+    let broken_path = dir.join("schema13-conflict.db");
+    {
+        let mut connection = rusqlite::Connection::open(&broken_path).expect("创建冲突备份库");
+        apply_migrations(&mut connection, &broken_path, &MIGRATIONS[..13], 13)
+            .expect("应用 0001～0013");
+        connection
+            .execute_batch("CREATE TABLE attachments (id TEXT PRIMARY KEY NOT NULL);")
+            .expect("写入冲突表");
+        connection
+            .execute(
+                "INSERT INTO work_items \
+                     (id, project_id, title, lifecycle_status, importance, urgency, due_date, \
+                      description, work_link, pinned_rank, created_at, updated_at) \
+                 VALUES ('aa000000-0000-4000-8000-0000000000f4', NULL, '虚构冲突备份事项', \
+                         'in_progress', NULL, NULL, NULL, NULL, NULL, NULL, \
+                         '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')",
+                [],
+            )
+            .expect("写入冲突备份事项");
+    }
+    copy_into_backups(&paths, &broken_path, candidate_name);
+
+    // 子进程执行真实恢复：迁移失败 → 装回恢复前副本 → 回滚状态写入失败。
+    let status = run_child_restore_rollback_fault(&data_root, candidate_name);
+    assert_eq!(
+        status.code(),
+        Some(0),
+        "子进程必须确认恢复失败且数据库连接已关闭（连接未关闭时断言失败，退出码 101）"
+    );
+
+    // 回滚状态写入真实失败：状态文件保持 rolledBack=false，仍然指向恢复前副本。
+    let state_path = BackupService::restore_state_path(&paths);
+    assert!(
+        state_path.is_file(),
+        "状态写入失败必须保留原来的恢复状态文件"
+    );
+    let state: serde_json::Value =
+        serde_json::from_slice(&fs::read(&state_path).expect("读取恢复状态")).expect("状态 JSON");
+    assert_eq!(
+        state["rolledBack"], false,
+        "注入的只读故障必须让 rolledBack 状态真的写不进去"
+    );
+    assert!(
+        fs::metadata(&state_path)
+            .expect("状态文件元数据")
+            .permissions()
+            .readonly(),
+        "状态文件必须处于注入的只读状态，证明写入失败来自真实文件系统"
+    );
+
+    // 解除注入条件，模拟写入失败的外部原因消失后重新启动。
+    let mut permissions = fs::metadata(&state_path)
+        .expect("状态文件元数据")
+        .permissions();
+    permissions.set_readonly(false);
+    fs::set_permissions(&state_path, permissions).expect("解除只读属性");
+
+    // 状态不明确期间没有任何可写连接（子进程断言 slot 已关闭），所以自动恢复装回恢复前
+    // 副本不会覆盖任何新增数据；恢复后数据必须与恢复前完全一致。
+    let recovered = BackupService::recover_interrupted_restore(&paths)
+        .expect("重新启动必须能自动恢复")
+        .expect("必须检测到未完成的恢复状态");
+    assert_eq!(
+        recovered.schema_version().expect("恢复后 schema"),
+        LATEST_SCHEMA_VERSION
+    );
+    assert_eq!(
+        count(
+            recovered.connection(),
+            "SELECT count(*) FROM work_items WHERE id = ?1",
+            &[&ITEM_ID],
+        ),
+        1
+    );
+    assert_eq!(
+        count(
+            recovered.connection(),
+            "SELECT count(*) FROM work_items WHERE id = ?1",
+            &[&LATER_ITEM_ID],
+        ),
+        1,
+        "恢复前新增的数据必须随恢复前副本保留"
+    );
+    assert!(
+        !state_path.exists(),
+        "自动恢复成功后必须清除恢复状态，保证后续正常启动"
+    );
+    drop(recovered);
+
+    let database = Database::initialize(&paths).expect("自动恢复后正常启动");
+    assert_eq!(
+        count(
+            database.connection(),
+            "SELECT count(*) FROM work_items",
+            &[]
+        ),
+        2,
+        "状态不明确期间不可能写入，重启后不得出现数据丢失或重复"
+    );
+}
+
 #[test]
 fn restore_enforces_retention_so_an_old_backup_cannot_bring_back_expired_archives() {
     let dir = TestDir::new("m5-backup-retention");
@@ -597,6 +719,46 @@ fn run_child_restore(data_root: &Path, backup_name: &str, stage: &str) -> std::p
         .stderr(Stdio::null())
         .status()
         .expect("spawn interrupted restore child")
+}
+
+const CHILD_ROLLBACK_ROOT_ENV: &str = "WM_M5_RESTORE_ROLLBACK_ROOT";
+const CHILD_ROLLBACK_BACKUP_ENV: &str = "WM_M5_RESTORE_ROLLBACK_BACKUP";
+/// 与 `maintenance::backup` 的 Debug 构建回滚状态写入故障注入对应的环境变量。
+const ROLLBACK_STATE_FAULT_ENV: &str = "WORKMANAGER_TEST_RESTORE_ROLLBACK_STATE_FAULT";
+
+/// 子进程辅助：回滚状态无法持久化时恢复必须关闭数据库连接（fail-closed）。
+#[test]
+fn child_restore_rollback_fault() {
+    let Ok(root) = std::env::var(CHILD_ROLLBACK_ROOT_ENV) else {
+        return;
+    };
+    let backup_name =
+        std::env::var(CHILD_ROLLBACK_BACKUP_ENV).expect("child rollback backup environment");
+    let paths = support::prepare_debug_paths(Path::new(&root));
+    let mut slot = Some(Database::initialize(&paths).expect("child open database"));
+    let error = BackupService::restore(&paths, &mut slot, &backup_name)
+        .expect_err("回滚状态无法持久化时恢复必须返回失败");
+    assert_eq!(error.code(), "backup-restore-failed");
+    assert!(
+        slot.is_none(),
+        "回滚状态无法持久化时必须关闭数据库连接，业务层不得继续写入"
+    );
+    std::process::exit(0);
+}
+
+fn run_child_restore_rollback_fault(
+    data_root: &Path,
+    backup_name: &str,
+) -> std::process::ExitStatus {
+    Command::new(std::env::current_exe().expect("current test executable"))
+        .args(["--exact", "child_restore_rollback_fault", "--nocapture"])
+        .env(CHILD_ROLLBACK_ROOT_ENV, data_root)
+        .env(CHILD_ROLLBACK_BACKUP_ENV, backup_name)
+        .env(ROLLBACK_STATE_FAULT_ENV, "1")
+        .stdout(Stdio::null())
+        .stderr(Stdio::inherit())
+        .status()
+        .expect("spawn rollback state fault child")
 }
 
 /// 在真实子进程中于四个恢复阶段强制结束进程，模拟重新启动后的自动恢复：

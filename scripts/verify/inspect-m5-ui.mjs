@@ -1326,7 +1326,7 @@ async function stageFirst() {
   if (!(await waitFor(`document.querySelector('[data-edit-work-item="${IDS.open}"]') !== null`, 'A4 损坏恢复后库仍可用'))) return;
   check('a4.invalid.dbStillUsable', true, '损坏备份失败后 OPEN 仍在待安排');
 
-  // 旧 schema 备份：恢复后迁移到 14，并显示旧备份事项。
+  // 旧 schema 备份：恢复后迁移到 15，并显示旧备份事项。
   if (!(await openPrimaryPage('设置', '[data-backup-section]', '设置页备份区加载（旧 schema）'))) return;
   if (!(await waitFor(
     `document.querySelector('[data-backup-entry][data-backup-file="${facts.backupFiles.oldSchema}"] [data-action="restore-backup"]') !== null`,
