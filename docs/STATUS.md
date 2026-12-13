@@ -227,7 +227,7 @@ M5 的三类待决事项已于 2026-12-11 由用户全部确认，当前没有�
 6. M2-05 标题栏验收包括右上角最小化、最大化／还原、关闭图标按钮、扩大点击区域和调大 WorkManager 标题字号（DEC-036），已由 Debug 实机、最小窗口检查与用户验收覆盖。
 7. 后续任务仍按阶段取得独立复核、用户验收和合并授权；AI 不擅自合并 PR。
 8. M4-01～M4-03 已完成第四轮最终独立复核、用户验收与合并收口；PR #25 已于 2026-12-11 合并至 main，合并提交 `bcf5cde069d334acf9f38a90e2d406c73e7afbd4`。独立门禁通过、Debug 真实 WebView2 E2E 83/83 PASS；Release 与历史遗留边界仍按 M4-REPORT 披露。
-9. M5 已于 2026-12-11 启动并完成开发自测与阶段联测，随后完成 M5-A01～A06 与第二轮遗留 P1/P2 定点修复（`489fcc3`）：`task/M5-attachments-cleanup-backup` 分支，schema 15（migration `0014_attachments`、`0015_focus_events_independent_retention`）；修复后 `cargo test -p workmanager-core` 303 passed / 0 failed / 2 ignored、workspace 362 passed / 0 failed / 2 ignored，前端 0 错误 0 警告 + 163 Bridge 测试，Windows PowerShell 5.1 Debug 真实 WebView2 E2E **142/142 PASS**（连续三次）。Release、真实断电与 Rust 启动进程内故障注入未验证。当前「定向修复完成，等待第三轮最终独立审计」，PR #27 保持 OPEN；未审计通过、未验收、未合并。
+9. M5 已于 2026-12-11 启动并完成开发自测与阶段联测，随后完成 M5-A01～A06 与第二轮遗留 P1/P2 定点修复（`489fcc3`）：`task/M5-attachments-cleanup-backup` 分支，schema 15（migration `0014_attachments`、`0015_focus_events_independent_retention`）；修复后 `cargo test -p workmanager-core` 303 passed / 0 failed / 2 ignored、workspace 362 passed / 0 failed / 2 ignored，前端 0 错误 0 警告 + 163 Bridge 测试，Windows PowerShell 5.1 Debug 真实 WebView2 E2E **142/142 PASS**（连续三次）。Release、真实断电与 Rust 启动进程内故障注入未验证。第三轮最终独立审计已于 2026-12-14 通过；用户验收进行中，PR #27 保持 OPEN、未合并。
 
 ---
 
@@ -243,7 +243,7 @@ M5 的三类待决事项已于 2026-12-11 由用户全部确认，当前没有�
 - 未取得用户决定的方案只能标记为建议或待确认。
 - 所有状态变化必须同步更新 DEVELOPMENT_PLAN.md 和 STATUS.md，并保留历史证据。
 
-**当前结论** M1、M2、M3、M4 已完成用户验收并合入 main。M4 最终独立复核基线 `c67ec6f21aedb7a04aab39a416b70600f2a49746`，第四轮最终独立复核通过；用户于 2026-12-11 确认 M4 用户验收通过并授权合并 PR #25。PR #25 已以 Merge Commit 合并至 main，合并提交 `bcf5cde069d334acf9f38a90e2d406c73e7afbd4`。M5 已在 `task/M5-attachments-cleanup-backup` 完成开发自测与阶段联测，并按最终独立审计意见完成 M5-A01～A06 定向修复：schema 15（migration `0014_attachments`、`0015_focus_events_independent_retention`）、附件路径关联、保留清理、执行事件独立一年保留、SQLite 备份恢复与恢复中断自动恢复；修复后 `cargo test --workspace` 360 passed / 0 failed / 2 ignored，前端 0 错误 0 警告 + 163 Bridge 测试、构建通过；修复前 Debug 真实 WebView2 142/142 PASS 保留。M5 当前「定向修复完成，等待独立审计」，未审计通过、未验收、未合并；修复后 Windows E2E、Release 便携包、DPI、最小窗口、真实断电/杀进程和既有 M1～M4 检查器在 schema 15 上的重跑仍按 [M5-REPORT.md](testing/reports/M5-REPORT.md) 第 10.6 节披露为未验证。
+**当前结论** M1、M2、M3、M4 已完成用户验收并合入 main。M4 最终独立复核基线 `c67ec6f21aedb7a04aab39a416b70600f2a49746`，第四轮最终独立复核通过；用户于 2026-12-11 确认 M4 用户验收通过并授权合并 PR #25。PR #25 已以 Merge Commit 合并至 main，合并提交 `bcf5cde069d334acf9f38a90e2d406c73e7afbd4`。M5 已在 `task/M5-attachments-cleanup-backup` 完成开发自测与阶段联测，并按最终独立审计意见完成 M5-A01～A06 定向修复：schema 15（migration `0014_attachments`、`0015_focus_events_independent_retention`）、附件路径关联、保留清理、执行事件独立一年保留、SQLite 备份恢复与恢复中断自动恢复；第三轮最终独立审计复测 `cargo test --workspace` 362 passed / 0 failed / 2 ignored，前端 Node 163 passed / 0 failed、Svelte 0 errors / 0 warnings、构建通过；Windows PowerShell 5.1 Debug 真实 WebView2 E2E 142/142 PASS。M5 第三轮最终独立审计已于 2026-12-14 通过，当前用户验收进行中，PR #27 OPEN、未合并。Release 便携包、DPI/最小窗口、原生文件选择器真实对话框、真实断电/杀进程及既有 M1～M4 检查器在 schema 15 上的重跑仍按 [M5-REPORT.md](testing/reports/M5-REPORT.md) 第 11、12 节披露为未验证。
 
 
 ## 8. M4 第四轮最终独立复核与用户验收（2026-12-11）
