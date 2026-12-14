@@ -38,7 +38,7 @@ Release 构建命令：`npm run tauri build -- --no-bundle`。现有产物为 `t
 ## 本次范围
 
 1. 检查当前 Release 构建和现有便携验证链路，确认它们在 schema 15 下的真实状态。
-2. 产出一个清晰、可复制的绿色便携发布目录及 ZIP 包。默认不带用户数据的 `data/` 目录；首次运行由程序在 EXE 同级创建数据目录。包内只放运行所需文件和简短使用说明。
+2. 产出一个清晰、可复制的绿色便携发布目录及 ZIP 包。建议输出到 `target/release/portable/WorkManager-portable-<version>/`，并生成 `target/release/WorkManager-portable-<version>.zip`；版本号从当前 Tauri 配置读取，不得硬编码旧版本。默认不带用户数据的 `data/` 目录；首次运行由程序在 EXE 同级创建数据目录。包内只放运行所需文件和简短使用说明，构建产物留在 gitignored 的 `target/` 下，不提交二进制。
 3. 不启用 MSI、NSIS 或其他安装器；不改为系统安装模式；不增加运行时依赖。
 4. 用真实 Release EXE 在 D 盘隔离目录执行首次启动和目录移动验证：在路径 A 启动并写入虚构测试数据，正常关闭后将整个应用目录移动到路径 B，再从 B 启动，确认原有数据可读、新写入可持久化，数据库与 WebView2 数据目录均跟随新 EXE 路径。
 5. 复用现有 `verify-release-portable.ps1`。若发现它对 schema 15 的期望确实过时，只修正本任务所需的最小位置并实跑验证；不得把机械改常量当作通过证据。
