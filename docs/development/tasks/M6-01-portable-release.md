@@ -1,0 +1,89 @@
+# M6-01：绿色便携包与目录移动
+
+## 任务与基线
+
+- **任务 ID：** M6-01
+- **所属阶段：** M6 发布与最终验收
+- **目标：** 产出可在 Windows 10 上解压即用的绿色便携包，并用真实 Release EXE 验证整个应用目录移动后，数据库和 WebView2 数据仍跟随 EXE 所在目录。
+- **任务分支：** `task/M6-01-portable-release`
+- **固定开工基线：** main / `6d67d56d598475885770947be7715a92568cfdeb`
+- **前置条件：** M5 PR #27 已合并至 main。M5 第三轮最终独立审计通过；用户于 2026-12-14 明确豁免 M5 单独手工验收并授权合并。豁免不是 M5 用户验收通过。
+- **PR：** 尚未创建；本任务完成后由开发代理创建本任务 PR。
+- **当前 schema：** 15（migration 0014、0015 已在 main）。
+
+## 强制开发理念与 Skill
+
+本任务必须遵循根目录 `AGENTS.md` 第 0、8 节、`docs/development/DEVELOPMENT_PHILOSOPHY.md` 和 `docs/development/DEVELOPMENT_TASK_TEMPLATE.md`。
+
+代码开发开始前必须实际加载：
+- Ponytail（full）：<https://github.com/DietrichGebert/ponytail/blob/main/skills/ponytail/SKILL.md>
+- Matt Pocock Implement：<https://github.com/mattpocock/skills/blob/main/skills/engineering/implement/SKILL.md>
+
+按实际需要加载 TDD、Bug 诊断或 Code Review Skill。不能读取时如实记录，不得虚报已加载。DeepSeek Harness 负责代码实现、自测和提交；独立审计由独立审计对话负责。不得自行宣布独立审计通过或合并 PR。
+
+WorkManager 是个人自用的 Windows 本地软件。先理解现有实现和调用链，优先复用；只做本任务必要的最小完整实现，不增加安装器、自动更新、云同步、账号体系、通用发布框架或其他未确认功能。
+
+## 当前代码事实（以本任务固定基线为准）
+
+| 位置 | 已有事实 |
+|---|---|
+| `src-tauri/tauri.conf.json` | 当前版本为 `0.1.0`；`bundle.active=false`，当前 Release 通过 `--no-bundle` 生成 EXE，不生成 MSI/NSIS 安装器 |
+| `crates/workmanager-core/src/portable_paths.rs` | Release 数据根目录为 EXE 同级 `data/`；仅允许 D 盘本地路径；数据库、缓存、日志、配置、临时、备份和 WebView2 目录均位于该数据根目录；路径异常时 fail-closed，不回退 AppData、系统 Temp 或其他盘 |
+| `src-tauri/src/lib.rs` | 在创建主窗口前解析并验证便携路径；通过 WebView2 `data_directory` 指向 EXE 旁的绝对便携目录 |
+| `scripts/verify/verify-release-portable.ps1` | 已有真实 Release 便携运行验证，覆盖首次启动、数据目录、WebView2 profile、SQLite 完整性与持久化、环境变量隔离和 C 盘目录基线；先检查其 schema 期望是否适配 schema 15 |
+| `scripts/verify/verify-release-faults.ps1` | 已有 Release 启动异常路径验证；是否属于本任务必要回归，先依据本次改动范围决定，不要无差别重跑全部历史脚本 |
+
+Release 构建命令：`npm run tauri build -- --no-bundle`。现有产物为 `target/release/workmanager.exe`。产品版本、文件名和最终包布局必须以仓库真实配置核对，不得伪造版本或假设产物名称。
+
+## 本次范围
+
+1. 检查当前 Release 构建和现有便携验证链路，确认它们在 schema 15 下的真实状态。
+2. 产出一个清晰、可复制的绿色便携发布目录及 ZIP 包。默认不带用户数据的 `data/` 目录；首次运行由程序在 EXE 同级创建数据目录。包内只放运行所需文件和简短使用说明。
+3. 不启用 MSI、NSIS 或其他安装器；不改为系统安装模式；不增加运行时依赖。
+4. 用真实 Release EXE 在 D 盘隔离目录执行首次启动和目录移动验证：在路径 A 启动并写入虚构测试数据，正常关闭后将整个应用目录移动到路径 B，再从 B 启动，确认原有数据可读、新写入可持久化，数据库与 WebView2 数据目录均跟随新 EXE 路径。
+5. 复用现有 `verify-release-portable.ps1`。若发现它对 schema 15 的期望确实过时，只修正本任务所需的最小位置并实跑验证；不得把机械改常量当作通过证据。
+6. 如现有实现已经满足要求，不要为了“做点改动”而改写 `PortablePaths` 或 Tauri 启动逻辑。
+
+## 明确排除
+
+- 不执行完整断网测试和 ProcMon / D 盘写入审计（M6-02）。
+- 不完成全部数据库损坏、Migration 故障、强制结束、备份恢复和真实断电测试（M6-03）。
+- 不处理托盘、提醒、Toast、开机启动、原生文件选择器、DPI 和最小窗口完整验收（M6-04 / M6-05）。
+- 不重跑或机械修改所有 M1～M4 历史验证脚本；统一由 M6-03 / M6-05 安排。
+- 不修改 M5 业务功能、schema 或已合并 migration，除非本任务中发现可直接复现且阻断便携发布的真实缺陷；发现后先说明影响和最小修复方案。
+- 不触碰用户正式目录 `D:\\WorkManager`，不读取或复制用户真实工作数据，不在测试中操作真实附件。
+
+## 逐项验收
+
+| 编号 | 用户操作或检查 | 预期结果 | 状态 | 实际证据 |
+|---|---|---|---|---|
+| A1 | 从固定基线构建 Release | `npm run tauri build -- --no-bundle` 成功；记录版本、EXE 路径、大小和 SHA-256 | 未验证 | 待填写 |
+| A2 | 检查绿色便携包 | 解压后有可直接双击的 EXE 和简短使用说明；不需要安装器；包内不包含用户数据或历史测试数据 | 未验证 | 待填写 |
+| A3 | 首次启动便携包 | 在 D 盘隔离目录启动真实 Release EXE；自动创建 EXE 同级 `data/`、数据库和 WebView2 目录；数据库 schema 为 15；应用可正常打开和退出 | 未验证 | 待填写 |
+| A4 | 整目录移动 | 在隔离目录路径 A 写入虚构数据并关闭应用；将整个应用目录移动到路径 B；从 B 启动后原数据可读、新数据可写且重启后仍存在；路径记录指向 B，不依赖 A | 未验证 | 待填写 |
+| A5 | 便携路径边界 | 数据库、缓存、日志、临时、备份和 WebView2 数据均位于 B 下的 `data/`；没有因本次运行新增的 AppData、LocalAppData、系统 Temp 或其他盘回退 | 未验证 | 待填写 |
+| A6 | 现有 Release 便携验证 | `verify-release-portable.ps1` 在 schema 15 下真实执行；PASS/FAIL/WARN 按实际结果记录，不能把 WARN 写成 PASS | 未验证 | 待填写 |
+| A7 | 变更质量门禁 | 若改动代码/脚本，运行受影响测试、`cargo fmt --all -- --check`、`npm run check`、`npm run build` 和 `git diff --check`；无关门禁不为凑数量而重复执行 | 未验证 | 待填写 |
+
+## 测试数据与安全约束
+
+- 所有实机验证只使用 `D:\\WorkManager-test-data\\m6-01-<unique>` 下的隔离目录和虚构数据。
+- 严禁在正式目录 `D:\\WorkManager` 中运行测试、覆盖文件或创建测试数据。
+- 只操作本任务创建的隔离目录和进程；清理前核对路径与本轮身份，不能清理用户目录或其他测试任务目录。
+- 目录移动测试必须使用可丢弃的虚构数据库，不使用真实工作数据。
+- 不得删除、移动、覆盖或重命名任何真实附件文件。
+- 不得声称已完成全面 C 盘写入审计；M6-02 负责更严格的离线与 D 盘写入审计。
+- 如果发现路径安全问题，优先停止并保留现场，不得通过静默回退路径“修复”。
+
+## 交付与下一步
+
+交付时必须提供：
+- Release 版本、EXE SHA-256、包目录结构和 ZIP 路径。
+- A1～A7 每项的实际状态（通过 / 失败 / 未验证）及可复核证据。
+- 目录 A → B 移动前后数据库与 WebView2 实际路径、虚构数据读写结果。
+- 运行过的命令、退出码、完整测试汇总和证据目录。
+- Skill 实际加载记录及上游 commit SHA；无法读取时说明原因。
+- 修改文件清单、Git 基线/最终 HEAD、工作区状态和 PR 链接。
+- 未完成事项、风险、影响、回滚方式；不得把 M6-02～M6-05 的工作混入本任务。
+
+本任务完成后停止，不自动开始 M6-02。等待独立审计、用户验收/豁免和用户单独合并授权。
