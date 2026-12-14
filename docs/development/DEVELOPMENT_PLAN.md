@@ -2,10 +2,10 @@
 
 **版本：** V3.2\
 **制定日期：** 2026-11-25\
-**计划状态：** V1 正式路线基线。main 已包含 M3 PR #24（合并提交 a07be52b73c44f37e6ab8904d71df129cd3bff40）和 M4 PR #25（合并提交 bcf5cde069d334acf9f38a90e2d406c73e7afbd4）；M3、M4 均已完成独立复核、用户验收并合入。M5 主体开发与定向修复已完成，第三轮最终独立审计于 2026-12-14 通过，当前进入用户验收；PR #27 保持 OPEN、未合并。M0 遗留事项仍按本计划状态表跟踪。\
+**计划状态：** V1 正式路线基线。main 已包含 M3 PR #24（合并提交 a07be52b73c44f37e6ab8904d71df129cd3bff40）和 M4 PR #25（合并提交 bcf5cde069d334acf9f38a90e2d406c73e7afbd4）；M3、M4 均已完成独立复核、用户验收并合入。M5 第三轮最终独立审计通过；用户于 2026-12-14 明确豁免 M5 单独手工验收并授权合并 PR #27，未验证发布边界转入 M6。PR #27 正按授权收口；M6 已启动任务准备，待 PR #27 合并后以 main 为基线。M0 遗留事项仍按本计划状态表跟踪。\
 **产品定位：** Windows 个人本地工作管理软件\
 **开发方式：** DeepSeek Harness 负责实际代码实现、自测和提交；独立审计由独立审计对话负责；独立审计、用户验收和合并授权分别管理\
-**最近修订：** 2026-12-14。M4 第四轮最终独立复核通过、用户验收通过，PR #25 已合并至 main（`bcf5cde069d334acf9f38a90e2d406c73e7afbd4`）；schema 保持 13。M5 已在分支 `task/M5-attachments-cleanup-backup` 完成主体开发与定向修复（schema 14 → 15）；第三轮最终独立审计通过，当前进入用户验收，PR #27 保持 OPEN、未合并。
+**最近修订：** 2026-12-14。M4 第四轮最终独立复核通过、用户验收通过，PR #25 已合并至 main（`bcf5cde069d334acf9f38a90e2d406c73e7afbd4`）；schema 保持 13。M5 分支 `task/M5-attachments-cleanup-backup`（schema 14 → 15）第三轮最终独立审计通过；用户明确豁免单独手工验收并授权合并 PR #27，未验证边界转入 M6。M6 已启动任务准备，正式开发基线待 PR #27 合并后确定。
 
 ---
 
@@ -122,8 +122,8 @@ T1-01～T1-04 保留为历史实现和审计编号。后续新业务开发统一
 | M2 | 每日工作管理 | 全局优先级与置顶、每日计划、当前工作、进度记录、四个真实页面 | **已验收、已合并。** 复核基线 `2d69e608`，R2 修复 `ddaaede`，复核实测 `ad8725d`，用户验收 2026-12-07 通过；[PR #22](https://github.com/shuaikun853-dev/work-kanban/pull/22) 合入 main `4ac65db`；schema 8 → 11 |
 | M3 | 每日复盘与提醒 | 工作日历、到岗记录、逐项复盘、提醒、托盘后台与开机启动 | **R8 独立复核通过；2026-12-10 用户验收通过；PR #24 已合并 main**（合并提交 a07be52b73c44f37e6ab8904d71df129cd3bff40；schema 11 → 12；migration `0012_daily_review_and_calendar` 已进入 main；R8 时钟 16/16、隔离 97/97（含 E2E 82/82）、Toast 32/32；遗留边界见 STATUS.md / M3-REPORT.md；M4 已在后续任务中启动，状态见 M4 记录） |
 | M4 | 历史查询与报表 | 四种维度查询、日报、周报、月报和统计口径 | **第四轮最终独立复核通过；2026-12-11 用户验收通过；已合并 main。** 分支 `task/M4-history-reports`，最终产品代码/测试基线 `c67ec6f`，合并提交 `bcf5cde069d334acf9f38a90e2d406c73e7afbd4`；schema 12 → 13，migration `0013_daily_report_snapshots`。独立门禁通过，Debug 真实 WebView2 E2E 83/83 PASS。证据见 [M4-REPORT.md](../testing/reports/M4-REPORT.md) 第 13 节 |
-| M5 | 附件、清理与备份 | 附件路径、保留期清理、用户确认后的备份恢复 | **第三轮最终独立审计通过；用户验收进行中；PR #27 OPEN、未合并。** 分支 `task/M5-attachments-cleanup-backup`，PR [#27](https://github.com/shuaikun853-dev/work-kanban/pull/27) 保持 OPEN；开工基线 main `48f39f7`（schema 13），migration `0014_attachments`（schema 14）与 `0015_focus_events_independent_retention`（schema 15）；用户 2026-12-11 确认 DEC-039（日历月保留期）、DEC-041（手动备份 5 份）、DEC-042（恢复确认 + 恢复后立即清理）。逐项证据见 [M5-REPORT.md](../testing/reports/M5-REPORT.md) |
-| M6 | 发布与最终验收 | 便携包、断网、D 盘审计、Windows 实机验收 | 未开始 |
+| M5 | 附件、清理与备份 | 附件路径、保留期清理、用户确认后的备份恢复 | **第三轮最终独立审计通过；用户于 2026-12-14 明确豁免单独手工验收并授权合并 PR #27。** 未验证的 Release/Windows 实机边界不计为 M5 通过，统一转入 M6；分支 `task/M5-attachments-cleanup-backup`，开工基线 main `48f39f7`（schema 13），migration `0014_attachments`（schema 14）与 `0015_focus_events_independent_retention`（schema 15）；用户 2026-12-11 确认 DEC-039（日历月保留期）、DEC-041（手动备份 5 份）、DEC-042（恢复确认 + 恢复后立即清理）。逐项证据见 [M5-REPORT.md](../testing/reports/M5-REPORT.md) |
+| M6 | 发布与最终验收 | 便携包、断网、D 盘审计、Windows 实机验收 | **已启动任务准备；PR #27 合并后以 main 为基线执行 M6-01。** |
 
 ---
 
@@ -293,11 +293,19 @@ M0-06-SUP-01 是独立补充修复，不是 M0-06 本身。M0-06 仍保持只读
 
 **M5-01～M5-03 实现范围（2026-12-11）：** 分支 `task/M5-attachments-cleanup-backup`，开工基线 main `48f39f7474684194e1b58df2863e1fe0b6d2f3f8`（schema 13）。用户 2026-12-11 确认 OPEN-007（DEC-039 日历月）、OPEN-001（DEC-041 仅手动 + 5 份）、OPEN-002/003（DEC-042 恢复确认与立即清理）。追加 migration `0014_attachments`（schema 13 → 14，附件只存路径/展示名/关联，`ON DELETE CASCADE`）；新增 Rust Core `attachments` 与 `maintenance`（保留清理 + SQLite 在线备份/轮转/恢复）；新增 11 个 typed IPC 和严格 Bridge；工作详情加入附件区域，设置页加入「数据清理」和「数据备份与恢复」。**开发自测与阶段联测完成（自测通过，待独立审计）：** `cargo test --workspace` 352 passed / 0 failed / 2 ignored；前端检查 0 错误 0 警告 + 162 项 Bridge 测试；真实 Debug WebView2 E2E **142/142 PASS**（first 77、restart 16、rollback 5、rollback-retry 3、编排 41）；联测发现并修复 `M5-ABANDONED-ENTRY-SNAPSHOT`。详细证据见 [M5-REPORT.md](../testing/reports/M5-REPORT.md)。
 
-**M5 最终独立审计定向修复（2026-12-11）：** 审计基线 HEAD `caa3c960e4fe60017d0f4149e3b41dfb52e72680`。按审计意见定向修复 M5-A01～A06：状态历史按 `write_order` 判断最新状态；新增 migration `0015_focus_events_independent_retention`（schema 14 → 15，执行事件独立一年保留、不随工作档案级联删除并保留原始事项 ID）；恢复状态持久化与启动自动装回恢复前副本；恢复完成前保护候选文件不被轮转删除；一年边界改为到期业务日期次日零点；恢复确认补齐数据丢失与保留规则披露。修复后 `cargo test --workspace` **360 passed / 0 failed / 2 ignored**（38 个套件），前端 0 错误 0 警告 + **163** 项 Bridge 测试；修复后未重跑 Windows E2E/Release/真实断电。当前状态：**定向修复完成，等待独立审计**；未验收、未合并。
+**M5 最终独立审计定向修复（2026-12-11）：** 审计基线 HEAD `caa3c960e4fe60017d0f4149e3b41dfb52e72680`。按审计意见定向修复 M5-A01～A06：状态历史按 `write_order` 判断最新状态；新增 migration `0015_focus_events_independent_retention`（schema 14 → 15，执行事件独立一年保留、不随工作档案级联删除并保留原始事项 ID）；恢复状态持久化与启动自动装回恢复前副本；恢复完成前保护候选文件不被轮转删除；一年边界改为到期业务日期次日零点；恢复确认补齐数据丢失与保留规则披露。修复后 `cargo test --workspace` **360 passed / 0 failed / 2 ignored**（38 个套件），前端 0 错误 0 警告 + **163** 项 Bridge 测试；修复后未重跑 Windows E2E/Release/真实断电。第三轮最终独立审计于 2026-12-14 通过；用户随后明确豁免 M5 单独手工验收并授权合并 PR #27。未验证的 Release/Windows 实机边界移交 M6，见 M5-REPORT.md 第 13 节。
 
 ## 12. M6：发布与最终验收
 
 **目标：** 交付能够长期日常使用的 Windows 10 绿色便携版。
+
+**启动状态（2026-12-14）：** 用户已授权 M5 PR #27 收口。PR 合并后以最新 `main` 为唯一 M6 基线；不在 M5 分支继续叠加 M6 代码。M6 只做发布、真实环境验证和必要的最小缺陷修复，不新增业务功能。
+
+**M5 未验证边界移交清单（均保持未验证，不追溯记为 M5 PASS）：**
+- Release 便携包中的附件、数据清理、备份与恢复：纳入 M6-01 / M6-03。
+- 真实断电或任务管理器强制结束、Tauri 真实启动进程内 A03 恢复故障注入：纳入 M6-03。
+- 原生文件选择器真实对话框、DPI、最小窗口：纳入 M6-04 / M6-05。
+- M1～M4 既有验证脚本在 schema 15 上的完整重跑：纳入 M6-03 / M6-05；不得只以机械修改 schema 常量作为通过证据。
 
 | 任务 | 内容 | 核心验收 |
 |---|---|---|
@@ -305,12 +313,12 @@ M0-06-SUP-01 是独立补充修复，不是 M0-06 本身。M0-06 仍保持只读
 | M6-02 | 断网运行与 D 盘写入审计 | 断网可完成核心功能流程，不上传个人工作数据；D 盘写入审计确认没有静默写入 C 盘 |
 | M6-03 | 数据完整性、异常退出与 Migration 回滚 | 数据库完整性检查通过；异常退出可恢复；Migration 失败可回滚；数据清理完成；用户确认备份策略后验证备份恢复 |
 | M6-04 | Windows 集成验收 | 托盘隐藏、后台提醒、用户主动退出、用户设置的开机启动、用户主动授权后的 Toast 全部按确认规则工作 |
-| M6-05 | Windows 10 实机最终验收 | 在真实 Windows 10 机器上按 PRD 验收清单完成全流程验收；M0～M5 中纳入 V1 的任务全部完成独立审计和用户验收 |
+| M6-05 | Windows 10 实机最终验收 | 在真实 Windows 10 机器上按 PRD 验收清单完成全流程验收；M0～M5 中纳入 V1 的任务均完成独立审计，且用户验收通过或有明确、可追溯的用户豁免 |
 | M6-06 | 发布记录 | 记录版本、commit、测试结果、已知限制和数据位置 |
 
 最终发布门槛：
 
-- M0～M5 中所有纳入 V1 的任务已完成独立审计和用户验收。
+- M0～M5 中所有纳入 V1 的任务已完成独立审计；用户验收通过，或存在明确、可追溯的用户豁免。不得把豁免记录成验收通过。
 - 核心流程在 Windows 10 实机可用。
 - 断网核心流程通过，不上传个人工作数据。
 - D 盘便携路径和 WebView2 数据目录经过实机检查；已接受的 DEC-029 TOCTOU 风险必须如实说明，不得宣称已修复。
