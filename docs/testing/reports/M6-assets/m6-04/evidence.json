@@ -1,0 +1,126 @@
+{
+  "task": "M6-04",
+  "verified_at": "2026-12-14T04:40:00Z",
+  "A37_close_hides_to_tray": {
+    "status": "PASS",
+    "method": "WM_CLOSE sent to the real Release main window",
+    "main_window_visible_before": true,
+    "process_alive_after": true,
+    "main_window_visible_after": false,
+    "cross_check": "verify-m2-ui.ps1 window.close.hidesToTray PASS (hwnd visible=False), window.close.processStillAlive PASS"
+  },
+  "A38_tray_menu_reopen": {
+    "status": "NOT_VERIFIED",
+    "detail": "notification-area icon was not clicked through UI Automation"
+  },
+  "A39_tray_menu_quit": {
+    "status": "NOT_VERIFIED",
+    "detail": "explicit exit verified only through in-app quit_app (exit 0) and orchestration IPC, not the tray menu item"
+  },
+  "A40_reminder_while_hidden": {
+    "status": "PASS_DEBUG_ISOLATION",
+    "checks": [
+      "关闭后进程仍在运行",
+      "关闭后主窗口隐藏",
+      "后台提醒重新显示主窗口",
+      "隐藏窗口后的提醒仍是通用文案",
+      "复盘进度未丢失"
+    ],
+    "source": "verify-m3-ui.ps1 stage=tray-reminder 2/2"
+  },
+  "A41_reminder_schedule": {
+    "status": "PASS_DEBUG_INJECTED_CLOCK",
+    "checks": [
+      "上班时间 09:00 起每 5 分钟提醒",
+      "18:29 仍提醒、18:30 后不再提醒（lastSent 停在 18:29）",
+      "复盘完成后提醒停止，5 分钟后仍未再次提醒",
+      "跨重启续接复盘，最早未完成复盘优先",
+      "无工作日可空复盘并确认昨天没有工作"
+    ],
+    "source": "verify-m3-ui.ps1 82/82"
+  },
+  "A42_sleep_resume": {
+    "status": "PARTIAL",
+    "checks": [
+      "短睡眠恢复信号只补发一次",
+      "下一次独立唤醒仍补发一次",
+      "NtSuspend/NtResume 模拟挂起/恢复成功"
+    ],
+    "not_verified": "整机进入睡眠并唤醒；真实 Windows 恢复消息注入未在本轮复跑"
+  },
+  "A43_autostart": {
+    "status": "PASS_DEBUG_ISOLATION",
+    "observations": {
+      "default_off": true,
+      "enabled_run_value_points_to_isolated_exe": true,
+      "install_owner_in_hkcu_software_workmanager": true,
+      "disabled_run_value_removed": true,
+      "cleanup_reason": "CLEANUP_KEEP_AUTOSTART reason=no-current-owner"
+    },
+    "formal_sentinel": {
+      "before": "C:\\WorkManagerFormalSentinel\\WorkManager.exe",
+      "after": "C:\\WorkManagerFormalSentinel\\WorkManager.exe",
+      "unchanged": true
+    }
+  },
+  "A44_autostart_path_repair_after_move": {
+    "status": "PASS_DEBUG_ISOLATION",
+    "checks": [
+      "启动修复便携移动后的开机启动路径",
+      "可确认归属的旧标记被迁移并修复路径",
+      "无法确认归属的旧标记与启动项保持原样",
+      "正式版启动项、Toast 快捷方式 SHA-256 与安装归属全程未变化"
+    ]
+  },
+  "A45_toast_default_off": {
+    "status": "PASS",
+    "settings_rows": ["installation_id"],
+    "toast_enabled_default": false,
+    "start_menu_shortcut_created": false,
+    "registry_workmanager_keys": "absent"
+  },
+  "A46_toast_display": {
+    "status": "PARTIAL",
+    "verified": [
+      "默认关闭",
+      "开启前披露快捷方式完整路径与用途",
+      "开启后按安装归属创建 WorkManager.Debug.lnk",
+      "关闭后删除本安装快捷方式"
+    ],
+    "not_verified": "通知中心实际弹出与视觉；Release 环境下未验证"
+  },
+  "A47_generic_notification_text": {
+    "status": "PASS",
+    "constant": "有一项上一工作日复盘待处理",
+    "contains_work_title_project_or_customer": false,
+    "ui_observation": "提醒横幅文案与常量一致"
+  },
+  "A48_debug_release_isolation": {
+    "status": "PASS_DEBUG_WITH_FORMAL_SENTINEL",
+    "checks": [
+      "Debug 实例开启 Toast/开机启动后正式版 Run 值未变化",
+      "正式版 Toast 快捷方式 SHA-256 未变化",
+      "正式版安装归属未变化",
+      "Debug 清理后仅本安装资源被移除"
+    ],
+    "not_verified": "两个通道同时运行的竞争场景"
+  },
+  "A49_native_file_dialog": {
+    "status": "NOT_VERIFIED",
+    "detail": "attachment picker used WORKMANAGER_TEST_ATTACHMENT_PATH seam; real Windows dialog not exercised"
+  },
+  "titlebar_dec036": {
+    "status": "PASS_AT_1100x780",
+    "window": "1100x780",
+    "title_font_px": 19,
+    "controls_right_edge_px": 1092,
+    "button_sizes_px": [[42, 30], [42, 30], [42, 30]],
+    "icons": "SVG present for minimize/maximize/close",
+    "aria_labels": ["最小化窗口", "最大化窗口", "关闭 WorkManager"],
+    "maximize": "1100 -> 1920",
+    "restore": "1920 -> 1100",
+    "minimize": "Win32 IsIconic=True",
+    "drag": "source evidence: currentWindow.startDragging()",
+    "not_verified": ["100%/125%/150% DPI", "860x640 minimum window this round"]
+  }
+}

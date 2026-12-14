@@ -628,7 +628,7 @@ async function assertIsolatedDebugInstance() {
   if (typeof health.value.dataRoot !== 'string' || typeof health.value.databasePath !== 'string') {
     failClosed('数据库健康信息缺少数据根目录或数据库路径。已在创建测试数据和写入前停止。');
   }
-  if (health.value.database?.schemaVersion !== 13) {
+  if (health.value.database?.schemaVersion !== 15) {
     failClosed(`数据库不是 schema 13：${health.value.database?.schemaVersion}。已停止。`);
   }
   const dataRootIdentity = identityOf(guard('uat-root', { Path: health.value.dataRoot }));

@@ -1,0 +1,140 @@
+{
+  "task": "M6-03",
+  "verified_at": "2026-12-14T04:30:00Z",
+  "exe": {
+    "release": "target/release/workmanager.exe",
+    "release_sha256": "14ACDFE3DD6A755C3D915AFA38563FFE0A812A1AA3D9BA75C1A9E654B02DF291",
+    "debug": "target/debug/workmanager.exe",
+    "debug_sha256": "F722F2B1B28175A6DE0836BB33EFF3C446D9A7C59190B0049D93DFAD395FE7E5"
+  },
+  "A16_integrity": {
+    "status": "PASS",
+    "checks": {
+      "user_version": 15,
+      "integrity_check": "ok",
+      "foreign_key_check_rows": 0,
+      "schema_migrations": 15,
+      "journal_mode": "wal"
+    },
+    "sources": ["verify-release-portable.ps1", "independent python read-only probe", "M2/M4/M5 probes"]
+  },
+  "A17_upgrade_13_to_15": {
+    "status": "PASS",
+    "fixture": "seed-m5.py real migrations 0001-0013 with fictitious data",
+    "before": {
+      "user_version": 13,
+      "work_items": 5,
+      "work_logs": 1,
+      "daily_plan_items": 3,
+      "daily_reviews": 2,
+      "daily_report_snapshots": 3,
+      "attachments_table": false
+    },
+    "after": {
+      "user_version": 15,
+      "work_items": 5,
+      "work_logs": 1,
+      "daily_plan_items": 3,
+      "daily_reviews": 2,
+      "daily_report_snapshots": 5,
+      "attachments_table": true,
+      "attachments_rows": 0,
+      "integrity": "ok",
+      "foreign_key_rows": 0
+    },
+    "note": "snapshot 3->5 is the expected startup backfill; no business datum lost"
+  },
+  "A18_migration_failure_rollback": {
+    "status": "PASS",
+    "script": "scripts/verify/verify-t1-04-migration-failure.ps1",
+    "exit_code": 0,
+    "dialog_title": "WorkManager 启动失败",
+    "app_exit_code": 1,
+    "database_after": {
+      "user_version": 3,
+      "projects": 1,
+      "work_items": 1,
+      "schema_migrations": 3,
+      "version4_rows": 0,
+      "group_table": 0,
+      "member_table": 0,
+      "integrity_check": "ok"
+    },
+    "rollback": "PASS"
+  },
+  "A19_corrupt_database": {
+    "status": "PASS",
+    "setup": "work.db overwritten with 4096 bytes of 0xAB",
+    "dialog_title": "WorkManager 启动失败",
+    "exit_code": 1,
+    "db_sha256_before": "8166470A6833D390CA63C4171241090EA15DE8A28FD47551B01AF9602D136934",
+    "db_sha256_after": "8166470A6833D390CA63C4171241090EA15DE8A28FD47551B01AF9602D136934",
+    "database_unchanged": true,
+    "blank_database_created": false,
+    "backup_file_created": false,
+    "c_drive_fallback": false
+  },
+  "A20_A21_abnormal_termination": {
+    "status": "PASS",
+    "method": "Stop-Process -Force on the test-owned Release process after committed typed-IPC writes",
+    "wal_bytes_at_kill": 160712,
+    "restart": {
+      "old_data_readable": ["M6虚构事项A-便携移动", "M6虚构事项B-便携移动"],
+      "integrity_check": "ok",
+      "foreign_key_violations": 0,
+      "schema_version": 15,
+      "clean_exit_code": 0
+    },
+    "limit": "forced process termination, not OS-level power loss"
+  },
+  "A22_A34_attachments_cleanup_backup": {
+    "status": "PASS_WITH_A22_PARTIAL",
+    "script": "scripts/verify/verify-m5-ui.ps1",
+    "result": "M5_E2E_RESULT passed=142 total=142",
+    "exit_code": 0,
+    "covered": {
+      "attachment_add_open": true,
+      "attachment_missing_error": "attachment-file-missing",
+      "attachment_relink_same_id": true,
+      "original_file_hash_unchanged": "9385701c32704fb7205b7b6d3092e6d0909eb8cd146485e522e9b11f7f8d80a6",
+      "three_calendar_month_due_on_today": true,
+      "in_progress_not_cleaned": true,
+      "one_year_daily_data_independent": true,
+      "cleanup_preview_counts": 10,
+      "cleanup_failure_rollback": true,
+      "manual_backup_retention": true,
+      "pre_restore_copy": true,
+      "restore_invalid_backup": "backup-invalid",
+      "restore_old_schema_migrated": true,
+      "history_reports_stable_after_cleanup": true
+    },
+    "A22_partial_reason": "file selection used WORKMANAGER_TEST_ATTACHMENT_PATH seam, not the real Windows file dialog"
+  },
+  "A35_startup_fault_injection": {
+    "status": "NOT_VERIFIED",
+    "detail": "no in-process A03 rollback-persistence fault injection inside the real Tauri startup; M5 subprocess-level evidence does not replace it"
+  },
+  "A36_historical_suites_on_schema_15": {
+    "status": "PARTIAL",
+    "passed": {
+      "verify-m2-ui.ps1": "338 PASS / 1 SKIP, exit 0, DB probes schema 15, schema 8 fixture upgraded with data preserved",
+      "verify-m4-ui.ps1": "83/83 PASS, exit 0, four counts 1/5/5/1",
+      "verify-m5-ui.ps1": "142/142 PASS, exit 0"
+    },
+    "adapted_but_not_executed": [
+      "inspect-m1-01-ui.mjs",
+      "verify-m3-toast.ps1",
+      "verify-t1-04-ui.ps1"
+    ],
+    "script_changes": {
+      "VerifyCommon.ps1": "schema 13 -> 15, migrations 0014/0015 added",
+      "probe-m2-db.py": "(8, 14) -> (8, 15)",
+      "verify-m2-ui.ps1": "ExpectedSchemaVersion 13 -> 15 (2 call sites)",
+      "verify-m3-ui.ps1": "initial probe schema 12 -> 15",
+      "verify-m4-ui.ps1": "seed and probe schema 13 -> 15",
+      "inspect-m2-ui.mjs": "schema checks 13 -> 15, migration list 15, labels updated",
+      "inspect-m1-02-ui.mjs / inspect-m1-03-ui.mjs / inspect-m2-min-window.mjs": "schema checks 13 -> 15"
+    },
+    "known_cosmetic_gap": "some Chinese display labels inside verify-m3-ui/verify-m4-ui still mention the older schema number; assertions are correct"
+  }
+}

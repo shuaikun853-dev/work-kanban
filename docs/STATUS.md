@@ -1,9 +1,9 @@
 # WorkManager 开发状态
 
-**更新日期** 2026-12-14（M5 PR #27 已合并；单独手工验收由用户明确豁免；M6-01 任务已建立，代码实施待开始）\
+**更新日期** 2026-12-14（M6 全阶段开发自测已执行；状态登记「待测试」，未交给独立审计）\
 **开发计划：** [DEVELOPMENT_PLAN.md V3.2](development/DEVELOPMENT_PLAN.md)\
-**当前里程碑** M1、M2、M3、M4 已完成用户验收并合入 main。M5 第三轮最终独立审计通过；用户明确豁免单独手工验收并授权合并，PR #27 已合入 main `6d67d56d598475885770947be7715a92568cfdeb`。M5 未验证的 Release/Windows 实机边界转入 M6，不记为 M5 通过。M6-01 任务说明已建立，分支 `task/M6-01-portable-release` 从该 main SHA 创建，代码实施尚未开始。
-**总体状态** main 当前包含 M5 全部实现与 migration `0014_attachments`、`0015_focus_events_independent_retention`，schema 15；PR #27 Merge Commit `6d67d56d598475885770947be7715a92568cfdeb`。M5 第三轮最终独立审计通过，用户豁免单独手工验收（不是验收通过）；独立实测 workspace 362 passed / 0 failed / 2 ignored、Node 163 passed、Debug WebView2 E2E 142/142 PASS。Release 便携包、真实断电/强制结束、Tauri 真实启动进程内 A03 故障注入、原生文件选择器、DPI/最小窗口、M1～M4 验证脚本 schema 15 重跑仍未验证，统一移交 M6。M6-01 任务说明已建立；代码实施待 DeepSeek Harness 开始。
+**当前里程碑** M1、M2、M3、M4 已完成用户验收并合入 main。M5 第三轮最终独立审计通过；用户明确豁免单独手工验收并授权合并，PR #27 已合入 main `6d67d56d598475885770947be7715a92568cfdeb`。M5 未验证的 Release/Windows 实机边界转入 M6，不记为 M5 通过。M6 按用户 2026-12-14 整阶段授权在 `task/M6-01-portable-release` 连续执行 M6-01～M6-06：绿色便携 ZIP、schema 15 验证入口、目录移动、断网/写入审计、数据完整性与迁移回滚、附件清理备份、Windows 集成与历史套件重跑已完成开发自测；真实断网、托盘菜单点击、Toast 桌面显示、整机睡眠、原生文件对话框、DPI/最小窗口与 A35 启动进程内故障注入仍未验证。
+**总体状态** main 当前包含 M5 全部实现与 migration `0014_attachments`、`0015_focus_events_independent_retention`，schema 15；PR #27 Merge Commit `6d67d56d598475885770947be7715a92568cfdeb`。M6 开发自测结果：Release 构建 0、便携验证 107 项（91 PASS / 0 FAIL / 1 WARN）、M5 套件 142/142、M2 套件 338 PASS / 1 SKIP、M4 套件 83/83、M3 套件 82/82、迁移失败回滚 PASS、损坏库保持原样、强制结束后 WAL 恢复 PASS；M1/M2 检查器 schema 15 适配完成。Release 便携 ZIP 与中文使用说明已生成。真实断网、托盘菜单真实点击、Toast 桌面视觉、整机睡眠、开机启动真实开关已部分验证，原生文件对话框、DPI、最小窗口与 A35 启动进程内故障注入未验证。详见 [M6-REPORT.md](testing/reports/M6-REPORT.md)。
 
 ---
 
@@ -152,7 +152,7 @@
 | M3 | 分支 task/M3-daily-review-reminders；R8 复核基线 e11107d；R8 代码/测试提交 75dd9e3、复核自检 993c68f；用户验收基线 8d1247b1c7a7679d0ff2838dca279e7cc8adc4f7 | **R8 独立复核通过；2026-12-10 用户验收通过；已合并 main。** PR #24 合并提交 `a07be52b73c44f37e6ab8904d71df129cd3bff40`；schema 11 → 12，migration `0012_daily_review_and_calendar` 已进入 main。R8：时钟 16/16、隔离 97/97（含 E2E 82/82、设置清理 4/4）、Toast 32/32。遗留未验证：真实托盘菜单点击、真实整机睡眠、Toast 桌面视觉、Release M3 提醒/托盘/Toast、M1/M2 检查器在 schema 12 上重跑；一次既有 short-resume 时序超时后重跑通过。详见 M3-REPORT.md 第 16、17 节 |
 | M4 | 历史查询与报表 | **第四轮最终独立复核通过；2026-12-11 用户验收通过；PR #25 已合并 main。** 合并提交 `bcf5cde069d334acf9f38a90e2d406c73e7afbd4`；分支 `task/M4-history-reports`，产品代码/测试基线 `c67ec6f`，schema 12 → 13，migration `0013_daily_report_snapshots`。独立门禁全部通过，Debug 真实 WebView2 E2E 83/83 PASS。遗留 Release 便携包、DPI、最小窗口和历史边界见 [M4-REPORT.md](testing/reports/M4-REPORT.md) 第 8、13 节；M5 未启动 |
 | M5 | 附件、清理与备份 | **第三轮最终独立审计通过；2026-12-14 用户明确豁免单独手工验收；PR #27 已合并。** Merge Commit `6d67d56d598475885770947be7715a92568cfdeb`；schema 13 → 15，包含 migration `0014_attachments` 与 `0015_focus_events_independent_retention`；用户已确认 DEC-039、DEC-041、DEC-042。独立实测 workspace 362 passed / 0 failed / 2 ignored、Node 163 passed、Debug WebView2 E2E 142/142 PASS。Release 便携包、真实断电/强制结束、Tauri 启动进程内故障注入、原生文件选择器、DPI/最小窗口及 M1～M4 schema 15 重跑未验证，移交 M6，不记为 M5 通过。详见 M5-REPORT.md 第 13 节 |
-| M6 | 发布与最终验收 | **已启动；M6-01 任务说明已建立，代码实施待开始。** 固定基线 main `6d67d56d598475885770947be7715a92568cfdeb`；分支 `task/M6-01-portable-release`。 |
+| M6 | 发布与最终验收 | **开发自测完成；状态「待测试」，待补齐实机项后交独立审计。** 固定基线 main `6d67d56d598475885770947be7715a92568cfdeb`；分支 `task/M6-01-portable-release`。M6-01 便携包/目录移动通过；M6-02 无外部请求、数据全部在 D 盘、A15 fail-closed 通过，真实断网未执行；M6-03 完整性/迁移回滚/损坏保护/异常结束通过，A22 原生对话框与 A35 未验证；M6-04 关闭隐藏、后台提醒、提醒时序、Toast 授权与开机启动隔离/路径修复通过，托盘菜单点击与 Toast 视觉未验证；M6-06 ZIP、使用说明与许可证说明已交付。逐项结果见 [M6-REPORT.md](testing/reports/M6-REPORT.md)；不把未验证项写成通过。 |
 
 ## 5. 尚未关闭的风险与决策
 

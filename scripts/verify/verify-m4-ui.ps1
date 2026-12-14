@@ -229,7 +229,7 @@ try {
     $seedLine = ($seedOutput -split "`r?`n" | Where-Object { $_ -like 'SEED_M4_OK=*' } | Select-Object -First 1)
     if (-not $seedLine) { throw ('种子脚本未返回 SEED_M4_OK：' + $seedOutput) }
     $seed = $seedLine.Substring('SEED_M4_OK='.Length) | ConvertFrom-Json
-    Add-Check '虚构数据写入 schema 13 隔离库' ($seed.schemaVersion -eq 13 -and $seed.workItems -eq 17) ($seedLine)
+    Add-Check '虚构数据写入 schema 15 隔离库' ($seed.schemaVersion -eq 15 -and $seed.workItems -eq 17) ($seedLine)
 
     # 2. A1～A3/A5、P2-02/P2-03/P2-04 真实界面联测。
     $second = Start-M4App
@@ -272,8 +272,8 @@ try {
     $probeLine = ($probeOutput -split "`r?`n" | Where-Object { $_ -like 'PROBE_M4_OK=*' } | Select-Object -First 1)
     if (-not $probeLine) { throw ('探针未返回 PROBE_M4_OK：' + $probeOutput) }
     $probe = $probeLine.Substring('PROBE_M4_OK='.Length) | ConvertFrom-Json
-    Add-Check '只读探针：schema 13 与 0013 migration' (
-        $probe.schemaVersion -eq 13 -and $probe.integrity -eq 'ok' -and
+    Add-Check '只读探针：schema 15 与 0015 migration' (
+        $probe.schemaVersion -eq 15 -and $probe.integrity -eq 'ok' -and
         $probe.hasMigration0013 -eq $true -and $probe.duplicateSnapshotDates -eq 0
     ) ('schema=' + [string]$probe.schemaVersion + ' snapshots=' + [string]$probe.tableCounts.daily_report_snapshots)
     Add-Check '只读探针：日报快照保留稳定事项 ID' (

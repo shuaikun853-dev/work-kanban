@@ -89,7 +89,9 @@ const MIGRATION_NAMES = [
   '0010_work_item_history_daily_events',
   '0011_daily_plan_restore_watermark',
   '0012_daily_review_and_calendar',
-  '0013_daily_report_snapshots'
+  '0013_daily_report_snapshots',
+  '0014_attachments',
+  '0015_focus_events_independent_retention'
 ];
 
 /** 与 seed-m2-schema8.py 完全一致的稳定虚构 ID / 标题。 */
@@ -1983,14 +1985,14 @@ async function firstRound() {
 
   // ------------------------------ A10：升级基线 ------------------------------
   check('a10.health.runtimeMode', health.runtimeMode === 'debug-test', String(health.runtimeMode));
-  check('a10.health.schemaVersion13', health.database?.schemaVersion === 13, String(health.database?.schemaVersion));
-  check('a10.health.latestSchemaVersion13', health.database?.latestSchemaVersion === 13, String(health.database?.latestSchemaVersion));
+  check('a10.health.schemaVersion15', health.database?.schemaVersion === 15, String(health.database?.schemaVersion));
+  check('a10.health.latestSchemaVersion15', health.database?.latestSchemaVersion === 15, String(health.database?.latestSchemaVersion));
   check('a10.health.journalModeWal', health.database?.journalMode === 'wal', String(health.database?.journalMode));
   check('a10.health.integrityOk', health.database?.integrityCheck === 'ok', String(health.database?.integrityCheck));
   check('a10.health.foreignKeyClean', health.database?.foreignKeyViolations === 0, String(health.database?.foreignKeyViolations));
   const applied = Array.isArray(health.database?.appliedMigrations) ? health.database.appliedMigrations : [];
   const migrationsOk =
-    applied.length === 13 &&
+    applied.length === 15 &&
     applied.every(
       (row, index) => row.version === index + 1 && row.name === MIGRATION_NAMES[index]
     );
@@ -3532,8 +3534,8 @@ async function restartRound() {
 
   const expected = JSON.parse(fs.readFileSync(expectedPath, 'utf8'));
   check(
-    'a8.restart.schema13',
-    health.database?.schemaVersion === 13,
+    'a8.restart.schema15',
+    health.database?.schemaVersion === 15,
     String(health.database?.schemaVersion)
   );
 

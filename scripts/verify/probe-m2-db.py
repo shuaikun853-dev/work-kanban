@@ -44,7 +44,7 @@ from urllib.parse import quote
 
 from t1_04_path_guard import PathGuardError, assert_guarded_path
 
-SUPPORTED_SCHEMA_VERSIONS = (8, 14)
+SUPPORTED_SCHEMA_VERSIONS = (8, 15)
 SCHEMA8_TABLES = {
     "schema_migrations",
     "settings",
