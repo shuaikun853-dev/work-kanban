@@ -11,6 +11,16 @@
 - **PR：** 尚未创建；本任务完成后由开发代理创建本任务 PR。
 - **当前 schema：** 15（migration 0014、0015 已在 main）。
 
+## 阶段执行授权（2026-12-14，取代原“单任务停止”规则）
+
+用户 2026-12-14 明确授权：由本次整阶段授权覆盖原任务说明中“完成 M6-01 后停止、单独审计、等待授权再启动 M6-02”的执行方式。
+
+- M6-01 的功能要求和验收标准保持不变，仍按本文档执行。
+- M6-01 完成后直接继续 M6-02，依次执行到 M6-06，不需要每个子任务等待确认。
+- 整个 M6 只创建一个 PR；完成后统一交给一个独立审计对话审计 M6。
+- 本任务分支 `task/M6-01-portable-release` 承载整个 M6 阶段，保留已有提交。
+- 本文件同时作为 M6 阶段的执行记录；逐项结果写入各验收表，阶段汇总写入 `docs/testing/reports/M6-REPORT.md`。
+
 ## 强制开发理念与 Skill
 
 本任务必须遵循根目录 `AGENTS.md` 第 0、8 节、`docs/development/DEVELOPMENT_PHILOSOPHY.md` 和 `docs/development/DEVELOPMENT_TASK_TEMPLATE.md`。
@@ -57,13 +67,13 @@ Release 构建命令：`npm run tauri build -- --no-bundle`。现有产物为 `t
 
 | 编号 | 用户操作或检查 | 预期结果 | 状态 | 实际证据 |
 |---|---|---|---|---|
-| A1 | 从固定基线构建 Release | `npm run tauri build -- --no-bundle` 成功；记录版本、EXE 路径、大小和 SHA-256 | 未验证 | 待填写 |
-| A2 | 检查绿色便携包 | 解压后有可直接双击的 EXE 和简短使用说明；不需要安装器；包内不包含用户数据或历史测试数据 | 未验证 | 待填写 |
-| A3 | 首次启动便携包 | 在 D 盘隔离目录启动真实 Release EXE；自动创建 EXE 同级 `data/`、数据库和 WebView2 目录；数据库 schema 为 15；应用可正常打开和退出 | 未验证 | 待填写 |
-| A4 | 整目录移动 | 在隔离目录路径 A 写入虚构数据并关闭应用；将整个应用目录移动到路径 B；从 B 启动后原数据可读、新数据可写且重启后仍存在；路径记录指向 B，不依赖 A | 未验证 | 待填写 |
-| A5 | 便携路径边界 | 数据库、缓存、日志、临时、备份和 WebView2 数据均位于 B 下的 `data/`；没有因本次运行新增的 AppData、LocalAppData、系统 Temp 或其他盘回退 | 未验证 | 待填写 |
-| A6 | 现有 Release 便携验证 | `verify-release-portable.ps1` 在 schema 15 下真实执行；PASS/FAIL/WARN 按实际结果记录，不能把 WARN 写成 PASS | 未验证 | 待填写 |
-| A7 | 变更质量门禁 | 若改动代码/脚本，运行受影响测试、`cargo fmt --all -- --check`、`npm run check`、`npm run build` 和 `git diff --check`；无关门禁不为凑数量而重复执行 | 未验证 | 待填写 |
+| A1 | 从固定基线构建 Release | `npm run tauri build -- --no-bundle` 成功；记录版本、EXE 路径、大小和 SHA-256 | 通过 | 退出码 0，耗时 299 s，版本 0.1.0；`target/release/workmanager.exe` 13,912,576 字节，SHA-256 `14ACDFE3DD6A755C3D915AFA38563FFE0A812A1AA3D9BA75C1A9E654B02DF291` |
+| A2 | 检查绿色便携包 | 解压后有可直接双击的 EXE 和简短使用说明；不需要安装器；包内不包含用户数据或历史测试数据 | 通过 | 由新增 `scripts/release/build-portable.ps1` 生成；ZIP 4,928,196 字节，SHA-256 `F2FFB54CB35F0AB7FE3A5E264FA1DC24DB6DA8DB08B03CC9FF87204FBFC44E44`；解压后仅 3 个文件（EXE、使用说明、第三方许可证说明），无 `data/`、无数据库、无日志；ZIP 内 EXE SHA-256 与构建产物一致 |
+| A3 | 首次启动便携包 | 在 D 盘隔离目录启动真实 Release EXE；自动创建 EXE 同级 `data/`、数据库和 WebView2 目录；数据库 schema 为 15；应用可正常打开和退出 | 通过 | `verify-release-portable.ps1` case1：`data/` 及 7 个子目录创建，`work.db` 282,624 字节，`user_version=15`、migration 1～15 名称全部匹配、integrity_check=ok、foreign_key_check 无违规；WebView2 目录 24 个条目；真实 quit_app 退出码 0 |
+| A4 | 整目录移动 | 在隔离目录路径 A 写入虚构数据并关闭应用；将整个应用目录移动到路径 B；从 B 启动后原数据可读、新数据可写且重启后仍存在；路径记录指向 B，不依赖 A | 通过 | 用真实 Release EXE + typed IPC 在 A 创建 1 个虚构项目、2 个工作事项、1 条今日计划、1 条进度；A 退出码 0 后整目录移动到 B；B 可读 A/B 数据、新建第 3 项并追加进度；重启 B 后 A/B/C 三项数据均存在，退出码 0；移动前/后 `work.db` SHA-256 均为 `772F5AB9…`；A 目录已不存在 |
+| A5 | 便携路径边界 | 数据库、缓存、日志、临时、备份和 WebView2 数据均位于 B 下的 `data/`；没有因本次运行新增的 AppData、LocalAppData、系统 Temp 或其他盘回退 | 通过（范围为本次运行核查） | 应用自报 `dataRoot`/`databasePath`/`webview2DataDir` 均在 B；`data/{database,config,logs,cache,temp,backups}` 全部存在，WebView2 profile 位于 B 的 `data/cache/webview2/EBWebView`；`%LOCALAPPDATA%\com.workmanager.portable` 与 `%APPDATA%\com.workmanager.portable` 均不存在。AppData\Local\EBWebView 为验证前已存在的目录，来源未确认，已在 A6 WARN 中披露；完整 C 盘写入审计由 M6-02 负责 |
+| A6 | 现有 Release 便携验证 | `verify-release-portable.ps1` 在 schema 15 下真实执行；PASS/FAIL/WARN 按实际结果记录，不能把 WARN 写成 PASS | 通过（含 1 项 WARN） | 修正 `VerifyCommon.ps1` 的 schema 期望 13→15 并补 `0014_attachments`、`0015_focus_events_independent_retention`，未放宽其他断言；实跑 TOTAL=107、PASS=91、FAIL=0、WARN=1、INFO=15、OVERALL=PASS、退出码 0。WARN：`C:\Users\<user>\AppData\Local\EBWebView` 在验证前已存在（创建 2024-07-15，最后写入 2026-12-04），本次未变化，来源需人工确认；如实保留为 WARN |
+| A7 | 变更质量门禁 | 若改动代码/脚本，运行受影响测试、`cargo fmt --all -- --check`、`npm run check`、`npm run build` 和 `git diff --check`；无关门禁不为凑数量而重复执行 | 通过 | `cargo fmt --all -- --check`=0；`npm run check`=0（svelte-check 0 错误 0 警告、Design Token 49/49）；`npm run build`=0；`git diff --check`=0 |
 
 ## 测试数据与安全约束
 
@@ -86,4 +96,4 @@ Release 构建命令：`npm run tauri build -- --no-bundle`。现有产物为 `t
 - 修改文件清单、Git 基线/最终 HEAD、工作区状态和 PR 链接。
 - 未完成事项、风险、影响、回滚方式；不得把 M6-02～M6-05 的工作混入本任务。
 
-本任务完成后停止，不自动开始 M6-02。等待独立审计、用户验收/豁免和用户单独合并授权。
+按 2026-12-14 整阶段授权，本任务完成后直接继续 M6-02，不再单任务停止。整个 M6 完成后统一交给独立审计；开发代理不自行宣布审计通过、不代替用户验收、不自行合并 PR。

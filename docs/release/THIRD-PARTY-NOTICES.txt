@@ -1,0 +1,35 @@
+﻿WorkManager 第三方组件与许可证说明
+
+本程序是个人使用的 Windows 本地软件，发布包只包含 WorkManager.exe 和本说明，
+不包含第三方运行时安装包。
+
+一、随程序静态链接的 Rust 主要组件（许可证依据各 crate 自身 Cargo.toml）
+  tauri 2.12.6                     Apache-2.0 OR MIT
+  rusqlite 0.43.x                  MIT
+  chrono 0.4.x                     MIT OR Apache-2.0
+  serde / serde_json               MIT OR Apache-2.0
+  thiserror 2.x                    MIT OR Apache-2.0
+  uuid 1.x                         Apache-2.0 OR MIT
+  windows / windows-sys            MIT OR Apache-2.0
+
+二、构建期使用的前端工具（不随程序发布）
+  svelte 5.x                       MIT
+  vite 8.x                         MIT
+  typescript 6.x                   Apache-2.0
+  svelte-check 4.x                 MIT
+  @sveltejs/vite-plugin-svelte     MIT
+  @tauri-apps/api / @tauri-apps/cli  Apache-2.0 OR MIT
+
+三、数据库引擎
+  SQLite（经 rusqlite 使用）        公有领域（Public Domain）
+
+四、系统组件（不随本程序分发）
+  Microsoft Edge WebView2 Runtime   Microsoft 许可，需由用户系统提供
+
+五、其他说明
+1. 完整依赖清单见仓库 Cargo.lock。除上表外，其余 Rust 依赖的许可证以
+   MIT / Apache-2.0 / BSD / ISC / Zlib / Unlicense 等宽松许可证为主，
+   另有少量 MPL-2.0（cssparser、selectors、dtoa-short、option-ext）和
+   Unicode-3.0（ICU4X 系列）组件；这些组件均以未修改的原始形式使用。
+2. 各许可证全文可在 https://crates.io 对应名称和版本页面获取。
+3. 本程序未复制或移植任何第三方应用的源代码。

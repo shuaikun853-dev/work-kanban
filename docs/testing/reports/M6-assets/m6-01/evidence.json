@@ -1,0 +1,91 @@
+{
+  "task": "M6-01",
+  "verified_at": "2026-12-14T04:10:00Z",
+  "baseline": {
+    "main": "6d67d56d598475885770947be7715a92568cfdeb",
+    "branch": "task/M6-01-portable-release",
+    "branch_head_before_work": "767d1cc87052a64d8a850a6723ffbd1ae89facc5"
+  },
+  "environment": {
+    "os": "Windows 10 Home China 10.0.19045",
+    "arch": "x86_64",
+    "powershell": "5.1.19041.6456",
+    "webview2_runtime": "158.0.4370.61",
+    "node": "22.20.0",
+    "cargo": "1.100.0"
+  },
+  "release": {
+    "build_command": "npm run tauri -- build --no-bundle",
+    "build_exit_code": 0,
+    "build_duration_seconds": 299,
+    "version": "0.1.0",
+    "exe_path_in_repo": "target/release/workmanager.exe",
+    "exe_bytes": 13912576,
+    "exe_sha256": "14ACDFE3DD6A755C3D915AFA38563FFE0A812A1AA3D9BA75C1A9E654B02DF291",
+    "file_version": "0.1.0",
+    "portable_dir": "target/release/portable/WorkManager-portable-0.1.0",
+    "zip_path": "target/release/WorkManager-portable-0.1.0.zip",
+    "zip_bytes": 4928196,
+    "zip_sha256": "F2FFB54CB35F0AB7FE3A5E264FA1DC24DB6DA8DB08B03CC9FF87204FBFC44E44",
+    "zip_members": [
+      "WorkManager-portable-0.1.0/WorkManager.exe",
+      "WorkManager-portable-0.1.0/使用说明.txt",
+      "WorkManager-portable-0.1.0/第三方许可证说明.txt"
+    ],
+    "zip_contains_data_dir": false,
+    "zip_exe_sha256_matches_build": true
+  },
+  "portable_verification": {
+    "script": "scripts/verify/verify-release-portable.ps1",
+    "schema_expectation_fix": "VerifyCommon.ps1 updated from schema 13 to 15 and migrations 0014/0015 added; no other assertion relaxed",
+    "total": 107,
+    "pass": 91,
+    "fail": 0,
+    "warn": 1,
+    "info": 15,
+    "overall": "PASS",
+    "exit_code": 0,
+    "warn_detail": "C:\\Users\\<user>\\AppData\\Local\\EBWebView pre-existed (created 2024-07-15, last write 2026-12-04) and did not change during this run; source not confirmed",
+    "c_drive_fallback_paths_absent": [
+      "C:\\Users\\<user>\\AppData\\Local\\com.workmanager.portable",
+      "C:\\Users\\<user>\\AppData\\Roaming\\com.workmanager.portable"
+    ]
+  },
+  "move_test": {
+    "method": "real Release EXE launched from package, data written through typed Tauri IPC (create_project, create_work_item, plan_work_item, append_work_log), graceful quit_app exit, whole app directory moved",
+    "path_a_pattern": "D:\\WorkManager-test-data\\m6-01-<stamp>\\A\\WorkManager-portable-0.1.0",
+    "path_b_pattern": "D:\\WorkManager-test-data\\m6-01-<stamp>\\B\\WorkManager-portable-0.1.0",
+    "a_exit_code": 0,
+    "b_exit_code": 0,
+    "b_restart_exit_code": 0,
+    "path_a_exists_after_move": false,
+    "path_a_parent_empty_after_move": true,
+    "database_sha_before_move": "772F5AB97563261F894C2A442A84334C8FDCA195A493246B4A9734277CE4E7B1",
+    "database_sha_after_move": "772F5AB97563261F894C2A442A84334C8FDCA195A493246B4A9734277CE4E7B1",
+    "database_bytes_after_move": 282624,
+    "from_b_can_read_a_data": true,
+    "from_b_can_read_b_data": true,
+    "from_b_new_write_created": true,
+    "after_b_restart_old_and_new_data_present": true,
+    "data_root_after_move": "D:\\WorkManager-test-data\\m6-01-<stamp>\\B\\WorkManager-portable-0.1.0\\data",
+    "database_path_reported_by_app": "D:\\WorkManager-test-data\\m6-01-<stamp>\\B\\WorkManager-portable-0.1.0\\data\\database\\work.db",
+    "webview2_data_dir_reported_by_app": "D:\\WorkManager-test-data\\m6-01-<stamp>\\B\\WorkManager-portable-0.1.0\\data\\cache\\webview2",
+    "webview2_profile_present_under_b": "data/cache/webview2/EBWebView",
+    "data_subdirectories_under_b": ["backups", "cache", "config", "database", "logs", "temp"],
+    "schema_version": 15,
+    "migration_count": 15
+  },
+  "quality_gates": {
+    "cargo_fmt_all_check": 0,
+    "npm_run_check": 0,
+    "npm_run_build": 0,
+    "git_diff_check": 0
+  },
+  "changed_files": [
+    "scripts/verify/VerifyCommon.ps1",
+    "scripts/release/build-portable.ps1",
+    "docs/release/使用说明.txt",
+    "docs/release/THIRD-PARTY-NOTICES.txt",
+    "docs/development/tasks/M6-01-portable-release.md"
+  ]
+}
