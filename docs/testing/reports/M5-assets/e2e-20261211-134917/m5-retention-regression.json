@@ -1,0 +1,20 @@
+﻿{
+    "task":  "M5-ABANDONED-ENTRY-SNAPSHOT 产品修复回归测试",
+    "generatedAt":  "2026-12-11T05:47:12.2226906Z",
+    "command":  "cargo test --test retention",
+    "exitCode":  0,
+    "passed":  7,
+    "failed":  0,
+    "testNames":  [
+                      "expired_history_is_not_regenerated_after_cleanup",
+                      "stale_preview_or_changed_scope_is_rejected_without_deleting_anything",
+                      "abandoned_item_without_a_daily_snapshot_can_still_be_cleaned",
+                      "failure_inside_the_transaction_rolls_back_the_whole_cleanup",
+                      "enforce_policy_removes_due_archives_without_a_manual_preview",
+                      "preview_applies_calendar_month_boundary_and_keeps_open_work",
+                      "execute_deletes_archive_and_expired_daily_data_but_keeps_original_files"
+                  ],
+    "targetTest":  "abandoned_item_without_a_daily_snapshot_can_still_be_cleaned",
+    "productFix":  "crates/workmanager-core/src/maintenance/retention.rs: refresh_dates 只为 completed 事项收集 entered_on 快照日期",
+    "output":  "running 7 tests\r\ntest expired_history_is_not_regenerated_after_cleanup ... ok\r\ntest stale_preview_or_changed_scope_is_rejected_without_deleting_anything ... ok\r\ntest abandoned_item_without_a_daily_snapshot_can_still_be_cleaned ... ok\r\ntest failure_inside_the_transaction_rolls_back_the_whole_cleanup ... ok\r\ntest enforce_policy_removes_due_archives_without_a_manual_preview ... ok\r\ntest preview_applies_calendar_month_boundary_and_keeps_open_work ... ok\r\ntest execute_deletes_archive_and_expired_daily_data_but_keeps_original_files ... ok\r\n\r\ntest result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.32s\r\n\r\n"
+}

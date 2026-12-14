@@ -1,0 +1,573 @@
+cargo :    Compiling workmanager-core v0.1.0 (<repo>\crates\workmanager-core)
+所在位置 行:1 字符: 307
++ ... STEXITCODE; cargo test -p workmanager-core --no-fail-fast *> (Join-Pa ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (   Compiling wo...rkmanager-core):String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 25.51s
+     Running unittests src\lib.rs (target\debug\build\workmanager-core/9aec3e9a17be4ae5\out\workmanager_core-9aec3e9a17
+be4ae5.exe)
+
+running 63 tests
+test daily_work::error::tests::stable_error_codes_are_exposed ... ok
+test business_time::tests::parse_date_is_strict ... ok
+test daily_work::error::tests::error_messages_do_not_echo_business_content ... ok
+test database::m0_06_sidecar_tests::database_file_reparse_attribute_rejects_non_symlink_file ... ok
+test calendar::data::tests::builtin_data_is_valid_and_ordered ... ok
+test database::m0_06_sidecar_tests::database_directory_is_still_rejected_as_not_a_file ... ok
+test database::m0_06_sidecar_tests::missing_database_file_is_absent ... ok
+test database::m0_06_sidecar_tests::empty_sidecar_delete_failure_is_not_success ... ok
+test database::m0_06_sidecar_tests::missing_wal_and_journal_are_not_orphaned_sidecars ... ok
+test database::m0_06_sidecar_tests::ordinary_archive_file_attributes_are_not_rejected ... ok
+test database::m0_06_sidecar_tests::reparse_point_attribute_rejects_a_file_that_is_not_a_symlink ... ok
+test database::m0_06_sidecar_tests::sidecar_symlink_cases_fail_closed_or_are_not_verified ... ignored, 需要 SeCreateSymbolicLinkPrivilege。无特权时 os error 1314，记为 NOT_VERIFIED，不是 PASS。手动：cargo test -p workmanager-core --lib sidecar_symlink_cases_fail_closed_or_are_not_verified -- --ignored --nocapture
+test database::m0_06_sidecar_tests::non_empty_wal_is_rejected_and_left_in_place ... ok
+test database::m0_06_sidecar_tests::non_empty_journal_is_rejected_and_left_in_place ... ok
+test database::m0_06_sidecar_tests::non_empty_install_wal_is_rejected_without_deletion ... ok
+test database::migrations::m0_06_migration_race_tests::m0_06_race_child ... ok
+test database::r2_01_tests::r2_01_child_helper ... ok
+test database::m0_06_sidecar_tests::ordinary_database_file_reports_its_length ... ok
+test database::m0_06_sidecar_tests::ordinary_file_sidecar_is_not_rejected_as_reparse_point ... ok
+test portable_paths::tests::d_drive_volume_identity_matches_independent_mount_point_api ... ok
+test database::r2_01_tests::r2_01_fixtures_stay_inside_isolated_test_dir ... ok
+test portable_paths::tests::debug_mode_rejects_formal_release_root ... ok
+test portable_paths::tests::debug_mode_requires_test_root ... ok
+test portable_paths::tests::non_d_and_non_drive_paths_are_rejected ... ok
+test portable_paths::tests::r3_01_trust_anchor_fails_closed_on_api_unavailable ... ok
+test portable_paths::tests::only_fixed_and_removable_volumes_are_allowed ... ok
+test portable_paths::tests::parent_dir_components_are_rejected ... ok
+test portable_paths::tests::r3_01_trust_anchor_rejects_dos_device_alias_and_device_mismatch ... ok
+test portable_paths::tests::r3_01_trust_anchor_rejects_d_root_same_volume_as_c ... ok
+test portable_paths::tests::r3_01_trust_anchor_rejects_mount_point_guid_mismatch ... ok
+test portable_paths::tests::r3_01_trust_anchor_passes_for_real_d_drive_and_differs_from_c ... ok
+test portable_paths::tests::real_final_path_drive_letters_are_parsed_conservatively ... ok
+test portable_paths::tests::relative_debug_root_is_rejected ... ok
+test portable_paths::tests::release_mode_uses_exe_adjacent_data ... ok
+test portable_paths::tests::release_mode_ignores_test_root_environment ... ok
+test portable_paths::tests::select_debug_root_filters_empty_values ... ok
+test projects::model::tests::empty_name_error_does_not_echo_user_input ... ok
+test projects::model::tests::keeps_inner_whitespace_and_long_names ... ok
+test projects::model::tests::normalizes_surrounding_whitespace_only ... ok
+test database::m0_06_sidecar_tests::locked_empty_shm_stops_initialize_and_keeps_the_file ... ok
+test settings::service::tests::work_start_time_is_strict_hh_mm ... ok
+test projects::model::tests::rejects_empty_and_whitespace_only_names ... ok
+test database::m0_06_sidecar_tests::database_file_metadata_error_fails_closed_without_creating_database ... ok
+test work_items::error::tests::error_messages_do_not_echo_business_content ... ok
+test work_items::error::tests::stable_error_codes_are_exposed ... ok
+test work_items::model::tests::keeps_long_titles_without_limit ... ok
+test work_items::model::tests::normalizes_each_unicode_white_space_at_both_ends ... ok
+test work_items::model::tests::identical_titles_are_not_deduplicated_by_model ... ok
+test work_items::model::tests::normalizes_surrounding_whitespace_only ... ok
+test work_items::model::tests::preserves_internal_whitespace_and_does_not_case_fold_or_normalize_unicode ... ok
+test work_items::model::tests::preserves_leading_and_trailing_zero_width_no_break_space ... ok
+test work_items::model::tests::title_error_does_not_echo_user_input ... ok
+test database::m0_06_sidecar_tests::metadata_other_io_error_fails_closed_without_creating_database ... ok
+test work_items::model::tests::rejects_empty_and_whitespace_only_titles ... ok
+test database::m0_06_sidecar_tests::metadata_permission_denied_fails_closed_without_creating_database ... ok
+test database::m0_06_sidecar_tests::directory_sidecar_stops_initialize_and_is_not_deleted ... ok
+test database::migrations::m0_06_migration_race_tests::peer_commit_is_not_replayed_and_pending_migration_still_runs ... ok
+Junction created for <test-root>\sidecar-junction-49920-1797169222523176900\database\work.db-wal <<===>> <test-root>\sidecar-junction-49920-1797169222523176900\outside-target
+test database::m0_06_sidecar_tests::directory_junction_sidecar_stops_initialize_and_leaves_the_target ... ok
+test database::migrations::m0_06_migration_race_tests::two_processes_do_not_replay_a_committed_migration ... ok
+test portable_paths::tests::r3_01_trust_anchor_rejects_real_subst_candidate_root ... ok
+test portable_paths::tests::subst_drive_to_c_volume_is_detected_by_handle_volume_identity ... ok
+test database::r2_01_tests::waiting_process_opens_database_with_active_wal_instead_of_orphan_error ... ok
+test work_items::model::tests::title_whitespace_contract_matches_unicode_white_space_exactly ... ok
+
+test result: ok. 62 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.61s
+
+     Running tests\attachments.rs (target\debug\build\workmanager-core/ef4929e51b4313d8\out\attachments-ef4929e51b4313d
+8.exe)
+
+running 5 tests
+test stored_metadata_contains_no_file_content ... ok
+test add_list_open_and_remove_never_modify_the_original_file ... ok
+test missing_file_is_reported_and_relink_updates_the_same_record ... ok
+test invalid_paths_and_duplicates_are_rejected_with_stable_codes ... ok
+test deleting_the_work_item_cascades_only_database_rows ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.27s
+
+     Running tests\backup.rs (target\debug\build\workmanager-core/18f04dd150666ec2\out\backup-18f04dd150666ec2.exe)
+
+running 14 tests
+test child_interrupted_restore ... ok
+test child_restore_rollback_fault ... ok
+test backup_file_is_a_plain_sqlite_database ... ok
+test manual_backup_contains_wal_committed_data_and_is_plain_sqlite ... ok
+test invalid_or_newer_backups_are_rejected_and_the_current_database_stays_usable ... ok
+test failed_automatic_recovery_keeps_state_and_database ... ok
+test rotation_keeps_only_the_latest_manual_backups ... ok
+test restoring_an_old_pre_restore_copy_is_not_deleted_by_rotation_mid_restore ... ok
+test restore_enforces_retention_so_an_old_backup_cannot_bring_back_expired_archives ... ok
+test restore_migrates_an_older_schema_backup ... ok
+test failed_migration_during_restore_keeps_the_current_database_usable ... ok
+test restore_replaces_the_database_and_keeps_a_pre_restore_copy ... ok
+test restore_failure_that_cannot_persist_rolled_back_state_closes_the_database ... ok
+test interrupted_restore_is_recovered_from_the_pre_restore_copy_on_restart ... ok
+
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.06s
+
+     Running tests\calendar.rs (target\debug\build\workmanager-core/c7dfb4bad72e0943\out\calendar-c7dfb4bad72e0943.exe)
+
+running 5 tests
+test month_view_includes_default_and_official_sources ... ok
+test invalid_dates_and_day_types_are_rejected ... ok
+test builtin_calendar_covers_holidays_adjusted_workdays_and_previous_workday ... ok
+test manual_override_wins_over_official_and_default_and_is_persistent ... ok
+test manual_rest_day_removes_workday_from_previous_workday_chain ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.29s
+
+     Running tests\creation_groups_migration.rs (target\debug\build\workmanager-core/7a0a099d0aa742f0\out\creation_grou
+ps_migration-7a0a099d0aa742f0.exe)
+
+running 6 tests
+test creation_group_tables_only_add_expected_business_tables ... ok
+test creation_group_tables_enforce_strict_foreign_key_and_unique_constraints ... ok
+test real_0004_migration_failure_rolls_back_all_changes ... ok
+test reopening_latest_schema_does_not_reapply_migration_or_lose_data ... ok
+test injected_creation_groups_migration_failure_rolls_back_and_keeps_schema_three ... ok
+test upgrades_real_schema_three_database_and_preserves_existing_rows ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.30s
+
+     Running tests\daily_review.rs (target\debug\build\workmanager-core/2f071509f348fca8\out\daily_review-2f071509f348f
+ca8.exe)
+
+running 16 tests
+test due_review_reads_real_plan_and_three_results_keep_lifecycle_separate ... ok
+test rest_day_does_not_create_review ... ok
+test confirmed_results_are_read_only_and_block_no_work ... ok
+test stable_error_codes_are_exposed ... ok
+test incomplete_results_block_completion_and_restart_resumes_at_first_unconfirmed ... ok
+test attendance_without_work_start_time_stores_null_planned_time ... ok
+test attendance_snapshots_planned_and_actual_separately_and_never_overwrites ... ok
+test open_review_remains_resumable_after_calendar_change_to_rest_day ... ok
+test reminder_state_persists_across_restart ... ok
+test no_work_keeps_unexecuted_snapshot_without_touching_lifecycle_or_logs ... ok
+test reminder_policy_covers_window_cadence_startup_resume_and_completion ... ok
+test no_plan_previous_workday_can_start_empty_review_or_confirm_no_work ... ok
+test earliest_unfinished_review_wins_and_completion_advances_queue ... ok
+test skip_review_only_changes_review_status ... ok
+test unplanned_backfill_blocks_no_work_and_cannot_be_changed_to_not_executed ... ok
+test unplanned_backfill_creates_item_and_log_on_actual_work_date ... ok
+
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.80s
+
+     Running tests\daily_review_migration.rs (target\debug\build\workmanager-core/c62b7a75b6214e25\out\daily_review_mig
+ration-c62b7a75b6214e25.exe)
+
+running 2 tests
+test calendar_rows_allow_official_and_manual_same_date_and_constraints_hold ... ok
+test schema_eleven_upgrades_to_twelve_and_preserves_existing_data ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.22s
+
+     Running tests\daily_work.rs (target\debug\build\workmanager-core/6d4219b31cb46a24\out\daily_work-6d4219b31cb46a24.
+exe)
+
+running 20 tests
+test automatic_priority_uses_scores_stable_ties_and_ignores_due_date ... ok
+test reorder_rejects_partial_or_foreign_plan_items ... ok
+test reorder_daily_plan_only_touches_visible_active_rows ... ok
+test completing_or_abandoning_clears_pin_and_restore_needs_new_plan ... ok
+test pins_multiple_items_reorders_and_persists_across_reopen ... ok
+test completed_item_stays_in_follow_up_until_supplemented ... ok
+test completed_today_uses_completion_history_and_excludes_plan_duplicates ... ok
+test focus_is_singleton_switch_records_events_and_completion_clears_pointer ... ok
+test pin_rejects_pending_and_finished_items_and_invalid_reorder ... ok
+test abandoned_item_stays_in_follow_up_until_supplemented ... ok
+test restore_only_activates_dates_planned_after_restore ... ok
+test planning_pending_item_sets_not_started_and_saves_snapshots ... ok
+test plans_pins_focus_and_logs_all_persist_across_reopen ... ok
+test skip_keeps_in_progress_and_follow_up_accumulates ... ok
+test restore_visibility_ignores_clock_when_second_restore_rolls_back ... ok
+test restore_visibility_ignores_clock_when_two_restores_share_timestamp ... ok
+test same_item_can_be_planned_to_multiple_dates_with_independent_order ... ok
+test skip_rejects_stale_work_item_after_focus_switch ... ok
+test work_logs_append_in_order_resolve_follow_ups_and_persist ... ok
+test work_log_validation_and_terminal_items ... ok
+
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.00s
+
+     Running tests\daily_work_migration.rs (target\debug\build\workmanager-core/1ae909518ed5a3fc\out\daily_work_migrati
+on-1ae909518ed5a3fc.exe)
+
+running 3 tests
+test upgrades_schema_eight_and_preserves_existing_business_data ... ok
+test upgraded_history_accepts_new_event_types_and_rejects_unknown_ones ... ok
+test upgrades_schema_ten_and_backfills_restore_watermark_without_changing_visibility ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.31s
+
+     Running tests\database_fail_closed.rs (target\debug\build\workmanager-core/001be50934150cbf\out\database_fail_clos
+ed-001be50934150cbf.exe)
+
+running 8 tests
+test data_directory_blocked_by_file_fails_without_fallback ... ok
+test webview2_directory_blocked_by_file_fails_without_fallback ... ok
+test database_directory_blocked_by_file_fails_without_fallback ... ok
+test database_path_that_is_a_directory_fails_closed ... ok
+test garbage_database_file_is_never_overwritten ... ok
+test schema_version_newer_than_application_fails_closed_and_keeps_data ... ok
+test corrupted_database_image_is_never_overwritten ... ok
+test acl::unwritable_database_directory_fails_closed_and_recovers_after_acl_restore ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.26s
+
+     Running tests\database_lifecycle.rs (target\debug\build\workmanager-core/fe44c817aea528b3\out\database_lifecycle-f
+e44c817aea528b3.exe)
+
+running 5 tests
+test health_check_is_read_only_and_does_not_change_schema_version ... ok
+test initializes_empty_database_with_latest_schema_and_safe_pragmas ... ok
+test repeated_initialize_is_idempotent_and_does_not_rerun_migrations ... ok
+test clean_shutdown_checkpoints_wal_and_keeps_single_valid_database_file ... ok
+test data_persists_across_restart ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.28s
+
+     Running tests\database_precheck_order.rs (target\debug\build\workmanager-core/c3220cef7d16ad27\out\database_preche
+ck_order-c3220cef7d16ad27.exe)
+
+running 3 tests
+test version_too_new_delete_mode_database_is_not_modified ... ok
+test healthy_delete_mode_database_is_upgraded_only_after_passing_prechecks ... ok
+test corrupted_delete_mode_database_is_not_modified_by_prechecks ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.37s
+
+     Running tests\foreign_keys.rs (target\debug\build\workmanager-core/beff3b4738fd3824\out\foreign_keys-beff3b4738fd3
+824.exe)
+
+running 2 tests
+test foreign_keys_are_really_enforced_on_production_connection ... ok
+test foreign_key_check_detects_violations_written_while_enforcement_disabled ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.21s
+
+     Running tests\formal_root_protection.rs (target\debug\build\workmanager-core/3c041524db5b8a35\out\formal_root_prot
+ection-3c041524db5b8a35.exe)
+
+running 5 tests
+test default_protected_root_keeps_rejecting_formal_paths ... ok
+test release_mode_ignores_injected_protected_roots ... ok
+Junction created for <test-root>\formal-root-junction-resolve-45180-0-1797169237838947000\alias-to-formal <<===>> <test-root>\formal-root-junction-resolve-45180-0-1797169237838947000\formal-sim\WorkManager
+Junction created for <test-root>\formal-root-junction-ensure-45180-1-1797169237839264500\data-root <<===>> <test-root>\formal-root-junction-ensure-45180-1-1797169237839264500\formal-sim\WorkManager
+Junction created for <test-root>\formal-root-db-boundary-45180-2-1797169237839428000\data-root <<===>> <test-root>\formal-root-db-boundary-45180-2-1797169237839428000\formal-sim\WorkManager
+test resolve_rejects_junction_alias_to_protected_root ... ok
+test ensure_directories_rejects_junction_created_after_resolve ... ok
+test database_initialize_rejects_swapped_junction_before_creating_lock_or_database ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.20s
+
+     Running tests\init_concurrency.rs (target\debug\build\workmanager-core/ac5b16fc23ebcb26\out\init_concurrency-ac5b1
+6fc23ebcb26.exe)
+
+running 3 tests
+test child_helper ... ok
+
+running 1 test
+
+running 1 test
+
+running 1 test
+child-initialize-ok pid=52716 created_new=true schema=15
+child-initialize-ok pid=55248 created_new=false schema=15
+test two_processes_concurrent_first_initialization_is_safe ... ok
+test active_process_temp_database_is_never_deleted_and_lock_recovers_after_kill ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.97s
+
+     Running tests\m5_focus_events_migration.rs (target\debug\build\workmanager-core/2ee63cab22974b2d\out\m5_focus_even
+ts_migration-2ee63cab22974b2d.exe)
+
+running 1 test
+test schema_fourteen_upgrades_to_fifteen_and_preserves_every_event_row ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.29s
+
+     Running tests\m5_migration.rs (target\debug\build\workmanager-core/acd19128268574ad\out\m5_migration-acd1912826857
+4ad.exe)
+
+running 3 tests
+test attachments_table_enforces_constraints_and_cascades_with_the_archive ... ok
+test failing_attachments_migration_rolls_back_to_schema_thirteen ... ok
+test schema_thirteen_upgrades_to_latest_and_preserves_existing_data ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.25s
+
+     Running tests\migration_rollback.rs (target\debug\build\workmanager-core/b5dbd3d4ff2f6b3f\out\migration_rollback-b
+5dbd3d4ff2f6b3f.exe)
+
+running 5 tests
+test embedded_migrations_do_not_manage_transactions ... ok
+test invalid_migration_set_is_rejected_before_touching_database ... ok
+test failure_in_first_migration_leaves_empty_schema_and_version_zero ... ok
+test latest_schema_creates_only_authorized_business_tables ... ok
+test failed_migration_rolls_back_and_keeps_previous_version ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.17s
+
+     Running tests\portable_paths.rs (target\debug\build\workmanager-core/5545f0296d2145a5\out\portable_paths-5545f0296
+d2145a5.exe)
+
+running 5 tests
+test test_base_directory_is_d_drive_and_outside_formal_release_root ... ok
+test debug_root_inside_formal_release_root_is_rejected ... ok
+test release_resolution_ignores_test_root_argument ... ok
+test release_layout_is_created_next_to_exe ... ok
+test debug_test_roots_are_isolated_from_each_other ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.30s
+
+     Running tests\projects.rs (target\debug\build\workmanager-core/ea700d6e0f02406c\out\projects-ea700d6e0f02406c.exe)
+
+running 15 tests
+test archives_project_without_deleting_record ... ok
+test failed_migration_after_projects_rolls_back_without_touching_project_data ... ok
+test rejects_editing_archived_project ... ok
+test persists_project_across_restart ... ok
+test rejects_empty_names_without_writing_rows ... ok
+test new_database_runs_all_migrations_and_integrity_checks ... ok
+test archiving_is_idempotent_and_keeps_original_archive_timestamp ... ok
+test creates_and_lists_project_with_stable_core_generated_id ... ok
+test project_write_failure_rolls_back_transaction ... ok
+test archive_does_not_delete_existing_history_associations ... ok
+test project_operations_keep_integrity_and_foreign_key_checks_clean ... ok
+test multiple_projects_are_isolated ... ok
+test updates_project_name_and_keeps_identity ... ok
+test rejects_unknown_project_ids ... ok
+test upgrades_schema_version_1_database_and_preserves_existing_data ... ok
+
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.61s
+
+     Running tests\reports.rs (target\debug\build\workmanager-core/e0f41c3e97edf051\out\reports-e0f41c3e97edf051.exe)
+
+running 23 tests
+test backfill_generates_missing_daily_reports_from_real_plan_and_review_rows ... ok
+test m1_and_m3_completion_of_same_item_is_counted_once ... ok
+test completion_events_use_business_date_across_week_and_month_boundaries ... ok
+test history_combines_historical_project_with_current_lifecycle_status ... ok
+test m1_direct_completion_without_daily_plan_still_counts_for_that_day ... ok
+test daily_report_freezes_titles_and_stable_ids_after_rename_and_archive_cleanup ... ok
+test completion_after_shanghai_midnight_is_not_backfilled_to_previous_day ... ok
+test m1_direct_completion_counts_in_daily_and_period_without_review_result ... ok
+test history_query_supports_item_project_date_and_status_dimensions ... ok
+test cleaned_item_remains_selectable_and_queryable_by_stable_id ... ok
+test daily_report_separates_outcomes_and_keeps_a_single_snapshot ... ok
+test m3_review_completion_follows_review_work_date_across_weeks ... ok
+test history_work_items_lists_every_lifecycle_status ... ok
+test period_and_history_refresh_after_review_without_opening_daily_page ... ok
+test natural_month_boundary_counts_each_day_once ... ok
+test restored_item_plan_survives_first_history_backfill ... ok
+test natural_week_boundary_counts_each_day_once ... ok
+test review_confirmed_completion_of_abandoned_item_is_not_lifecycle_completion ... ok
+test refreshed_snapshot_keeps_confirmed_review_when_review_rows_are_removed ... ok
+test unconfirmed_or_skipped_reviews_stay_unconfirmed_in_daily_report ... ok
+test skipped_review_and_unplanned_backfill_refresh_period_and_history ... ok
+test same_title_with_different_ids_is_counted_separately ... ok
+test week_and_month_reports_publish_four_separate_counts ... ok
+
+test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.98s
+
+     Running tests\reports_migration.rs (target\debug\build\workmanager-core/21d13166d1450fad\out\reports_migration-21d
+13166d1450fad.exe)
+
+running 2 tests
+test failing_report_snapshot_migration_rolls_back_to_schema_twelve ... ok
+test schema_twelve_upgrades_to_thirteen_and_preserves_existing_data ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.22s
+
+     Running tests\retention.rs (target\debug\build\workmanager-core/5a182efa2da1532f\out\retention-5a182efa2da1532f.ex
+e)
+
+running 10 tests
+test execution_events_survive_archive_cleanup_and_follow_their_own_one_year_rule ... ok
+test enforce_policy_removes_due_archives_without_a_manual_preview ... ok
+test abandoned_item_without_a_daily_snapshot_can_still_be_cleaned ... ok
+test latest_status_entry_is_chosen_by_write_order_not_occurred_at ... ok
+test stale_preview_or_changed_scope_is_rejected_without_deleting_anything ... ok
+test one_year_boundary_is_the_next_business_midnight_and_preview_matches_deletion ... ok
+test failure_inside_the_transaction_rolls_back_the_whole_cleanup ... ok
+test preview_applies_calendar_month_boundary_and_keeps_open_work ... ok
+test execute_deletes_archive_and_expired_daily_data_but_keeps_original_files ... ok
+test expired_history_is_not_regenerated_after_cleanup ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.51s
+
+     Running tests\settings_installation_id.rs (target\debug\build\workmanager-core/e2f7fe4cc48ffebd\out\settings_insta
+llation_id-e2f7fe4cc48ffebd.exe)
+
+running 2 tests
+test corrupted_installation_id_is_not_silently_replaced ... ok
+test installation_id_is_stable_per_data_directory_and_unique_per_install ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.30s
+
+     Running tests\subtasks.rs (target\debug\build\workmanager-core/36e1e0b04eb3aed7\out\subtasks-36e1e0b04eb3aed7.exe)
+
+running 5 tests
+test completing_every_subtask_keeps_parent_status_and_history_untouched ... ok
+test subtasks_of_one_batch_copy_do_not_touch_the_other_copy ... ok
+test rejects_mutations_when_parent_id_does_not_match_and_keeps_both_copies ... ok
+test creates_ordered_subtasks_and_rejects_blank_or_missing_parent ... ok
+test deletes_only_the_target_subtask_and_survives_reopen ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.29s
+
+     Running tests\subtasks_migration.rs (target\debug\build\workmanager-core/35dc98b8b55498c1\out\subtasks_migration-3
+5dc98b8b55498c1.exe)
+
+running 2 tests
+test subtasks_enforce_foreign_key_strict_types_and_cascade_delete ... ok
+test upgrades_schema_seven_and_preserves_work_items_history_and_copies ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.20s
+
+     Running tests\title_normalization_cross_contract.rs (target\debug\build\workmanager-core/b5ed7daa2d6fddde\out\titl
+e_normalization_cross_contract-b5ed7daa2d6fddde.exe)
+
+running 1 test
+test cross_contract_title_roundtrip ... ignored, 由 scripts/quality/work-item-title-cross-contract.test.mjs 通过 --ignored 启动
+
+test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\windows_real_paths.rs (target\debug\build\workmanager-core/9c7b27ee3d255e64\out\windows_real_paths-9
+c7b27ee3d255e64.exe)
+
+running 4 tests
+Junction created for <test-root>\realpath-junction-ancestor-56208-0-1797169251233812600\app\link-ancestor <<===>> <user-home>\AppData\Local\WorkManager-junction-test-56208-0-1797169251235713000
+test normal_d_drive_layout_passes_real_path_validation ... ok
+Junction created for <test-root>\realpath-junction-c-attack-56208-2-1797169251234067300\app\portable-root-link <<===>> <user-home>\AppData\Local\WorkManager-junction-test-56208-1-1797169251236163400
+Junction created for <test-root>\realpath-junction-same-volume-56208-3-1797169251234126800\link-within-d <<===>> <test-root>\realpath-junction-same-volume-56208-3-1797169251234126800\real-target
+test junction_above_exe_directory_is_rejected_via_ancestor_chain ... ok
+test junction_from_d_to_c_is_rejected_without_writing_c_drive ... ok
+test junction_within_d_drive_is_allowed_when_real_target_stays_on_d ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.19s
+
+     Running tests\work_item_copies.rs (target\debug\build\workmanager-core/7fc751d7e64e739a\out\work_item_copies-7fc75
+1d7e64e739a.exe)
+
+running 28 tests
+test archived_project_rolls_back_entire_batch ... ok
+test creates_three_independent_copies_for_three_projects ... ok
+test existing_schema_five_batch_retries_after_upgrade ... ok
+test creates_independent_pending_copies_for_each_project ... ok
+test missing_project_rolls_back_entire_batch ... ok
+test concurrent_archive_and_batch_create_never_produces_partial_batch ... ok
+test different_request_ids_allow_same_title_as_new_independent_batches ... ok
+test idempotent_retry_after_project_archive_returns_existing_batch ... ok
+test concurrent_same_request_id_creates_only_one_batch ... ok
+test batch_rows_and_members_persist_across_restart ... ok
+test batch_create_waits_for_in_flight_archive_then_fails_entirely ... ok
+test failed_batch_keeps_previous_successful_batches_unchanged ... ok
+test rejects_batch_with_fewer_than_two_projects ... ok
+test creation_group_insert_failure_rolls_back_everything ... ok
+test rejects_non_canonical_request_id_without_writing_any_rows ... ok
+test rejects_duplicate_project_ids_without_silently_deduplicating ... ok
+test same_request_id_with_different_project_list_is_rejected_stably ... ok
+test only_first_project_validated_would_have_passed_but_second_fails_batch ... ok
+test rejects_empty_title_without_writing_any_batch_rows ... ok
+test read_back_verification_failure_rolls_back_everything ... ok
+test member_relation_insert_failure_rolls_back_everything ... ok
+test schema_five_batch_edited_before_upgrade_does_not_invent_creation_projects ... ok
+test same_request_id_returns_same_batch_without_writing_again ... ok
+test same_title_can_be_batched_again_as_new_independent_group ... ok
+test retry_after_editing_one_copy_returns_the_original_batch ... ok
+test same_request_id_with_different_title_is_rejected_stably ... ok
+test schema_five_reassigned_only_upgrade_conflicts_and_keeps_rows ... ok
+test work_item_insert_failure_on_second_copy_rolls_back_everything ... ok
+
+test result: ok. 28 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.17s
+
+     Running tests\work_item_edit.rs (target\debug\build\workmanager-core/9185c7fc7d00e436\out\work_item_edit-9185c7fc7
+d00e436.exe)
+
+running 3 tests
+test reads_single_item_and_each_project_copy ... ok
+test rejected_update_leaves_the_stored_row_unchanged ... ok
+test saves_one_item_and_reads_the_new_values_after_restart ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.29s
+
+     Running tests\work_item_lifecycle.rs (target\debug\build\workmanager-core/ac0ba4a9a152d723\out\work_item_lifecycle
+-ac0ba4a9a152d723.exe)
+
+running 9 tests
+test restore_returns_to_pending_and_keeps_the_abandon_record ... ok
+test explicit_complete_and_abandon_record_old_and_new_status ... ok
+test deleting_a_work_item_removes_its_history_only ... ok
+test edit_skip_and_not_done_keep_the_saved_status ... ok
+test batch_retry_returns_original_ids_after_a_copy_changes_status ... ok
+test failed_history_insert_keeps_the_old_status_after_restart ... ok
+test schema_six_rows_upgrade_without_invented_history ... ok
+test lists_one_lifecycle_status_at_a_time_and_rejects_unknown_status ... ok
+test history_reads_back_in_persisted_write_order_when_time_and_uuid_order_conflict ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.47s
+
+     Running tests\work_items.rs (target\debug\build\workmanager-core/27ada8d694cd8b4d\out\work_items-27ada8d694cd8b4d.
+exe)
+
+running 16 tests
+test creates_unassigned_work_item_and_lists_it ... ok
+test pending_list_is_empty_on_fresh_database ... ok
+test foreign_keys_restrict_project_deletion_and_invalid_links ... ok
+test creates_pending_work_item_with_title_only ... ok
+test pending_query_excludes_other_lifecycle_statuses ... ok
+test pending_query_ordering_is_stable ... ok
+test concurrent_archive_and_create_never_associate_archived_project ... ok
+test creates_work_item_linked_to_unarchived_project ... ok
+test preserves_existing_link_after_project_archived ... ok
+test identical_titles_create_distinct_work_items ... ok
+test rejects_archived_project_id_without_writing_rows ... ok
+test normalizes_title_surrounding_whitespace_and_keeps_inner_whitespace ... ok
+test rejects_empty_and_blank_titles_without_writing_rows ... ok
+test database_persists_work_items_across_reopen ... ok
+test rejects_unknown_project_id_without_writing_rows ... ok
+test create_waits_for_in_flight_archive_transaction_then_rejects ... ok
+
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.09s
+
+     Running tests\work_items_migration.rs (target\debug\build\workmanager-core/2d87af735b6c1f0f\out\work_items_migrati
+on-2d87af735b6c1f0f.exe)
+
+running 5 tests
+test work_items_table_enforces_strict_schema_constraints ... ok
+test upgrades_real_schema_two_database_and_preserves_projects ... ok
+test upgrades_schema_four_database_and_preserves_work_items_with_null_work_link ... ok
+test injected_work_items_migration_failure_rolls_back_and_keeps_schema_two ... ok
+test reopening_latest_schema_does_not_reapply_migrations_or_lose_data ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.27s
+
+     Running tests\zero_byte_database.rs (target\debug\build\workmanager-core/d736e89f34e0e04b\out\zero_byte_database-d
+736e89f34e0e04b.exe)
+
+running 6 tests
+test child_writer_helper ... ok
+
+running 1 test
+
+running 1 test
+test main_database_missing_but_journal_leftover_fails_closed ... ok
+child-crash-wal-writer main=4096 wal=16512
+child-crash-wal-writer main=4096 wal=16512
+test zero_byte_database_with_wal_leftover_fails_closed_and_preserves_wal ... ok
+test main_database_missing_but_wal_leftover_fails_closed ... ok
+test zero_byte_existing_database_is_not_treated_as_first_install ... ok
+test stale_shm_without_database_is_cleaned_before_first_initialization ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.25s
+
+   Doc-tests workmanager_core
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

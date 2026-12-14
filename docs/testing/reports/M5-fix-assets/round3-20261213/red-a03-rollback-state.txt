@@ -1,0 +1,32 @@
+cargo :    Compiling workmanager-core v0.1.0 (<repo>\crates\workmanager-core)
+所在位置 行:1 字符: 198
++ ... lback.log'; cargo test -p workmanager-core --test backup restore_fail ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (   Compiling wo...rkmanager-core):String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.01s
+     Running tests\backup.rs (target\debug\build\workmanager-core/18f04dd150666ec2\out\backup-18f04dd150666ec2.exe)
+
+running 1 test
+
+thread 'child_restore_rollback_fault' (37212) panicked at crates\workmanager-core\tests\backup.rs:742:5:
+回滚状态无法持久化时必须关闭数据库连接，业务层不得继续写入
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+thread 'restore_failure_that_cannot_persist_rolled_back_state_closes_the_database' (2744) panicked at crates\workmanage
+r-core\tests\backup.rs:528:5:
+assertion `left == right` failed: 子进程必须确认恢复失败且数据库连接已关闭（连接未关闭时断言失败，退出码 101）
+  left: Some(101)
+ right: Some(0)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test restore_failure_that_cannot_persist_rolled_back_state_closes_the_database ... FAILED
+
+failures:
+
+failures:
+    restore_failure_that_cannot_persist_rolled_back_state_closes_the_database
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 13 filtered out; finished in 0.47s
+
+error: test failed, to rerun pass `-p workmanager-core --test backup`

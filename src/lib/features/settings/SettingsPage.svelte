@@ -12,6 +12,7 @@
   import type { AppSettingsDto } from '../../contracts/review';
   import Button from '../../ui/components/Button.svelte';
   import PageHeader from '../../ui/components/PageHeader.svelte';
+  import DataMaintenance from '../maintenance/DataMaintenance.svelte';
   import { review } from '../review/review.svelte';
 
   interface Props {
@@ -166,7 +167,7 @@
   <title>设置 · WorkManager</title>
 </svelte:head>
 
-<PageHeader title="设置" subtitle="复盘提醒、Windows 集成、工作日历与本地诊断" />
+<PageHeader title="设置" subtitle="复盘提醒、Windows 集成、工作日历、数据清理与备份" />
 
 {#if loadError !== null}
   <div class="settings-error" role="alert">
@@ -393,6 +394,8 @@
       <Button variant="secondary" onclick={onOpenDiagnostics}>打开数据库诊断</Button>
     </div>
   </section>
+
+  <DataMaintenance />
 </div>
 
 <style>

@@ -1,0 +1,40 @@
+
+> workmanager@0.1.0 tauri
+> tauri build --debug --no-bundle
+
+node.exe :         Info `tauri-build` dependency has workspace inheritance enabled. The features array won't be automat
+ically rewritten. Expected features: []
+所在位置 行:1 字符: 1
++ & "C:\Program Files\nodejs/node.exe" "C:\Program Files\nodejs/node_mo ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (        Info `t...ed features: []:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+        Info `tauri` dependency has workspace inheritance enabled. The features array won't be automatically rewritten.
+ Expected features: []
+        Info Looking up installed tauri packages to check mismatched versions...
+     Running beforeBuildCommand `npm run build`
+
+> workmanager@0.1.0 build
+> vite build
+
+vite v8.3.8 building client environment for production...
+transforming...
+✓ 225 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                   0.41 kB │ gzip:  0.27 kB
+dist/assets/index-tN1H62or.css  109.39 kB │ gzip: 13.10 kB
+dist/assets/index-C98FIwsq.js   345.94 kB │ gzip: 99.64 kB
+
+✓ built in 3.07s
+[33m[PLUGIN_TIMINGS] [0mJavaScript callbacks ran for 2.8s of this 3.0s build (92%).
+The slowest callbacks, timed inside each callback (the wait before a callback starts is excluded, the time it awaits is
+ included):
+  - plugin vite-plugin-svelte:compile transform (62%, 1.9s, 40 calls)
+Additional callback time came from callbacks under 1s.
+See https://rolldown.rs/reference/InputOptions.checks#bundlertimings for more details.
+
+   Compiling workmanager v0.1.0 (<repo>\src-tauri)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 21.25s
+       Built application at: <repo>\target\debug\workmanager.exe

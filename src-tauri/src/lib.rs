@@ -10,8 +10,10 @@
 
 mod app_state;
 mod commands;
+mod file_dialog;
 mod power_monitor;
 mod scheduler;
+mod shell_open;
 mod startup_error;
 mod system_integration;
 mod toast;
@@ -21,7 +23,7 @@ use std::error::Error;
 
 use tauri::Manager;
 use workmanager_core::{
-    CalendarService, DailyReviewService, Database, PortablePaths, SettingsService,
+    BackupService, CalendarService, DailyReviewService, Database, PortablePaths, SettingsService,
 };
 
 use app_state::AppState;
@@ -51,14 +53,32 @@ fn setup_app(app: &mut tauri::App) -> Result<(), Box<dyn Error>> {
         )),
     };
 
-    // 3. 初始化或打开普通 SQLite 数据库；失败时保留原文件并停止启动。
-    let mut database = match Database::initialize(&paths) {
+    // 2.9 上次恢复若在替换数据库 / migration / 清理途中被强制结束，先用恢复前副本回到
+    //     操作前状态；该检查必须早于正常数据库初始化、migration 和日报补齐（M5-A03）。
+    let recovered_database = match BackupService::recover_interrupted_restore(&paths) {
         Ok(database) => database,
         Err(error) => startup_error::fatal(&format!(
-            "数据库初始化失败，已停止启动，原始数据库未被删除或覆盖。\n\n错误码：{}\n{}",
+            "检测到未完成的数据库恢复，自动恢复失败，已停止启动。\n\
+             恢复状态与恢复前副本均已保留，请人工处理。\n\n错误码：{}\n{}",
             error.code(),
             error
         )),
+    };
+    if recovered_database.is_some() {
+        println!("[WorkManager][startup] restore_recovered_from_pre_restore=true");
+    }
+
+    // 3. 初始化或打开普通 SQLite 数据库；失败时保留原文件并停止启动。
+    let mut database = match recovered_database {
+        Some(database) => database,
+        None => match Database::initialize(&paths) {
+            Ok(database) => database,
+            Err(error) => startup_error::fatal(&format!(
+                "数据库初始化失败，已停止启动，原始数据库未被删除或覆盖。\n\n错误码：{}\n{}",
+                error.code(),
+                error
+            )),
+        },
     };
 
     // 3.1 导入内置中国大陆工作日历（官方数据 + 手动覆盖分层存储）。
@@ -264,6 +284,17 @@ pub fn run() {
             commands::reports::get_period_report,
             commands::reports::query_history,
             commands::reports::list_history_work_items,
+            commands::attachments::list_attachments,
+            commands::attachments::add_attachment,
+            commands::attachments::relink_attachment,
+            commands::attachments::remove_attachment,
+            commands::attachments::open_attachment,
+            commands::attachments::pick_attachment_file,
+            commands::maintenance::preview_cleanup,
+            commands::maintenance::execute_cleanup,
+            commands::maintenance::list_backups,
+            commands::maintenance::create_backup,
+            commands::maintenance::restore_backup,
         ])
         .setup(|app| {
             setup_app(app)?;

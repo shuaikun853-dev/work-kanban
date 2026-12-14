@@ -1,0 +1,396 @@
+﻿{
+    "task":  "M5 数据清理、备份恢复与附件路径",
+    "generatedAt":  "2026-12-11T05:54:17.0839324Z",
+    "exe":  "target/debug/workmanager.exe",
+    "exeSha256":  "E9B2DFA6F52372B88642F3F5D7A3B323D086F740295E37EA86286C895A1C4A35",
+    "exeSizeBytes":  20475904,
+    "exeBuildCommand":  "npm run tauri -- build --debug --no-bundle",
+    "exeBuiltAt":  "2026-12-11T05:42:44.0627369Z",
+    "runtimeMode":  "debug-test",
+    "root":  "\u003ctest-root\u003e/m5-e2e-20261211-134917",
+    "rollbackRoot":  "\u003ctest-root\u003e/m5-e2e-rollback-20261211-134917",
+    "schemaVersion":  14,
+    "knownFindings":  [
+                          {
+                              "id":  "M5-ABANDONED-ENTRY-SNAPSHOT",
+                              "status":  "fixed-and-verified",
+                              "summary":  "修复前：已放弃事项进入 abandoned 状态的业务日若没有计划/复盘/快照，执行清理返回 cleanup-snapshot-missing。修复后：RetentionService::refresh_dates 只为 completed 事项收集/要求 entered_on 快照日期；abandoned 进入日没有每日数据也能正常清理。",
+                              "fix":  "crates/workmanager-core/src/maintenance/retention.rs：refresh_dates 增加 lifecycle_status == completed 条件。",
+                              "regressionTest":  "crates/workmanager-core/tests/retention.rs::abandoned_item_without_a_daily_snapshot_can_still_be_cleaned（cargo test --test retention，7/7 PASS）",
+                              "e2eEvidence":  "seed 中 ABANDONED 进入日已无计划/无快照；probe first 断言该日无 plan/snapshot，清理预览与执行仍将 ABANDONED 删除；证据见 m5-e2e-summary.json / m5-retention-regression.json。",
+                              "preFixEvidence":  "m5-defect-abandoned-snapshot.json（上一轮修复前复现，保留原始证据）。"
+                          },
+                          {
+                              "id":  "DEV-EXE-DEVURL",
+                              "status":  "test-tooling-note",
+                              "summary":  "cargo build 生成的 Debug EXE 使用 devUrl http://localhost:1420，不能独立启动；本轮验证使用 npm run tauri -- build --debug --no-bundle 的内嵌资源产物。",
+                              "evidence":  "m5-debug-artifact-devurl-evidence.json"
+                          }
+                      ],
+    "seed":  {
+                 "today":  "2026-12-11",
+                 "w":  "2026-11-11",
+                 "o":  "2025-12-11",
+                 "k":  "2026-01-11",
+                 "expectedDueOn":  "2026-12-11",
+                 "dueOnIsToday":  true,
+                 "attachmentOriginalHash":  "78e55a4b5269ad1297138fcdafaa204b6ba9899435d7d3fa9be99e01e5461959",
+                 "attachmentReplacementHash":  "9385701c32704fb7205b7b6d3092e6d0909eb8cd146485e522e9b11f7f8d80a6"
+             },
+    "first":  {
+                  "passed":  77,
+                  "total":  77,
+                  "failed":  0
+              },
+    "restart":  {
+                    "passed":  16,
+                    "total":  16,
+                    "failed":  0
+                },
+    "rollback":  {
+                     "passed":  5,
+                     "total":  5,
+                     "failed":  0
+                 },
+    "rollbackRetry":  {
+                          "passed":  3,
+                          "total":  3,
+                          "failed":  0
+                      },
+    "probeFirst":  {
+                       "tableCounts":  {
+                                           "work_items":  5,
+                                           "attachments":  0,
+                                           "work_logs":  1,
+                                           "work_item_history":  7,
+                                           "subtasks":  1,
+                                           "daily_plans":  3,
+                                           "daily_review_items":  1,
+                                           "daily_report_snapshots":  5,
+                                           "focus_switch_events":  0
+                                       },
+                       "snapshotDates":  [
+                                             "2025-12-11",
+                                             "2026-01-11",
+                                             "2026-09-11",
+                                             "2026-10-11",
+                                             "2026-11-11"
+                                         ],
+                       "backups":  [
+                                       "workmanager-backup-20260101T010101123-dead.db",
+                                       "workmanager-backup-20260102T020202456-beef.db"
+                                   ]
+                   },
+    "probeAfterRestore":  {
+                              "tableCounts":  {
+                                                  "work_items":  3,
+                                                  "attachments":  1,
+                                                  "work_logs":  0,
+                                                  "work_item_history":  3,
+                                                  "subtasks":  0,
+                                                  "daily_plans":  2,
+                                                  "daily_review_items":  1,
+                                                  "daily_report_snapshots":  4,
+                                                  "focus_switch_events":  0
+                                              },
+                              "snapshotDates":  [
+                                                    "2026-01-11",
+                                                    "2026-09-11",
+                                                    "2026-10-11",
+                                                    "2026-11-11"
+                                                ],
+                              "dailyPlanDates":  [
+                                                     "2026-01-11",
+                                                     "2026-11-11"
+                                                 ],
+                              "backups":  [
+                                              "workmanager-backup-20260101T010101123-dead.db",
+                                              "workmanager-backup-20260102T020202456-beef.db",
+                                              "workmanager-backup-20261211T055116574-bb51.db",
+                                              "workmanager-prerestore-20261211T055126708-92d3.db"
+                                          ]
+                          },
+    "probeRestart":  {
+                         "tableCounts":  {
+                                             "work_items":  3,
+                                             "attachments":  1,
+                                             "work_logs":  0,
+                                             "work_item_history":  3,
+                                             "subtasks":  0,
+                                             "daily_plans":  2,
+                                             "daily_review_items":  1,
+                                             "daily_report_snapshots":  4,
+                                             "focus_switch_events":  0
+                                         },
+                         "snapshotDates":  [
+                                               "2026-01-11",
+                                               "2026-09-11",
+                                               "2026-10-11",
+                                               "2026-11-11"
+                                           ],
+                         "dailyPlanDates":  [
+                                                "2026-01-11",
+                                                "2026-11-11"
+                                            ],
+                         "backups":  [
+                                         "workmanager-backup-20260101T010101123-dead.db",
+                                         "workmanager-backup-20260102T020202456-beef.db",
+                                         "workmanager-backup-20261211T055116574-bb51.db",
+                                         "workmanager-prerestore-20261211T055126708-92d3.db"
+                                     ]
+                     },
+    "probeRollback":  {
+                          "tableCounts":  {
+                                              "work_items":  5,
+                                              "attachments":  0,
+                                              "work_logs":  1,
+                                              "work_item_history":  7,
+                                              "subtasks":  1,
+                                              "daily_plans":  3,
+                                              "daily_review_items":  1,
+                                              "daily_report_snapshots":  5,
+                                              "focus_switch_events":  0
+                                          },
+                          "snapshotDates":  [
+                                                "2025-12-11",
+                                                "2026-01-11",
+                                                "2026-09-11",
+                                                "2026-10-11",
+                                                "2026-11-11"
+                                            ]
+                      },
+    "probeRetry":  {
+                       "tableCounts":  {
+                                           "work_items":  3,
+                                           "attachments":  0,
+                                           "work_logs":  0,
+                                           "work_item_history":  3,
+                                           "subtasks":  0,
+                                           "daily_plans":  2,
+                                           "daily_review_items":  1,
+                                           "daily_report_snapshots":  4,
+                                           "focus_switch_events":  0
+                                       },
+                       "snapshotDates":  [
+                                             "2026-01-11",
+                                             "2026-09-11",
+                                             "2026-10-11",
+                                             "2026-11-11"
+                                         ],
+                       "dailyPlanDates":  [
+                                              "2026-01-11",
+                                              "2026-11-11"
+                                          ]
+                   },
+    "attachmentReplacementSha256":  "9385701c32704fb7205b7b6d3092e6d0909eb8cd146485e522e9b11f7f8d80a6",
+    "orchestratorChecks":  [
+                               {
+                                   "name":  "原生路径守卫：测试根信任锚",
+                                   "pass":  true,
+                                   "detail":  "\u003ctest-root\u003e"
+                               },
+                               {
+                                   "name":  "原生路径守卫：M5 用例根创建目标",
+                                   "pass":  true,
+                                   "detail":  "\u003ctest-root\u003e/m5-e2e-20261211-134917"
+                               },
+                               {
+                                   "name":  "M5 用例根为新建或空目录",
+                                   "pass":  true,
+                                   "detail":  "拒绝复用旧数据库/旧证据"
+                               },
+                               {
+                                   "name":  "原生路径守卫：数据库/附件/备份/证据目标",
+                                   "pass":  true,
+                                   "detail":  "database/files/backups/evidence"
+                               },
+                               {
+                                   "name":  "PowerShell 解析器校验 verify-m5-ui.ps1",
+                                   "pass":  true,
+                                   "detail":  "errors=0"
+                               },
+                               {
+                                   "name":  "node --check inspect-m5-ui.mjs",
+                                   "pass":  true,
+                                   "detail":  ""
+                               },
+                               {
+                                   "name":  "Python AST 校验 seed-m5.py",
+                                   "pass":  true,
+                                   "detail":  "ok"
+                               },
+                               {
+                                   "name":  "Python AST 校验 probe-m5-db.py",
+                                   "pass":  true,
+                                   "detail":  "ok"
+                               },
+                               {
+                                   "name":  "seed-m5.py 创建 schema 13 隔离库",
+                                   "pass":  true,
+                                   "detail":  "schema=13 items=5 W=2026-11-11"
+                               },
+                               {
+                                   "name":  "首次启动：Debug 实例身份与 schema 14 数据库",
+                                   "pass":  true,
+                                   "detail":  "\u003ctest-root\u003e/m5-e2e-20261211-134917/app/data/database/work.db"
+                               },
+                               {
+                                   "name":  "只读探针(first)：schema 14 / attachments / 0014",
+                                   "pass":  true,
+                                   "detail":  "schema=14 migrations=14"
+                               },
+                               {
+                                   "name":  "只读探针(first)：五个夹具事项全部存在且附件表为空",
+                                   "pass":  true,
+                                   "detail":  "items=5 attachments=0"
+                               },
+                               {
+                                   "name":  "只读探针(first)：W/K/O 快照与 W 快照稳定 ID/标题",
+                                   "pass":  true,
+                                   "detail":  "snapshots=5"
+                               },
+                               {
+                                   "name":  "只读探针(first)：两份种子备份可枚举",
+                                   "pass":  true,
+                                   "detail":  "workmanager-backup-20260101T010101123-dead.db, workmanager-backup-20260102T020202456-beef.db"
+                               },
+                               {
+                                   "name":  "只读探针(first)：ABANDONED 进入日无计划/无快照（覆盖修复后真实路径）",
+                                   "pass":  true,
+                                   "detail":  "abandonedEnteredOn=2026-08-11 snapshots=2025-12-11,2026-01-11,2026-09-11,2026-10-11,2026-11-11 plans=2025-12-11,2026-01-11,2026-11-11"
+                               },
+                               {
+                                   "name":  "检查器阶段 first",
+                                   "pass":  true,
+                                   "detail":  "passed=77 total=77"
+                               },
+                               {
+                                   "name":  "只读探针(after-restore)：清理/恢复后生命周期与 schema",
+                                   "pass":  true,
+                                   "detail":  "work_items=3 attachments=1"
+                               },
+                               {
+                                   "name":  "只读探针(after-restore)：O 计划/快照已删除、K 保留、W 快照仍含 DUE",
+                                   "pass":  true,
+                                   "detail":  "snapshotDates=2026-01-11, 2026-09-11, 2026-10-11, 2026-11-11"
+                               },
+                               {
+                                   "name":  "只读探针(after-restore)：DUE/ABANDONED 关联记录已清理，附件路径保留 1 条",
+                                   "pass":  true,
+                                   "detail":  "logs=0 subtasks=0 attachments=1"
+                               },
+                               {
+                                   "name":  "只读探针(after-restore)：备份列表含 prerestore 与新建手动备份",
+                                   "pass":  true,
+                                   "detail":  "workmanager-backup-20260101T010101123-dead.db, workmanager-backup-20260102T020202456-beef.db, workmanager-backup-20261211T055116574-bb51.db, workmanager-prerestore-20261211T055126708-92d3.db"
+                               },
+                               {
+                                   "name":  "只读探针(after-restore)：备份列表只含可恢复文件（排除 WAL/SHM 附属文件）",
+                                   "pass":  true,
+                                   "detail":  ""
+                               },
+                               {
+                                   "name":  "重启：Debug 实例身份",
+                                   "pass":  true,
+                                   "detail":  "pid=50864"
+                               },
+                               {
+                                   "name":  "检查器阶段 restart",
+                                   "pass":  true,
+                                   "detail":  "passed=16 total=16"
+                               },
+                               {
+                                   "name":  "只读探针(restart)：重启后 schema/事项/附件",
+                                   "pass":  true,
+                                   "detail":  "schema=14 attachments=1"
+                               },
+                               {
+                                   "name":  "只读探针(restart)：backfill 后 O 日期仍无快照/计划，K 仍可读",
+                                   "pass":  true,
+                                   "detail":  "snapshots=2026-01-11, 2026-09-11, 2026-10-11, 2026-11-11"
+                               },
+                               {
+                                   "name":  "只读探针(restart)：备份保留 prerestore 条目",
+                                   "pass":  true,
+                                   "detail":  "workmanager-backup-20260101T010101123-dead.db, workmanager-backup-20260102T020202456-beef.db, workmanager-backup-20261211T055116574-bb51.db, workmanager-prerestore-20261211T055126708-92d3.db"
+                               },
+                               {
+                                   "name":  "附件文件：原始文件已被测试删除，重选文件哈希不变",
+                                   "pass":  true,
+                                   "detail":  "replacementSha256=9385701c32704fb7205b7b6d3092e6d0909eb8cd146485e522e9b11f7f8d80a6"
+                               },
+                               {
+                                   "name":  "附件文件：pick-path.txt 已指向重选文件",
+                                   "pass":  true,
+                                   "detail":  "pick-path 已更新"
+                               },
+                               {
+                                   "name":  "原生路径守卫：测试根信任锚",
+                                   "pass":  true,
+                                   "detail":  "\u003ctest-root\u003e"
+                               },
+                               {
+                                   "name":  "原生路径守卫：M5 用例根创建目标",
+                                   "pass":  true,
+                                   "detail":  "\u003ctest-root\u003e/m5-e2e-rollback-20261211-134917"
+                               },
+                               {
+                                   "name":  "M5 用例根为新建或空目录",
+                                   "pass":  true,
+                                   "detail":  "拒绝复用旧数据库/旧证据"
+                               },
+                               {
+                                   "name":  "原生路径守卫：数据库/附件/备份/证据目标",
+                                   "pass":  true,
+                                   "detail":  "database/files/backups/evidence"
+                               },
+                               {
+                                   "name":  "seed-m5.py 创建 schema 13 隔离库",
+                                   "pass":  true,
+                                   "detail":  "schema=13 items=5 W=2026-11-11"
+                               },
+                               {
+                                   "name":  "回滚场景：注入 m5_fail_delete SQLite 触发器",
+                                   "pass":  true,
+                                   "detail":  "trigger ready"
+                               },
+                               {
+                                   "name":  "回滚场景：Debug 实例身份",
+                                   "pass":  true,
+                                   "detail":  "pid=54168"
+                               },
+                               {
+                                   "name":  "检查器阶段 rollback",
+                                   "pass":  true,
+                                   "detail":  "passed=5 total=5"
+                               },
+                               {
+                                   "name":  "只读探针(rollback)：清理失败后 DUE/ABANDONED 与日志仍在",
+                                   "pass":  true,
+                                   "detail":  "work_items=5 logs=1"
+                               },
+                               {
+                                   "name":  "回滚场景：移除故障注入触发器",
+                                   "pass":  true,
+                                   "detail":  "trigger removed"
+                               },
+                               {
+                                   "name":  "重试场景：Debug 实例身份",
+                                   "pass":  true,
+                                   "detail":  "pid=46196"
+                               },
+                               {
+                                   "name":  "检查器阶段 rollback-retry",
+                                   "pass":  true,
+                                   "detail":  "passed=3 total=3"
+                               },
+                               {
+                                   "name":  "只读探针(retry)：移除触发器后 DUE/ABANDONED 已删除，O 已清理",
+                                   "pass":  true,
+                                   "detail":  "work_items=3 logs=0"
+                               }
+                           ],
+    "total":  142,
+    "passed":  142,
+    "failed":  0
+}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { AttachmentDto } from '../../contracts/attachments';
   import type { WorkLogDto } from '../../contracts/dailyWork';
   import type { ProjectDto } from '../../contracts/projects';
   import { normalizeWorkItemTitle } from '../../contracts/workItemTitle';
@@ -17,6 +18,7 @@
     workItemStatusLabel
   } from '../../presentation/workItemLifecycle';
   import Button from '../../ui/components/Button.svelte';
+  import AttachmentList from './AttachmentList.svelte';
   import SubtaskList from './SubtaskList.svelte';
 
   interface EditFailure {
@@ -51,6 +53,12 @@
     workLogsLoading?: boolean;
     workLogsLoaded?: boolean;
     workLogsError?: EditFailure | null;
+    /** 附件路径关联。读取失败只影响该区域。 */
+    attachments?: readonly AttachmentDto[];
+    attachmentsLoading?: boolean;
+    attachmentsLoaded?: boolean;
+    attachmentsBusy?: boolean;
+    attachmentsError?: EditFailure | null;
     error?: EditFailure | null;
     onSubmit: (input: UpdateWorkItemInput) => void;
     onStatusAction: (action: WorkItemActionName) => void;
@@ -60,6 +68,11 @@
     onDeleteSubtask: (id: string) => void;
     onReloadSubtasks: () => void;
     onReloadWorkLogs: () => void;
+    onAddAttachment: () => Promise<boolean>;
+    onRelinkAttachment: (id: string) => Promise<boolean>;
+    onOpenAttachment: (id: string) => void;
+    onRemoveAttachment: (id: string) => void;
+    onReloadAttachments: () => void;
     onCancel: () => void;
   }
 
@@ -84,6 +97,11 @@
     workLogsLoading = false,
     workLogsLoaded = true,
     workLogsError = null,
+    attachments = [],
+    attachmentsLoading = false,
+    attachmentsLoaded = true,
+    attachmentsBusy = false,
+    attachmentsError = null,
     error = null,
     onSubmit,
     onStatusAction,
@@ -93,6 +111,11 @@
     onDeleteSubtask,
     onReloadSubtasks,
     onReloadWorkLogs,
+    onAddAttachment,
+    onRelinkAttachment,
+    onOpenAttachment,
+    onRemoveAttachment,
+    onReloadAttachments,
     onCancel
   }: Props = $props();
 
@@ -126,6 +149,7 @@
       !submitting &&
       !statusBusy &&
       !subtasksBusy &&
+      !attachmentsBusy &&
       !projectsLoading &&
       !projectSelectionMissing
   );
@@ -196,13 +220,13 @@
   }
 
   function requestCancel(): void {
-    if (!submitting && !statusBusy && !subtasksBusy) {
+    if (!submitting && !statusBusy && !subtasksBusy && !attachmentsBusy) {
       onCancel();
     }
   }
 
   function requestStatus(action: WorkItemActionName): void {
-    if (submitting || statusBusy || subtasksBusy || loading || item === null) {
+    if (submitting || statusBusy || subtasksBusy || attachmentsBusy || loading || item === null) {
       return;
     }
     onStatusAction(action);
@@ -250,7 +274,7 @@
             <Button
               type="button"
               variant="secondary"
-              disabled={submitting || statusBusy || subtasksBusy || historyLoading}
+              disabled={submitting || statusBusy || subtasksBusy || attachmentsBusy || historyLoading}
               onclick={() => requestStatus('complete')}
               statusAction="complete"
             >
@@ -259,7 +283,7 @@
             <Button
               type="button"
               variant="danger"
-              disabled={submitting || statusBusy || subtasksBusy || historyLoading}
+              disabled={submitting || statusBusy || subtasksBusy || attachmentsBusy || historyLoading}
               onclick={() => requestStatus('abandon')}
               statusAction="abandon"
             >
@@ -269,7 +293,7 @@
             <Button
               type="button"
               variant="secondary"
-              disabled={submitting || statusBusy || subtasksBusy || historyLoading}
+              disabled={submitting || statusBusy || subtasksBusy || attachmentsBusy || historyLoading}
               onclick={() => requestStatus('restore')}
               statusAction="restore"
             >
@@ -316,6 +340,19 @@
           onToggle={onToggleSubtask}
           onDelete={onDeleteSubtask}
           onReload={onReloadSubtasks}
+        />
+
+        <AttachmentList
+          {attachments}
+          loading={attachmentsLoading}
+          loaded={attachmentsLoaded}
+          busy={attachmentsBusy || submitting || statusBusy}
+          error={attachmentsError}
+          onAdd={onAddAttachment}
+          onRelink={onRelinkAttachment}
+          onOpen={onOpenAttachment}
+          onRemove={onRemoveAttachment}
+          onReload={onReloadAttachments}
         />
 
         <section class="work-logs" aria-labelledby="work-log-history-title" data-work-log-section>

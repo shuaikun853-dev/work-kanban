@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { AttachmentDto } from '../../contracts/attachments';
   import type { WorkLogDto } from '../../contracts/dailyWork';
   import type { ProjectDto } from '../../contracts/projects';
   import type {
@@ -9,6 +10,15 @@
     WorkItemHistoryDto
   } from '../../contracts/workItems';
   import { ProjectIpcError, listProjects } from '../../bridge/projects';
+  import {
+    AttachmentIpcError,
+    addAttachment,
+    listAttachments,
+    openAttachment,
+    pickAttachmentFile,
+    relinkAttachment,
+    removeAttachment
+  } from '../../bridge/attachments';
   import { listWorkLogs } from '../../bridge/dailyWork';
   import {
     WorkItemIpcError,
@@ -69,12 +79,21 @@
   let workLogsLoaded = $state(false);
   let workLogsError = $state<DetailFailure | null>(null);
 
+  let attachments = $state<AttachmentDto[]>([]);
+  let attachmentsLoading = $state(false);
+  let attachmentsLoaded = $state(false);
+  let attachmentsError = $state<DetailFailure | null>(null);
+  let attachmentBusy = $state(false);
+
   const projectOptions = $derived(
     projects.filter((project) => !project.isArchived || project.id === item?.projectId)
   );
 
   function toFailure(cause: unknown): DetailFailure {
     if (cause instanceof WorkItemIpcError) {
+      return { code: cause.code, message: cause.message };
+    }
+    if (cause instanceof AttachmentIpcError) {
       return { code: cause.code, message: cause.message };
     }
     if (cause instanceof Error && cause.message.trim().length > 0) {
@@ -104,6 +123,11 @@
     workLogsLoading = false;
     workLogsLoaded = false;
     workLogsError = null;
+    attachments = [];
+    attachmentsLoading = false;
+    attachmentsLoaded = false;
+    attachmentsError = null;
+    attachmentBusy = false;
   }
 
   async function loadProjects(): Promise<void> {
@@ -128,6 +152,7 @@
     historyLoading = true;
     subtasksLoading = true;
     workLogsLoading = true;
+    attachmentsLoading = true;
     const projectsPromise = loadProjects();
 
     let subtaskFailure: DetailFailure | null = null;
@@ -140,14 +165,21 @@
       workLogFailure = toFailure(cause);
       return [] as WorkLogDto[];
     });
+    let attachmentFailure: DetailFailure | null = null;
+    const attachmentsPromise = listAttachments(id).catch((cause: unknown) => {
+      attachmentFailure = toFailure(cause);
+      return [] as AttachmentDto[];
+    });
 
     try {
-      const [loadedItem, loadedHistory, loadedSubtasks, loadedWorkLogs] = await Promise.all([
-        getWorkItem(id),
-        listWorkItemHistory(id),
-        subtasksPromise,
-        workLogsPromise
-      ]);
+      const [loadedItem, loadedHistory, loadedSubtasks, loadedWorkLogs, loadedAttachments] =
+        await Promise.all([
+          getWorkItem(id),
+          listWorkItemHistory(id),
+          subtasksPromise,
+          workLogsPromise,
+          attachmentsPromise
+        ]);
       await projectsPromise;
       if (current !== request) {
         return;
@@ -160,6 +192,9 @@
       workLogs = loadedWorkLogs;
       workLogsError = workLogFailure;
       workLogsLoaded = workLogFailure === null;
+      attachments = loadedAttachments;
+      attachmentsError = attachmentFailure;
+      attachmentsLoaded = attachmentFailure === null;
     } catch (cause: unknown) {
       await projectsPromise;
       if (current !== request) {
@@ -172,6 +207,7 @@
         historyLoading = false;
         subtasksLoading = false;
         workLogsLoading = false;
+        attachmentsLoading = false;
       }
     }
   }
@@ -435,6 +471,143 @@
       }
     }
   }
+  function canMutateAttachments(): string | null {
+    if (attachmentBusy || submitting || !attachmentsLoaded || !open || item === null) {
+      return null;
+    }
+    return item.id;
+  }
+
+  async function addAttachmentFlow(): Promise<boolean> {
+    const workItemIdForMutation = canMutateAttachments();
+    if (workItemIdForMutation === null) {
+      return false;
+    }
+    const current = request;
+    attachmentBusy = true;
+    attachmentsError = null;
+    try {
+      const chosen = await pickAttachmentFile();
+      if (chosen === null || current !== request || !open) {
+        return false;
+      }
+      const created = await addAttachment(workItemIdForMutation, chosen);
+      if (current !== request || !open) {
+        return false;
+      }
+      attachments = [...attachments, created];
+      return true;
+    } catch (cause: unknown) {
+      if (current === request && open) {
+        attachmentsError = toFailure(cause);
+      }
+      return false;
+    } finally {
+      if (current === request) {
+        attachmentBusy = false;
+      }
+    }
+  }
+
+  async function relinkAttachmentFlow(attachmentId: string): Promise<boolean> {
+    if (canMutateAttachments() === null) {
+      return false;
+    }
+    const current = request;
+    attachmentBusy = true;
+    attachmentsError = null;
+    try {
+      const chosen = await pickAttachmentFile();
+      if (chosen === null || current !== request || !open) {
+        return false;
+      }
+      const updated = await relinkAttachment(attachmentId, chosen);
+      if (current !== request || !open) {
+        return false;
+      }
+      attachments = attachments.map((row) => (row.id === attachmentId ? updated : row));
+      return true;
+    } catch (cause: unknown) {
+      if (current === request && open) {
+        attachmentsError = toFailure(cause);
+      }
+      return false;
+    } finally {
+      if (current === request) {
+        attachmentBusy = false;
+      }
+    }
+  }
+
+  async function openAttachmentFile(attachmentId: string): Promise<void> {
+    if (attachmentBusy || !open) {
+      return;
+    }
+    const current = request;
+    attachmentBusy = true;
+    attachmentsError = null;
+    try {
+      await openAttachment(attachmentId);
+    } catch (cause: unknown) {
+      if (current === request && open) {
+        attachmentsError = toFailure(cause);
+      }
+    } finally {
+      if (current === request) {
+        attachmentBusy = false;
+      }
+    }
+  }
+
+  async function removeAttachmentRow(attachmentId: string): Promise<void> {
+    if (canMutateAttachments() === null) {
+      return;
+    }
+    const current = request;
+    attachmentBusy = true;
+    attachmentsError = null;
+    try {
+      await removeAttachment(attachmentId);
+      if (current !== request || !open) {
+        return;
+      }
+      attachments = attachments.filter((row) => row.id !== attachmentId);
+    } catch (cause: unknown) {
+      if (current === request && open) {
+        attachmentsError = toFailure(cause);
+      }
+    } finally {
+      if (current === request) {
+        attachmentBusy = false;
+      }
+    }
+  }
+
+  async function reloadAttachments(): Promise<void> {
+    if (!open || item === null || attachmentsLoading || attachmentBusy) {
+      return;
+    }
+    const current = request;
+    attachmentsLoading = true;
+    attachmentsError = null;
+    try {
+      const refreshed = await listAttachments(item.id);
+      if (current === request && open) {
+        attachments = refreshed;
+        attachmentsLoaded = true;
+      }
+    } catch (cause: unknown) {
+      if (current === request && open) {
+        attachments = [];
+        attachmentsLoaded = false;
+        attachmentsError = toFailure(cause);
+      }
+    } finally {
+      if (current === request) {
+        attachmentsLoading = false;
+      }
+    }
+  }
 </script>
 
 <EditWorkItemDialog
@@ -458,6 +631,11 @@
   {workLogsLoading}
   {workLogsLoaded}
   {workLogsError}
+  attachments={attachments}
+  {attachmentsLoading}
+  {attachmentsLoaded}
+  attachmentsBusy={attachmentBusy}
+  {attachmentsError}
   error={error}
   onSubmit={(input) => void submitEdit(input)}
   onStatusAction={(action) => void submitStatus(action)}
@@ -467,5 +645,10 @@
   onDeleteSubtask={(id) => void removeSubtask(id)}
   onReloadSubtasks={() => void reloadSubtasks()}
   onReloadWorkLogs={() => void reloadWorkLogs()}
+  onAddAttachment={() => addAttachmentFlow()}
+  onRelinkAttachment={(id) => relinkAttachmentFlow(id)}
+  onOpenAttachment={(id) => void openAttachmentFile(id)}
+  onRemoveAttachment={(id) => void removeAttachmentRow(id)}
+  onReloadAttachments={() => void reloadAttachments()}
   onCancel={closeIfIdle}
 />

@@ -112,7 +112,7 @@ fn schema_eleven_upgrades_to_twelve_and_preserves_existing_data() {
         database.schema_version().expect("升级后版本"),
         LATEST_SCHEMA_VERSION
     );
-    assert_eq!(LATEST_SCHEMA_VERSION, 13);
+    assert_eq!(LATEST_SCHEMA_VERSION, 15);
 
     // 新表存在且为空；官方日历由启动导入，不由 migration 伪造。
     for table in [
@@ -213,7 +213,7 @@ fn schema_eleven_upgrades_to_twelve_and_preserves_existing_data() {
         .expect("读取迁移名")
         .collect::<Result<_, _>>()
         .expect("收集迁移名");
-    assert_eq!(names.len(), 13);
+    assert_eq!(names.len(), 15);
     assert_eq!(names[11], "0012_daily_review_and_calendar");
     assert_eq!(names[12], "0013_daily_report_snapshots");
 

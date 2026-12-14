@@ -23,7 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from t1_04_path_guard import PathGuardError, assert_guarded_path  # noqa: E402
 
 TEST_ROOT = Path(r"D:\WorkManager-test-data")
-SCHEMA_VERSION = 13
+SCHEMA_VERSION = 15
 WORK_DATE = "2026-12-04"
 
 PROJECT_ID = "a1111111-1111-4111-8111-111111111111"

@@ -11,18 +11,21 @@
 //!
 //! Tauri 适配层（`src-tauri`）只负责命令、窗口和 IPC DTO，不在此 crate 内出现。
 
+pub mod attachments;
 pub mod business_time;
 pub mod calendar;
 pub mod daily_review;
 pub mod daily_work;
 pub mod database;
 pub mod error;
+pub mod maintenance;
 pub mod portable_paths;
 pub mod projects;
 pub mod reports;
 pub mod settings;
 pub mod work_items;
 
+pub use attachments::{Attachment, AttachmentError, AttachmentService};
 pub use business_time::{
     BUSINESS_UTC_OFFSET_SECONDS, business_offset, now_local, now_utc, now_utc_string, today,
 };
@@ -43,6 +46,11 @@ pub use database::{
     LATEST_SCHEMA_VERSION, MIGRATIONS, Migration, MigrationOutcome,
 };
 pub use error::DatabaseError;
+pub use maintenance::{
+    BACKUP_KEEP_LIMIT, BackupEntry, BackupList, BackupService, CleanupCounts, CleanupPreview,
+    CleanupResult, CleanupWorkItem, DAILY_DATA_RETENTION_MONTHS, MaintenanceError, RestoreResult,
+    RetentionService, WORK_ITEM_RETENTION_MONTHS,
+};
 pub use portable_paths::{
     FORMAL_RELEASE_ROOT, PortablePathError, PortablePaths, RuntimeMode, TEST_PORTABLE_ROOT_ENV,
 };

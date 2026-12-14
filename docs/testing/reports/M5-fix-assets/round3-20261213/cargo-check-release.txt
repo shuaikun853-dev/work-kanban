@@ -1,0 +1,8 @@
+cargo :     Checking workmanager-core v0.1.0 (<repo>\crates\workmanager-core)
+所在位置 行:1 字符: 551
++ ... STEXITCODE; cargo check -p workmanager-core --release *> (Join-Path $ ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (    Checking wo...rkmanager-core):String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+    Finished `release` profile [optimized] target(s) in 8.43s
