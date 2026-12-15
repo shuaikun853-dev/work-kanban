@@ -1,0 +1,368 @@
+{
+  "task": "M6 最终验收专项审计",
+  "verifiedAt": "2026-12-15 (Asia/Shanghai)",
+  "status": "待测试；不得标记为待独立审计",
+  "baseline": {
+    "main": "6d67d56d598475885770947be7715a92568cfdeb",
+    "branch": "task/M6-01-portable-release",
+    "branchHeadBeforeFinalAuditCommit": "9cbcf7bca0c6b6583c9499035ab34854c527790e",
+    "productCodePathDiffAgainstMain": "empty (src/, src-tauri/, crates/)",
+    "note": "PR #28 未修改产品 Rust/Svelte/Core 源码。最终 Release EXE 由当前分支构建；重测代码所对应的产品代码与 main 固定基线一致。"
+  },
+  "pullRequest": {
+    "number": 28,
+    "title": "M6 发布与最终验收（M6-01～M6-06）",
+    "url": "https://github.com/shuaikun853-dev/work-kanban/pull/28",
+    "stateAtAuditStart": "OPEN",
+    "draft": false,
+    "mergeable": "MERGEABLE",
+    "reviewDecision": "none",
+    "base": "main",
+    "head": "task/M6-01-portable-release"
+  },
+  "environment": {
+    "os": "Windows 10 19045, 64-bit",
+    "powershell": "5.1.19041.6456",
+    "node": "22.20.0",
+    "cargo": "1.100.0",
+    "webView2": "158.0.4370.61",
+    "screen": "1920x1080, baseline scale 100% (96 DPI)",
+    "isAdmin": false,
+    "testTemp": "D 盘审计目录；测试会话显式使用 D 盘临时路径"
+  },
+  "finalArtifacts": {
+    "buildCommand": "npm run tauri -- build --no-bundle",
+    "buildExitCode": 0,
+    "buildCommit": "9cbcf7bca0c6b6583c9499035ab34854c527790e",
+    "exePath": "D:/工作事项看板/target/release/workmanager.exe",
+    "exeBytes": 13912576,
+    "exeSha256": "9BF5306ABA8B6C3220DA096FD21F1BE9DA9AB09BBE72F10ECE9E69F33D849337",
+    "portableDir": "D:/工作事项看板/target/release/portable/WorkManager-portable-0.1.0",
+    "zipPath": "D:/工作事项看板/target/release/WorkManager-portable-0.1.0.zip",
+    "zipBytes": 4928195,
+    "zipSha256": "7AD4BD63E60F2FB5FAFFA2431D0E996D99C3B80BB73F22A613BA6D6D90F85120",
+    "zipContents": [
+      "WorkManager.exe",
+      "使用说明.txt",
+      "第三方许可证说明.txt"
+    ],
+    "zipContainsDataDir": false,
+    "debugExeForA35": {
+      "path": "D:/工作事项看板/target/debug/workmanager.exe",
+      "bytes": 20512768,
+      "sha256": "A4B086E5750D4AC4E2F758DECE45A38525D58C66A78F4DF1C091BA17150631F1",
+      "buildCommand": "npm run tauri -- build --debug --no-bundle"
+    }
+  },
+  "tests": {
+    "releasePortable": {
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\\verify\\verify-release-portable.ps1 -ExePath <fresh-zip>\\WorkManager.exe -OutputDir D:\\WorkManager-test-data\\M6-audit-20261215-01\\release-portable",
+      "exitCode": 0,
+      "total": 107,
+      "pass": 91,
+      "fail": 0,
+      "warn": 1,
+      "info": 15,
+      "overall": "PASS",
+      "warnDetail": "c_drive.LOCALAPPDATA_EBWebView 路径在验证前已存在且本次未变化，来源未确认；不得改成 PASS。",
+      "infoNote": "15 个 INFO 是环境/前置条件/证据记录，不是 SKIP。",
+      "evidence": "D:/WorkManager-test-data/M6-audit-20261215-01/release-portable/summary.json"
+    },
+    "releaseFaults": {
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\\verify\\verify-release-faults.ps1 -ExePath <fresh-zip>\\WorkManager.exe -OutputDir D:\\WorkManager-test-data\\M6-audit-20261215-01\\release-faults",
+      "exitCode": 0,
+      "total": 73,
+      "pass": 64,
+      "fail": 0,
+      "warn": 0,
+      "info": 9,
+      "overall": "PASS",
+      "scenarios": [
+        "损坏数据库",
+        "零字节数据库",
+        "data 被同名文件阻塞",
+        "数据库路径为目录",
+        "ACL 拒绝写入及恢复"
+      ],
+      "evidence": "D:/WorkManager-test-data/M6-audit-20261215-01/release-faults/summary.json"
+    },
+    "directoryMove": {
+      "exitCodes": {
+        "A": 0,
+        "B": 0,
+        "B_restart": 0
+      },
+      "mandatoryChecksPassed": true,
+      "checks": "A→B 移动后项目、工作事项、子任务、今日计划、当前工作、工作进度、附件记录、手动备份、WebView2 profile 均保留；A 路径消失且父目录为空；附件磁盘文件哈希不变；数据目录均在 B；未回退 C 盘。",
+      "evidence": "D:/WorkManager-test-data/M6-audit-20261215-01/move-test-2/evidence/move-summary.json"
+    },
+    "t1_04Release": {
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\\verify\\verify-t1-04-ui.ps1 -ExePath <fresh-zip>\\WorkManager.exe -OutputDir D:\\WorkManager-test-data\\M6-t1-04-release-20261215-01 -Port 9355",
+      "exitCode": 0,
+      "mainUi": "107/107",
+      "minWindow": "11/11 (860x640, DPI 96, client 844x632)",
+      "fault": "13/13",
+      "persistence": "15/15",
+      "dbChecks": "71/71",
+      "evidence": "D:/WorkManager-test-data/M6-t1-04-release-20261215-01/t1-04-ui-orchestration.json"
+    },
+    "m1_01Release": {
+      "exitCodes": {
+        "main": 0,
+        "restart": 0
+      },
+      "checks": {
+        "main": 34,
+        "restart": 25,
+        "allPassed": true
+      },
+      "covered": "Release 环境下通过真实 UI 创建/打开待安排、编辑标题/项目/评分/截止/描述/链接、空标题校验、多项目副本隔离、退出重启持久化、历史页、日报/周报/月报页面。",
+      "evidence": "D:/WorkManager-test-data/M6-audit-20261215-01/m1-01-release/evidence/m1-01-release-summary.json"
+    },
+    "windowsIntegration": {
+      "processExitCodes": {
+        "main": 0,
+        "moved": 0
+      },
+      "A37": "真实鼠标点击标题栏关闭：窗口隐藏，进程继续运行。",
+      "A38": "真实鼠标点击托盘菜单或托盘左键：主窗口重新显示。",
+      "A39": "真实点击托盘菜单「退出」：主进程退出，exit code 0。",
+      "A40": "窗口隐藏时定时提醒：Toast 开启时窗口保持隐藏并显示 Windows Toast；Toast 关闭时后台提醒重新显示主窗口（Release 离线复核覆盖）。",
+      "A41": "Release 真实 5 分钟节拍提醒：07:50:29 与 07:55:29 等；Debug 注入时钟覆盖 18:30 截止等边界。",
+      "A43": "开机启动默认关闭；真实开启/关闭 Run 值；同一安装 ID 重复开启保持一致；关闭清理。",
+      "A44": "A→B 移动后启动 B，日志出现 autostart_path_repaired，Run 值改为 B，安装归属保留；其他 Run 值未变；随后真实关闭并清理。",
+      "A46": "Toast 默认关闭；开启前披露快捷方式路径和用途；开启后创建快捷方式；真实定时提醒 Toast 已捕获并显示通用文案；关闭后删除快捷方式。开启时的即时测试通知未被屏幕捕获，作为观察项保留。",
+      "A47": "Toast 文案固定为「有一项上一工作日复盘待处理」，不含工作标题、项目、客户或其他工作内容。",
+      "cleanup": "测试结束后无 WorkManager 进程、无 WorkManager Run 值、无安装归属、无 WorkManager 快捷方式；ToastEnabled 恢复为 0。",
+      "evidenceRoot": "D:/WorkManager-test-data/M6-audit-20261215-01/windows-integration/evidence"
+    },
+    "a35DebugInjection": {
+      "runtime": "debug-test (Debug EXE only; 不进入 Release)",
+      "faultInjectionEnvironment": "WORKMANAGER_TEST_RESTORE_ROLLBACK_STATE_FAULT=1",
+      "setup": "真实 Debug 进程创建 schema 15 数据库与两个虚构事项。",
+      "faultRun": "通过 restore_backup 恢复候选 schema 13 冲突备份，返回 backup-restore-failed；随后项目写入、待安排查询、数据库健康查询均因连接已关闭而失败；回滚状态文件存在、rolledBack=false、只读；workmanager-prerestore 文件存在；数据库完整性 ok 且两项保留。",
+      "recoveryRun": "清除外部只读故障后重启 Debug：stdout 出现 restore_recovered_from_pre_restore=true；状态文件移除；数据库 integrity ok、两项仍在；随后创建项目成功。",
+      "exitCodes": {
+        "setup": 0,
+        "fault": 0,
+        "recover": 0
+      },
+      "evidenceRoot": "D:/WorkManager-test-data/M6-audit-20261215-01/a35/evidence"
+    },
+    "offlineRelease": {
+      "method": "通过 Windows 设置页真实关闭 Wi-Fi（UIA 读取 ToggleState On→Off），确认 223.5.5.5 ping 失败；运行 Release；退出重启；再真实打开 Wi-Fi 并确认 ping 成功。",
+      "result": "PASS",
+      "exitCodes": {
+        "main": 0,
+        "restart": 0,
+        "wifiDisable": 0,
+        "wifiEnable": 0
+      },
+      "checked": [
+        "断网启动、退出、重启",
+        "断网下创建项目、工作事项、子任务、今日计划、当前工作、进度记录、历史查询、日报、手动备份与恢复、恢复后写入",
+        "隐藏窗口 → 08:20:01 定时提醒使窗口显示并出现内嵌提醒横幅",
+        "重启后数据仍在且可继续写入"
+      ],
+      "notCoveredInOfflineRun": [
+        "创建后编辑工作事项",
+        "多项目批量创建",
+        "当前工作切换",
+        "暂时跳过",
+        "每日复盘开始/逐项确认/完成",
+        "周报和月报",
+        "附件关联",
+        "清理预览"
+      ],
+      "evidence": "D:/WorkManager-test-data/M6-audit-20261215-01/offline-test/evidence/offline-test-summary.json",
+      "failedHarnessRunPreserved": "D:/WorkManager-test-data/M6-audit-20261215-01/offline-test/evidence/offline-test-summary-first-attempt-failed.json",
+      "note": "第一次失败的离线测试为测试脚本把进行中事项当作待安排事项的错误断言；保存并纠正后通过。没有因此改动产品代码。"
+    },
+    "nativeDialog": {
+      "item": "M6审计已修改 (Release 应用、schema 15)",
+      "selected": "audit-first.txt",
+      "relinked": "audit-second.txt",
+      "sameAttachmentId": "576223c8-8cd7-489d-a3a9-0fbe1e194d83",
+      "dialogWindow": "标题「打开」、类 #32770、进程 WorkManager",
+      "cancel": "ESC 取消；无新增附件",
+      "open": "系统默认程序 Notepad 打开 audit-second.txt，窗口标题 audit-second.txt - 记事本；核验后关闭。",
+      "filesPreserved": {
+        "audit-first.txt sha256": "281EC592ACC032185DDDC21476A925D5875D2E79D53BFFDCF150CCF2E9D5C4B4",
+        "audit-second.txt sha256": "1BA171275891EB4B52D7AB885B2B0616FAC9CB179BBB117901EB1CCC9E188A0A"
+      },
+      "evidenceRoot": "D:/WorkManager-test-data/M6-audit-20261215-01/native-dialog/evidence"
+    },
+    "dpi": {
+      "method": "Windows 设置 > 显示 > 缩放，经 UIA 选择 125%/150%，应用启动后读取 WebView2 window.devicePixelRatio、屏幕 CSS 尺寸和页面横向溢出，最后恢复 100%。",
+      "scales": [
+        {
+          "scale": "100%",
+          "devicePixelRatio": 1,
+          "innerWidth": 1100,
+          "innerHeight": 780,
+          "screenCss": "1920x1080",
+          "windowDpi": 96,
+          "horizontalOverflow": false
+        },
+        {
+          "scale": "125%",
+          "devicePixelRatio": 1.25,
+          "innerWidth": 1100,
+          "innerHeight": 780,
+          "screenCss": "1536x864",
+          "windowDpi": 120,
+          "horizontalOverflow": false
+        },
+        {
+          "scale": "150%",
+          "devicePixelRatio": 1.5,
+          "innerWidth": 1100,
+          "innerHeight": 730,
+          "screenCss": "1280x720",
+          "windowDpi": 144,
+          "horizontalOverflow": false,
+          "observation": "默认窗口物理高度约 1095px，略高于 1080px 屏幕；可最大化/调整大小，未视为功能失败，列为观察项。"
+        },
+        {
+          "scale": "100% (after restore)",
+          "devicePixelRatio": 1,
+          "windowDpi": 96,
+          "restored": true
+        }
+      ],
+      "pagesTested": [
+        "工作总览",
+        "今日工作/待安排",
+        "工作详情编辑对话框",
+        "设置"
+      ],
+      "titlebarControls": "三个 42x30 CSS 像素按钮，无溢出。",
+      "minimumWindow": "T1-04 Release 在 DPI 96、860x640 物理尺寸验证 11/11；本次未在 125%/150% 再测最小窗口。",
+      "evidenceRoot": "D:/WorkManager-test-data/M6-audit-20261215-01/dpi-test/evidence"
+    }
+  },
+  "historicalEvidenceNotRerun": {
+    "reason": "产品代码路径相对 main 为空；下列证据来自 2026-12-14 的同一产品代码，本轮未在最终重建二进制上重复执行。",
+    "items": [
+      "A17 schema 13 → 15 升级：M5 套件 142/142（Debug，seed-m5.py）",
+      "A18 迁移失败回滚：verify-t1-04-migration-failure.ps1（Release，旧构建）",
+      "A20/A21 强制结束与 WAL 恢复：2026-12-14 证据",
+      "A25～A28 到期清理/保留/预览/失败回滚：M5 套件 142/142（Debug）",
+      "A31/A33 恢复前披露与恢复后清理：M5 套件 142/142（Debug）",
+      "A36 的 M2 338 PASS / 1 SKIP、M3 82/82、M4 83/83、M5 142/142 历史套件结果（Debug）",
+      "A48 Debug/正式安装隔离与 Sentinel：M3 套件历史证据",
+      "quality gates: cargo fmt、npm run check、npm run build、cargo check、cargo test（38 套件，362 passed / 0 failed / 2 ignored）"
+    ],
+    "priorReportCommit": "9cbcf7bca0c6b6583c9499035ab34854c527790e",
+    "priorReportPath": "docs/testing/reports/M6-REPORT.md at above commit"
+  },
+  "unverifiedItems": [
+    {
+      "id": "A42",
+      "item": "真实整机睡眠/唤醒补发",
+      "reason": "当前无管理员权限；系统仅支持 S3；RTCWAKE 当前 AC=2（仅限重要唤醒定时器），powercfg /waketimers 需要管理员权限。无法保证每次自动唤醒，未冒险让机器进入睡眠。既有 Debug 证据仅覆盖恢复消息注入/进程挂起恢复。",
+      "status": "NOT_VERIFIED"
+    },
+    {
+      "id": "A13",
+      "item": "逐进程文件写入审计（ProcMon/ETW）",
+      "reason": "非管理员；ProcMon 不在 PATH；无法加载驱动或开启系统级跟踪。已有目录快照、WebView2 profile 路径与命令行证据，但不能替代逐进程归因。C 盘既有 EBWebView 目录来源未确认（WARN）。",
+      "status": "NOT_VERIFIED"
+    },
+    {
+      "id": "A36",
+      "item": "M1～M4 所有历史验证入口在本轮全部执行",
+      "reason": "本轮实跑并修复了 verify-t1-04-ui.ps1；inspect-m1-01-ui.mjs 与 verify-m3-toast.ps1 未在本轮执行；部分 M2/M3/M4/M5 套件仅引用 2026-12-14 历史结果。",
+      "status": "PARTIAL"
+    },
+    {
+      "id": "A10",
+      "item": "断网下完整核心流程列表全部重跑",
+      "reason": "断网真实执行了核心子集、备份恢复与后台提醒；未在断网下重跑的流程见 offlineRelease.notCoveredInOfflineRun。",
+      "status": "PARTIAL"
+    },
+    {
+      "id": "M0-06-SUP-01",
+      "item": "独立审计证据",
+      "reason": "PR #13 的 body 明确写「独立审计尚未进行」，PR #13 无 review/comment；仓库 M0-06-SUP-01-REPORT.md 状态为「第四轮补正后待审计」。",
+      "status": "MISSING"
+    }
+  ],
+  "observations": [
+    "150% 缩放时默认窗口高度约 1095px，超过 1080px 屏幕约 15px；无横向溢出，页面可用，建议用户验收确认。",
+    "开启 Toast 时的即时测试通知未被屏幕捕获；随后 5 分钟定时提醒的真实 Windows Toast 已捕获。未据此判定产品缺陷。",
+    "C:/Users/<user>/AppData/Local/EBWebView 在验证前已存在，本次未变化，来源未确认，保留为 WARN。",
+    "DEC-029 TOCTOU 残余风险仍保留，本轮未重构路径安全架构。"
+  ],
+  "systemCleanup": {
+    "workManagerProcesses": "none",
+    "notepadProcesses": "none",
+    "runValueWorkManager": "absent",
+    "installOwner": "absent",
+    "workManagerShortcut": "absent",
+    "toastEnabled": 0,
+    "displayScale": "100% (96 DPI), restored",
+    "wifi": "enabled and ping successful, restored",
+    "note": "测试期间临时开启过的 Wi-Fi、Toast 快捷方式、开机启动 Run 值与显示缩放均已恢复；测试文件与隔离数据保留在 D 盘审计目录。"
+  },
+  "evidenceImages": [
+    {
+      "name": "toast-reminder.png",
+      "sha256": "93541C3CA77889080FE60B9B130BEA2F7A8E4C116C31B02FB66F4564FD6237C0"
+    },
+    {
+      "name": "tray-menu.png",
+      "sha256": "22C47BCA24E250979E01F10F4CE3E6450C8D9EE03A8282BE0DCC0A7575B246B8"
+    },
+    {
+      "name": "offline-reminder.png",
+      "sha256": "66E42054CE49CA82C625D4699E75998F9E7E529D7F4AD2122DEBC9CB324F3B6D"
+    },
+    {
+      "name": "offline-restart.png",
+      "sha256": "15D78CD57268A040AB3A9AC8D24A232EDA8318ADB8F1C7AE95820ED6F350933B"
+    },
+    {
+      "name": "native-attachment-relinked.png",
+      "sha256": "90942D12C6DF5D7869627EB4FD6178843EAC81176B4282F980422914A40CF33C"
+    },
+    {
+      "name": "notepad-opened.png",
+      "sha256": "5014E2A00C72BE4646119B28C4083EE451B9C50C4A399A6741A844C8106CD85E"
+    },
+    {
+      "name": "dpi-100-overview.png",
+      "sha256": "0D8502BB4F429B938EA4FBC5B6B36CFA9AC15137A328DC57606110864D88D661"
+    },
+    {
+      "name": "dpi-125-overview.png",
+      "sha256": "BCF3B8901C4CCD681D16C952DFCFF0886FBAC14EABC128FAC67165C52226D90C"
+    },
+    {
+      "name": "dpi-150-overview.png",
+      "sha256": "37002F5DDFC5C45149DCE765C1CFB2A9B7AE90F1C0245D47A779100A0F3F6465"
+    }
+  ],
+  "rawEvidenceRoots": {
+    "auditRoot": "D:/WorkManager-test-data/M6-audit-20261215-01",
+    "releasePortable": "release-portable",
+    "releaseFaults": "release-faults",
+    "move": "move-test-2/evidence",
+    "t1_04": "D:/WorkManager-test-data/M6-t1-04-release-20261215-01",
+    "m1_01": "m1-01-release/evidence",
+    "windowsIntegration": "windows-integration/evidence",
+    "a35": "a35/evidence",
+    "offline": "offline-test/evidence",
+    "nativeDialog": "native-dialog/evidence",
+    "dpi": "dpi-test/evidence",
+    "capabilities": "power-and-audit-evidence.txt",
+    "buildLogs": "logs"
+  },
+  "evidenceImagesNote": "tray-menu.png 是 WorkManager 托盘菜单的裁剪图；notepad-opened.png 是默认程序打开虚构测试文件的窗口裁剪图。原始截图、日志、数据库和二进制未提交到仓库。",
+  "independentAudit": {
+    "performed": false,
+    "userAcceptance": false,
+    "prMerged": false,
+    "releaseCreated": false
+  }
+}

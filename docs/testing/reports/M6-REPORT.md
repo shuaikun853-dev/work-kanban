@@ -3,130 +3,179 @@
 **阶段：** M6（M6-01～M6-06）
 **固定基线：** main `6d67d56d598475885770947be7715a92568cfdeb`（M5 PR #27 合并提交）
 **任务分支：** `task/M6-01-portable-release`（承载整个 M6）
-**执行日期：** 2026-12-14
-**执行者：** DeepSeek Harness 开发代理（开发自测，不代表独立审计或用户验收）
+**PR：** [#28](https://github.com/shuaikun853-dev/work-kanban/pull/28)（OPEN；未合并、未创建正式 Release）
+**初始开发自测：** 2026-12-14
+**最终复核：** 2026-12-15（业务时区 Asia/Shanghai）
+**执行者：** DeepSeek Harness 开发代理（开发自测；不代表独立审计，也不代表用户验收）
+**最终复核代码基线：** `9cbcf7bca0c6b6583c9499035ab34854c527790e`
+**产品代码事实：** PR 未修改 `src/`、`src-tauri/`、`crates/`；相对 main 的产品代码 diff 为空。最终候选 EXE 由该产品代码构建。
+
+**状态：待测试（仍有必要实机项未验证）；不能登记为「待独立审计」，不能宣布独立审计或用户验收通过。**
 
 ---
 
-## 1. 结论摘要
+## 0. 最终结论
 
-| 阶段 | 结论 | 说明 |
-|---|---|---|
-| M6-01 绿色便携包 | **通过** | Release 构建、便携目录、ZIP、首次启动、整目录 A→B 移动、schema 15 便携验证 107 项（91 PASS / 0 FAIL / 1 WARN） |
-| M6-02 断网与写入审计 | **部分通过** | 无外部网络请求、无 HTTP 客户端依赖、数据全部在 D 盘、C 盘回退路径不存在；未执行真实断网（不修改用户网络/防火墙） |
-| M6-03 数据完整性 | **大部分通过** | 完整性/迁移/回滚/损坏保护/异常结束/WAL 恢复通过；M5 附件-清理-备份 142/142；M2 338 项、M4 83 项在 schema 15 重跑通过；真实断电、Tauri 启动进程内 A03 注入未做 |
-| M6-04 Windows 集成 | **部分通过** | 关闭隐藏到托盘、后台提醒重新显示、提醒时序/18:30 截止、Toast 默认关闭与授权披露、开机启动隔离与移动后路径修复均已由 M3 套件 82/82 验证（Debug + 注入时钟）；真实托盘菜单点击、Toast 桌面视觉、真实整机睡眠未验证 |
-| M6-05 Win10 实机验收 | **部分完成** | 33 项 PRD 验收项已建立对应表；多数由历史验收或本轮自动化证据支撑；真实 DPI、最小窗口、原生文件对话框与完整人工流程未执行 |
-| M6-06 发布记录 | **完成** | 便携 ZIP、使用说明、第三方许可证说明、发布记录、已知限制清单 |
+- **M6-01 便携包与目录移动：通过。** 最终 Release 构建、便携目录、ZIP、首次启动、整目录 A→B 移动和 Release 便携验证均通过。最终 ZIP 为 `7AD4BD63…`，EXE 为 `9BF5306A…`。
+- **M6-02 真实断网：真实断网验证已完成，但仍不是完整 A10 列表。** 真实关闭 Wi-Fi 后完成 Release 启动、核心子集读写、手动备份/恢复、退出重启和后台提醒；A10 列表中的编辑/多项目批量、切换、跳过、每日复盘完整流程、周报/月报、附件关联和清理预览未在断网下重跑。
+- **M6-03 数据安全：A35 已补齐，A36 仍为部分。** Release 故障路径、A35 Debug 真实启动注入、备份恢复均通过；A17/A18/A20/A21/A25～A34 等部分详细项引用 2026-12-14 同一产品代码证据，本轮未全部在最终重建二进制上重跑。
+- **M6-04 Windows 集成：A37～A41、A43～A49 已有真实 Release 证据；A42 真实整机睡眠未验证。** 托盘菜单、后台提醒、Toast、开机启动、目录移动后启动项修复和原生文件对话框均已实机验证。
+- **M6-05：** DPI 100%/125%/150% 已实测并恢复 100%；860×640 最小窗口在 100% DPI 已由 T1-04 Release 验证；原生文件对话框已实测。**用户本人验收尚未进行。**
+- **M6-06：** 发布说明、使用说明、第三方许可证说明和用户验收操作清单已准备；但发布状态仍为「待测试」。
+- **本轮没有发现并修改产品代码缺陷；** 产品代码改动为零，改动为验证脚本 schema 15 适配和文档/证据。测试工具本身的问题及失败记录已保留。
+- **最终发布门槛的真实阻塞：** M0-06-SUP-01 仍没有独立审计记录（PR #13 已合并，但正文明确写「独立审计尚未进行」，无 review/comment），不能记为通过。
 
-**未发现需要返工的产品缺陷。** 本轮修改的唯一产品相关代码为零；改动集中在验证入口的 schema 15 适配、便携打包脚本和发布文档。
+**能否使用：** 便携版 Release 在已验证的 Windows 10 路径（启动、持久化、退出、目录移动、故障路径、断网核心子集、托盘/提醒/Toast/开机启动、原生附件、DPI）可以使用；但 M6 整体验收未全部完成，不能对外宣称完成验收。
 
-**状态登记：待测试**（不是「待独立审计」）。原因：M6 明确要求的真实断网、真实托盘点击、Toast 桌面显示、开机启动开关、原生文件对话框、DPI/最小窗口和 Tauri 启动进程内故障注入尚未在本轮完成，按规则不得写成通过。
+**能否进入最终独立审计：** 当前**不具备直接交给独立审计宣布通过的条件**。需先决定是否补齐/豁免下列未验证项；即使补齐，M0-06-SUP-01 独立审计证据缺失仍是发布门槛。
 
 ---
 
-## 2. 环境
+## 1. 环境与证据约定
 
 | 项目 | 值 |
 |---|---|
-| 操作系统 | Windows 10 家庭中文版 10.0.19045（64 位） |
-| PowerShell | 5.1.19041.6456（仓库验证脚本按 5.1 兼容要求执行） |
+| 操作系统 | Windows 10 19045（64 位） |
+| PowerShell | 5.1.19041.6456 |
 | Node.js / npm | 22.20.0 / 10.9.3 |
 | Rust / Cargo | 1.100.0 |
-| WebView2 Runtime | 158.0.4370.61（常青版，已安装） |
-| 系统 TEMP | `E:\CodexData\temp`（已重定向到 E 盘，不在 C 盘） |
-| 产品版本 | 0.1.0（来自 `src-tauri/tauri.conf.json`，未修改版本号） |
+| WebView2 Runtime | 158.0.4370.61（常青版） |
+| 屏幕 / 基线缩放 | 1920×1080 / 100%（96 DPI） |
+| 管理员权限 | 否（`IsAdmin=False`） |
+| 产品版本 | 0.1.0 |
 | 数据库 schema | 15（migration 0001～0015） |
+| 最终构建 HEAD | `9cbcf7bca0c6b6583c9499035ab34854c527790e` |
+| PR | https://github.com/shuaikun853-dev/work-kanban/pull/28 |
 
-所有测试数据位于 `D:\WorkManager-test-data\m6-*` 隔离目录；未读写 `D:\WorkManager`（该目录当前不存在），未使用任何真实工作数据。
+**隔离数据：** 本轮全部测试使用 `D:\WorkManager-test-data\M6-audit-20261215-01` 及 `M6-t1-04-release-20261215-01` 下的虚构数据，未访问正式目录 `D:\WorkManager`，未读取真实工作数据库或附件。测试会话使用 D 盘临时目录，未写入 C 盘项目文件。
+
+**证据提交约定：**
+- 2026-12-15 的最终证据和脱敏截图在 `docs/testing/reports/M6-assets/final-20261215/`，机器可读汇总为 `evidence.json`。
+- 原始日志、数据库、构建产物和未裁剪截图留在 D 盘审计目录，**不提交仓库**。
+- 本轮新增的一次性审计辅助脚本位于 `D:\WorkManager-test-data\M6-audit-20261215-01\scripts\`（包含本机隔离路径与过程性诊断代码），**未提交仓库**；仓库内只提交既有验证入口的 schema 15 适配、文档和脱敏证据。
+- 2026-12-14 的 `M6-assets/m6-01`～`m6-04/evidence.json` 是上一轮初始自测历史快照；本报告和 `final-20261215/` 是最终状态依据。
+- 2026-12-14 版本的详细历史证据可在 Git 提交 `9cbcf7bca0c6b6583c9499035ab34854c527790e` 的 `M6-REPORT.md` 以及 D 盘对应测试目录查核。
+
+---
+
+## 2. 最终产物
+
+### 2.1 构建与交付物
+
+| 项目 | 值 |
+|---|---|
+| Release 构建命令 | `npm run tauri -- build --no-bundle` |
+| Release 构建退出码 | 0 |
+| Release EXE | `target/release/workmanager.exe`，13,912,576 字节，版本 0.1.0 |
+| Release EXE SHA-256 | `9BF5306ABA8B6C3220DA096FD21F1BE9DA9AB09BBE72F10ECE9E69F33D849337` |
+| 便携目录 | `target/release/portable/WorkManager-portable-0.1.0/` |
+| 便携目录内容 | `WorkManager.exe`、`使用说明.txt`、`第三方许可证说明.txt`（无 `data/`） |
+| ZIP | `target/release/WorkManager-portable-0.1.0.zip`，4,928,195 字节 |
+| ZIP SHA-256 | `7AD4BD63E60F2FB5FAFFA2431D0E996D99C3B80BB73F22A613BA6D6D90F85120` |
+| Debug EXE（仅 A35） | `target/debug/workmanager.exe`，20,512,768 字节，SHA-256 `A4B086E5750D4AC4E2F758DECE45A38525D58C66A78F4DF1C091BA17150631F1` |
+| Debug 构建命令 | `npm run tauri -- build --debug --no-bundle`（退出码 0） |
+| 最终 ZIP 解压位置 | `D:\WorkManager-test-data\M6-audit-20261215-01\fresh-zip-20261215\WorkManager-portable-0.1.0\` |
+
+**重建哈希说明：** 2026-12-14 的初始构建曾记录 EXE `14ACDFE3…` 和 ZIP `F2FFB54C…`。2026-12-15 在相同产品代码上重建，哈希变为上表最终值。最终 Release 实机测试和故障验证都使用 `9BF5306A…` / `7AD4…`。不把旧哈希测试写成本轮重新执行。
+
+**产品代码基线：** PR 相对于 main 没有 `src`、`src-tauri`、`crates` 改动；最终 PR 的脚本和文档改动不改变产品行为。产品代码 SHA 基线为 `6d67d56d598475885770947be7715a92568cfdeb`。
+
+### 2.2 用户验收文件
+
+- [发布说明](../../release/RELEASE-NOTES-0.1.0.md)
+- [使用说明](../../release/使用说明.txt)
+- [第三方许可证说明](../../release/THIRD-PARTY-NOTICES.txt)
+- [用户验收操作清单](../../release/用户验收操作清单.md)
+
+用户验收操作清单只能由用户本人操作后填写；开发代理没有代勾选。
 
 ---
 
 ## 3. M6-01 绿色便携包与目录移动
 
-### 3.1 构建与产物
-
-| 项目 | 值 |
-|---|---|
-| 命令 | `npm run tauri -- build --no-bundle` |
-| 退出码 / 耗时 | 0 / 299 s |
-| EXE | `target/release/workmanager.exe`，13,912,576 字节 |
-| EXE SHA-256 | `14ACDFE3DD6A755C3D915AFA38563FFE0A812A1AA3D9BA75C1A9E654B02DF291` |
-| 便携目录 | `target/release/portable/WorkManager-portable-0.1.0/` |
-| ZIP | `target/release/WorkManager-portable-0.1.0.zip`，4,928,196 字节 |
-| ZIP SHA-256 | `F2FFB54CB35F0AB7FE3A5E264FA1DC24DB6DA8DB08B03CC9FF87204FBFC44E44` |
-| ZIP 内容 | `WorkManager.exe`、`使用说明.txt`、`第三方许可证说明.txt`（仅 3 个文件，无 `data/`、无数据库、无日志） |
-
-新增 `scripts/release/build-portable.ps1`：从 `tauri.conf.json` 读取版本、核对 EXE 文件版本、复制说明文件、拒绝任何额外文件、生成目录与 ZIP 并输出 SHA-256 与 `release.json`。未新增依赖。
-
-### 3.2 逐项结果（任务文档编号 A1～A7 ↔ 阶段编号 A01～A08）
-
-| 编号 | 结果 | 证据 |
+| 编号 | 结果 | 证据与边界 |
 |---|---|---|
-| A01 构建 | 通过 | 退出码 0；版本、大小、SHA-256 见 3.1 |
-| A02 包完整性 | 通过 | 解压后 3 个文件；EXE 哈希与构建产物一致；无 `data/` |
-| A03 首次启动 | 通过 | `verify-release-portable.ps1` case1：`data/` 及 7 个子目录、`work.db` 282,624 字节、`user_version=15`、15 条 migration 名称全匹配、`integrity_check=ok`、`foreign_key_check` 0 违规、WebView2 目录 24 条目；真实 `quit_app` 退出码 0 |
-| A04 整目录移动 | 通过 | A 内用真实 IPC 创建 1 项目/2 事项/1 今日计划/1 进度 → 退出码 0 → 整目录移动到 B → B 读到 A/B 数据并新建第 3 项 → 重启后 A/B/C 全在；移动前后 `work.db` SHA-256 同为 `772F5AB9…`；A 目录不再存在 |
-| A05 便携路径边界 | 通过（本次运行范围） | 应用自报 `dataRoot`/`databasePath`/`webview2DataDir` 全在 B；`%LOCALAPPDATA%`、`%APPDATA%` 下 `com.workmanager.portable` 不存在 |
-| A06 现有验证入口 | 通过（含 1 WARN） | `VerifyCommon.ps1` schema 13→15 并补 0014/0015；实跑 TOTAL=107、PASS=91、FAIL=0、WARN=1、INFO=15、OVERALL=PASS、退出码 0。WARN：`C:\Users\<user>\AppData\Local\EBWebView` 为验证前已存在目录（创建 2024-07-15，最后写入 2026-12-04），本次未变化，来源未确认 |
-| A07 质量门禁 | 通过 | `cargo fmt --all -- --check`=0；`npm run check`=0；`npm run build`=0；`git diff --check`=0 |
+| A1 构建 | 通过 | 最终 Release 构建退出码 0；版本、大小、SHA-256 见第 2 节 |
+| A2 包完整性 | 通过 | 最终 ZIP 解压后只有 3 个文件；ZIP 内 EXE 与构建产物哈希一致；无 `data/`、数据库、日志、测试数据 |
+| A3 首次启动 | 通过 | 最终 Release 便携验证：`data/` 及子目录、`work.db` 282,624 字节、user_version=15、15 条 migration、`integrity_check=ok`、外键 0 违规；真实退出码 0 |
+| A4 整目录移动 | 通过 | 2026-12-15 最终 Release：A 创建项目、工作事项、子任务、今日计划、当前工作、进度、附件和手动备份；A 退出码 0 后整目录移到 B；B 验证数据、附件、备份、WebView2 profile；B 退出码 0；B 重启再次验证退出码 0。A 路径消失、父目录为空；附件磁盘文件哈希不变；未回退 C 盘 |
+| A5 路径边界 | 通过 | 应用自报 dataRoot/dataBase/webview2DataDir 均在 B；`%LOCALAPPDATA%`/`%APPDATA%` 便携回退目录不存在；C 盘既有 `EBWebView` 只作为 WARN（见 A6） |
+| A6 现有 Release 便携验证 | 通过（含 1 个 WARN） | `verify-release-portable.ps1` 在最终 EXE 上退出码 0：TOTAL=107、PASS=91、FAIL=0、WARN=1、INFO=15、OVERALL=PASS。**15 个 INFO 是环境/前置/证据记录，不是 SKIP。** WARN：`c_drive.LOCALAPPDATA_EBWebView` 在验证前已存在，本次未变化，来源未确认 |
+| A7 质量门禁 | 通过（含复用旧基线） | 2026-12-14 同产品代码：`cargo fmt --all -- --check`=0、`npm run check`=0、`npm run build`=0、`cargo check --workspace --all-targets`=0、`cargo test --workspace --no-fail-fast`=0（38 套件，362 passed / 0 failed / 2 ignored）；本轮重新执行了 Release/Debug 构建和 `git diff --check`=0 |
+
+A6 的 15 个 INFO 明细（环境、前置条件或证据记录，**不是 SKIP**）：`precondition.release_exe`、`precondition.python`、`precondition.output_dir`、`precondition.source_exe_data_directory`、`c_drive.baseline`、`case1.running_sidecars`、`case1.data_directory_snapshot`、`case1.journal_after_close`、`case1.probe_connection_pragmas`、`case1.probe_side_effects`、`persistence.before_restart.probe_connection_pragmas`、`persistence.after_restart.probe_connection_pragmas`、`env.decoy_root_empty_before`、`env.probe_connection_pragmas`、`cleanup.evidence_retained`。
+
+**警告保留：** 便携验证的 C 盘既有 `EBWebView` 目录来源未确认，不改成 PASS。它不等于 WorkManager 主动回退 C 盘；但不做逐进程归因就无法证明无任何系统级写入，见 A13。
 
 ---
 
-## 4. M6-02 断网运行与 D 盘写入检查
+## 4. M6-02 真实断网与 D 盘写入检查
+
+### 4.1 真实断网复核（2026-12-15 Release）
+
+- **方法：** 在 Windows 设置的 WLAN 页面用真实 UIA 控件关闭 Wi-Fi，确认 ToggleState 从 On 变 Off、对 `223.5.5.5` 的 ping 失败；断网期间未 Mock 网络、未拦截 HTTP、未修改 hosts/代理、未使用测试接缝替代断网。测试结束后重新开启 Wi-Fi 并确认 ping 成功。
+- **受测 Release：** 最终 ZIP 解压副本，SHA-256 `9BF5306A…`。
+- **实例状态：** 已预热的 Release 实例窗口先隐藏。断网后通过真实 IPC 执行核心流程；隐藏窗口在 08:20:01 的定时提醒后重新显示并出现内嵌提醒横幅；主进程退出码 0；在持续断网的状态下再次启动并验证数据持久化，重启进程退出码 0；最后恢复网络。
+- **通过结果：** 断网启动/退出/重启；创建项目、工作事项、子任务、今日计划、当前工作、工作记录；读取复盘快照；历史查询；日报；手动备份与恢复、恢复后写入；后台提醒；重启后数据可读。退出码均为 0。
+- **未在断网下重跑的 A10 子项：** 创建后编辑、多项目批量创建、当前工作切换、暂时跳过、每日复盘开始/逐项确认/完成、周报/月报、附件关联、清理预览。这些流程在历史 Debug 套件中有证据，但不能写成 Release 断网通过。
+
+**首次失败记录：** 第一次离线测试因验证脚本把进行中事项错误地要求出现在待安排列表而失败；回滚和恢复本身没有失败。失败汇总保留在 `offline-test-summary-first-attempt-failed.json`；修正测试断言后通过。另有一次测试夹具选错 pre-restore 备份（按文件名校验未过滤 `isPreRestore`），也是测试脚本问题，不是产品失败。
+
+### 4.2 A09～A15 结果
 
 | 编号 | 结果 | 证据与边界 |
 |---|---|---|
-| A09 断网启停 | **部分通过** | 未断开网络、未修改防火墙（超出授权且影响用户）。Release 实机启动/退出/重启均 exit 0；外部网络请求为 0 |
-| A10 断网核心流程 | **部分通过** | 在真实 Release 进程内通过 typed IPC 完成：创建项目、创建工作事项、安排今日、追加进度、读取总览、读取复盘快照、读取设置，全部 `ok=true`。Multi-project batch、子任务、切换、复盘、报表等由 M6-03 的 M2/M4/M5 套件覆盖（Debug）。未在真正断链环境执行 |
-| A11 不依赖远程 | 通过 | `cargo tree -e normal --offline` 退出码 0，解析图中无 `reqwest`/`hyper`（二者仅作为 tauri 的 Android/iOS 目标依赖出现在 Cargo.lock）；CSP `connect-src` 仅 `ipc:` 与 `http://ipc.localhost`；`index.html` 无外部资源 |
-| A12 不上传个人数据 | 通过 | CDP `Network` 域捕获整轮 28 个请求：27 个 `http://ipc.localhost`（本地 IPC）、1 个 `http://tauri.localhost/favicon.ico`（应用自身本地资源协议）；外部网络请求 0；无遥测/账号代码 |
-| A13 实际写入检查 | 通过（目录快照法） | 运行前后 `%LOCALAPPDATA%`、`%APPDATA%` 顶层新条目均为 0；`%TEMP%` 中无 WorkManager 产生的条目（仅一个与本产品无关的 `openpyxl.*` 目录）；6 个 msedgewebview2 子进程的 `--user-data-dir` 全部指向 D 盘 `data/cache/webview2/EBWebView`，无任何子进程使用 C 盘 AppData。**限制：**未使用 ProcMon/ETW 做逐进程文件归因，不能证明不存在任何瞬态系统级写入 |
-| A14 工作数据在 D 盘 | 通过 | `data/{database,config,logs,cache,temp,backups}` 全部位于 D 盘便携目录；C 盘便携回退目录不存在 |
-| A15 不可用时不回退 | 通过 | ①`data` 被同名文件占用：出现原生对话框「WorkManager 启动失败」，关闭后退出码 1，未创建数据目录，无 C 盘回退；②`data` 目录用可逆 ACL 拒绝写入：同样出现「WorkManager 启动失败」、退出码 1、未创建数据库、无 C 盘回退；ACL 已恢复且写探针成功 |
-
-DEC-029 的 TOCTOU 残余风险保持原记录，未在 M6 启动路径安全重构。
+| A09 断网启停 | 通过（Release） | 真实断网启动、退出码 0、重启退出码 0、重新开启 Wi-Fi 后网络恢复 |
+| A10 断网核心流程 | **部分通过** | 真实断网完成上述子集和备份恢复；A10 全清单未在断网下全部重跑（见 4.1） |
+| A11 不依赖远程 | 通过 | 2026-12-14 静态检查：无 HTTP 客户端正常依赖；CSP 仅本地 IPC；应用无联网下载。新断网运行没有出现远程依赖失败 |
+| A12 不上传个人数据 | 通过 | 运行期请求为本地 IPC/本地 favicon，零外部请求；无遥测/账号代码；工作数据本地保存 |
+| A13 逐进程文件写入 | **未完全验证** | 目录快照和 WebView2 `--user-data-dir` 均在 D；但无 ProcMon/ETW 逐进程证据。当前非管理员、ProcMon 不在 PATH、无法开启系统级跟踪；C 盘既有 EBWebView 来源未确认。不能根据代码阅读或目录快照声称完成全部写入检查 |
+| A14 工作数据在 D 盘 | 通过 | 最终 Release 和 A→B 移动后 dataRoot、数据库、备份、WebView2 profile 均在 D 的便携目录 |
+| A15 C 盘回退阻止 | 通过 | 最终 Release 故障路径：`data` 被同名文件阻塞、数据库路径为目录、ACL 拒绝写入等均出现「WorkManager 启动失败」并退出码 1；未创建空库、未覆盖原文件、未回退 C 盘；ACL 在 finally 恢复 |
 
 ---
 
-## 5. M6-03 数据完整性、异常退出与备份恢复
+## 5. M6-03 数据完整性、异常退出与 A35
 
-### 5.1 数据库与迁移
-
-| 编号 | 结果 | 证据 |
-|---|---|---|
-| A16 完整性 | 通过 | Release 新建库与迁移后库均 `integrity_check=ok`、`foreign_key_check` 0 违规、`user_version=15`、`schema_migrations` 15 条名称连续匹配 |
-| A17 旧版本升级 | 通过 | `seed-m5.py` 建立真实 schema 13 库（5 个虚构事项、3 计划、2 复盘、3 快照）→ 应用启动迁移到 15：事项 5→5、日志 1→1、计划 3→3、复盘 2→2，`attachments` 表新建（0 行），migration 13→15，完整性 ok。日报快照 3→5 为启动补齐的预期行为 |
-| A18 迁移失败回滚 | 通过 | `verify-t1-04-migration-failure.ps1`：真实 Release 启动显示「WorkManager 启动失败」，退出码 1；数据库保持 `user_version=3`、`version4_rows=0`、无 0004 表、`integrity_check=ok`；`MIGRATION_FAILURE_ROLLBACK=PASS` |
-| A19 损坏库保护 | 通过 | 将 `work.db` 覆写为 4,096 字节非 SQLite 内容后启动：显示「WorkManager 启动失败」，退出码 1，数据库 SHA-256 前后完全一致（`8166470A…`），未生成空库或 `.bak` 覆盖，无 C 盘回退 |
-| A20 异常结束已提交数据 | 通过 | 真实 IPC 写入后强制结束进程（`Stop-Process -Force`）；重启后可读到原项目与 2 个事项，`integrity_check=ok`、外键 0 违规。**边界：**为强制结束进程，不是操作系统级断电 |
-| A21 WAL 恢复 | 通过 | 强制结束时存在 160,712 字节 `-wal`；重启后 WAL 恢复、数据完整、schema 15、可继续写入并正常退出（exit 0） |
-
-### 5.2 附件、清理与备份（M5 套件在 schema 15 重跑）
-
-`verify-m5-ui.ps1`（Debug EXE，真实 WebView2）：**142/142 PASS，退出码 0**。
+### 5.1 最终 Release 已复核的项
 
 | 编号 | 结果 | 证据 |
 |---|---|---|
-| A22 附件关联/打开 | **部分通过** | 通过界面按钮完成添加、打开；打开使用真实命令，但“选择文件”走 `WORKMANAGER_TEST_ATTACHMENT_PATH` 测试接缝，**未使用真实 Windows 文件对话框** |
-| A23 失效重选 | 通过 | 原文件被测试删除后打开返回 `attachment-file-missing` 并提示重读；重选后同一条附件记录 ID 不变、路径更新、新文件哈希不变 |
-| A24 不删除原始文件 | 通过 | 清理只删除数据库记录；重选后的磁盘文件存在且 SHA-256 `9385701c…` 不变 |
-| A25 三个月到期（含到期日） | 通过 | 2026-09-14 完成 → 到期日 2026-12-14（当天）进入清理范围；ABANDONED 同类到期 |
-| A26 未完成/进行中不误删 | 通过 | OPEN 事项（2 年前更新）保留；清理后仍可查询 |
-| A27 每日数据独立一年 | 通过 | 12 个月前的 O 日数据被清理、11 个月的 K 日保留；清理后日报/周报/月报与历史仍可正确读取；重启后 O 不重新生成 |
-| A28 预览/复核/回滚 | 通过 | 预览显示范围与 10 条明细计数；注入 SQLite 触发器使删除失败时返回 `database-sqlite-error`、清理未部分生效、预览保留；移除触发器后重试成功 |
-| A29 手动备份 5 份 | 通过 | 创建手动备份成功；备份列表仅包含可恢复文件；未启用自动备份 |
-| A30 备份独立可用 | 通过 | 备份为普通 SQLite 文件，恢复时 schema 15 校验通过 |
-| A31 恢复前披露 | 通过 | 恢复结果显示备份文件名、schema、恢复前副本名称与保留规则清理结果 |
-| A32 恢复前保留当前库 | 通过 | 生成 `workmanager-prerestore-*.db` 并出现在备份列表 |
-| A33 恢复后立即清理 | 通过 | 恢复消息明确“恢复后立即按保留规则清理”，过期项未重新出现 |
-| A34 异常备份保护 | 通过 | 损坏备份返回 `backup-invalid` 且当前库仍可用；旧 schema 备份恢复时自动迁移到 15；恢复后数据可读 |
-| A35 Tauri 启动进程内 A03 注入 | **未验证** | 本轮未在真实 Tauri 启动进程内注入“回滚状态持久化失败”；M5 的子进程级注入证据不替代该要求 |
-| A36 M1～M4 验证脚本 schema 15 | **部分通过** | 已适配并通过：`verify-m2-ui.ps1`（338 项 PASS / 1 SKIP，DB 探针 schema 15）、`verify-m4-ui.ps1`（83/83 PASS，含 1/5/5/1 四口径）、`inspect-m1-02/03`、`inspect-m2-ui/min-window` 的 schema 断言与迁移清单已更新并通过语法检查；`verify-m3-ui.ps1` 见第 6 节。**未执行：**`inspect-m1-01-ui.mjs`、`verify-m3-toast.ps1`、`verify-t1-04-ui.ps1` 等历史入口未在本轮全部重跑 |
+| A16 完整性 | 通过 | 最终 Release 便携验证、T1-04 Release、离线测试均为 schema 15、`integrity_check=ok`、外键 0 违规；15 条 migration 齐全 |
+| A19 损坏库保护 | 通过（最终 Release） | `verify-release-faults.ps1`：损坏数据库、零字节数据库均显示「WorkManager 启动失败」、退出码 1；原库字节/SHA-256 不变；未生成新库/SQLite sidecar |
+| A35 Tauri 启动进程内 A03 注入 | 通过（Debug） | 独立 Debug 进程使用 `WORKMANAGER_TEST_RESTORE_ROLLBACK_STATE_FAULT=1`：真实恢复候选 schema 13 冲突备份失败返回 `backup-restore-failed`；业务写入和查询因数据库连接关闭而失败；状态文件存在、`rolledBack=false`、只读；pre-restore 文件保留；DB 仍完整且两项数据仍在。清除外部只读故障后无 fault 重启，stdout 出现 `restore_recovered_from_pre_restore=true`，状态文件移除、数据保留、可继续创建项目。setup/fault/recover 三个进程退出码均 0。**Release 不包含该测试后门** |
 
-M2 套件关键证据：schema 8 夹具升级到 15 后，事项 7→19、状态历史、子任务 2/1、创建组 1/2、评分/截止/链接字段全部保留；关闭隐藏、主动退出、标题栏按钮与最小化均通过。
+A35 的证据根：`D:\WorkManager-test-data\M6-audit-20261215-01\a35\evidence`。详见 `a35-state-after-fault.json`、`a35-state-after-recovery.json`、`a35-fault-result.json`、`a35-recover-result.json`。
 
-M4 套件关键证据：同一事项连续五天安排执行、最终完成一次时，周报与月报四项统计均为 **1/5/5/1**；清理后历史与报表仍保留完成事实。
+### 5.2 A22～A34 附件、清理与备份
+
+- 最终 Release 真实 Windows 文件选择器测试：选择 `audit-first.txt` → 取消一次无新增 → 重新选择 `audit-second.txt`，同一条附件记录 ID `576223c8-8cd7-489d-a3a9-0fbe1e194d83` 更新；用系统默认程序打开（记事本窗口标题 `audit-second.txt - 记事本`）；两个虚构磁盘文件都存在且哈希未变。
+- 最终 Release 断网测试：手动备份、恢复备份、恢复前副本、恢复后继续写入均成功；恢复后只截断到了备份时的数据状态（测试数据在备份后新增的一条被回滚），没有出现数据丢失或不可读。
+- 其余清理/预览/到期/保留期/五份轮转/恢复披露/恢复后清理等详细项引用 2026-12-14 M5 套件 142/142（Debug、schema 15）；本轮未在最终 Release 上全部重跑。A31 的恢复前 UI 披露、A33 的恢复后清理、A25～A28 的清理和失败回滚由该历史套件提供证据。
+
+### 5.3 A36 历史验证入口覆盖
+
+| 入口/套件 | 本轮状态 |
+|---|---|
+| `verify-t1-04-ui.ps1` | 已修复 schema 15 适配并在最终 Release 实跑通过 |
+| `inspect-m1-01-ui.mjs` | 本轮未运行该 Debug 专用入口；用 Release 新建的 M1-01 流程覆盖同类路径（34+25 检查） |
+| `verify-m3-toast.ps1` | 本轮未运行；Toast 授权/快捷方式/归属在 Windows Release 集成中另行实测 |
+| M2 338 PASS / 1 SKIP、M3 82/82、M4 83/83、M5 142/142 | 引用 2026-12-14 同一产品代码的 Debug 套件结果，本轮未全部重跑 |
+| `inspect-m1-02-ui.mjs`、`inspect-m1-03-ui.mjs`、M2/M3/M4 检查器 | 已有 schema 15 适配；部分显示文字仍保留旧 schema 数字，不改变断言。工具复查时应以实际 schema 条件为准并核对显示文字 |
+
+**结论：A36 仍为部分通过。** 不能宣称 M1～M4 的全部历史入口都已在最终重建二进制上重跑。
+
+### 5.4 历史套件结果（2026-12-14，同一产品代码）
+
+- M5 Debug WebView2 E2E：142/142 PASS
+- M2 Debug UI：338 PASS / 1 SKIP（数据库探针 schema 15）
+- M3 Debug：82/82 PASS（提醒、隐藏/重开、18:30 截止、Toast 授权、开机启动隔离和路径修复）
+- M4 Debug：83/83 PASS（含 1/5/5/1 四口径）
+- 迁移失败回滚：PASS（旧构建上的 Release schema 3 fixture）
+- 异常结束/WAL 恢复：旧构建上通过（本轮未重跑；最终 Release 的干净关闭 WAL 状态在便携验证中覆盖）
+- `cargo test --workspace`：362 passed / 0 failed / 2 ignored（38 套件）
+
+上述都是 2026-12-14 的历史证据，不是本轮在最终重建二进制上的重新执行。产品代码与 main 一致，这是可复用性的前提。
 
 ---
 
@@ -134,150 +183,256 @@ M4 套件关键证据：同一事项连续五天安排执行、最终完成一�
 
 | 编号 | 结果 | 证据与边界 |
 |---|---|---|
-| A37 关闭隐藏到托盘 | 通过 | 向真实主窗口发送 `WM_CLOSE`：进程存活、主窗口 `IsWindowVisible=False`；M2 套件同样断言 `window.close.hidesToTray` |
-| A38 托盘菜单重新打开 | **未验证** | 未做通知区域图标真实点击（无 UI Automation 托盘驱动） |
-| A39 托盘退出进程结束 | **未验证** | 主动退出只验证了应用内 `quit_app`（exit 0），未点击托盘菜单退出 |
-| A40 隐藏期间触发提醒 | 通过（Debug 隔离） | M3 套件：点击关闭后 pid 存活、主窗口隐藏；后台提醒重新显示主窗口，复盘进度保留，提醒为通用文案。Release 隐藏期间提醒未单独验证 |
-| A41 提醒时序 | 通过（Debug + 注入时钟） | M3 套件 82/82：09:00 计划、5 分钟间隔、18:29 提醒、18:30 后不再提醒（`lastSent` 停在 18:29）、完成后停止、下一工作日续接、最早未完成优先 |
-| A42 睡眠恢复补发 | **部分通过** | 本轮 M3 套件：短睡眠恢复信号只补发一次、下一次独立唤醒仍补发、`NtSuspend` 模拟挂起/恢复成功；**未让整机进入睡眠**，也未复跑真实 Windows 恢复消息注入以外的整机场景 |
-| A43 开机启动默认与开关 | 通过（Debug 隔离） | 默认值 false；开启后 `HKCU\...\Run` 指向隔离 EXE、安装归属写入 `HKCU\Software\WorkManager`、Toast 快捷方式按安装归属创建；关闭后全部清理（`CLEANUP_KEEP_AUTOSTART reason=no-current-owner`）。正式配置哨兵前后未变化 |
-| A44 移动后修复自启路径 | 通过（Debug 隔离） | M3 套件：启动修复便携移动后的开机启动路径；可确认归属的旧标记被迁移并修复；无法确认归属的旧标记与启动项保持原样；正式版启动项、快捷方式和安装归属全程未被修改 |
-| A45 Toast 默认关闭 | 通过 | `settings` 表只有 `installation_id`，`toast_enabled` 默认 false；开始菜单无 WorkManager 快捷方式 |
-| A46 Toast 真实显示 | **部分通过** | 默认关闭、开启前披露快捷方式路径与用途、开启后按安装归属创建快捷方式、关闭后清理均已由 M3 套件验证；**未截图确认通知中心实际弹出**，未在 Release 验证 |
-| A47 通知不含工作信息 | 通过（代码级） | `scheduler.rs` 固定文案 `有一项上一工作日复盘待处理`，不含标题/客户/项目；未做桌面显示验证 |
-| A48 Debug/Release 实例隔离 | 通过（Debug + 正式哨兵） | M3 套件用 `WorkManagerFormalSentinel` 模拟正式安装：Debug 实例开启/关闭 Toast 与开机启动后，正式版 Run 值、快捷方式 SHA-256、安装归属均未变化；未构造两通道同时运行的竞争场景 |
-| A49 原生文件对话框 | **未验证** | 附件选择走测试接缝；未操作真实 Windows 文件选择对话框 |
+| A37 关闭隐藏 | 通过（Release） | 真实鼠标点击标题栏关闭按钮：窗口 `visible=false`，进程继续存活；退出码 0 |
+| A38 托盘重新打开 | 通过（Release） | 真实点击托盘菜单/托盘图标：主窗口重新显示 |
+| A39 托盘退出 | 通过（Release） | 真实点击「退出」：进程结束，退出码 0，后台提醒随之停止 |
+| A40 隐藏期间提醒 | 通过（Release） | Toast 开启时窗口保持隐藏、Windows Toast 显示；Toast 关闭且窗口隐藏时，定时提醒重新显示主窗口并出现内嵌横幅（最终离线测试） |
+| A41 提醒时序 | 通过（Release 5 分钟节拍 + Debug 注入时钟） | 2026-12-15 Release 观察 07:50:29、07:55:29 及 08:20:01 等定时提醒；18:30 截止、完成后停止、跨重启续接等由 2026-12-14 M3 82/82 的注入时钟覆盖 |
+| A42 真实整机睡眠 | **未验证** | 系统仅支持 S3；RTCWAKE 当前 AC=2（仅限重要唤醒定时器）；`powercfg /waketimers` 必须管理员，当前非管理员。无法保证自动唤醒，未让机器进入睡眠。已有 Debug 恢复消息注入/进程挂起恢复证据只覆盖逻辑，不替代真实睡眠 |
+| A43 开机启动开关 | 通过（Release） | 默认关闭；真实开关写/删 `HKCU\...\Run\WorkManager`；开启时写入安装归属；重复开启保留同一安装 ID；关闭时清理；未修改其他 Run 值 |
+| A44 移动后修复自启 | 通过（Release） | A→B 移动后启动 B，日志出现 `autostart_path_repaired`，Run 值自动指向 B，owner 保留，其他 Run 值未变；随后真实关闭时清理 |
+| A45 Toast 默认关闭 | 通过（Release） | 初始无 WorkManager 快捷方式，设置中未开启 |
+| A46 Toast 真实显示 | 通过（有观察项） | 开启前披露快捷方式路径和用途；开启后创建归属快捷方式；真实 5 分钟定时提醒 Toast 在桌面显示并被捕获；Toast 应用名为 WorkManager、文案为通用文案；关闭后删除快捷方式。**开启时的即时测试通知没有被屏幕捕获**，该现象尚未定位，不据此判缺陷 |
+| A47 通知不含工作信息 | 通过 | 真实 Toast 文本固定「有一项上一工作日复盘待处理」；代码中也是固定常量，不含标题/项目/客户/进度正文 |
+| A48 Debug/Release 隔离 | 通过（历史 Debug + 正式 Sentinel；未在本轮重跑） | 2026-12-14 M3 套件：Debug 开启/关闭 Toast 与开机启动后，正式安装的 Run 值、快捷方式哈希和安装归属均未变化 |
+| A49 原生文件对话框 | 通过（Release） | 已实测真实 Windows 文件选择器打开、取消、重新选择，并通过默认程序打开 |
+
+**Toast 即时测试通知的边界：** 日志中有 `[toast] enable_start → shortcut_ready → test_sent → enabled_saved`，但启用后的即时测试通知未出现在捕获的桌面画面中；随后 5 分钟定时提醒的真实 Windows Toast 已捕获（见 `toast-reminder.png`）。因此不把「即时测试通知已显示」写成已经验证；A46 的判定依据是真实定时 Toast 显示。
+
+**A48 的边界：** Debug/正式安装隔离和正式 Sentinel 是上一轮 Debug 证据，产品代码没有变化；本轮未构造两个通道同时运行的竞争场景。
 
 ---
 
-## 7. M6-05 Windows 10 实机验收（PRD-AT-01～33）
+## 7. M6-05 Windows 10 实机验收
 
-验收依据：`docs/requirements/PRD.md` 第 11 节。状态含义：
-- **本轮**：本轮在真实 Windows 环境实际执行并有证据；
-- **历史**：M0～M5 已有独立审计/用户验收证据，本轮未重跑；
-- **部分**：只覆盖部分路径；
-- **未验证**：本轮与历史均无充分证据。
+### 7.1 显示缩放与窗口
 
-| 编号 | 验收项 | 状态 | 证据 |
-|---|---|---|---|
-| PRD-AT-01 | 新建工作默认待安排 | 本轮 + 历史 | 本轮 `create_work_item` 返回 `lifecycleStatus=pending`；M2 套件 |
-| PRD-AT-02 | 多项目独立副本 | 历史 | M1-03/T1-04 验收与审计；M2 DB 探针创建组 1/2 保留 |
-| PRD-AT-03 | 全局优先级与每日计划分离 | 本轮 + 历史 | M2 套件 `a1.globalOrderUnchanged`、每日顺序独立 |
-| PRD-AT-04 | 同一时刻单一当前工作 | 本轮 + 历史 | M2 套件 `a5.currentWork.uniqueDom`、切换/跳过 |
-| PRD-AT-05 | 跳过保留状态与进度 | 本轮 + 历史 | M2 套件 `a5.skip.BStillInProgress`、`a5.skip.BFollowUp` |
-| PRD-AT-06 | 周一复盘周五 | 历史 | M3 用户验收与 R8 复核 |
-| PRD-AT-07 | 复盘提醒时序 | 通过（Debug + 注入时钟） | M3 套件：09:00、5 分钟、18:30 截止、完成停止、下一工作日续接；Release 未验证 |
-| PRD-AT-08 | 昨天没有工作只记当日 | 历史 | M3 验收 |
-| PRD-AT-09 | 整日跳过不改状态 | 历史 | M3 验收 |
-| PRD-AT-10 | 报表区分事项数与次数 | 本轮 + 历史 | M4 套件 1/5/5/1；M5 周报 `unique/plans/executions` |
-| PRD-AT-11 | 清理不动原文件 | 本轮 | M5 套件文件哈希不变 |
-| PRD-AT-12 | D 盘便携数据边界 | 本轮 | M6-01/02；WebView2 子进程 D 盘 profile |
-| PRD-AT-13 | 第一版不加密范围 | 设计事实 | 无密码/SQLCipher/DPAPI 代码；使用说明明示未加密 |
-| PRD-AT-14 | 普通 SQLite + 事务/migration | 本轮 | A16～A19 |
-| PRD-AT-15 | 快捷方式与 Toast 授权 | 部分 | 默认无快捷方式；M3 已验证开启前披露、按归属创建、关闭清理；未验证桌面实际显示 |
-| PRD-AT-16 | 断网可用、不上传 | 部分 | 零外部请求 + 无 HTTP 客户端；未真实断网 |
-| PRD-AT-17 | 链接字段与状态可追溯 | 历史 | M1-02 验收；M2 探针评分/链接字段保留 |
-| PRD-AT-18 | 放弃后恢复 | 本轮 + 历史 | M2 套件 `a13.transition.restore`、恢复后重新安排 |
-| PRD-AT-19 | 置顶五项能力 | 本轮 + 历史 | M2 套件置顶/排序/完成清置顶 |
-| PRD-AT-20 | 多日期安排互不影响 | 本轮 + 历史 | M2 套件 A1 多日期与顺序隔离 |
-| PRD-AT-21 | 跳过待跟进与进度追加 | 本轮 + 历史 | M2 套件补录与两条追加日志顺序 |
-| PRD-AT-22 | 四个真实数据页面 | 本轮 | M2 套件 overview/today/upcoming/pending 页面断言 + 截图 |
-| PRD-AT-23 | 工作日历与节假日 | 本轮 + 历史 | M3 套件：官方日历 106 天、周末手动覆盖为工作日、改休息日后未完成复盘仍可续接；法定节假日/调休数据本身沿用 M3 |
-| PRD-AT-24 | 到岗与计划时间分开 | 历史 | M3 验收 |
-| PRD-AT-25 | 未完成复盘最早优先 | 历史 | M4 套件 `p1.reviewDate` 最早未完成 |
-| PRD-AT-26 | 托盘常驻/退出/开机启动 | 部分 | 关闭隐藏、后台提醒重开、开机启动开关与路径修复通过（Debug）；**托盘菜单退出未验证** |
-| PRD-AT-27 | 历史查询与报表口径 | 本轮 + 历史 | M4 83/83、M5 历史稳定；四口径 1/5/5/1 |
-| PRD-AT-28 | 第一版明确排除项 | 设计事实 | 无对应实现 |
-| PRD-AT-29 | 仅关联未归档项目 | 历史 | T1-02 审计与验收 |
-| PRD-AT-30 | 多项目批量原子提交 | 历史 | T1-04 第六轮审计 |
-| PRD-AT-31 | 附件只存路径/打开/重选 | 本轮（对话框除外） | M5 142/142；A22/A23 |
-| PRD-AT-32 | 保留期/预览/事务清理 | 本轮 | M5 142/142；A25～A28 |
-| PRD-AT-33 | 手动备份 5 份与恢复保护 | 本轮 | M5 142/142；A29～A34 |
+- 最终 Release 在 100%/125%/150% 系统缩放下启动，WebView2 `window.devicePixelRatio` 分别为 1 / 1.25 / 1.5；`window.innerWidth` 保持 1100；屏幕 CSS 尺寸分别为 1920×1080 / 1536×864 / 1280×720。
+- 在各缩放检查了工作总览、今日工作/待安排、编辑对话框和设置页面；没有页面横向溢出；标题栏三个按钮保持 42×30 CSS 像素。
+- 测试结束后把 Windows 缩放恢复为 100%，新启动应用 `devicePixelRatio=1`、窗口 DPI 96、屏幕 1920×1080；应用窗口也退出。
+- **观察项：** 150% 下默认窗口内高约 730 CSS 像素、物理高约 1095 像素，比 1080 像素屏幕高约 15 像素；窗口可最大化/调整，无横向溢出。是否接受该默认尺寸需要用户验收确认。
+- **最小窗口：** T1-04 Release 已实测 860×640 物理窗口（client 844×632，DPI 96）通过 11/11 检查；本轮未在 125%/150% 缩放下重复最小窗口测试。
+- 标题栏：1100×780 下标题字号 19px、三个按钮各 42×30、right=1092、具备 SVG 图标和 aria 标签；最大化/还原/最小化在历史 T1-04 检查中验证；本轮 100% Release 复核了按钮尺寸和标题栏无溢出。
 
-**标题栏（DEC-036）本轮实测：** 标题字号 19 px、控件位于右上（right=1092 / viewport 1100）、三个按钮各 42×30 px、均含 SVG 图标与 aria 标签、最大化 1100→1920、还原 1920→1100、最小化由 Win32 `IsIconic=True` 断言；拖动为源码证据。**未验证：** 100%/125%/150% DPI、860×640 最小窗口本轮未重跑。
+### 7.2 原生文件对话框
+
+- 最终 Release 的附件编辑对话框使用实际 `IFileOpenDialog`；原生对话框标题「打开」、窗口类 `#32770`、属于 WorkManager 进程。
+- 取消一次无新增；选择 `audit-first.txt`；重新选择 `audit-second.txt` 后同一条附件记录 ID 未变；用系统默认程序打开新文件成功；两个磁盘原文件都保留且哈希不变。
+- 测试过程中曾用键盘注入路径，因中文输入法把冒号/反斜杠变成全角标点而产生原生「找不到文件」错误对话框；这是测试工具输入方式问题，改用原生对话框的 Win32 子控件后通过，不是产品缺陷。
+
+### 7.3 其他实机项
+
+- 关闭隐藏/托盘打开/托盘退出：见第 6 节。
+- 开机启动与 Toast：见第 6 节。
+- 直接用户进度补录、历史/报表等：M1-01 Release 复核（34+25 检查通过）；历史 M2～M5 套件覆盖业务回归。
+- **完整人工验收：** 用户尚未按清单逐项实际操作。用户验收操作清单见 [用户验收操作清单](../../release/用户验收操作清单.md)。
+
+### 7.4 PRD-AT-01～33 对照
+
+下表是开发代理的证据对照，**不代表用户已经验收**；用户验收结果只能由用户本人按操作清单确认。“历史”表示 2026-12-14 或更早的证据，本轮未重跑。
+
+| 编号 | 状态 | 依据 |
+|---|---|---|
+| PRD-AT-01 | 通过 | Release M1-01/离线创建事项为待安排 |
+| PRD-AT-02 | 通过 | T1-04 Release 多项目副本；M2 历史套件 |
+| PRD-AT-03 | 通过 | M2 历史套件 |
+| PRD-AT-04 | 通过 | M2 历史套件；离线当前工作写入 |
+| PRD-AT-05 | 通过（历史 Debug） | M2 历史套件；离线未重跑 |
+| PRD-AT-06 | 通过（历史） | M3 历史验收 |
+| PRD-AT-07 | 通过（Release + Debug 注入时钟） | Release 真实 5 分钟节拍；M3 18:30 截止等 |
+| PRD-AT-08 | 通过（历史） | M3 历史验收 |
+| PRD-AT-09 | 通过（历史） | M3 历史验收 |
+| PRD-AT-10 | 通过 | M4/M5 历史套件 1/5/5/1 |
+| PRD-AT-11 | 通过 | M5 历史清理哈希不变；新原生测试文件保留 |
+| PRD-AT-12 | 通过 | 最终 Release 在 D 盘便携目录 |
+| PRD-AT-13 | 设计事实 | 无加密/密码/DPAPI；使用说明已明示 |
+| PRD-AT-14 | 通过 | 最终 Release 完整性/迁移/故障路径 |
+| PRD-AT-15 | 通过 | Release 真实 Toast 授权和快捷方式管理 |
+| PRD-AT-16 | **部分（边界）** | Release 真实断网核心子集；A10 全部流程未离线重跑；无远程依赖 |
+| PRD-AT-17 | 通过（历史） | M1-02 历史验收；A35 恢复/项目读取 |
+| PRD-AT-18 | 通过（历史） | M2 历史套件 |
+| PRD-AT-19 | 通过（历史） | M2 历史套件 |
+| PRD-AT-20 | 通过（历史） | M2 历史套件 |
+| PRD-AT-21 | 通过（历史） | M2 历史套件 |
+| PRD-AT-22 | 通过 | T1-04 Release 页面/对话框；离线截图 |
+| PRD-AT-23 | 通过（历史） | M3 历史 |
+| PRD-AT-24 | 通过（历史 + Release） | M3 历史；Release 主线集成记录 `attendance_records` |
+| PRD-AT-25 | 通过（历史） | M4 历史 |
+| PRD-AT-26 | 通过（Release） | 关闭隐藏、托盘打开/退出、开机启动路径修复 |
+| PRD-AT-27 | 通过 | M4/M5 历史；Release M1-01 历史页/报表 |
+| PRD-AT-28 | 设计事实 | 排除项无实现 |
+| PRD-AT-29 | 通过（历史） | T1-02 审计/验收 |
+| PRD-AT-30 | 通过 | T1-04 Release 多项目批量 107 项 |
+| PRD-AT-31 | 通过 | 真实原生选择/重选/打开；M5 历史 |
+| PRD-AT-32 | 通过（Debug 历史；Release 未重跑清理执行） | M5 142/142；最终 Release 未重跑清理执行 |
+| PRD-AT-33 | 通过（Release 备份恢复 + Debug 历史） | 断网 Release 备份恢复；M5 保留/清理轮转历史 |
+
+其中“历史”表示 2026-12-14 或更早的用户验收/独立审计/开发自测证据，本轮没有重跑；本轮只写实际执行过的证据。
 
 ---
 
-## 8. 质量门禁（最终代码基线）
+## 8. M6-06 发布记录与用户验收
+
+- 最终发布版本 0.1.0，构建命令、目标平台、文件大小、SHA-256 和目标环境写入 [发布说明](../../release/RELEASE-NOTES-0.1.0.md)。
+- 使用说明覆盖首次启动、目录放置/移动/升级、工作事项、每日计划、复盘提醒、历史报表、附件、备份恢复、开机启动/Toast、退出、数据位置和 SQLite 未加密限制。
+- [用户验收操作清单](../../release/用户验收操作清单.md) 为最终用户验收用，开发代理未代操作、未代勾选。
+- 发布状态仍为「待测试」，不是「待独立审计」。未创建 GitHub Release，未合并 PR。
+
+---
+
+## 9. 质量门禁与测试命令
+
+### 9.1 最终产物和最终 Release 验证
+
+| 命令 | 退出码 | 结果 |
+|---|---|---|
+| `npm run tauri -- build --no-bundle` | 0 | Release EXE 13,912,576 字节，SHA `9BF5306A…` |
+| `npm run tauri -- build --debug --no-bundle` | 0 | Debug EXE 20,512,768 字节，SHA `A4B086E5…` |
+| `verify-release-portable.ps1 -ExePath <fresh-zip>\WorkManager.exe -OutputDir D:\...\release-portable` | 0 | 107 = 91 PASS + 0 FAIL + 1 WARN + 15 INFO；`overall=PASS` |
+| `verify-release-faults.ps1 -ExePath <fresh-zip>\WorkManager.exe -OutputDir D:\...\release-faults` | 0 | 73 = 64 PASS + 0 FAIL + 9 INFO；`overall=PASS` |
+| `run-move-test.ps1`（真实 Release，目录 A→B→重启） | 0 | 移后数据/附件/备份/profile 保留；A/B/重启 EXE 退出码全 0 |
+| `verify-t1-04-ui.ps1 -ExePath <fresh-zip>\WorkManager.exe -OutputDir D:\...\M6-t1-04-release-20261215-01 -Port 9355` | 0 | 主 UI 107/107；最小窗口 11/11；故障 13/13；持久化 15/15；DB 探针 71/71；所有子进程退出码 0 |
+| `run-m1-01-release.ps1`（真实 Release UI） | 0 | main 34 + restart 25 检查全通过；退出码 0/0 |
+| A35 真实 Debug 启动注入（`WORKMANAGER_TEST_RESTORE_ROLLBACK_STATE_FAULT=1`） | 0/0/0 | 失败停写、只读状态保留、重启恢复、数据保留 |
+| `offline-test.ps1`（真实 Wi-Fi 关闭/恢复、Release） | 0 | 所有离线核心检查、后台提醒、重启持久化、网络恢复均通过 |
+| 原生文件对话框验证（真实 Release） | 通过 | 取消/选择/重选/默认程序打开全部通过，原文件哈希不变 |
+| DPI 验证（设置 100→125→150→100） | 通过 | DPR 1/1.25/1.5；无横向溢出；恢复 100% 后 DPR=1、窗口 DPI 96 |
+| `git diff --check` | 0 | 无空白错误 |
+
+> 退出码为 0 时仍逐项读取报告，不忽略 WARN/INFO/FAIL。上表各次的原始汇总在 D 盘审计目录。
+
+### 9.2 2026-12-14 同产品代码的历史质量门禁（本轮未重跑）
 
 | 命令 | 退出码 | 结果 |
 |---|---|---|
 | `cargo fmt --all -- --check` | 0 | 无格式差异 |
-| `npm run check` | 0 | svelte-check 0 错误 0 警告；Bridge/Design Token 测试通过（Design Token 49/49） |
-| `npm run build` | 0 | 225 modules，dist 生成 |
-| `npm run tauri -- build --no-bundle` | 0 | Release EXE 13,912,576 字节 |
-| `git diff --check` | 0 | 无空白错误 |
-| `cargo check --workspace --all-targets` | 0 | 11.02 s，无错误 |
-| `cargo test --workspace --no-fail-fast` | 0 | 38 个套件，**362 passed / 0 failed / 2 ignored** |
-
-以上均在最终代码基线上执行。
-
----
-
-## 9. 最终验证命令汇总
-
-| 命令 | 退出码 | 结果 |
-|---|---|---|
-| `verify-release-portable.ps1` | 0 | 107 项，91 PASS / 0 FAIL / 1 WARN |
-| `verify-t1-04-migration-failure.ps1` | 0 | 回滚 PASS，退出码 1 错误对话框 |
-| `verify-m5-ui.ps1` | 0 | 142/142 PASS |
-| `verify-m2-ui.ps1` | 0 | 338 PASS / 1 SKIP，DB 探针 schema 15 |
-| `verify-m4-ui.ps1` | 0 | 83/83 PASS |
-| `verify-m3-ui.ps1` | 0 | 82/82 PASS（含提醒、托盘隐藏/重开、18:30 截止、Toast 授权、开机启动隔离与路径修复） |
 | `cargo check --workspace --all-targets` | 0 | 无错误 |
-| `cargo test --workspace --no-fail-fast` | 0 | 362 passed / 0 failed / 2 ignored（38 套件） |
+| `cargo test --workspace --no-fail-fast` | 0 | 38 套件，362 passed / 0 failed / 2 ignored |
+| `npm run check` | 0 | svelte-check 0 错误 0 警告；Design Token 49/49 |
+| `npm run build` | 0 | 前端构建成功 |
+| 旧 Release 便携验证 | 0 | 旧构建 107 = 91 PASS + 0 FAIL + 1 WARN + 15 INFO（历史构建哈希，见第 2 节） |
+| M5/M2/M3/M4 Debug 套件 | 0 | 142/142、338 PASS/1 SKIP、82/82、83/83 |
+
+### 9.3 A36 未执行/未重跑入口
+
+- `inspect-m1-01-ui.mjs`（仅 Debug 专用入口）本轮未运行；Release M1-01 使用新建的审计脚本覆盖。
+- `verify-m3-toast.ps1` 本轮未运行；Release Toast 集成由第 6 节的实际测试覆盖。
+- 其余 M2/M3/M4/M5 套件引用 2026-12-14 历史结果，本轮未在最终重建二进制上重跑。
+- `inspect-m1-02-ui.mjs`、`inspect-m1-03-ui.mjs` 等已按 schema 15 调整实际条件；个别提示文字仍保留旧 schema 数字，后续工具维护应同步文字，但不能把旧文字当作断言失败或通过证据。
 
 ---
 
 ## 10. 发现并修复的问题
 
-| 编号 | 问题 | 处理 |
-|---|---|---|
-| M6-B01 | `VerifyCommon.ps1` 期望 schema 13，实际 15，导致 Release 便携验证无法在 schema 15 通过 | 更新为 15 并补 0014/0015 迁移名；其他断言未放宽 |
-| M6-B02 | `probe-m2-db.py` 只接受 `(8, 14)`，M2 套件在 schema 15 会被探针门禁拒绝 | 改为 `(8, 15)` |
-| M6-B03 | `verify-m2-ui.ps1`、`verify-m3-ui.ps1`、`verify-m4-ui.ps1` 与 M1/M2 检查器的 schema 断言停留在 12/13 | 更新为 15，并补齐检查器迁移清单；实跑验证 |
-| M6-B04 | 无便携打包入口，ZIP 需要手工拼装且无 SHA 校验 | 新增 `build-portable.ps1`，强制版本一致与内容白名单 |
-| M6-B05 | 发布说明与许可证说明缺失 | 新增中文使用说明与第三方许可证说明 |
-| M6-B06 | M3/M4 套件的中文显示标签仍写 schema 12/13，与实际断言 15 不一致 | 仅修正显示标签，不改断言；M3/M4 已实跑通过 |
+**产品 Rust/Svelte/Core 代码：本轮没有发现并修改任何缺陷；产品代码相对 main 无改动。**
 
-**未发现需要修改产品 Rust/Svelte 代码的缺陷。**
+测试工具和验证脚本问题（不是产品缺陷）：
+
+| 编号 | 问题 | 处理与证据 |
+|---|---|---|
+| M6-B01（历史） | 验证脚本仍期望 schema 13，导致 schema 15 Release 验证失败 | 更新 `VerifyCommon.ps1` 为 15 并补 0014/0015；其他断言未放宽 |
+| M6-B02（历史） | M2 探针只接受旧 schema | 改为 15 并实跑通过 |
+| M6-B03（历史） | M2/M3/M4 与 M1/M2 检查器 schema 断言旧 | 更新并实跑通过 |
+| M6-B04（历史） | 无便携打包入口 | 新增 `build-portable.ps1`，内容白名单和哈希校验 |
+| M6-B05（历史） | 发布说明/许可证缺失 | 已补 |
+| M6-B06（历史） | 部分显示标签仍写 schema 12/13 | 仅修显示标签；不影响断言 |
+| M6-B07（本轮） | `verify-t1-04-ui.ps1` 及三个 inspect 脚本仍期望 schema 13；修复后实际运行 | 改为 15、迁移名补至 15；最终 Release 实跑通过 |
+| M6-B08（本轮测试工具） | 离线测试第一次把进行中事项错误要求出现在待安排列表，Node 退出码 1 | 修正测试断言后重跑；失败汇总保留，不删除、不当作产品失败 |
+| M6-B09（本轮测试工具） | 离线测试夹具选择 `entries[0]` 时误选 pre-restore 备份 | 改为选择最新非 pre-restore 手动备份；最终离线通过 |
+| M6-B10（本轮测试工具） | DPI 种子脚本用创建时对象检查状态、检查脚本从待安排打开进行中事项 | 修正测试断言/选择 pending item；最终 100/125/150 与恢复均通过 |
+| M6-B11（本轮测试工具） | 原生对话框路径注入用 SendKeys 时被中文输入法改写，出现「找不到文件」对话框 | 改为操作原生对话框的 Win32 子控件（Edit 1148/Button 1），最终取消/选择/重选/打开通过；未改动产品代码 |
+| M6-B12（本轮测试工具） | 原生验证应用退出后 IPC 响应未返回（进程已先退出，exit JSON 为 0） | 只影响测试调用等待；应用正常退出、数据正确 |
 
 ---
 
-## 11. 已知限制与未验证项（不得写成通过）
+## 11. 已知限制、未验证项与风险
 
-1. **真实断网未执行**：未断开网络、未改防火墙；A09/A10 只是“无外部请求”的间接证据。
-2. **未做逐进程文件归因**：没有 ProcMon/ETW；A13 是目录快照 + WebView2 命令行证据。
-3. **未做真实断电**：A20/A21 是强制结束进程；A35 未在 Tauri 启动进程内注入 A03 故障。
-4. **托盘菜单未真实点击**：A38/A39 未验证；A40/A41 由 M3 Debug 注入时钟验证，A42 只做恢复消息注入与 `NtSuspend`，不是整机睡眠。
-5. **Toast 未真实显示**：A46 未验证；A45/A47 仅为默认态与代码级证据。
-6. **开机启动未真实开关**：A43 只验证默认无配置；A44 未验证。
-7. **原生文件对话框未验证**：A22/A49 使用测试接缝。
-8. **DPI 与最小窗口未在本轮重跑**：仅历史证据；860×640 与 100/125/150% 未实测。
-9. **M3 套件为 Debug + 注入时钟**：不能写成 Release 已通过。
-10. **A36 未覆盖全部历史入口**：`inspect-m1-01`、`verify-m3-toast`、`verify-t1-04-ui` 等未在本轮执行。
-11. **M0-06-SUP-01 仍缺独立审计记录**：历史合并不等于审计通过，保留在最终发布待处理清单。
-12. **DEC-029 TOCTOU 残余风险**保持原记录，未在 M6 重构路径安全架构。
+1. **M0-06-SUP-01 独立审计缺失：** PR #13 已合并，但 PR 正文明确写「独立审计尚未进行」，PR #13 review/comment 均为 0；`docs/testing/reports/M0-06-SUP-01-REPORT.md` 状态仍为「第四轮补正后待审计」。这是发布门槛的真实缺口，不能用历史合并或开发自测替代。
+2. **A42 真实整机睡眠未验证：** 当前系统仅支持 S3，非管理员，`powercfg /waketimers` 需提升；AC RTCWAKE=2（仅限重要唤醒定时器）。无法保证自动唤醒，未冒险进入睡眠。2026-12-14 M3 82/82 的恢复信号注入/进程挂起恢复不是整机睡眠。
+3. **A13 逐进程文件写入未完全验证：** 无 ProcMon/ETW 系统级跟踪；非管理员，ProcMon 不在 PATH。目录快照（C 盘 portable 回退目录不存在，WebView2 用 D 盘 profile）只能作为间接证据；C 盘既有 `C:\Users\<user>\AppData\Local\EBWebView` 为 WARN，来源未确认。
+4. **A10 离线流程未覆盖完整列表：** 未在断网下重跑编辑、多项目批量、当前切换、跳过、每日复盘完成、周报/月报、附件关联、清理预览；这些在历史 Debug 套件中覆盖，但不等同于 Release 真实断网。
+5. **A36 未全部重跑：** `inspect-m1-01-ui.mjs`、`verify-m3-toast.ps1` 以及部分历史套件只引用 2026-12-14 证据；`inspect-m1-01-ui.mjs` 仍为 Debug 专用。
+6. **A17/A18/A20/A21/A22～A34 部分详细项复用旧证据：** 均为 2026-12-14 同一产品代码上的证据，部分为 Debug；最终重建二进制只重跑了 A16 完整性、A19 损坏库、A35、A29/A30/A31/A32 部分 Release 流程等。没有把旧测试写成本轮重新执行。
+7. **A48 Debug/Release 隔离：** 仅引用历史 Debug + 正式 Sentinel 证据；未构造双通道同时运行的竞争场景。
+8. **Toast 即时测试通知未被捕获：** 真实 5 分钟定时 Toast 已显示并截图；即时测试通知现象未定位，未写成已验证。
+9. **150% DPI 默认窗口物理高度略高于 1080 屏幕：** 约 1095px，可最大化/调整；无横向溢出。是否接受需要用户确认。
+10. **DEC-029 TOCTOU 残余风险：** 延续既有记录，本轮未做路径安全架构重构。
+11. **旧 M6 证据文件状态：** `M6-assets/m6-01`～`m6-04/evidence.json` 保留为历史快照；其中旧 A38/A39/A43/A44/A46/A49 的 NOT_VERIFIED 状态不代表 2026-12-15 最终复核结果，最终以本报告和 `final-20261215/` 为准。
 
 ---
 
 ## 12. 证据索引
 
+### 12.1 仓库内最终证据
+
+| 内容 | 位置 |
+|---|---|
+| 2026-12-15 最终证据汇总（JSON） | [final-20261215/evidence.json](M6-assets/final-20261215/evidence.json) |
+| 最终脱敏截图与说明 | [final-20261215/README.md](M6-assets/final-20261215/README.md) |
+| 2026-12-14 历史证据（初始化自测快照） | `M6-assets/m6-01`～`m6-04` |
+
+### 12.2 D 盘原始证据
+
 | 证据 | 位置 |
 |---|---|
-| M6-01 汇总 | `docs/testing/reports/M6-assets/m6-01/evidence.json` |
-| M6-02 汇总 | `docs/testing/reports/M6-assets/m6-02/evidence.json` |
-| M6-03 汇总 | `docs/testing/reports/M6-assets/m6-03/evidence.json` |
-| 原始运行目录（不提交） | `D:\WorkManager-test-data\m6-*` |
-| Release 便携验证原始汇总 | `D:\WorkManager-test-data\m6-01-portable-verify-20261214-1209\summary.json` |
-| M5 套件汇总 | `D:\WorkManager-test-data\m6-03-m5ui-20261214\evidence\m5-e2e-summary.json` |
-| M2 套件汇总 | `D:\WorkManager-test-data\m6-03-m2ui-20261214\evidence\run-summary.json` |
-| M4 套件汇总 | `D:\WorkManager-test-data\m6-03-m4ui-20261214\evidence\m4-e2e-summary.json` |
+| 最终审计根 | `D:\WorkManager-test-data\M6-audit-20261215-01` |
+| Release 便携验证 | `D:\WorkManager-test-data\M6-audit-20261215-01\release-portable\summary.json` |
+| Release 故障路径 | `D:\WorkManager-test-data\M6-audit-20261215-01\release-faults\summary.json` |
+| A→B 移动 | `D:\WorkManager-test-data\M6-audit-20261215-01\move-test-2\evidence\move-summary.json` |
+| T1-04 Release UI | `D:\WorkManager-test-data\M6-t1-04-release-20261215-01\t1-04-ui-orchestration.json` |
+| M1-01 Release UI | `D:\WorkManager-test-data\M6-audit-20261215-01\m1-01-release\evidence\m1-01-release-summary.json` |
+| Windows 托盘/Toast/开机启动 | `D:\WorkManager-test-data\M6-audit-20261215-01\windows-integration\evidence` |
+| A35 Debug 故障注入 | `D:\WorkManager-test-data\M6-audit-20261215-01\a35\evidence` |
+| 真实断网离线复核 | `D:\WorkManager-test-data\M6-audit-20261215-01\offline-test\evidence` |
+| 原生文件对话框 | `D:\WorkManager-test-data\M6-audit-20261215-01\native-dialog\evidence` |
+| DPI 复核 | `D:\WorkManager-test-data\M6-audit-20261215-01\dpi-test\evidence` |
+| 管理员/睡眠/ProcMon 能力证据 | `D:\WorkManager-test-data\M6-audit-20261215-01\power-and-audit-evidence.txt` |
+| 最终构建日志 | `D:\WorkManager-test-data\M6-audit-20261215-01\logs` |
+| 旧 M6 证据目录（D 盘） | `D:\WorkManager-test-data\m6-03-m2ui-20261214`、`m6-03-m4ui-20261214`、`m6-03-m5ui-20261214`、`m6-04-m3ui-20261214` 等 |
+
+### 12.3 历史报告
+
+- [M0-06-SUP-01 报告](M0-06-SUP-01-REPORT.md)：独立审计未进行
+- 2026-12-14 M6 报告：Git 提交 `9cbcf7bca0c6b6583c9499035ab34854c527790e` 中的 `docs/testing/reports/M6-REPORT.md`
+- PR #13：<https://github.com/shuaikun853-dev/work-kanban/pull/13>（MERGED；正文写独立审计尚未进行）
 
 ---
 
-## 13. 交给独立审计的条件
+## 13. 是否具备交给独立审计的条件
 
-- 已完成：M6-01 全项、M6-02 静态与运行时证据、M6-03 A16～A21/A23～A34、A36 的 M2/M4 部分、M6-06 交付文件。
-- 未完成：真实断网、真实托盘点击、Toast 实显、开机启动开关与迁移修复、原生文件对话框、DPI/最小窗口、A35 启动进程内故障注入、A36 其余历史入口。
-- 因此当前状态为 **「待测试」**，不具备直接交给独立审计宣布通过的条件；补齐上述实机项后可转为「待独立审计」。
+**当前不具备直接交给独立审计宣布通过的条件。** 已完成的工作：
+
+- 最终 Release 构建、便携包、故障路径、目录移动；
+- 真实断网核心子集、后台提醒、退出重启；
+- A35 真实 Debug 启动进程内故障注入；
+- 托盘菜单真实点击、Toast 实时显示、开机启动开关与移动后修复；
+- 原生 Windows 文件选择器；
+- DPI 100%/125%/150% 实测与恢复；
+- 备份恢复、Minimal Window（100% DPI）、A→B 数据保留；
+- 发布说明、用户验收清单、脱敏证据。
+
+**交独立审计前仍应处理或明确豁免：**
+
+1. A42 真实整机睡眠（需要管理员/唤醒策略或用户明确接受 NOT_VERIFIED）；
+2. A13 ProcMon/ETW 逐进程文件写入审计（需要管理员/工具）；
+3. A36 未执行入口（`inspect-m1-01-ui.mjs`、`verify-m3-toast.ps1` 等）及历史套件在最终二进制上的重跑策略；
+4. A10 离线全清单的剩余流程；
+5. M0-06-SUP-01 独立审计证据缺失（发布门槛）；
+6. 用户本人验收（操作清单已提供）。
+
+**当前 PR：** OPEN、非 Draft、mergeable；未合并。**未创建 GitHub Release。** 以上状态由开发代理自测提供，不代替独立审计或用户验收。
+
+---
+
+## 14. 用户可以直接打开哪个 EXE 验收
+
+在用户确认后，可以从最终 ZIP 解压到 D 盘独立目录开始验收：
+
+`D:\工作事项看板\target\release\WorkManager-portable-0.1.0.zip`
+
+解压后为 `WorkManager.exe`、`使用说明.txt`、`第三方许可证说明.txt`。最终审计时实际使用的解压副本位于：
+
+`D:\WorkManager-test-data\M6-audit-20261215-01\fresh-zip-20261215\WorkManager-portable-0.1.0\WorkManager.exe`
+
+推荐用户使用 ZIP 重新解压到自己的验收目录，并核对 SHA-256
+`7AD4BD63E60F2FB5FAFFA2431D0E996D99C3B80BB73F22A613BA6D6D90F85120`；不要把审计测试目录中的虚构数据当作正式使用数据。

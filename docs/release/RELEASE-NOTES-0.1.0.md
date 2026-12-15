@@ -3,9 +3,10 @@
 **版本：** 0.1.0（来自 `src-tauri/tauri.conf.json`，未修改）
 **发布阶段：** M6-06
 **发布类型：** Windows 10 绿色便携版（解压即用，无安装器、无自动更新）
-**产品代码 commit：** `e178943c8b429b81e1c226838e220a0bc0126796`（M6 未修改产品 Rust/Svelte 源码，改动为验证脚本与发布文档）
+**产品代码基线：** main `6d67d56d598475885770947be7715a92568cfdeb`（PR #28 未修改 `src/`、`src-tauri/`、`crates/`，产品代码 diff 为空）
+**最终构建 HEAD：** `9cbcf7bca0c6b6583c9499035ab34854c527790e`
 **固定基线：** main `6d67d56d598475885770947be7715a92568cfdeb`
-**PR：** [#28](https://github.com/shuaikun853-dev/work-kanban/pull/28)
+**PR：** [#28](https://github.com/shuaikun853-dev/work-kanban/pull/28)（OPEN，未合并）
 
 ## 产物
 
@@ -14,13 +15,13 @@
 | 构建命令 | `npm run tauri -- build --no-bundle` |
 | 目标平台 | Windows 10 x86_64 |
 | EXE | `WorkManager.exe`，13,912,576 字节 |
-| EXE SHA-256 | `14ACDFE3DD6A755C3D915AFA38563FFE0A812A1AA3D9BA75C1A9E654B02DF291` |
-| 便携目录 | `WorkManager-portable-0.1.0/`（EXE、使用说明、第三方许可证说明） |
-| ZIP | `WorkManager-portable-0.1.0.zip`，4,928,196 字节 |
-| ZIP SHA-256 | `F2FFB54CB35F0AB7FE3A5E264FA1DC24DB6DA8DB08B03CC9FF87204FBFC44E44` |
-| 交付位置 | `E:\CodexDownloads\WorkManager-portable-0.1.0\` |
+| EXE SHA-256 | `9BF5306ABA8B6C3220DA096FD21F1BE9DA9AB09BBE72F10ECE9E69F33D849337` |
+| 便携目录 | `target/release/portable/WorkManager-portable-0.1.0/`（EXE、使用说明、第三方许可证说明） |
+| ZIP | `target/release/WorkManager-portable-0.1.0.zip`，4,928,195 字节 |
+| ZIP SHA-256 | `7AD4BD63E60F2FB5FAFFA2431D0E996D99C3B80BB73F22A613BA6D6D90F85120` |
+| 候选文件位置 | D 盘仓库内 `target/release/`（构建产物被 Git 忽略，不提交仓库） |
 
-构建产物保留在 gitignored 的 `target/`，不提交到仓库。
+2026-12-14 初始构建记录的 EXE `14ACDFE3…` / ZIP `F2FFB54C…` 是重建前的哈希；2026-12-15 在相同产品代码上重新构建后的最终候选为上述 `9BF5306A…` / `7AD4…`。最终 Release 实机验证均使用最终 ZIP 解压副本，详见 [M6 测试报告](../testing/reports/M6-REPORT.md)。
 
 ## 数据与运行前提
 
@@ -29,16 +30,35 @@
 - 需要 Microsoft Edge WebView2 Runtime（常青版）；本包不联网下载、不捆绑。
 - 数据库为普通 SQLite，**未加密**。
 
-## 本轮验证（摘要）
+## 本轮最终复核摘要（2026-12-15）
 
-- Release 便携验证 107 项：91 PASS / 0 FAIL / 1 WARN（C 盘既有 `EBWebView` 目录来源未确认）。
-- 目录 A→B 移动后数据完整，数据库 SHA-256 不变，WebView2 profile 跟随。
-- schema 13→15 升级数据保留；迁移失败回滚；损坏库不被覆盖；强制结束后 WAL 恢复。
-- M5 套件 142/142、M2 套件 338 PASS / 1 SKIP、M4 套件 83/83、M3 套件 82/82。
-- `cargo test --workspace` 362 passed / 0 failed / 2 ignored。
+- Release 便携验证：`107 = 91 PASS + 0 FAIL + 1 WARN + 15 INFO`，`overall=PASS`，退出码 0。15 个 INFO 是环境/前置/证据记录，不是 SKIP；WARN 是 C 盘既有 `EBWebView` 目录来源未确认，保留为 WARN。
+- Release 故障路径：`73 = 64 PASS + 0 FAIL + 9 INFO`，`overall=PASS`，退出码 0；覆盖损坏库、零字节库、`data` 被同名文件阻塞、数据库路径为目录、ACL 拒绝写入及恢复。
+- 最终 Release 目录 A→B 移动：数据、子任务、计划、当前工作、进度、附件、手动备份和 WebView2 profile 保留；A/B/B 重启退出码均为 0；附件原文件哈希不变。
+- 最终 Release T1-04：主 UI 107/107、最小窗口 11/11、故障 13/13、持久化 15/15、DB 探针 71/71，子进程退出码全 0。
+- 最终 Release M1-01：真实 UI 创建/编辑/校验、退出重启持久化、历史页、报表页通过（main 34 + restart 25 检查）。
+- 真实断网：真实关闭 Wi-Fi 后 Release 启动、核心子集读写、手动备份/恢复、退出重启、后台提醒通过；恢复 Wi-Fi 并确认联网。
+- A35：最终 Debug 真实启动进程内故障注入：恢复失败后停止写入、只读回滚状态保留、重启恢复并可继续写入（三个进程退出码均 0）。Release 无该后门。
+- Windows 集成：真实鼠标关闭隐藏、托盘打开/退出、真实定时 Toast、开机启动开关及目录移动后路径修复、原生 Windows 文件选择器和默认程序打开均实机验证。
+- DPI：100%/125%/150% 下 `devicePixelRatio=1/1.25/1.5`，主要页面无横向溢出；测试后恢复 100%（DPR=1、窗口 DPI 96）。
+- 2026-12-14 同产品代码的 M5 142/142、M2 338 PASS/1 SKIP、M3 82/82、M4 83/83、迁移失败回滚和 WAL 恢复等作为历史证据引用；本轮未全部在最终重建二进制上重跑。
+- 质量门禁（历史同产品代码）：`cargo fmt --all -- --check`、`npm run check`、`npm run build`、`cargo check --workspace --all-targets`、`cargo test --workspace --no-fail-fast`（38 套件，362 passed / 0 failed / 2 ignored）均通过；本轮重新执行 Release/Debug 构建和 `git diff --check`。
 
 ## 已知限制与未验证项
 
-见 `docs/testing/reports/M6-REPORT.md` 第 11 节。未验证项包括：真实断网、托盘菜单真实点击、Toast 桌面视觉、整机睡眠、原生文件对话框、DPI 100/125/150%、860×640 最小窗口本轮重跑、A35 启动进程内故障注入。
+完整列表及边界见 [M6 测试报告](../testing/reports/M6-REPORT.md) 第 11 节。当前仍包括：
 
-**发布状态：待测试。** 未获用户授权前不合并、不创建正式 GitHub Release。
+- A42 真实整机睡眠/唤醒未验证：当前非管理员，系统仅支持 S3，RTCWAKE 当前仅允许重要唤醒定时器，无法保证自动唤醒。
+- A13 逐进程文件写入审计未完全验证：无 ProcMon/ETW 系统级跟踪；C 盘既有 `EBWebView` 来源未确认。
+- A36 部分历史验证入口未在最终重建二进制上全部重跑；A10 断网全清单未完整重跑。
+- Toast 开启时的即时测试通知未被屏幕捕获；真实 5 分钟定时 Toast 已捕获。不能据此写成即时测试通知已通过。
+- 150% DPI 下默认窗口物理高度约 1095px，略高于 1080px 屏幕，可最大化/调整；页面无横向溢出。
+- **M0-06-SUP-01 独立审计证据缺失**：PR #13 正文明确写「独立审计尚未进行」，没有 review/comment；仍是发布门槛的真实阻塞项。
+
+**当前状态：待测试。** 独立审计、用户验收和合并授权均未完成；不得标记为「待独立审计」。未获用户授权前不合并 PR、不创建正式 GitHub Release。
+
+## 用户验收
+
+- 用户验收操作清单：[用户验收操作清单](用户验收操作清单.md)
+- 完整真实环境证据与边界：[M6 测试报告](../testing/reports/M6-REPORT.md)
+- 2026-12-15 最终脱敏证据：[evidence.json](../testing/reports/M6-assets/final-20261215/evidence.json)
