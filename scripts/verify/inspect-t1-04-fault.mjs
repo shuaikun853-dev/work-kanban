@@ -265,16 +265,16 @@ try {
     15000,
     'app shell rendered'
   );
-  // 等待 IPC 就绪（schema 13）。
+  // 等待 IPC 就绪（schema 15）。
   await waitFor(
     `(async () => {
       try {
         const health = await window.__TAURI_INTERNALS__.invoke('get_database_health');
-        return health?.database?.schemaVersion === 13 && health?.database?.status === 'ok';
+        return health?.database?.schemaVersion === 15 && health?.database?.status === 'ok';
       } catch { return false; }
     })()`,
     20000,
-    'IPC ready with schema 13'
+    'IPC ready with schema 15'
   );
 
   check('fault.navigateToday', (await clickByText('nav.sidebar', '今日工作', false)) === true);

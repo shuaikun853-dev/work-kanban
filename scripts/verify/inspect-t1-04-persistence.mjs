@@ -273,11 +273,11 @@ try {
     `(async () => {
       try {
         const health = await window.__TAURI_INTERNALS__.invoke('get_database_health');
-        return health?.database?.schemaVersion === 13 && health?.database?.status === 'ok';
+        return health?.database?.schemaVersion === 15 && health?.database?.status === 'ok';
       } catch { return false; }
     })()`,
     20000,
-    'IPC ready with schema 13 after restart'
+    'IPC ready with schema 15 after restart'
   );
 
   check('persistence.navigateToday', (await clickByText('nav.sidebar', '今日工作', false)) === true);
