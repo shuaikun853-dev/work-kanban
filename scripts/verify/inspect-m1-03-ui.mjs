@@ -5,8 +5,8 @@
  * - Debug 进程已用 `WORKMANAGER_TEST_PORTABLE_ROOT=<D 盘隔离目录>` 启动，且
  *   `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=<port>`；
  * - 首次启动前，同一隔离目录已由 `seed-m1-03-schema7.py` 创建 schema 7 数据库，
- *   其中包含一条带两条状态历史的旧工作事项和多项目批量副本。应用启动时执行
- *   0008 子任务 migration，本脚本先验证旧事项升级后仍能打开和历史可读。
+ *   其中包含一条带两条状态历史的旧工作事项和多项目批量副本。应用启动时按顺序执行
+ *   0008～0015 migration（0008 为子任务 migration），本脚本先验证旧事项升级后仍能打开和历史可读。
  *
  * 用法：
  *   node scripts/verify/inspect-m1-03-ui.mjs <port> <existingOutputDir>
@@ -629,7 +629,7 @@ async function assertIsolatedDebugInstance() {
     failClosed('数据库健康信息缺少数据根目录或数据库路径。已在创建测试数据和写入前停止。');
   }
   if (health.value.database?.schemaVersion !== 15) {
-    failClosed(`数据库不是 schema 13：${health.value.database?.schemaVersion}。已停止。`);
+    failClosed(`数据库不是 schema 15：${health.value.database?.schemaVersion}。已停止。`);
   }
   const dataRootIdentity = identityOf(guard('uat-root', { Path: health.value.dataRoot }));
   if (!dataRootIdentity || !outputIdentity || !sameIdentity(dataRootIdentity, outputIdentity)) {

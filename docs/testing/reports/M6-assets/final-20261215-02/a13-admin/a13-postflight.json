@@ -1,0 +1,103 @@
+{
+  "generatedAtUtc": "2026-12-15T11:46:23.860634+00:00",
+  "database": {
+    "path": "D:\\WorkManager-test-data\\M6-final-20261215-02\\a13-admin\\app\\WorkManager-portable-0.1.0\\data\\database\\work.db",
+    "sha256": "86293BC03ECF86BDBC693D18FFB88DB4F0A9DB75815F87947EB0C07FF228E04A",
+    "bytes": 282624,
+    "userVersion": 15,
+    "integrityCheck": [
+      "ok"
+    ],
+    "foreignKeyViolations": 0,
+    "journalMode": "wal",
+    "schemaMigrationCount": 15,
+    "schemaMigrationVersions": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15
+    ],
+    "projectCount": 2,
+    "workItemCount": 5,
+    "workItemLifecycle": {
+      "completed": 1,
+      "in_progress": 2,
+      "not_started": 2
+    },
+    "attachmentCount": 1,
+    "reviewCount": 1
+  },
+  "backupFiles": [
+    {
+      "path": "D:\\WorkManager-test-data\\M6-final-20261215-02\\a13-admin\\app\\WorkManager-portable-0.1.0\\data\\backups\\workmanager-backup-20261215T113947091-ef8d.db",
+      "bytes": 282624,
+      "sha256": "14E13109B49C8E378C533F93CDEA821A2790BF3C6B4E62F34BC8283C8B0BC0B2"
+    }
+  ],
+  "dataFiles": {
+    "path": "D:\\WorkManager-test-data\\M6-final-20261215-02\\a13-admin\\app\\WorkManager-portable-0.1.0\\data",
+    "fileCountByCategory": {
+      "backups": 1,
+      "database": 4,
+      "cache_webview2": 158
+    },
+    "bytesByCategory": {
+      "backups": 282624,
+      "database": 315434,
+      "cache_webview2": 7038002
+    },
+    "databaseSiblings": [
+      ".work.db.init.lock",
+      "work.db",
+      "work.db-shm",
+      "work.db-wal"
+    ],
+    "topLevelEntries": [
+      "backups",
+      "cache",
+      "config",
+      "database",
+      "logs",
+      "temp"
+    ]
+  },
+  "cDriveDirectories": {
+    "ebWebView": {
+      "path": "C:\\Users\\<user>\\AppData\\Local\\EBWebView",
+      "exists": true,
+      "creationTimeUtc": "2024-07-15T07:29:20.119551+00:00",
+      "lastWriteTimeUtc": "2026-12-04T12:10:49.280915+00:00",
+      "topLevelItemCount": 31
+    }
+  },
+  "fallbackDirectories": {
+    "Local\\WorkManager": {
+      "path": "C:\\Users\\<user>\\AppData\\Local\\WorkManager",
+      "exists": false
+    },
+    "Local\\com.workmanager.portable": {
+      "path": "C:\\Users\\<user>\\AppData\\Local\\com.workmanager.portable",
+      "exists": false
+    },
+    "Roaming\\WorkManager": {
+      "path": "C:\\Users\\<user>\\AppData\\Roaming\\WorkManager",
+      "exists": false
+    },
+    "Roaming\\com.workmanager.portable": {
+      "path": "C:\\Users\\<user>\\AppData\\Roaming\\com.workmanager.portable",
+      "exists": false
+    }
+  },
+  "systemTempFilePresent": false
+}

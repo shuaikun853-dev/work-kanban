@@ -371,7 +371,7 @@ async function assertIsolatedDebugInstance() {
     failClosed('数据库文件与本次隔离目录中的 work.db 不一致。已在写入前停止。');
   }
   if (value.database?.schemaVersion !== 15) {
-    failClosed(`数据库不是 schema 13：${value.database?.schemaVersion}。已停止。`);
+    failClosed(`数据库不是 schema 15：${value.database?.schemaVersion}。已停止。`);
   }
   isolatedInstanceConfirmed = true;
 }

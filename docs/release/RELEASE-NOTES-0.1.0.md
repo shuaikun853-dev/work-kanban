@@ -39,6 +39,7 @@
 - 最终 Release M1-01：真实 UI 创建/编辑/校验、退出重启持久化、历史页、报表页通过（main 34 + restart 25 检查）。
 - 真实断网：第一轮真实关闭 Wi-Fi 后完成 Release 启动、核心子集读写、手动备份/恢复、退出重启和后台提醒；最终收尾轮在最终 Release 上真实关闭 WLAN 后补齐 A10 全部 11 项（创建后编辑、多项目批量、当前工作切换、暂时跳过、复盘开始/逐项确认/完成、周报/月报、附件关联、清理预览），断网 53 项、恢复后 23 项、编排 21 项检查全通过；恢复网络后重启读回并新增工作。清理只预览，未执行删除。
 - A35：最终 Debug 真实启动进程内故障注入：恢复失败后停止写入、只读回滚状态保留、重启恢复并可继续写入（三个进程退出码均 0）。Release 无该后门。
+- A13：2026-12-15 通过 UAC 临时提升 ProcMon 4.21，在最终 Release 隔离副本上采集完整流程 47/47（应用退出码 0）；WorkManager 业务数据、数据库/WAL/SHM、备份、WebView2 Profile 和写探测均在 D；C 盘无 EBWebView/WorkManager 业务数据写入，C 盘实际 `WriteFile` 14 件仅由 WeType 输入法/NVIDIA 驱动运行时写入；WebView2 运行时继承系统 TEMP 的瞬态文件（本次非 C，普通用户环境通常对应 C 用户 Temp）、第三方模块写入和 D 盘 NTFS 元数据单列。
 - Windows 集成：真实鼠标关闭隐藏、托盘打开/退出、真实定时 Toast、开机启动开关及目录移动后路径修复、原生 Windows 文件选择器和默认程序打开均实机验证。
 - DPI：100%/125%/150% 下 `devicePixelRatio=1/1.25/1.5`，主要页面无横向溢出；测试后恢复 100%（DPR=1、窗口 DPI 96）。
 - 2026-12-14 同产品代码的 M5 142/142、M2 338 PASS/1 SKIP、M3 82/82、M4 83/83、迁移失败回滚和 WAL 恢复等作为历史证据引用；本轮未全部在最终重建二进制上重跑。
@@ -50,20 +51,21 @@
 
 完整列表及边界见 [M6 测试报告](../testing/reports/M6-REPORT.md) 第 11 节。当前仍包括：
 
-- A42 真实整机睡眠/唤醒为 **NOT_VERIFIED**：当前非管理员，系统仅支持 S3，没有用户现场监护，未执行睡眠或修改唤醒策略。需要用户现场按 [M6 遗留人工验证步骤](M6-遗留人工验证步骤.md) 手动测试。
-- A13 逐进程文件写入审计为 **NOT_VERIFIED**：无 ProcMon/ETW 系统级跟踪；C 盘既有 `EBWebView` 目录早于 M6 测试，当前观察不能作为逐进程证据。需要管理员按 [M6 遗留人工验证步骤](M6-遗留人工验证步骤.md) 采集。
+- A42 真实整机睡眠/唤醒仍为 **NOT_VERIFIED**：2026-12-15 用户明确表示本轮无法现场配合，未执行睡眠或修改唤醒策略。需要用户现场按 [M6 遗留人工验证步骤](M6-遗留人工验证步骤.md) 手动测试。
+- A13 已完成管理员 ProcMon 采集（开发自测 PASS，仅限 WorkManager 业务数据边界），但保留了运行时边界：WebView2 运行时在继承系统 TEMP（本次非 C）创建了 `DeleteOnClose` 瞬态文件，正常用户环境 `%TEMP%` 通常位于 C；WeType 输入法/NVIDIA 驱动在 WorkManager/WebView2 进程上下文中的自有写入也已单列。若独立审计要求所有 WebView2 运行时临时文件也必须在 D 便携 `data\temp`，需另行修复产品并重建 Release。详见 [A13 证据](M6-assets/final-20261215-02/a13-admin/README.md)。
 - A36 覆盖矩阵已完成，但并非全部历史脚本在最终 Release 重跑；仅 Debug 专属边界和旧 T1 schema 13 入口仍保留为历史工具边界。
 - A48 保留历史 Debug + 正式 Sentinel 证据；原验收未要求 Debug 与 Release 并发竞争，本轮不扩大范围。
 - Toast 开启时的即时测试通知未被屏幕捕获；真实 5 分钟定时 Toast 已捕获。不能据此写成即时测试通知已通过。
 - 150% DPI 下默认窗口物理高度约 1095px，略高于 1080px 屏幕，可最大化/调整；页面无横向溢出。
 - M0-06 原只读核验仍独立管理、未关闭；M0-06-SUP-01 的独立代码审查记录不自动关闭 M0-06。
 
-**当前状态：待独立审计。** 独立审计和用户验收均未完成；未获用户授权前不合并 PR、不创建正式 GitHub Release，不宣布用户验收通过。
+**当前状态：待独立审计（A42 真实整机睡眠仍为 NOT_VERIFIED）。** 独立审计和用户验收均未完成；未获用户授权前不合并 PR、不创建正式 GitHub Release，不宣布用户验收通过。
 
 ## 用户验收
 
 - 用户验收操作清单：[用户验收操作清单](用户验收操作清单.md)
 - 完整真实环境证据与边界：[M6 测试报告](../testing/reports/M6-REPORT.md)
 - 2026-12-15 最终脱敏证据：[evidence.json](../testing/reports/M6-assets/final-20261215/evidence.json)
-- 2026-12-15 最终收尾轮 A10/A13/A42 证据：[final-20261215-02/README.md](../testing/reports/M6-assets/final-20261215-02/README.md)
+- 2026-12-15 最终收尾轮 A10/A42 历史证据（旧 A13 能力限制保留为历史）：[final-20261215-02/README.md](../testing/reports/M6-assets/final-20261215-02/README.md)
+- 2026-12-15 A13 管理员 ProcMon 收口证据：[final-20261215-02/a13-admin/README.md](../testing/reports/M6-assets/final-20261215-02/a13-admin/README.md)
 - 遗留人工验证步骤：[M6 遗留人工验证步骤](M6-遗留人工验证步骤.md)

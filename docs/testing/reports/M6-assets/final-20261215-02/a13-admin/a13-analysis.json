@@ -1,0 +1,1953 @@
+{
+  "generatedAtUtc": "2026-12-15T11:43:32.186011+00:00",
+  "root": "D:\\WorkManager-test-data\\M6-final-20261215-02\\a13-admin",
+  "mainPid": 22192,
+  "expected": {
+    "portableRoot": "D:\\WorkManager-test-data\\M6-final-20261215-02\\a13-admin\\app\\WorkManager-portable-0.1.0",
+    "expectedWebView2Profile": "D:\\WorkManager-test-data\\M6-final-20261215-02\\a13-admin\\app\\WorkManager-portable-0.1.0\\data\\cache\\webview2",
+    "attachmentPath": "D:\\WorkManager-test-data\\M6-final-20261215-02\\a13-admin\\files\\a13-fake-attachment.txt",
+    "databasePath": "D:\\WorkManager-test-data\\M6-final-20261215-02\\a13-admin\\app\\WorkManager-portable-0.1.0\\data\\database\\work.db",
+    "exeSha256": "9BF5306ABA8B6C3220DA096FD21F1BE9DA9AB09BBE72F10ECE9E69F33D849337",
+    "procmon": {
+      "captureStartedAtUtc": "2026-12-15T11:39:37.8937715Z",
+      "captureStoppedAtUtc": "2026-12-15T11:39:55.9033239Z",
+      "stoppedBy": "requested",
+      "pmlPath": "D:\\WorkManager-test-data\\M6-final-20261215-02\\a13-admin\\procmon\\a13-full.pml",
+      "pmlBytes": 446702494,
+      "pmlSha256": "73FBD733EE2CE46F68283BAFA1A05A80BA55FCC72149CA63088FEC55CE7CAB7F",
+      "csvPath": "D:\\WorkManager-test-data\\M6-final-20261215-02\\a13-admin\\procmon\\a13-full.csv",
+      "csvBytes": 156102228,
+      "csvSha256": "0AA0E347410B1F1292D4AAF7990C7B16E2B8D22882367FF52166066F3D54363B",
+      "selftest": {
+        "pmlPath": "D:\\WorkManager-test-data\\M6-final-20261215-02\\a13-admin\\procmon\\a13-selftest.pml",
+        "csvPath": "D:\\WorkManager-test-data\\M6-final-20261215-02\\a13-admin\\procmon\\a13-selftest.csv",
+        "ok": true,
+        "error": null,
+        "csvBytes": 41928003,
+        "exportExitCode": 0
+      }
+    }
+  },
+  "workspace": {
+    "appExitCode": 0,
+    "flowExitCode": 0,
+    "flowAllPassed": true,
+    "flowError": null,
+    "appForcedStop": false,
+    "tempAtLaunch": "<inherited-TEMP>",
+    "session": {
+      "startedAtUtc": "2026-12-15T11:39:19.8776138Z",
+      "uacRequestedAtUtc": "2026-12-15T11:39:20.7342884Z",
+      "captureStartedAtUtc": "2026-12-15T11:39:37.8937715Z",
+      "flowStartedAtUtc": "2026-12-15T11:39:38.2796603Z",
+      "flowFinishedAtUtc": "2026-12-15T11:39:54.9568856Z",
+      "appExitObservedAtUtc": "2026-12-15T11:39:54.9618913Z",
+      "captureDoneAtUtc": "2026-12-15T11:40:11.4097010Z",
+      "error": null
+    },
+    "businessDate": "2026-12-15",
+    "final": {
+      "workspaceCurrentWork": null,
+      "followUps": [
+        {
+          "workItemId": "674f3cf0-2efe-4bf4-9d1c-205042c441e1",
+          "title": "A13审计工作乙",
+          "projectName": "A13逐进程审计项目",
+          "lifecycleStatus": "in_progress",
+          "lastSkippedAt": "2026-12-15T11:39:46.914Z",
+          "pendingEventCount": 1
+        }
+      ],
+      "itemA": {
+        "id": "e3cfa63e-54ae-4f1b-87bc-a556b64703f9",
+        "title": "A13审计工作甲（已编辑）",
+        "lifecycleStatus": "in_progress",
+        "description": "A13逐进程文件审计虚构描述",
+        "projectId": "9523cbe9-65d3-42cd-a485-8adb22aa9b2a"
+      },
+      "itemB": {
+        "id": "674f3cf0-2efe-4bf4-9d1c-205042c441e1",
+        "title": "A13审计工作乙",
+        "lifecycleStatus": "in_progress"
+      },
+      "attachmentCount": 1,
+      "backupCount": 1,
+      "cleanupCounts": {
+        "workItems": 1,
+        "workLogs": 0,
+        "historyEvents": 1,
+        "attachments": 0,
+        "subtasks": 0,
+        "creationGroupMembers": 0,
+        "emptyCreationGroups": 0,
+        "dailyPlans": 0,
+        "dailyReviewItems": 0,
+        "expiredFocusEvents": 0,
+        "reportSnapshots": 0,
+        "total": 2
+      }
+    }
+  },
+  "processTree": {
+    "snapshots": 45,
+    "snapshotParseErrors": [],
+    "mainPid": 22192,
+    "webView2Pids": [
+      13264,
+      19276,
+      20268,
+      27820,
+      33232,
+      38396
+    ],
+    "targetFilePids": [
+      13264,
+      19276,
+      20268,
+      22192,
+      27820,
+      33232,
+      38396
+    ],
+    "otherDescendantPids": [
+      32964
+    ],
+    "excludedWebView2Pids": [
+      14116,
+      14148,
+      14280,
+      14288,
+      14892,
+      14904,
+      14912,
+      14992,
+      15028,
+      15140,
+      15192,
+      15364
+    ],
+    "nodeCount": 8,
+    "webView2WithExpectedProfile": 6,
+    "webView2ProfileRootsObserved": [
+      "D:\\WorkManager-test-data\\M6-final-20261215-02\\a13-admin\\app\\WorkManager-portable-0.1.0\\data\\cache\\webview2\\EBWebView"
+    ],
+    "treeJson": "D:\\WorkManager-test-data\\M6-final-20261215-02\\a13-admin\\evidence\\a13-process-tree.json",
+    "treeCsv": "D:\\WorkManager-test-data\\M6-final-20261215-02\\a13-admin\\evidence\\a13-process-tree.csv"
+  },
+  "procmonEvents": {
+    "csvPath": "D:\\WorkManager-test-data\\M6-final-20261215-02\\a13-admin\\procmon\\a13-full.csv",
+    "csvEncoding": "utf-8-sig",
+    "csvBytes": 156102228,
+    "csvSha256": "0AA0E347410B1F1292D4AAF7990C7B16E2B8D22882367FF52166066F3D54363B",
+    "outputs": {
+      "requiredOpsCsv": "D:\\WorkManager-test-data\\M6-final-20261215-02\\a13-admin\\evidence\\a13-required-ops-events.csv",
+      "targetFileEventsCsv": "D:\\WorkManager-test-data\\M6-final-20261215-02\\a13-admin\\evidence\\a13-target-file-events.csv",
+      "cDriveEventsCsv": "D:\\WorkManager-test-data\\M6-final-20261215-02\\a13-admin\\evidence\\a13-c-drive-events.csv",
+      "writeLikeOutsidePortableCsv": "D:\\WorkManager-test-data\\M6-final-20261215-02\\a13-admin\\evidence\\a13-write-like-outside-portable.csv"
+    },
+    "counters": {
+      "rowsScanned": 865706,
+      "targetRows": 77787,
+      "targetFileRows": 25777,
+      "targetFilteredRows": 7411,
+      "targetRequiredRows": 7273
+    },
+    "targetProcessNames": {
+      "WorkManager.exe": 4471,
+      "msedgewebview2.exe": 21306
+    },
+    "byProcess": {
+      "WorkManager.exe": 985,
+      "msedgewebview2.exe": 6426
+    },
+    "byOperation": {
+      "CreateFile": 3572,
+      "WriteFile": 3627,
+      "SetEndOfFileInformationFile": 70,
+      "SetAllocationInformationFile": 68,
+      "SetDispositionInformationFile": 37,
+      "SetRenameInformationFile": 25,
+      "SetBasicInformationFile": 12
+    },
+    "byCategory": {
+      "c_windows": 721,
+      "portable_app_other": 227,
+      "c_webview2_runtime": 387,
+      "d_other": 161,
+      "portable_other_data": 114,
+      "portable_logs": 7,
+      "portable_webview2": 4160,
+      "portable_temp": 7,
+      "portable_backups": 115,
+      "portable_database": 314,
+      "ntfs_metadata": 592,
+      "c_program": 48,
+      "c_user_other": 86,
+      "c_third_party_tencent_wetype": 172,
+      "c_other": 14,
+      "e_system_temp": 36,
+      "e_other": 50,
+      "c_third_party_nvidia": 190,
+      "attachment_selected": 10
+    },
+    "byDrive": {
+      "C:": 1618,
+      "D:": 5707,
+      "E:": 86
+    },
+    "byCategoryOperation": {
+      "c_windows|CreateFile": 721,
+      "portable_app_other|CreateFile": 227,
+      "c_webview2_runtime|CreateFile": 387,
+      "d_other|CreateFile": 161,
+      "portable_other_data|CreateFile": 112,
+      "portable_logs|CreateFile": 5,
+      "portable_webview2|CreateFile": 1307,
+      "portable_temp|CreateFile": 5,
+      "portable_backups|CreateFile": 29,
+      "portable_database|CreateFile": 26,
+      "portable_database|WriteFile": 281,
+      "ntfs_metadata|WriteFile": 592,
+      "portable_logs|WriteFile": 2,
+      "portable_other_data|WriteFile": 2,
+      "portable_webview2|WriteFile": 2653,
+      "portable_temp|WriteFile": 2,
+      "portable_backups|WriteFile": 81,
+      "portable_database|SetEndOfFileInformationFile": 4,
+      "portable_database|SetAllocationInformationFile": 3,
+      "c_program|CreateFile": 48,
+      "c_user_other|CreateFile": 86,
+      "c_third_party_tencent_wetype|CreateFile": 160,
+      "c_third_party_tencent_wetype|WriteFile": 12,
+      "c_other|CreateFile": 14,
+      "portable_webview2|SetEndOfFileInformationFile": 64,
+      "portable_webview2|SetAllocationInformationFile": 63,
+      "portable_webview2|SetDispositionInformationFile": 37,
+      "portable_webview2|SetRenameInformationFile": 24,
+      "e_system_temp|CreateFile": 36,
+      "e_other|CreateFile": 50,
+      "portable_webview2|SetBasicInformationFile": 12,
+      "c_third_party_nvidia|CreateFile": 188,
+      "c_third_party_nvidia|WriteFile": 2,
+      "attachment_selected|CreateFile": 10,
+      "portable_backups|SetEndOfFileInformationFile": 2,
+      "portable_backups|SetAllocationInformationFile": 2,
+      "portable_backups|SetRenameInformationFile": 1
+    },
+    "cDrive": {
+      "operations": {
+        "CreateFile": 1604,
+        "WriteFile": 14
+      },
+      "categories": {
+        "c_windows": 721,
+        "c_webview2_runtime": 387,
+        "c_program": 48,
+        "c_user_other": 86,
+        "c_third_party_tencent_wetype": 172,
+        "c_other": 14,
+        "c_third_party_nvidia": 190
+      },
+      "distinctPaths": 342,
+      "topPaths": [
+        {
+          "path": "c:\\program files (x86)\\microsoft\\edgewebview\\application\\158.0.4370.61\\msedgewebview2.exe",
+          "count": 70
+        },
+        {
+          "path": "c:\\users\\13013\\appdata\\locallow\\tencent\\wetype\\mm_tip_20261215.xlog",
+          "count": 57
+        },
+        {
+          "path": "c:\\users\\13013\\appdata\\locallow\\tencent\\wetype",
+          "count": 46
+        },
+        {
+          "path": "c:\\program files (x86)\\microsoft\\edge\\application\\msedge.exe",
+          "count": 43
+        },
+        {
+          "path": "c:\\users\\13013\\appdata\\locallow\\nvidia\\perdriverversion\\dxcache\\3bdab60573f2fbfffce9ab41563477d6_fce8395c8fd8a9c8_45030d18d5631ab8_0_0.0.toc",
+          "count": 24
+        },
+        {
+          "path": "c:\\users\\13013\\appdata\\locallow\\nvidia\\perdriverversion\\dxcache\\3bdab60573f2fbfffce9ab41563477d6_fce8395c8fd8a9c8_45030d18d5631ab8_1_0.0.toc",
+          "count": 24
+        },
+        {
+          "path": "c:\\program files (x86)\\microsoft\\edgewebview\\application\\158.0.4370.61\\msedge.dll",
+          "count": 21
+        },
+        {
+          "path": "c:\\windows\\system32\\driverstore\\filerepository\\nvltsig.inf_amd64_4b4a49a5122b87e1\\nvldumdx.dll",
+          "count": 21
+        },
+        {
+          "path": "c:\\program files (x86)\\microsoft\\edgewebview\\application\\158.0.4370.61\\msedge_elf.dll",
+          "count": 19
+        },
+        {
+          "path": "c:\\users\\13013\\appdata\\locallow\\nvidia\\perdriverversion\\dxcache\\3bdab60573f2fbfffce9ab41563477d6_fce8395c8fd8a9c8_45030d18d5631ab8_2_0.0.toc",
+          "count": 18
+        },
+        {
+          "path": "c:\\users\\13013\\appdata\\locallow\\nvidia\\perdriverversion\\dxcache\\3bdab60573f2fbfffce9ab41563477d6_fce8395c8fd8a9c8_45030d18d5631ab8_3_0.0.toc",
+          "count": 18
+        },
+        {
+          "path": "c:\\users\\13013\\appdata\\locallow\\nvidia\\perdriverversion\\dxcache\\3bdab60573f2fbfffce9ab41563477d6_fce8395c8fd8a9c8_45030d18d5631ab8_4_0.0.toc",
+          "count": 18
+        },
+        {
+          "path": "c:\\windows\\system32\\rpcss.dll",
+          "count": 16
+        },
+        {
+          "path": "c:\\users\\13013\\appdata\\locallow\\tencent",
+          "count": 16
+        },
+        {
+          "path": "c:\\windows\\system32\\tzres.dll",
+          "count": 16
+        },
+        {
+          "path": "c:\\windows\\system32\\drivers\\etc\\hosts",
+          "count": 16
+        },
+        {
+          "path": "c:\\program files (x86)\\microsoft\\edgewebview\\application\\158.0.4370.61",
+          "count": 15
+        },
+        {
+          "path": "c:\\programdata\\nvidia corporation\\drs\\nvdrssel.bin",
+          "count": 15
+        },
+        {
+          "path": "c:\\users\\13013\\appdata\\locallow\\tencent\\wetype\\crash",
+          "count": 14
+        },
+        {
+          "path": "c:\\users\\13013",
+          "count": 13
+        },
+        {
+          "path": "c:\\users\\13013\\appdata\\locallow",
+          "count": 13
+        },
+        {
+          "path": "c:\\windows\\system32\\cryptbase.dll",
+          "count": 12
+        },
+        {
+          "path": "c:\\windows\\system32\\dwrite.dll",
+          "count": 12
+        },
+        {
+          "path": "c:\\windows\\system32\\version.dll",
+          "count": 12
+        },
+        {
+          "path": "c:\\users",
+          "count": 12
+        },
+        {
+          "path": "c:\\users\\13013\\appdata",
+          "count": 12
+        },
+        {
+          "path": "c:\\windows\\system32\\advapi32.dll",
+          "count": 12
+        },
+        {
+          "path": "c:\\windows\\system32\\dnsapi.dll",
+          "count": 12
+        },
+        {
+          "path": "c:\\windows\\system32\\ci.dll",
+          "count": 12
+        },
+        {
+          "path": "c:\\windows\\system32\\fveui.dll",
+          "count": 12
+        }
+      ],
+      "ebWebViewEvents": []
+    },
+    "cDriveWriteLike": {
+      "c_third_party_tencent_wetype|CreateFile": 25,
+      "c_third_party_tencent_wetype|WriteFile": 12,
+      "c_other|CreateFile": 4,
+      "c_user_other|CreateFile": 17,
+      "c_third_party_nvidia|CreateFile": 64,
+      "c_third_party_nvidia|WriteFile": 2
+    },
+    "eDriveWriteLike": {
+      "e_system_temp|CreateFile": 2
+    },
+    "ntfsMetadataWriteLike": {
+      "d:\\$logfile": 409,
+      "d:\\$mft": 75,
+      "d:\\$converttononresident": 108
+    },
+    "anomalies": [
+      {
+        "pid": 22192,
+        "processName": "WorkManager.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\Tencent\\WeType\\MM_TIP.mmap3",
+        "result": "SHARING VIOLATION",
+        "detail": "Desired Access: Generic Read/Write, Disposition: Open, Options: Synchronous IO Non-Alert, Non-Directory File, Attributes: T, ShareMode: Read, AllocationSize: n/a",
+        "category": "c_third_party_tencent_wetype",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 22192,
+        "processName": "WorkManager.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\Tencent\\WeType\\MM_TIP_20261215.xlog",
+        "result": "SUCCESS",
+        "detail": "Desired Access: Generic Write, Read Attributes, Disposition: OpenIf, Options: Synchronous IO Non-Alert, Non-Directory File, Attributes: N, ShareMode: Read, Write, AllocationSize: 0, OpenResult: Opened",
+        "category": "c_third_party_tencent_wetype",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 22192,
+        "processName": "WorkManager.exe",
+        "operation": "WriteFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\Tencent\\WeType\\MM_TIP_20261215.xlog",
+        "result": "SUCCESS",
+        "detail": "Offset: 21,236,674, Length: 405, Priority: Normal",
+        "category": "c_third_party_tencent_wetype",
+        "drive": "C:",
+        "createWriteIntent": false
+      },
+      {
+        "pid": 22192,
+        "processName": "WorkManager.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\Tencent\\WeType\\MM_TIP.mmap3",
+        "result": "SHARING VIOLATION",
+        "detail": "Desired Access: Generic Read/Write, Disposition: Open, Options: Synchronous IO Non-Alert, Non-Directory File, Attributes: T, ShareMode: Read, AllocationSize: n/a",
+        "category": "c_third_party_tencent_wetype",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 22192,
+        "processName": "WorkManager.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\Tencent\\WeType\\MM_TIP_20261215.xlog",
+        "result": "SUCCESS",
+        "detail": "Desired Access: Generic Write, Read Attributes, Disposition: OpenIf, Options: Synchronous IO Non-Alert, Non-Directory File, Attributes: N, ShareMode: Read, Write, AllocationSize: 0, OpenResult: Opened",
+        "category": "c_third_party_tencent_wetype",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 22192,
+        "processName": "WorkManager.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users",
+        "result": "NAME COLLISION",
+        "detail": "Desired Access: Read Data/List Directory, Synchronize, Disposition: Create, Options: Directory, Synchronous IO Non-Alert, Open Reparse Point, Attributes: N, ShareMode: Read, Write, AllocationSize: 0",
+        "category": "c_other",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 22192,
+        "processName": "WorkManager.exe",
+        "operation": "WriteFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\Tencent\\WeType\\MM_TIP_20261215.xlog",
+        "result": "SUCCESS",
+        "detail": "Offset: 21,237,079, Length: 407, Priority: Normal",
+        "category": "c_third_party_tencent_wetype",
+        "drive": "C:",
+        "createWriteIntent": false
+      },
+      {
+        "pid": 22192,
+        "processName": "WorkManager.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>",
+        "result": "NAME COLLISION",
+        "detail": "Desired Access: Read Data/List Directory, Synchronize, Disposition: Create, Options: Directory, Synchronous IO Non-Alert, Open Reparse Point, Attributes: N, ShareMode: Read, Write, AllocationSize: 0",
+        "category": "c_user_other",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 22192,
+        "processName": "WorkManager.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData",
+        "result": "NAME COLLISION",
+        "detail": "Desired Access: Read Data/List Directory, Synchronize, Disposition: Create, Options: Directory, Synchronous IO Non-Alert, Open Reparse Point, Attributes: N, ShareMode: Read, Write, AllocationSize: 0",
+        "category": "c_user_other",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 22192,
+        "processName": "WorkManager.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow",
+        "result": "NAME COLLISION",
+        "detail": "Desired Access: Read Data/List Directory, Synchronize, Disposition: Create, Options: Directory, Synchronous IO Non-Alert, Open Reparse Point, Attributes: N, ShareMode: Read, Write, AllocationSize: 0",
+        "category": "c_user_other",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 22192,
+        "processName": "WorkManager.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\Tencent",
+        "result": "NAME COLLISION",
+        "detail": "Desired Access: Read Data/List Directory, Synchronize, Disposition: Create, Options: Directory, Synchronous IO Non-Alert, Open Reparse Point, Attributes: N, ShareMode: Read, Write, AllocationSize: 0",
+        "category": "c_user_other",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 22192,
+        "processName": "WorkManager.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\Tencent\\WeType",
+        "result": "NAME COLLISION",
+        "detail": "Desired Access: Read Data/List Directory, Synchronize, Disposition: Create, Options: Directory, Synchronous IO Non-Alert, Open Reparse Point, Attributes: N, ShareMode: Read, Write, AllocationSize: 0",
+        "category": "c_third_party_tencent_wetype",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 22192,
+        "processName": "WorkManager.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\Tencent\\WeType\\crash",
+        "result": "NAME COLLISION",
+        "detail": "Desired Access: Read Data/List Directory, Synchronize, Disposition: Create, Options: Directory, Synchronous IO Non-Alert, Open Reparse Point, Attributes: N, ShareMode: Read, Write, AllocationSize: 0",
+        "category": "c_third_party_tencent_wetype",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 22192,
+        "processName": "WorkManager.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users",
+        "result": "NAME COLLISION",
+        "detail": "Desired Access: Read Data/List Directory, Synchronize, Disposition: Create, Options: Directory, Synchronous IO Non-Alert, Open Reparse Point, Attributes: N, ShareMode: Read, Write, AllocationSize: 0",
+        "category": "c_other",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 22192,
+        "processName": "WorkManager.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>",
+        "result": "NAME COLLISION",
+        "detail": "Desired Access: Read Data/List Directory, Synchronize, Disposition: Create, Options: Directory, Synchronous IO Non-Alert, Open Reparse Point, Attributes: N, ShareMode: Read, Write, AllocationSize: 0",
+        "category": "c_user_other",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 22192,
+        "processName": "WorkManager.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData",
+        "result": "NAME COLLISION",
+        "detail": "Desired Access: Read Data/List Directory, Synchronize, Disposition: Create, Options: Directory, Synchronous IO Non-Alert, Open Reparse Point, Attributes: N, ShareMode: Read, Write, AllocationSize: 0",
+        "category": "c_user_other",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 22192,
+        "processName": "WorkManager.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow",
+        "result": "NAME COLLISION",
+        "detail": "Desired Access: Read Data/List Directory, Synchronize, Disposition: Create, Options: Directory, Synchronous IO Non-Alert, Open Reparse Point, Attributes: N, ShareMode: Read, Write, AllocationSize: 0",
+        "category": "c_user_other",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 22192,
+        "processName": "WorkManager.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\Tencent",
+        "result": "NAME COLLISION",
+        "detail": "Desired Access: Read Data/List Directory, Synchronize, Disposition: Create, Options: Directory, Synchronous IO Non-Alert, Open Reparse Point, Attributes: N, ShareMode: Read, Write, AllocationSize: 0",
+        "category": "c_user_other",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 22192,
+        "processName": "WorkManager.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\Tencent\\WeType",
+        "result": "NAME COLLISION",
+        "detail": "Desired Access: Read Data/List Directory, Synchronize, Disposition: Create, Options: Directory, Synchronous IO Non-Alert, Open Reparse Point, Attributes: N, ShareMode: Read, Write, AllocationSize: 0",
+        "category": "c_third_party_tencent_wetype",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 22192,
+        "processName": "WorkManager.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\Tencent\\WeType\\crash",
+        "result": "NAME COLLISION",
+        "detail": "Desired Access: Read Data/List Directory, Synchronize, Disposition: Create, Options: Directory, Synchronous IO Non-Alert, Open Reparse Point, Attributes: N, ShareMode: Read, Write, AllocationSize: 0",
+        "category": "c_third_party_tencent_wetype",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 22192,
+        "processName": "WorkManager.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\Tencent\\WeType\\crash\\Logs",
+        "result": "NAME COLLISION",
+        "detail": "Desired Access: Read Data/List Directory, Synchronize, Disposition: Create, Options: Directory, Synchronous IO Non-Alert, Open Reparse Point, Attributes: N, ShareMode: Read, Write, AllocationSize: 0",
+        "category": "c_third_party_tencent_wetype",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 22192,
+        "processName": "WorkManager.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\Tencent\\WeType\\wetype_tsf_ui.log",
+        "result": "SUCCESS",
+        "detail": "Desired Access: Generic Write, Read Attributes, Disposition: OpenIf, Options: Synchronous IO Non-Alert, Non-Directory File, Attributes: N, ShareMode: Read, Write, AllocationSize: 0, OpenResult: Opened",
+        "category": "c_third_party_tencent_wetype",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 38396,
+        "processName": "msedgewebview2.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\Tencent\\WeType\\MM_TIP.mmap3",
+        "result": "SHARING VIOLATION",
+        "detail": "Desired Access: Generic Read/Write, Disposition: Open, Options: Synchronous IO Non-Alert, Non-Directory File, Attributes: T, ShareMode: Read, AllocationSize: n/a",
+        "category": "c_third_party_tencent_wetype",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 38396,
+        "processName": "msedgewebview2.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\Tencent\\WeType\\MM_TIP_20261215.xlog",
+        "result": "SUCCESS",
+        "detail": "Desired Access: Generic Write, Read Attributes, Disposition: OpenIf, Options: Synchronous IO Non-Alert, Non-Directory File, Attributes: N, ShareMode: Read, Write, AllocationSize: 0, OpenResult: Opened",
+        "category": "c_third_party_tencent_wetype",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 38396,
+        "processName": "msedgewebview2.exe",
+        "operation": "WriteFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\Tencent\\WeType\\MM_TIP_20261215.xlog",
+        "result": "SUCCESS",
+        "detail": "Offset: 21,237,486, Length: 411, Priority: Normal",
+        "category": "c_third_party_tencent_wetype",
+        "drive": "C:",
+        "createWriteIntent": false
+      },
+      {
+        "pid": 38396,
+        "processName": "msedgewebview2.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\Tencent\\WeType\\MM_TIP.mmap3",
+        "result": "SHARING VIOLATION",
+        "detail": "Desired Access: Generic Read/Write, Disposition: Open, Options: Synchronous IO Non-Alert, Non-Directory File, Attributes: T, ShareMode: Read, AllocationSize: n/a",
+        "category": "c_third_party_tencent_wetype",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 38396,
+        "processName": "msedgewebview2.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\Tencent\\WeType\\MM_TIP_20261215.xlog",
+        "result": "SUCCESS",
+        "detail": "Desired Access: Generic Write, Read Attributes, Disposition: OpenIf, Options: Synchronous IO Non-Alert, Non-Directory File, Attributes: N, ShareMode: Read, Write, AllocationSize: 0, OpenResult: Opened",
+        "category": "c_third_party_tencent_wetype",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 38396,
+        "processName": "msedgewebview2.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users",
+        "result": "NAME COLLISION",
+        "detail": "Desired Access: Read Data/List Directory, Synchronize, Disposition: Create, Options: Directory, Synchronous IO Non-Alert, Open Reparse Point, Attributes: N, ShareMode: Read, Write, AllocationSize: 0",
+        "category": "c_other",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 38396,
+        "processName": "msedgewebview2.exe",
+        "operation": "WriteFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\Tencent\\WeType\\MM_TIP_20261215.xlog",
+        "result": "SUCCESS",
+        "detail": "Offset: 21,237,897, Length: 297, Priority: Normal",
+        "category": "c_third_party_tencent_wetype",
+        "drive": "C:",
+        "createWriteIntent": false
+      },
+      {
+        "pid": 38396,
+        "processName": "msedgewebview2.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>",
+        "result": "NAME COLLISION",
+        "detail": "Desired Access: Read Data/List Directory, Synchronize, Disposition: Create, Options: Directory, Synchronous IO Non-Alert, Open Reparse Point, Attributes: N, ShareMode: Read, Write, AllocationSize: 0",
+        "category": "c_user_other",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 38396,
+        "processName": "msedgewebview2.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData",
+        "result": "NAME COLLISION",
+        "detail": "Desired Access: Read Data/List Directory, Synchronize, Disposition: Create, Options: Directory, Synchronous IO Non-Alert, Open Reparse Point, Attributes: N, ShareMode: Read, Write, AllocationSize: 0",
+        "category": "c_user_other",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 38396,
+        "processName": "msedgewebview2.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow",
+        "result": "NAME COLLISION",
+        "detail": "Desired Access: Read Data/List Directory, Synchronize, Disposition: Create, Options: Directory, Synchronous IO Non-Alert, Open Reparse Point, Attributes: N, ShareMode: Read, Write, AllocationSize: 0",
+        "category": "c_user_other",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 38396,
+        "processName": "msedgewebview2.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\Tencent\\WeType\\MM_TIP_20261215.xlog",
+        "result": "SUCCESS",
+        "detail": "Desired Access: Generic Write, Read Attributes, Disposition: OpenIf, Options: Synchronous IO Non-Alert, Non-Directory File, Attributes: N, ShareMode: Read, Write, AllocationSize: 0, OpenResult: Opened",
+        "category": "c_third_party_tencent_wetype",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 38396,
+        "processName": "msedgewebview2.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\Tencent",
+        "result": "NAME COLLISION",
+        "detail": "Desired Access: Read Data/List Directory, Synchronize, Disposition: Create, Options: Directory, Synchronous IO Non-Alert, Open Reparse Point, Attributes: N, ShareMode: Read, Write, AllocationSize: 0",
+        "category": "c_user_other",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 38396,
+        "processName": "msedgewebview2.exe",
+        "operation": "WriteFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\Tencent\\WeType\\MM_TIP_20261215.xlog",
+        "result": "SUCCESS",
+        "detail": "Offset: 21,238,194, Length: 404, Priority: Normal",
+        "category": "c_third_party_tencent_wetype",
+        "drive": "C:",
+        "createWriteIntent": false
+      },
+      {
+        "pid": 38396,
+        "processName": "msedgewebview2.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\Tencent\\WeType",
+        "result": "NAME COLLISION",
+        "detail": "Desired Access: Read Data/List Directory, Synchronize, Disposition: Create, Options: Directory, Synchronous IO Non-Alert, Open Reparse Point, Attributes: N, ShareMode: Read, Write, AllocationSize: 0",
+        "category": "c_third_party_tencent_wetype",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 38396,
+        "processName": "msedgewebview2.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\Tencent\\WeType\\crash",
+        "result": "NAME COLLISION",
+        "detail": "Desired Access: Read Data/List Directory, Synchronize, Disposition: Create, Options: Directory, Synchronous IO Non-Alert, Open Reparse Point, Attributes: N, ShareMode: Read, Write, AllocationSize: 0",
+        "category": "c_third_party_tencent_wetype",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 38396,
+        "processName": "msedgewebview2.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users",
+        "result": "NAME COLLISION",
+        "detail": "Desired Access: Read Data/List Directory, Synchronize, Disposition: Create, Options: Directory, Synchronous IO Non-Alert, Open Reparse Point, Attributes: N, ShareMode: Read, Write, AllocationSize: 0",
+        "category": "c_other",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 38396,
+        "processName": "msedgewebview2.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>",
+        "result": "NAME COLLISION",
+        "detail": "Desired Access: Read Data/List Directory, Synchronize, Disposition: Create, Options: Directory, Synchronous IO Non-Alert, Open Reparse Point, Attributes: N, ShareMode: Read, Write, AllocationSize: 0",
+        "category": "c_user_other",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 38396,
+        "processName": "msedgewebview2.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData",
+        "result": "NAME COLLISION",
+        "detail": "Desired Access: Read Data/List Directory, Synchronize, Disposition: Create, Options: Directory, Synchronous IO Non-Alert, Open Reparse Point, Attributes: N, ShareMode: Read, Write, AllocationSize: 0",
+        "category": "c_user_other",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 38396,
+        "processName": "msedgewebview2.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow",
+        "result": "NAME COLLISION",
+        "detail": "Desired Access: Read Data/List Directory, Synchronize, Disposition: Create, Options: Directory, Synchronous IO Non-Alert, Open Reparse Point, Attributes: N, ShareMode: Read, Write, AllocationSize: 0",
+        "category": "c_user_other",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 38396,
+        "processName": "msedgewebview2.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\Tencent",
+        "result": "NAME COLLISION",
+        "detail": "Desired Access: Read Data/List Directory, Synchronize, Disposition: Create, Options: Directory, Synchronous IO Non-Alert, Open Reparse Point, Attributes: N, ShareMode: Read, Write, AllocationSize: 0",
+        "category": "c_user_other",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 38396,
+        "processName": "msedgewebview2.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\Tencent\\WeType",
+        "result": "NAME COLLISION",
+        "detail": "Desired Access: Read Data/List Directory, Synchronize, Disposition: Create, Options: Directory, Synchronous IO Non-Alert, Open Reparse Point, Attributes: N, ShareMode: Read, Write, AllocationSize: 0",
+        "category": "c_third_party_tencent_wetype",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 38396,
+        "processName": "msedgewebview2.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\Tencent\\WeType\\crash",
+        "result": "NAME COLLISION",
+        "detail": "Desired Access: Read Data/List Directory, Synchronize, Disposition: Create, Options: Directory, Synchronous IO Non-Alert, Open Reparse Point, Attributes: N, ShareMode: Read, Write, AllocationSize: 0",
+        "category": "c_third_party_tencent_wetype",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 38396,
+        "processName": "msedgewebview2.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\Tencent\\WeType\\crash\\Logs",
+        "result": "NAME COLLISION",
+        "detail": "Desired Access: Read Data/List Directory, Synchronize, Disposition: Create, Options: Directory, Synchronous IO Non-Alert, Open Reparse Point, Attributes: N, ShareMode: Read, Write, AllocationSize: 0",
+        "category": "c_third_party_tencent_wetype",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 38396,
+        "processName": "msedgewebview2.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\Tencent\\WeType\\wetype_tsf_ui.log",
+        "result": "SUCCESS",
+        "detail": "Desired Access: Generic Write, Read Attributes, Disposition: OpenIf, Options: Synchronous IO Non-Alert, Non-Directory File, Attributes: N, ShareMode: Read, Write, AllocationSize: 0, OpenResult: Opened",
+        "category": "c_third_party_tencent_wetype",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 38396,
+        "processName": "msedgewebview2.exe",
+        "operation": "CreateFile",
+        "path": "<inherited-TEMP>\\084657ee-7cb3-4907-aaaf-2ebcaa4425e3.tmp",
+        "result": "SUCCESS",
+        "detail": "Desired Access: Generic Read/Write, Delete, Disposition: Create, Options: Synchronous IO Non-Alert, Non-Directory File, Attributes: n/a, ShareMode: None, AllocationSize: 0, OpenResult: Created",
+        "category": "e_system_temp",
+        "drive": "E:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 38396,
+        "processName": "msedgewebview2.exe",
+        "operation": "CreateFile",
+        "path": "<inherited-TEMP>\\084657ee-7cb3-4907-aaaf-2ebcaa4425e3.tmp",
+        "result": "SUCCESS",
+        "detail": "Desired Access: Generic Read/Write, Delete, Disposition: OverwriteIf, Options: Synchronous IO Non-Alert, Non-Directory File, Delete On Close, Attributes: n/a, ShareMode: Read, Write, AllocationSize: 0, OpenResult: Overwritten",
+        "category": "e_system_temp",
+        "drive": "E:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 13264,
+        "processName": "msedgewebview2.exe",
+        "operation": "CreateFile",
+        "path": "C:\\ProgramData\\NVIDIA Corporation\\Drs\\nvdrssel.bin",
+        "result": "SUCCESS",
+        "detail": "Desired Access: Generic Read/Write, Disposition: OpenIf, Options: Synchronous IO Non-Alert, Non-Directory File, Attributes: N, ShareMode: Read, Write, AllocationSize: 0, Impersonating: <machine>\\<user>",
+        "category": "c_third_party_nvidia",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 13264,
+        "processName": "msedgewebview2.exe",
+        "operation": "CreateFile",
+        "path": "C:\\ProgramData\\NVIDIA Corporation\\Drs\\nvdrssel.bin",
+        "result": "SUCCESS",
+        "detail": "Desired Access: Generic Read/Write, Disposition: OpenIf, Options: Synchronous IO Non-Alert, Non-Directory File, Attributes: N, ShareMode: Read, Write, AllocationSize: 0, Impersonating: <machine>\\<user>",
+        "category": "c_third_party_nvidia",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 13264,
+        "processName": "msedgewebview2.exe",
+        "operation": "CreateFile",
+        "path": "C:\\ProgramData\\NVIDIA Corporation\\Drs\\nvAppTimestamps",
+        "result": "SUCCESS",
+        "detail": "Desired Access: Generic Read/Write, Disposition: OpenIf, Options: Synchronous IO Non-Alert, Non-Directory File, Attributes: N, ShareMode: None, AllocationSize: 0, OpenResult: Opened",
+        "category": "c_third_party_nvidia",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 13264,
+        "processName": "msedgewebview2.exe",
+        "operation": "CreateFile",
+        "path": "C:\\ProgramData\\NVIDIA Corporation\\Drs\\nvdrssel.bin",
+        "result": "SUCCESS",
+        "detail": "Desired Access: Generic Read/Write, Disposition: OpenIf, Options: Synchronous IO Non-Alert, Non-Directory File, Attributes: N, ShareMode: Read, Write, AllocationSize: 0, Impersonating: <machine>\\<user>",
+        "category": "c_third_party_nvidia",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 13264,
+        "processName": "msedgewebview2.exe",
+        "operation": "WriteFile",
+        "path": "C:\\ProgramData\\NVIDIA Corporation\\Drs\\nvAppTimestamps",
+        "result": "FAST IO DISALLOWED",
+        "detail": "Offset: 88,238, Length: 8",
+        "category": "c_third_party_nvidia",
+        "drive": "C:",
+        "createWriteIntent": false
+      },
+      {
+        "pid": 13264,
+        "processName": "msedgewebview2.exe",
+        "operation": "WriteFile",
+        "path": "C:\\ProgramData\\NVIDIA Corporation\\Drs\\nvAppTimestamps",
+        "result": "SUCCESS",
+        "detail": "Offset: 88,238, Length: 8, Priority: Normal",
+        "category": "c_third_party_nvidia",
+        "drive": "C:",
+        "createWriteIntent": false
+      },
+      {
+        "pid": 13264,
+        "processName": "msedgewebview2.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\NVIDIA\\PerDriverVersion\\DXCache\\3bdab60573f2fbfffce9ab41563477d6_fce8395c8fd8a9c8_45030d18d5631ab8_0_0.0.toc",
+        "result": "ACCESS DENIED",
+        "detail": "Desired Access: Generic Read/Write, Disposition: Open, Options: Synchronous IO Non-Alert, Non-Directory File, Attributes: N, ShareMode: None, AllocationSize: n/a",
+        "category": "c_third_party_nvidia",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 13264,
+        "processName": "msedgewebview2.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\NVIDIA\\PerDriverVersion\\DXCache\\3bdab60573f2fbfffce9ab41563477d6_fce8395c8fd8a9c8_45030d18d5631ab8_0_0.0.toc",
+        "result": "NAME COLLISION",
+        "detail": "Desired Access: Generic Read/Write, Disposition: Create, Options: Synchronous IO Non-Alert, Non-Directory File, Attributes: N, ShareMode: None, AllocationSize: 0",
+        "category": "c_third_party_nvidia",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 13264,
+        "processName": "msedgewebview2.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\NVIDIA\\PerDriverVersion\\DXCache\\3bdab60573f2fbfffce9ab41563477d6_fce8395c8fd8a9c8_45030d18d5631ab8_1_0.0.toc",
+        "result": "ACCESS DENIED",
+        "detail": "Desired Access: Generic Read/Write, Disposition: Open, Options: Synchronous IO Non-Alert, Non-Directory File, Attributes: N, ShareMode: None, AllocationSize: n/a",
+        "category": "c_third_party_nvidia",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 13264,
+        "processName": "msedgewebview2.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\NVIDIA\\PerDriverVersion\\DXCache\\3bdab60573f2fbfffce9ab41563477d6_fce8395c8fd8a9c8_45030d18d5631ab8_1_0.0.toc",
+        "result": "NAME COLLISION",
+        "detail": "Desired Access: Generic Read/Write, Disposition: Create, Options: Synchronous IO Non-Alert, Non-Directory File, Attributes: N, ShareMode: None, AllocationSize: 0",
+        "category": "c_third_party_nvidia",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 13264,
+        "processName": "msedgewebview2.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\NVIDIA\\PerDriverVersion\\DXCache\\3bdab60573f2fbfffce9ab41563477d6_fce8395c8fd8a9c8_45030d18d5631ab8_2_0.0.toc",
+        "result": "NAME NOT FOUND",
+        "detail": "Desired Access: Generic Read/Write, Disposition: Open, Options: Synchronous IO Non-Alert, Non-Directory File, Attributes: N, ShareMode: None, AllocationSize: n/a",
+        "category": "c_third_party_nvidia",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 13264,
+        "processName": "msedgewebview2.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\NVIDIA\\PerDriverVersion\\DXCache\\3bdab60573f2fbfffce9ab41563477d6_fce8395c8fd8a9c8_45030d18d5631ab8_2_0.0.toc",
+        "result": "ACCESS DENIED",
+        "detail": "Desired Access: Generic Read/Write, Disposition: Create, Options: Synchronous IO Non-Alert, Non-Directory File, Attributes: N, ShareMode: None, AllocationSize: 0",
+        "category": "c_third_party_nvidia",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 13264,
+        "processName": "msedgewebview2.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\NVIDIA\\PerDriverVersion\\DXCache\\3bdab60573f2fbfffce9ab41563477d6_fce8395c8fd8a9c8_45030d18d5631ab8_0_0.0.toc",
+        "result": "ACCESS DENIED",
+        "detail": "Desired Access: Generic Read/Write, Disposition: Open, Options: Synchronous IO Non-Alert, Non-Directory File, Attributes: N, ShareMode: None, AllocationSize: n/a",
+        "category": "c_third_party_nvidia",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 13264,
+        "processName": "msedgewebview2.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\NVIDIA\\PerDriverVersion\\DXCache\\3bdab60573f2fbfffce9ab41563477d6_fce8395c8fd8a9c8_45030d18d5631ab8_0_0.0.toc",
+        "result": "NAME COLLISION",
+        "detail": "Desired Access: Generic Read/Write, Disposition: Create, Options: Synchronous IO Non-Alert, Non-Directory File, Attributes: N, ShareMode: None, AllocationSize: 0",
+        "category": "c_third_party_nvidia",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 13264,
+        "processName": "msedgewebview2.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\NVIDIA\\PerDriverVersion\\DXCache\\3bdab60573f2fbfffce9ab41563477d6_fce8395c8fd8a9c8_45030d18d5631ab8_0_0.0.toc",
+        "result": "ACCESS DENIED",
+        "detail": "Desired Access: Generic Read/Write, Disposition: Open, Options: Synchronous IO Non-Alert, Non-Directory File, Attributes: N, ShareMode: None, AllocationSize: n/a",
+        "category": "c_third_party_nvidia",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 13264,
+        "processName": "msedgewebview2.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\NVIDIA\\PerDriverVersion\\DXCache\\3bdab60573f2fbfffce9ab41563477d6_fce8395c8fd8a9c8_45030d18d5631ab8_0_0.0.toc",
+        "result": "NAME COLLISION",
+        "detail": "Desired Access: Generic Read/Write, Disposition: Create, Options: Synchronous IO Non-Alert, Non-Directory File, Attributes: N, ShareMode: None, AllocationSize: 0",
+        "category": "c_third_party_nvidia",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 13264,
+        "processName": "msedgewebview2.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\NVIDIA\\PerDriverVersion\\DXCache\\3bdab60573f2fbfffce9ab41563477d6_fce8395c8fd8a9c8_45030d18d5631ab8_1_0.0.toc",
+        "result": "ACCESS DENIED",
+        "detail": "Desired Access: Generic Read/Write, Disposition: Open, Options: Synchronous IO Non-Alert, Non-Directory File, Attributes: N, ShareMode: None, AllocationSize: n/a",
+        "category": "c_third_party_nvidia",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 13264,
+        "processName": "msedgewebview2.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\NVIDIA\\PerDriverVersion\\DXCache\\3bdab60573f2fbfffce9ab41563477d6_fce8395c8fd8a9c8_45030d18d5631ab8_1_0.0.toc",
+        "result": "NAME COLLISION",
+        "detail": "Desired Access: Generic Read/Write, Disposition: Create, Options: Synchronous IO Non-Alert, Non-Directory File, Attributes: N, ShareMode: None, AllocationSize: 0",
+        "category": "c_third_party_nvidia",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 13264,
+        "processName": "msedgewebview2.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\NVIDIA\\PerDriverVersion\\DXCache\\3bdab60573f2fbfffce9ab41563477d6_fce8395c8fd8a9c8_45030d18d5631ab8_2_0.0.toc",
+        "result": "NAME NOT FOUND",
+        "detail": "Desired Access: Generic Read/Write, Disposition: Open, Options: Synchronous IO Non-Alert, Non-Directory File, Attributes: N, ShareMode: None, AllocationSize: n/a",
+        "category": "c_third_party_nvidia",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 13264,
+        "processName": "msedgewebview2.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\NVIDIA\\PerDriverVersion\\DXCache\\3bdab60573f2fbfffce9ab41563477d6_fce8395c8fd8a9c8_45030d18d5631ab8_2_0.0.toc",
+        "result": "ACCESS DENIED",
+        "detail": "Desired Access: Generic Read/Write, Disposition: Create, Options: Synchronous IO Non-Alert, Non-Directory File, Attributes: N, ShareMode: None, AllocationSize: 0",
+        "category": "c_third_party_nvidia",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 13264,
+        "processName": "msedgewebview2.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\NVIDIA\\PerDriverVersion\\DXCache\\3bdab60573f2fbfffce9ab41563477d6_fce8395c8fd8a9c8_45030d18d5631ab8_3_0.0.toc",
+        "result": "NAME NOT FOUND",
+        "detail": "Desired Access: Generic Read/Write, Disposition: Open, Options: Synchronous IO Non-Alert, Non-Directory File, Attributes: N, ShareMode: None, AllocationSize: n/a",
+        "category": "c_third_party_nvidia",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 13264,
+        "processName": "msedgewebview2.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\NVIDIA\\PerDriverVersion\\DXCache\\3bdab60573f2fbfffce9ab41563477d6_fce8395c8fd8a9c8_45030d18d5631ab8_3_0.0.toc",
+        "result": "ACCESS DENIED",
+        "detail": "Desired Access: Generic Read/Write, Disposition: Create, Options: Synchronous IO Non-Alert, Non-Directory File, Attributes: N, ShareMode: None, AllocationSize: 0",
+        "category": "c_third_party_nvidia",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 13264,
+        "processName": "msedgewebview2.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\NVIDIA\\PerDriverVersion\\DXCache\\3bdab60573f2fbfffce9ab41563477d6_fce8395c8fd8a9c8_45030d18d5631ab8_3_0.0.toc",
+        "result": "NAME NOT FOUND",
+        "detail": "Desired Access: Generic Read/Write, Disposition: Open, Options: Synchronous IO Non-Alert, Non-Directory File, Attributes: N, ShareMode: None, AllocationSize: n/a",
+        "category": "c_third_party_nvidia",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 13264,
+        "processName": "msedgewebview2.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\NVIDIA\\PerDriverVersion\\DXCache\\3bdab60573f2fbfffce9ab41563477d6_fce8395c8fd8a9c8_45030d18d5631ab8_3_0.0.toc",
+        "result": "ACCESS DENIED",
+        "detail": "Desired Access: Generic Read/Write, Disposition: Create, Options: Synchronous IO Non-Alert, Non-Directory File, Attributes: N, ShareMode: None, AllocationSize: 0",
+        "category": "c_third_party_nvidia",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 13264,
+        "processName": "msedgewebview2.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\NVIDIA\\PerDriverVersion\\DXCache\\3bdab60573f2fbfffce9ab41563477d6_fce8395c8fd8a9c8_45030d18d5631ab8_0_0.0.toc",
+        "result": "ACCESS DENIED",
+        "detail": "Desired Access: Generic Read/Write, Disposition: Open, Options: Synchronous IO Non-Alert, Non-Directory File, Attributes: N, ShareMode: None, AllocationSize: n/a",
+        "category": "c_third_party_nvidia",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 13264,
+        "processName": "msedgewebview2.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\NVIDIA\\PerDriverVersion\\DXCache\\3bdab60573f2fbfffce9ab41563477d6_fce8395c8fd8a9c8_45030d18d5631ab8_0_0.0.toc",
+        "result": "NAME COLLISION",
+        "detail": "Desired Access: Generic Read/Write, Disposition: Create, Options: Synchronous IO Non-Alert, Non-Directory File, Attributes: N, ShareMode: None, AllocationSize: 0",
+        "category": "c_third_party_nvidia",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 13264,
+        "processName": "msedgewebview2.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\NVIDIA\\PerDriverVersion\\DXCache\\3bdab60573f2fbfffce9ab41563477d6_fce8395c8fd8a9c8_45030d18d5631ab8_1_0.0.toc",
+        "result": "ACCESS DENIED",
+        "detail": "Desired Access: Generic Read/Write, Disposition: Open, Options: Synchronous IO Non-Alert, Non-Directory File, Attributes: N, ShareMode: None, AllocationSize: n/a",
+        "category": "c_third_party_nvidia",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 13264,
+        "processName": "msedgewebview2.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\NVIDIA\\PerDriverVersion\\DXCache\\3bdab60573f2fbfffce9ab41563477d6_fce8395c8fd8a9c8_45030d18d5631ab8_1_0.0.toc",
+        "result": "NAME COLLISION",
+        "detail": "Desired Access: Generic Read/Write, Disposition: Create, Options: Synchronous IO Non-Alert, Non-Directory File, Attributes: N, ShareMode: None, AllocationSize: 0",
+        "category": "c_third_party_nvidia",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 13264,
+        "processName": "msedgewebview2.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\NVIDIA\\PerDriverVersion\\DXCache\\3bdab60573f2fbfffce9ab41563477d6_fce8395c8fd8a9c8_45030d18d5631ab8_1_0.0.toc",
+        "result": "ACCESS DENIED",
+        "detail": "Desired Access: Generic Read/Write, Disposition: Open, Options: Synchronous IO Non-Alert, Non-Directory File, Attributes: N, ShareMode: None, AllocationSize: n/a",
+        "category": "c_third_party_nvidia",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 13264,
+        "processName": "msedgewebview2.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\NVIDIA\\PerDriverVersion\\DXCache\\3bdab60573f2fbfffce9ab41563477d6_fce8395c8fd8a9c8_45030d18d5631ab8_1_0.0.toc",
+        "result": "NAME COLLISION",
+        "detail": "Desired Access: Generic Read/Write, Disposition: Create, Options: Synchronous IO Non-Alert, Non-Directory File, Attributes: N, ShareMode: None, AllocationSize: 0",
+        "category": "c_third_party_nvidia",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 13264,
+        "processName": "msedgewebview2.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\NVIDIA\\PerDriverVersion\\DXCache\\3bdab60573f2fbfffce9ab41563477d6_fce8395c8fd8a9c8_45030d18d5631ab8_2_0.0.toc",
+        "result": "NAME NOT FOUND",
+        "detail": "Desired Access: Generic Read/Write, Disposition: Open, Options: Synchronous IO Non-Alert, Non-Directory File, Attributes: N, ShareMode: None, AllocationSize: n/a",
+        "category": "c_third_party_nvidia",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 13264,
+        "processName": "msedgewebview2.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\NVIDIA\\PerDriverVersion\\DXCache\\3bdab60573f2fbfffce9ab41563477d6_fce8395c8fd8a9c8_45030d18d5631ab8_2_0.0.toc",
+        "result": "ACCESS DENIED",
+        "detail": "Desired Access: Generic Read/Write, Disposition: Create, Options: Synchronous IO Non-Alert, Non-Directory File, Attributes: N, ShareMode: None, AllocationSize: 0",
+        "category": "c_third_party_nvidia",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 13264,
+        "processName": "msedgewebview2.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\NVIDIA\\PerDriverVersion\\DXCache\\3bdab60573f2fbfffce9ab41563477d6_fce8395c8fd8a9c8_45030d18d5631ab8_4_0.0.toc",
+        "result": "NAME NOT FOUND",
+        "detail": "Desired Access: Generic Read/Write, Disposition: Open, Options: Synchronous IO Non-Alert, Non-Directory File, Attributes: N, ShareMode: None, AllocationSize: n/a",
+        "category": "c_third_party_nvidia",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 13264,
+        "processName": "msedgewebview2.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\NVIDIA\\PerDriverVersion\\DXCache\\3bdab60573f2fbfffce9ab41563477d6_fce8395c8fd8a9c8_45030d18d5631ab8_4_0.0.toc",
+        "result": "ACCESS DENIED",
+        "detail": "Desired Access: Generic Read/Write, Disposition: Create, Options: Synchronous IO Non-Alert, Non-Directory File, Attributes: N, ShareMode: None, AllocationSize: 0",
+        "category": "c_third_party_nvidia",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 13264,
+        "processName": "msedgewebview2.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\NVIDIA\\PerDriverVersion\\DXCache\\3bdab60573f2fbfffce9ab41563477d6_fce8395c8fd8a9c8_45030d18d5631ab8_0_0.0.toc",
+        "result": "ACCESS DENIED",
+        "detail": "Desired Access: Generic Read/Write, Disposition: Open, Options: Synchronous IO Non-Alert, Non-Directory File, Attributes: N, ShareMode: None, AllocationSize: n/a",
+        "category": "c_third_party_nvidia",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 13264,
+        "processName": "msedgewebview2.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\NVIDIA\\PerDriverVersion\\DXCache\\3bdab60573f2fbfffce9ab41563477d6_fce8395c8fd8a9c8_45030d18d5631ab8_0_0.0.toc",
+        "result": "NAME COLLISION",
+        "detail": "Desired Access: Generic Read/Write, Disposition: Create, Options: Synchronous IO Non-Alert, Non-Directory File, Attributes: N, ShareMode: None, AllocationSize: 0",
+        "category": "c_third_party_nvidia",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 13264,
+        "processName": "msedgewebview2.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\NVIDIA\\PerDriverVersion\\DXCache\\3bdab60573f2fbfffce9ab41563477d6_fce8395c8fd8a9c8_45030d18d5631ab8_1_0.0.toc",
+        "result": "ACCESS DENIED",
+        "detail": "Desired Access: Generic Read/Write, Disposition: Open, Options: Synchronous IO Non-Alert, Non-Directory File, Attributes: N, ShareMode: None, AllocationSize: n/a",
+        "category": "c_third_party_nvidia",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 13264,
+        "processName": "msedgewebview2.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\NVIDIA\\PerDriverVersion\\DXCache\\3bdab60573f2fbfffce9ab41563477d6_fce8395c8fd8a9c8_45030d18d5631ab8_1_0.0.toc",
+        "result": "NAME COLLISION",
+        "detail": "Desired Access: Generic Read/Write, Disposition: Create, Options: Synchronous IO Non-Alert, Non-Directory File, Attributes: N, ShareMode: None, AllocationSize: 0",
+        "category": "c_third_party_nvidia",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 13264,
+        "processName": "msedgewebview2.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\NVIDIA\\PerDriverVersion\\DXCache\\3bdab60573f2fbfffce9ab41563477d6_fce8395c8fd8a9c8_45030d18d5631ab8_2_0.0.toc",
+        "result": "NAME NOT FOUND",
+        "detail": "Desired Access: Generic Read/Write, Disposition: Open, Options: Synchronous IO Non-Alert, Non-Directory File, Attributes: N, ShareMode: None, AllocationSize: n/a",
+        "category": "c_third_party_nvidia",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 13264,
+        "processName": "msedgewebview2.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\NVIDIA\\PerDriverVersion\\DXCache\\3bdab60573f2fbfffce9ab41563477d6_fce8395c8fd8a9c8_45030d18d5631ab8_2_0.0.toc",
+        "result": "ACCESS DENIED",
+        "detail": "Desired Access: Generic Read/Write, Disposition: Create, Options: Synchronous IO Non-Alert, Non-Directory File, Attributes: N, ShareMode: None, AllocationSize: 0",
+        "category": "c_third_party_nvidia",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 13264,
+        "processName": "msedgewebview2.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\NVIDIA\\PerDriverVersion\\DXCache\\3bdab60573f2fbfffce9ab41563477d6_fce8395c8fd8a9c8_45030d18d5631ab8_0_0.0.toc",
+        "result": "ACCESS DENIED",
+        "detail": "Desired Access: Generic Read/Write, Disposition: Open, Options: Synchronous IO Non-Alert, Non-Directory File, Attributes: N, ShareMode: None, AllocationSize: n/a",
+        "category": "c_third_party_nvidia",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 13264,
+        "processName": "msedgewebview2.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\NVIDIA\\PerDriverVersion\\DXCache\\3bdab60573f2fbfffce9ab41563477d6_fce8395c8fd8a9c8_45030d18d5631ab8_0_0.0.toc",
+        "result": "NAME COLLISION",
+        "detail": "Desired Access: Generic Read/Write, Disposition: Create, Options: Synchronous IO Non-Alert, Non-Directory File, Attributes: N, ShareMode: None, AllocationSize: 0",
+        "category": "c_third_party_nvidia",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 13264,
+        "processName": "msedgewebview2.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\NVIDIA\\PerDriverVersion\\DXCache\\3bdab60573f2fbfffce9ab41563477d6_fce8395c8fd8a9c8_45030d18d5631ab8_1_0.0.toc",
+        "result": "ACCESS DENIED",
+        "detail": "Desired Access: Generic Read/Write, Disposition: Open, Options: Synchronous IO Non-Alert, Non-Directory File, Attributes: N, ShareMode: None, AllocationSize: n/a",
+        "category": "c_third_party_nvidia",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 13264,
+        "processName": "msedgewebview2.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\NVIDIA\\PerDriverVersion\\DXCache\\3bdab60573f2fbfffce9ab41563477d6_fce8395c8fd8a9c8_45030d18d5631ab8_1_0.0.toc",
+        "result": "NAME COLLISION",
+        "detail": "Desired Access: Generic Read/Write, Disposition: Create, Options: Synchronous IO Non-Alert, Non-Directory File, Attributes: N, ShareMode: None, AllocationSize: 0",
+        "category": "c_third_party_nvidia",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 13264,
+        "processName": "msedgewebview2.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\NVIDIA\\PerDriverVersion\\DXCache\\3bdab60573f2fbfffce9ab41563477d6_fce8395c8fd8a9c8_45030d18d5631ab8_2_0.0.toc",
+        "result": "NAME NOT FOUND",
+        "detail": "Desired Access: Generic Read/Write, Disposition: Open, Options: Synchronous IO Non-Alert, Non-Directory File, Attributes: N, ShareMode: None, AllocationSize: n/a",
+        "category": "c_third_party_nvidia",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 13264,
+        "processName": "msedgewebview2.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\NVIDIA\\PerDriverVersion\\DXCache\\3bdab60573f2fbfffce9ab41563477d6_fce8395c8fd8a9c8_45030d18d5631ab8_2_0.0.toc",
+        "result": "ACCESS DENIED",
+        "detail": "Desired Access: Generic Read/Write, Disposition: Create, Options: Synchronous IO Non-Alert, Non-Directory File, Attributes: N, ShareMode: None, AllocationSize: 0",
+        "category": "c_third_party_nvidia",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 13264,
+        "processName": "msedgewebview2.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\NVIDIA\\PerDriverVersion\\DXCache\\3bdab60573f2fbfffce9ab41563477d6_fce8395c8fd8a9c8_45030d18d5631ab8_3_0.0.toc",
+        "result": "NAME NOT FOUND",
+        "detail": "Desired Access: Generic Read/Write, Disposition: Open, Options: Synchronous IO Non-Alert, Non-Directory File, Attributes: N, ShareMode: None, AllocationSize: n/a",
+        "category": "c_third_party_nvidia",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 13264,
+        "processName": "msedgewebview2.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\NVIDIA\\PerDriverVersion\\DXCache\\3bdab60573f2fbfffce9ab41563477d6_fce8395c8fd8a9c8_45030d18d5631ab8_3_0.0.toc",
+        "result": "ACCESS DENIED",
+        "detail": "Desired Access: Generic Read/Write, Disposition: Create, Options: Synchronous IO Non-Alert, Non-Directory File, Attributes: N, ShareMode: None, AllocationSize: 0",
+        "category": "c_third_party_nvidia",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 13264,
+        "processName": "msedgewebview2.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\NVIDIA\\PerDriverVersion\\DXCache\\3bdab60573f2fbfffce9ab41563477d6_fce8395c8fd8a9c8_45030d18d5631ab8_4_0.0.toc",
+        "result": "NAME NOT FOUND",
+        "detail": "Desired Access: Generic Read/Write, Disposition: Open, Options: Synchronous IO Non-Alert, Non-Directory File, Attributes: N, ShareMode: None, AllocationSize: n/a",
+        "category": "c_third_party_nvidia",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 13264,
+        "processName": "msedgewebview2.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\NVIDIA\\PerDriverVersion\\DXCache\\3bdab60573f2fbfffce9ab41563477d6_fce8395c8fd8a9c8_45030d18d5631ab8_4_0.0.toc",
+        "result": "ACCESS DENIED",
+        "detail": "Desired Access: Generic Read/Write, Disposition: Create, Options: Synchronous IO Non-Alert, Non-Directory File, Attributes: N, ShareMode: None, AllocationSize: 0",
+        "category": "c_third_party_nvidia",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 13264,
+        "processName": "msedgewebview2.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\NVIDIA\\PerDriverVersion\\DXCache\\3bdab60573f2fbfffce9ab41563477d6_fce8395c8fd8a9c8_45030d18d5631ab8_3_0.0.toc",
+        "result": "NAME NOT FOUND",
+        "detail": "Desired Access: Generic Read/Write, Disposition: Open, Options: Synchronous IO Non-Alert, Non-Directory File, Attributes: N, ShareMode: None, AllocationSize: n/a",
+        "category": "c_third_party_nvidia",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 13264,
+        "processName": "msedgewebview2.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\NVIDIA\\PerDriverVersion\\DXCache\\3bdab60573f2fbfffce9ab41563477d6_fce8395c8fd8a9c8_45030d18d5631ab8_3_0.0.toc",
+        "result": "ACCESS DENIED",
+        "detail": "Desired Access: Generic Read/Write, Disposition: Create, Options: Synchronous IO Non-Alert, Non-Directory File, Attributes: N, ShareMode: None, AllocationSize: 0",
+        "category": "c_third_party_nvidia",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 13264,
+        "processName": "msedgewebview2.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\NVIDIA\\PerDriverVersion\\DXCache\\3bdab60573f2fbfffce9ab41563477d6_fce8395c8fd8a9c8_45030d18d5631ab8_2_0.0.toc",
+        "result": "NAME NOT FOUND",
+        "detail": "Desired Access: Generic Read/Write, Disposition: Open, Options: Synchronous IO Non-Alert, Non-Directory File, Attributes: N, ShareMode: None, AllocationSize: n/a",
+        "category": "c_third_party_nvidia",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 13264,
+        "processName": "msedgewebview2.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\NVIDIA\\PerDriverVersion\\DXCache\\3bdab60573f2fbfffce9ab41563477d6_fce8395c8fd8a9c8_45030d18d5631ab8_2_0.0.toc",
+        "result": "ACCESS DENIED",
+        "detail": "Desired Access: Generic Read/Write, Disposition: Create, Options: Synchronous IO Non-Alert, Non-Directory File, Attributes: N, ShareMode: None, AllocationSize: 0",
+        "category": "c_third_party_nvidia",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 13264,
+        "processName": "msedgewebview2.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\NVIDIA\\PerDriverVersion\\DXCache\\3bdab60573f2fbfffce9ab41563477d6_fce8395c8fd8a9c8_45030d18d5631ab8_3_0.0.toc",
+        "result": "NAME NOT FOUND",
+        "detail": "Desired Access: Generic Read/Write, Disposition: Open, Options: Synchronous IO Non-Alert, Non-Directory File, Attributes: N, ShareMode: None, AllocationSize: n/a",
+        "category": "c_third_party_nvidia",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 13264,
+        "processName": "msedgewebview2.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\NVIDIA\\PerDriverVersion\\DXCache\\3bdab60573f2fbfffce9ab41563477d6_fce8395c8fd8a9c8_45030d18d5631ab8_3_0.0.toc",
+        "result": "ACCESS DENIED",
+        "detail": "Desired Access: Generic Read/Write, Disposition: Create, Options: Synchronous IO Non-Alert, Non-Directory File, Attributes: N, ShareMode: None, AllocationSize: 0",
+        "category": "c_third_party_nvidia",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 13264,
+        "processName": "msedgewebview2.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\NVIDIA\\PerDriverVersion\\DXCache\\3bdab60573f2fbfffce9ab41563477d6_fce8395c8fd8a9c8_45030d18d5631ab8_4_0.0.toc",
+        "result": "NAME NOT FOUND",
+        "detail": "Desired Access: Generic Read/Write, Disposition: Open, Options: Synchronous IO Non-Alert, Non-Directory File, Attributes: N, ShareMode: None, AllocationSize: n/a",
+        "category": "c_third_party_nvidia",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 13264,
+        "processName": "msedgewebview2.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\NVIDIA\\PerDriverVersion\\DXCache\\3bdab60573f2fbfffce9ab41563477d6_fce8395c8fd8a9c8_45030d18d5631ab8_4_0.0.toc",
+        "result": "ACCESS DENIED",
+        "detail": "Desired Access: Generic Read/Write, Disposition: Create, Options: Synchronous IO Non-Alert, Non-Directory File, Attributes: N, ShareMode: None, AllocationSize: 0",
+        "category": "c_third_party_nvidia",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 13264,
+        "processName": "msedgewebview2.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\NVIDIA\\PerDriverVersion\\DXCache\\3bdab60573f2fbfffce9ab41563477d6_fce8395c8fd8a9c8_45030d18d5631ab8_4_0.0.toc",
+        "result": "NAME NOT FOUND",
+        "detail": "Desired Access: Generic Read/Write, Disposition: Open, Options: Synchronous IO Non-Alert, Non-Directory File, Attributes: N, ShareMode: None, AllocationSize: n/a",
+        "category": "c_third_party_nvidia",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 13264,
+        "processName": "msedgewebview2.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\NVIDIA\\PerDriverVersion\\DXCache\\3bdab60573f2fbfffce9ab41563477d6_fce8395c8fd8a9c8_45030d18d5631ab8_4_0.0.toc",
+        "result": "ACCESS DENIED",
+        "detail": "Desired Access: Generic Read/Write, Disposition: Create, Options: Synchronous IO Non-Alert, Non-Directory File, Attributes: N, ShareMode: None, AllocationSize: 0",
+        "category": "c_third_party_nvidia",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 13264,
+        "processName": "msedgewebview2.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\NVIDIA\\PerDriverVersion\\DXCache\\3bdab60573f2fbfffce9ab41563477d6_fce8395c8fd8a9c8_45030d18d5631ab8_4_0.0.toc",
+        "result": "NAME NOT FOUND",
+        "detail": "Desired Access: Generic Read/Write, Disposition: Open, Options: Synchronous IO Non-Alert, Non-Directory File, Attributes: N, ShareMode: None, AllocationSize: n/a",
+        "category": "c_third_party_nvidia",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 13264,
+        "processName": "msedgewebview2.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\NVIDIA\\PerDriverVersion\\DXCache\\3bdab60573f2fbfffce9ab41563477d6_fce8395c8fd8a9c8_45030d18d5631ab8_4_0.0.toc",
+        "result": "ACCESS DENIED",
+        "detail": "Desired Access: Generic Read/Write, Disposition: Create, Options: Synchronous IO Non-Alert, Non-Directory File, Attributes: N, ShareMode: None, AllocationSize: 0",
+        "category": "c_third_party_nvidia",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 13264,
+        "processName": "msedgewebview2.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\NVIDIA\\PerDriverVersion\\DXCache\\3bdab60573f2fbfffce9ab41563477d6_fce8395c8fd8a9c8_45030d18d5631ab8_3_0.0.toc",
+        "result": "NAME NOT FOUND",
+        "detail": "Desired Access: Generic Read/Write, Disposition: Open, Options: Synchronous IO Non-Alert, Non-Directory File, Attributes: N, ShareMode: None, AllocationSize: n/a",
+        "category": "c_third_party_nvidia",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 13264,
+        "processName": "msedgewebview2.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\NVIDIA\\PerDriverVersion\\DXCache\\3bdab60573f2fbfffce9ab41563477d6_fce8395c8fd8a9c8_45030d18d5631ab8_3_0.0.toc",
+        "result": "ACCESS DENIED",
+        "detail": "Desired Access: Generic Read/Write, Disposition: Create, Options: Synchronous IO Non-Alert, Non-Directory File, Attributes: N, ShareMode: None, AllocationSize: 0",
+        "category": "c_third_party_nvidia",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 13264,
+        "processName": "msedgewebview2.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\NVIDIA\\PerDriverVersion\\DXCache\\3bdab60573f2fbfffce9ab41563477d6_fce8395c8fd8a9c8_45030d18d5631ab8_4_0.0.toc",
+        "result": "NAME NOT FOUND",
+        "detail": "Desired Access: Generic Read/Write, Disposition: Open, Options: Synchronous IO Non-Alert, Non-Directory File, Attributes: N, ShareMode: None, AllocationSize: n/a",
+        "category": "c_third_party_nvidia",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 13264,
+        "processName": "msedgewebview2.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\NVIDIA\\PerDriverVersion\\DXCache\\3bdab60573f2fbfffce9ab41563477d6_fce8395c8fd8a9c8_45030d18d5631ab8_4_0.0.toc",
+        "result": "ACCESS DENIED",
+        "detail": "Desired Access: Generic Read/Write, Disposition: Create, Options: Synchronous IO Non-Alert, Non-Directory File, Attributes: N, ShareMode: None, AllocationSize: 0",
+        "category": "c_third_party_nvidia",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 22192,
+        "processName": "WorkManager.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData\\Local\\Microsoft\\Windows\\Caches",
+        "result": "NAME COLLISION",
+        "detail": "Desired Access: Read Data/List Directory, Synchronize, Disposition: Create, Options: Directory, Synchronous IO Non-Alert, Open Reparse Point, Attributes: N, ShareMode: Read, Write, AllocationSize: 0",
+        "category": "c_user_other",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 22192,
+        "processName": "WorkManager.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\Tencent\\WeType\\MM_TIP_20261215.xlog",
+        "result": "SUCCESS",
+        "detail": "Desired Access: Generic Write, Read Attributes, Disposition: OpenIf, Options: Synchronous IO Non-Alert, Non-Directory File, Attributes: N, ShareMode: Read, Write, AllocationSize: 0, OpenResult: Opened",
+        "category": "c_third_party_tencent_wetype",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 22192,
+        "processName": "WorkManager.exe",
+        "operation": "WriteFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\Tencent\\WeType\\MM_TIP_20261215.xlog",
+        "result": "SUCCESS",
+        "detail": "Offset: 21,244,423, Length: 274, Priority: Normal",
+        "category": "c_third_party_tencent_wetype",
+        "drive": "C:",
+        "createWriteIntent": false
+      },
+      {
+        "pid": 22192,
+        "processName": "WorkManager.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\Tencent\\WeType\\MM_TIP_20261215.xlog",
+        "result": "SUCCESS",
+        "detail": "Desired Access: Generic Write, Read Attributes, Disposition: OpenIf, Options: Synchronous IO Non-Alert, Non-Directory File, Attributes: N, ShareMode: Read, Write, AllocationSize: 0, OpenResult: Opened",
+        "category": "c_third_party_tencent_wetype",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 22192,
+        "processName": "WorkManager.exe",
+        "operation": "WriteFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\Tencent\\WeType\\MM_TIP_20261215.xlog",
+        "result": "SUCCESS",
+        "detail": "Offset: 21,244,697, Length: 4,096, Priority: Normal",
+        "category": "c_third_party_tencent_wetype",
+        "drive": "C:",
+        "createWriteIntent": false
+      },
+      {
+        "pid": 22192,
+        "processName": "WorkManager.exe",
+        "operation": "WriteFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\Tencent\\WeType\\MM_TIP_20261215.xlog",
+        "result": "SUCCESS",
+        "detail": "Offset: 21,248,793, Length: 444",
+        "category": "c_third_party_tencent_wetype",
+        "drive": "C:",
+        "createWriteIntent": false
+      },
+      {
+        "pid": 38396,
+        "processName": "msedgewebview2.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\Tencent\\WeType\\MM_TIP_20261215.xlog",
+        "result": "SUCCESS",
+        "detail": "Desired Access: Generic Write, Read Attributes, Disposition: OpenIf, Options: Synchronous IO Non-Alert, Non-Directory File, Attributes: N, ShareMode: Read, Write, AllocationSize: 0, OpenResult: Opened",
+        "category": "c_third_party_tencent_wetype",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 38396,
+        "processName": "msedgewebview2.exe",
+        "operation": "WriteFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\Tencent\\WeType\\MM_TIP_20261215.xlog",
+        "result": "SUCCESS",
+        "detail": "Offset: 21,249,237, Length: 274, Priority: Normal",
+        "category": "c_third_party_tencent_wetype",
+        "drive": "C:",
+        "createWriteIntent": false
+      },
+      {
+        "pid": 38396,
+        "processName": "msedgewebview2.exe",
+        "operation": "CreateFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\Tencent\\WeType\\MM_TIP_20261215.xlog",
+        "result": "SUCCESS",
+        "detail": "Desired Access: Generic Write, Read Attributes, Disposition: OpenIf, Options: Synchronous IO Non-Alert, Non-Directory File, Attributes: N, ShareMode: Read, Write, AllocationSize: 0, OpenResult: Opened",
+        "category": "c_third_party_tencent_wetype",
+        "drive": "C:",
+        "createWriteIntent": true
+      },
+      {
+        "pid": 38396,
+        "processName": "msedgewebview2.exe",
+        "operation": "WriteFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\Tencent\\WeType\\MM_TIP_20261215.xlog",
+        "result": "SUCCESS",
+        "detail": "Offset: 21,249,511, Length: 4,096, Priority: Normal",
+        "category": "c_third_party_tencent_wetype",
+        "drive": "C:",
+        "createWriteIntent": false
+      },
+      {
+        "pid": 38396,
+        "processName": "msedgewebview2.exe",
+        "operation": "WriteFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\Tencent\\WeType\\MM_TIP_20261215.xlog",
+        "result": "FAST IO DISALLOWED",
+        "detail": "Offset: 21,253,607, Length: 1,910",
+        "category": "c_third_party_tencent_wetype",
+        "drive": "C:",
+        "createWriteIntent": false
+      },
+      {
+        "pid": 38396,
+        "processName": "msedgewebview2.exe",
+        "operation": "WriteFile",
+        "path": "C:\\Users\\<user>\\AppData\\LocalLow\\Tencent\\WeType\\MM_TIP_20261215.xlog",
+        "result": "SUCCESS",
+        "detail": "Offset: 21,253,607, Length: 1,910, Priority: Normal",
+        "category": "c_third_party_tencent_wetype",
+        "drive": "C:",
+        "createWriteIntent": false
+      }
+    ],
+    "dDriveWriteLikePaths": [
+      {
+        "path": "d:\\$logfile",
+        "count": 409
+      },
+      {
+        "path": "d:\\$converttononresident",
+        "count": 108
+      },
+      {
+        "path": "d:\\$mft",
+        "count": 75
+      }
+    ]
+  },
+  "cDrive": {
+    "before": {
+      "label": "LOCALAPPDATA_EBWebView",
+      "path": "C:\\Users\\<user>\\AppData\\Local\\EBWebView",
+      "exists": true,
+      "creationTimeUtc": "2024-07-15T07:29:20.1195506Z",
+      "lastWriteTimeUtc": "2026-12-04T12:10:49.2809145Z",
+      "topLevelCount": 31,
+      "topLevelNames": [
+        "AutoLaunchProtocolsComponent",
+        "BrowserMetrics",
+        "CertificateRevocation",
+        "component_crx_cache",
+        "Crashpad",
+        "Default",
+        "extensions_crx_cache",
+        "GPUPersistentCache",
+        "GraphiteDawnCache",
+        "GrShaderCache",
+        "hyphen-data",
+        "MEIPreload",
+        "OriginTrials",
+        "PKIMetadata",
+        "ShaderCache",
+        "SmartScreen",
+        "Speech Recognition",
+        "Subresource Filter",
+        "Trust Protection Lists",
+        "TrustTokenKeyCommitments"
+      ]
+    },
+    "after": {
+      "label": "LOCALAPPDATA_EBWebView",
+      "path": "C:\\Users\\<user>\\AppData\\Local\\EBWebView",
+      "exists": true,
+      "creationTimeUtc": "2024-07-15T07:29:20.119551+00:00",
+      "lastWriteTimeUtc": "2026-12-04T12:10:49.280915+00:00",
+      "topLevelCount": 31,
+      "topLevelNames": [
+        "AutoLaunchProtocolsComponent",
+        "BrowserMetrics",
+        "BrowserMetrics-spare.pma",
+        "CertificateRevocation",
+        "Crashpad",
+        "CrashpadMetrics-active.pma",
+        "Default",
+        "GPUPersistentCache",
+        "GrShaderCache",
+        "GraphiteDawnCache",
+        "Last Version",
+        "Local State",
+        "MEIPreload",
+        "OriginTrials",
+        "PKIMetadata",
+        "ShaderCache",
+        "SmartScreen",
+        "Speech Recognition",
+        "Subresource Filter",
+        "Trust Protection Lists",
+        "TrustTokenKeyCommitments",
+        "Variations",
+        "VariationsRuntimeSeedV2",
+        "VariationsSafeSeedV2",
+        "VariationsSeedV2",
+        "WidevineCdm",
+        "ZxcvbnData",
+        "component_crx_cache",
+        "extensions_crx_cache",
+        "hyphen-data"
+      ]
+    },
+    "targetEventsUnderEbWebView": 0,
+    "otherBaselineDirectories": [
+      {
+        "label": "LOCALAPPDATA_WorkManager",
+        "before": {
+          "label": "LOCALAPPDATA_WorkManager",
+          "path": "C:\\Users\\<user>\\AppData\\Local\\WorkManager",
+          "exists": false
+        },
+        "after": {
+          "label": "LOCALAPPDATA_WorkManager",
+          "path": "C:\\Users\\<user>\\AppData\\Local\\WorkManager",
+          "exists": false
+        }
+      },
+      {
+        "label": "LOCALAPPDATA_com.workmanager.portable",
+        "before": {
+          "label": "LOCALAPPDATA_com.workmanager.portable",
+          "path": "C:\\Users\\<user>\\AppData\\Local\\com.workmanager.portable",
+          "exists": false
+        },
+        "after": {
+          "label": "LOCALAPPDATA_com.workmanager.portable",
+          "path": "C:\\Users\\<user>\\AppData\\Local\\com.workmanager.portable",
+          "exists": false
+        }
+      },
+      {
+        "label": "APPDATA_WorkManager",
+        "before": {
+          "label": "APPDATA_WorkManager",
+          "path": "C:\\Users\\<user>\\AppData\\Roaming\\WorkManager",
+          "exists": false
+        },
+        "after": {
+          "label": "APPDATA_WorkManager",
+          "path": "C:\\Users\\<user>\\AppData\\Roaming\\WorkManager",
+          "exists": false
+        }
+      },
+      {
+        "label": "APPDATA_com.workmanager.portable",
+        "before": {
+          "label": "APPDATA_com.workmanager.portable",
+          "path": "C:\\Users\\<user>\\AppData\\Roaming\\com.workmanager.portable",
+          "exists": false
+        },
+        "after": {
+          "label": "APPDATA_com.workmanager.portable",
+          "path": "C:\\Users\\<user>\\AppData\\Roaming\\com.workmanager.portable",
+          "exists": false
+        }
+      }
+    ]
+  },
+  "dataRoot": {
+    "exists": true,
+    "fileCountByCategory": {
+      "backups": 1,
+      "database": 2,
+      "cache_webview2": 158
+    },
+    "bytesByCategory": {
+      "backups": 282624,
+      "database": 282666,
+      "cache_webview2": 7038002
+    },
+    "fileList": "D:\\WorkManager-test-data\\M6-final-20261215-02\\a13-admin\\evidence\\a13-data-files-after.txt"
+  },
+  "preliminary": {
+    "cDriveWriteLikeOrCreateEvents": 126,
+    "cDriveOperations": {
+      "CreateFile": 1604,
+      "WriteFile": 14
+    },
+    "cDriveCategories": {
+      "c_windows": 721,
+      "c_webview2_runtime": 387,
+      "c_program": 48,
+      "c_user_other": 86,
+      "c_third_party_tencent_wetype": 172,
+      "c_other": 14,
+      "c_third_party_nvidia": 190
+    },
+    "ebWebViewTouchedByTargetProcess": false
+  }
+}

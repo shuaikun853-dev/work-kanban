@@ -5,30 +5,30 @@
 **任务分支：** `task/M6-01-portable-release`（承载整个 M6）
 **PR：** [#28](https://github.com/shuaikun853-dev/work-kanban/pull/28)（OPEN；未合并、未创建正式 Release）
 **初始开发自测：** 2026-12-14
-**最终复核与最终收尾：** 2026-12-15（业务时区 Asia/Shanghai）
+**最终复核与最终收尾：** 2026-12-15（业务时区 Asia/Shanghai）；A13 管理员 ProcMon 收口采集于 2026-12-15 19:39–19:40（Asia/Shanghai）
 **执行者：** DeepSeek Harness 开发代理（开发自测；不代表独立审计，也不代表用户验收）
 **最终复核代码基线：** `9cbcf7bca0c6b6583c9499035ab34854c527790e`
 **产品代码事实：** PR 未修改 `src/`、`src-tauri/`、`crates/`；相对 main 的产品代码 diff 为空。最终候选 EXE 由该产品代码构建。
 
-**状态：待独立审计（最终收尾轮已完成可完成的实机验证；A13、A42 保留 NOT_VERIFIED；独立审计和用户验收均未进行）。**
+**状态：待独立审计（A13 管理员 ProcMon 采集与完整流程已完成；A42 保留 NOT_VERIFIED；独立审计和用户验收均未进行）。**
 
 ---
 
 ## 0. 最终结论
 
 - **M6-01 便携包与目录移动：通过。** 最终 Release 构建、便携目录、ZIP、首次启动、整目录 A→B 移动和 Release 便携验证均通过。最终 ZIP 为 `7AD4BD63…`，EXE 为 `9BF5306A…`。
-- **M6-02 真实断网：A10 完整流程已通过。** 2026-12-15 最终收尾轮在最终 Release 上真实关闭 WLAN 后补齐创建后编辑、多项目批量、当前工作切换、暂时跳过、复盘开始/逐项确认/完成、周报/月报、附件关联和清理预览；断网 53 项、恢复后 23 项和编排 21 项检查全通过。A13 逐进程文件写入审计仍为 NOT_VERIFIED。
+- **M6-02 真实断网与文件写入：A10 完整流程已通过；A13 已由管理员 ProcMon 完成。** 2026-12-15 最终收尾轮在最终 Release 上真实关闭 WLAN 后补齐创建后编辑、多项目批量、当前工作切换、暂时跳过、复盘开始/逐项确认/完成、周报/月报、附件关联和清理预览；断网 53 项、恢复后 23 项和编排 21 项检查全通过。A13 管理员采集的 47/47 流程检查通过；WorkManager 业务数据均在 D，系统/第三方运行时写入单独列明（见 4.3）。
 - **M6-03 数据安全：A35 已补齐，A36 覆盖矩阵已完成。** Release 故障路径、A35 Debug 真实启动注入、备份恢复均通过；A36 明确区分 Debug 专用与 Release 兼容入口、映射等价 Release 证据；仅 Debug 专属的历史边界保留披露，不写成 Release 重跑。
 - **M6-04 Windows 集成：A37～A41、A43～A49 已有真实 Release 证据；A42 真实整机睡眠未验证。** 托盘菜单、后台提醒、Toast、开机启动、目录移动后启动项修复和原生文件对话框均已实机验证。A48 保留历史 Debug + 正式 Sentinel 证据；原验收未要求 Debug 与 Release 同时运行的竞争场景，本轮不扩大范围。
 - **M6-05：** DPI 100%/125%/150% 已实测并恢复 100%；860×640 最小窗口在 100% DPI 已由 T1-04 Release 验证；原生文件对话框已实测。**用户本人验收尚未进行。**
 - **M6-06：** 发布说明、使用说明、第三方许可证说明、用户验收操作清单和 [M6 遗留人工验证步骤](../../release/M6-遗留人工验证步骤.md) 已准备；发布状态为「待独立审计」，尚未合并或发布。
-- **本轮没有发现并修改产品代码缺陷；** 产品代码改动为零，改动为验证脚本 schema 15 适配和文档/证据。测试工具本身的问题及失败记录已保留。
+- **产品代码改动为零。** 2026-12-15 A13 收口轮仅修正验证脚本中的过时 schema/migration 文案、补充 A13 证据和文档；未修改 `src/`、`src-tauri/`、`crates/`，未修改产品业务代码。测试工具本身的问题及失败记录已保留。
 - **M0-06-SUP-01 审计记录已同步：** 审计统筹方对合并提交 `ab57bcf` 的独立源代码审查结论为通过，保留已披露的环境验证限制（见 M0-06-SUP-01-REPORT 第 11 节）。本轮没有在 PR #13 新增 GitHub Review/评论，也没有重新执行全部测试；原「独立审计记录缺失」阻塞项解除。M0-06 原只读核验仍未关闭，不因本记录自动关闭。
-- **仍未验证：** A13（非管理员，未进行 ProcMon/ETW 逐进程采集）和 A42（无用户现场，未执行整机睡眠）。两者保留 NOT_VERIFIED 与人工配合步骤，不写成通过。
+- **仍未验证：** A42 真实整机睡眠/唤醒（用户 2026-12-15 明确表示本轮无法现场配合，未执行整机睡眠；保留 NOT_VERIFIED 与人工步骤）。A13 已完成管理员 ProcMon 采集；C 盘/系统 TEMP 的第三方运行时写入和 NTFS 元数据写入已单列（见 4.3），不混算为 WorkManager 业务数据。
 
 **能否使用：** 便携版 Release 在已验证的 Windows 10 路径（启动、持久化、退出、目录移动、故障路径、断网核心子集、托盘/提醒/Toast/开机启动、原生附件、DPI）可以使用；但 M6 整体验收未全部完成，不能对外宣称完成验收。
 
-**能否进入最终独立审计：** 本轮已完成 A10、A36、审计记录同步和证据收口，可作为独立最终审计的输入；独立审计和用户验收均尚未进行。A13、A42 的未验证边界和需管理员/用户现场配合的步骤已明确列出，由独立审计方决定是否接受或要求补充。M0-06 原只读核验仍未关闭。
+**能否进入最终独立审计：** A13 已完成管理员 ProcMon 采集与证据收口，A10、A36、审计记录同步和证据收口也已完成，可作为独立最终审计的输入；A42 真实整机睡眠仍为 NOT_VERIFIED，需用户现场另行配合。独立审计和用户验收均尚未进行；是否接受 A42 边界由独立审计方和用户决定。M0-06 原只读核验仍未关闭。
 
 ---
 
@@ -42,7 +42,7 @@
 | Rust / Cargo | 1.100.0 |
 | WebView2 Runtime | 158.0.4370.61（常青版） |
 | 屏幕 / 基线缩放 | 1920×1080 / 100%（96 DPI） |
-| 管理员权限 | 否（`IsAdmin=False`） |
+| 管理员权限 | 会话默认非管理员（`IsAdmin=False`）；A13 收口时通过 UAC 临时提升 ProcMon 4.21 |
 | 产品版本 | 0.1.0 |
 | 数据库 schema | 15（migration 0001～0015） |
 | 最终构建 HEAD | `9cbcf7bca0c6b6583c9499035ab34854c527790e` |
@@ -54,8 +54,10 @@
 **证据提交约定：**
 - 2026-12-15 的最终证据和脱敏截图在 `docs/testing/reports/M6-assets/final-20261215/`，机器可读汇总为 `evidence.json`。
 - 2026-12-15 最终收尾轮新增证据和脱敏截图在 `docs/testing/reports/M6-assets/final-20261215-02/`；原始 A10 日志、数据库、完整构建目录和一次性脚本留在 `D:\WorkManager-test-data\M6-final-20261215-02\`，不提交仓库。
+- 2026-12-15 A13 管理员 ProcMon 采集的脱敏阅读副本在 `docs/testing/reports/M6-assets/final-20261215-02/a13-admin/`；原始 PML/CSV、进程快照、数据库、失败尝试和预检目录保留在 `D:\WorkManager-test-data\M6-final-20261215-02\a13-admin\`。原始证据清单 `RAW-EVIDENCE-SHA256SUMS-A13.txt` 覆盖该原始根目录内 956 个文件，清单 SHA-256 为 `F8C8C865D3B18EFE4FF1ED85A5D1ED84E9FEAA1B072234E38C47EB2C518E1DE1`。
 - 原始日志、数据库、构建产物和未裁剪截图留在 D 盘审计目录，**不提交仓库**。
 - 本轮新增的一次性审计辅助脚本位于 `D:\WorkManager-test-data\M6-audit-20261215-01\scripts\`（包含本机隔离路径与过程性诊断代码），**未提交仓库**；仓库内只提交既有验证入口的 schema 15 适配、文档和脱敏证据。
+- A13 收口轮的一次性脚本、ProcMon 工具和自检日志位于 `D:\WorkManager-test-data\M6-final-20261215-02\a13-admin\`，**不提交仓库**；仓库内只提交脱敏摘要、筛选事件、进程树、流程证据、截图和清单。
 - 最终收尾轮的一次性脚本位于 `D:\WorkManager-test-data\M6-final-20261215-02\scripts\`；其中 `offline-full-test.ps1`、`offline-full-flow.mjs`、`seed-a10.py` 等包含隔离路径，未提交仓库。前两轮 A10 失败记录保留在 `a10-offline-01` 与 `a10-offline-02`，未删除。
 - 2026-12-14 的 `M6-assets/m6-01`～`m6-04/evidence.json` 是上一轮初始自测历史快照；本报告、`final-20261215/` 和 `final-20261215-02/` 是最终状态依据。
 - 2026-12-14 版本的详细历史证据可在 Git 提交 `9cbcf7bca0c6b6583c9499035ab34854c527790e` 的 `M6-REPORT.md` 以及 D 盘对应测试目录查核。
@@ -155,9 +157,22 @@ A6 的 15 个 INFO 明细（环境、前置条件或证据记录，**不是 SKIP
 | A10 断网完整流程 | **通过（最终 Release）** | 第一轮核心子集 + 最终收尾轮 11 项全清单均在真实 Wi-Fi 关闭下完成；断网 53 项、恢复后 23 项、编排 21 项全通过；清理只预览未删除（见 4.1） |
 | A11 不依赖远程 | 通过 | 2026-12-14 静态检查：无 HTTP 客户端正常依赖；CSP 仅本地 IPC；应用无联网下载。新断网运行没有出现远程依赖失败 |
 | A12 不上传个人数据 | 通过 | 运行期请求为本地 IPC/本地 favicon，零外部请求；无遥测/账号代码；工作数据本地保存 |
-| A13 逐进程文件写入 | **NOT_VERIFIED（WARN：C 盘 EBWebView 来源未闭合）** | 目录快照和 WebView2 `--user-data-dir` 均在 D；但无 ProcMon/ETW 逐进程证据。当前非管理员，ProcMon 不在 PATH，WPR 存在但内核 ETW 需要提升；C 盘 `%LOCALAPPDATA%\EBWebView` 创建于 2024-07-15、最后修改 2026-12-04（早于 M6 测试），观察时运行中的 WebView2 进程来自其他程序并使用不同 profile 目录。该间接观察仍不能证明 WorkManager 无 C 盘写入，不能据此写成 PASS。管理员步骤见 [M6-遗留人工验证步骤](../../release/M6-遗留人工验证步骤.md) |
+| A13 逐进程文件写入 | **通过（最终 Release，管理员 ProcMon；开发自测）** | 2026-12-15 通过 UAC 临时提升 ProcMon 4.21，在最终 Release 隔离副本上采集完整流程（47/47，应用退出码 0）；WorkManager 业务数据、数据库/WAL/SHM、备份、WebView2 Profile 和写探测均在 D；C 盘无 EBWebView 或 WorkManager 业务数据写入；C 盘实际 `WriteFile` 14 件均为 WeType/NVIDIA 运行时，WebView2 运行时在继承 TEMP 创建瞬态文件、WeType/NVIDIA 写入和 NTFS 元数据均单列。详见 4.3 |
 | A14 工作数据在 D 盘 | 通过 | 最终 Release 和 A→B 移动后 dataRoot、数据库、备份、WebView2 profile 均在 D 的便携目录 |
 | A15 C 盘回退阻止 | 通过 | 最终 Release 故障路径：`data` 被同名文件阻塞、数据库路径为目录、ACL 拒绝写入等均出现「WorkManager 启动失败」并退出码 1；未创建空库、未覆盖原文件、未回退 C 盘；ACL 在 finally 恢复 |
+
+### 4.3 A13 管理员 ProcMon 逐进程文件写入审计（2026-12-15 收口）
+
+**结论（开发自测）：PASS，仅限 WorkManager 业务数据边界。** 管理员权限下的 ProcMon 真实采集完成；A13 不是独立审计，也不代表用户验收。
+
+- **执行条件与产物：** UAC 临时提升 Windows PowerShell，再启动官方 Sysinternals ProcMon 4.21；受测 EXE 为最终 Release 隔离副本，SHA-256 `9BF5306A…`，来源 ZIP SHA-256 `7AD4BD63…`。采集时间 2026-12-15 19:39:37–19:39:55（Asia/Shanghai），全事件捕获并导出 CSV。
+- **完整流程：** 启动 → 创建虚构项目和两条工作事项 → 编辑保存 → 关联并打开虚构附件（记事本子进程）→ 安排今天 → 开始/切换/暂时跳过 → 手动备份 → 清理预览（不执行删除）→ 关闭隐藏到托盘 → 通过真实托盘图标重新打开 → 数据库完整性检查 → 完全退出。流程检查 **47/47 PASS**；应用退出码 **0**，无强制结束。
+- **进程树：** WorkManager.exe PID 22192；其启动的 WebView2 浏览器进程 PID 38396，子进程 PID 13264、19276、20268、27820、33232；全部 6 个 WebView2 进程的 `--user-data-dir` 均指向隔离目录的 `data\cache\webview2\EBWebView`。同一时刻另有 12 个 WeType 相关 WebView2 进程（PID 14116 等，父进程/profile 不属于 WorkManager），已按 PID 和进程树排除。打开虚构附件产生 notepad.exe PID 32964（父 PID 22192）。
+- **D 盘：** 业务数据全部在便携目录：数据库 `data\database\work.db` 及采集期间的 WAL/SHM、手动备份 `data\backups\workmanager-backup-20261215T113947091-ef8d.db`、WebView2 Profile `data\cache\webview2\EBWebView`、`data\logs`/`data\temp`/`data\cache`/`data\backups`/`data\database` 写探测，以及 `data\config` 目录探测；未发现业务数据写入 D 盘其他位置。附件原始文件 SHA-256 前后一致（`7D9BB397…`）。退出后数据库 `user_version=15`、`integrity_check=ok`、外键违规 0、15 条 migration 齐全。
+- **C 盘：** `%LOCALAPPDATA%\EBWebView` 未被目标进程访问，创建/修改时间保持 2024-07-15 / 2026-12-04；`Local\WorkManager`、`Local\com.workmanager.portable`、`Roaming\WorkManager`、`Roaming\com.workmanager.portable` 均不存在。实际 `WriteFile` 事件 14 个：WeType 输入法日志 `...\AppData\LocalLow\Tencent\WeType\MM_TIP_20261215.xlog` 12 个（WorkManager 5、WebView2 7），NVIDIA `...\ProgramData\NVIDIA Corporation\Drs\nvAppTimestamps` 2 个（WebView2 GPU 进程）。ProcMon 记录到 WorkManager/WebView2 进程加载 WeType TSF 模块（`wetype_tip.dll`、`wetype_tip_core.dll` 等）和 NVIDIA 驱动模块（`nvldumdx.dll`、`nvwgf2umx.dll`、`nvgpucomp64.dll`），这些是第三方共享运行时写入，不是 WorkManager 业务数据。另记录到对 NVIDIA DXCache/DRS 缓存、WeType 日志路径和目录的带写意图 `CreateFile`；无 WorkManager 项目/工作事项/数据库/备份/设置/附件记录写入 C 盘。
+- **其他边界：** WebView2 运行时在继承的系统 TEMP（本次为 `E:\CodexData\temp`，非 C）创建/覆盖了一个 `DeleteOnClose` 瞬态文件 `084657ee-…tmp`，退出后不存在；普通用户环境的 `%TEMP%` 通常在 C。该运行时临时文件、第三方 IME/GPU 写入和 D 盘 NTFS 卷元数据（`D:\$LogFile` 409、`D:\$Mft` 75、`D:\$ConvertToNonresident` 108）均单列，不混算为 WorkManager 业务数据。若独立审计要求 WebView2 运行时临时文件也必须物理落在便携 `data\temp`，需另行产品修复并重建 Release；本轮未修改产品代码。
+- **证据：** 原始 PML `446,702,494` 字节，SHA-256 `73FBD733EE2CE46F68283BAFA1A05A80BA55FCC72149CA63088FEC55CE7CAB7F`；原始 CSV `156,102,228` 字节，SHA-256 `0AA0E347410B1F1292D4AAF7990C7B16E2B8D22882367FF52166066F3D54363B`；原始根 `D:\WorkManager-test-data\M6-final-20261215-02\a13-admin\`；原始证据清单 956 个文件，SHA-256 `F8C8C865D3B18EFE4FF1ED85A5D1ED84E9FEAA1B072234E38C47EB2C518E1DE1`。仓库内脱敏阅读副本：[a13-admin/README.md](M6-assets/final-20261215-02/a13-admin/README.md)、[a13-verdict.json](M6-assets/final-20261215-02/a13-admin/a13-verdict.json)。
+- **采集历史：** 第一次 UAC 被取消（`attempt-01-uac-canceled`）；第二次采集成功但测试脚本错误地把 `open_attachment` 的 `Result<()>` 返回值 `null` 判成失败（`attempt-02-flow-check-failed`），原始 PML/CSV 和应用数据保留；修正检查后无 ProcMon 预演 47/47，最终管理员采集与流程 47/47。两次失败均为测试工具/授权过程问题，不是产品缺陷。上一轮 `final-collation-summary.json` 中的 A13 `NOT_VERIFIED` 保留为历史快照，不因新证据改写；旧清单哈希保持有效。
 
 ---
 
@@ -186,7 +201,7 @@ A35 的证据根：`D:\WorkManager-test-data\M6-audit-20261215-01\a35\evidence`�
 | 历史入口/套件 | 通道与 schema 兼容性 | 实际验证的业务行为 | Release 等价证据 | 本轮结论 |
 |---|---|---|---|---|
 | `inspect-m1-01-ui.mjs` | **Debug 专用**：强制 `runtimeMode=debug-test`，使用 `WORKMANAGER_TEST_PORTABLE_ROOT` | 待安排查看/编辑字段、保存、空标题校验、重启读回、多项目副本只改自身 | 最终 Release 的 `inspect-m1-01-release.mjs`（34+25 检查）和 A10 断网创建后编辑 | 不重复运行；等价 Release 证据已覆盖主要行为 |
-| `inspect-m1-02-ui.mjs`、`inspect-m1-03-ui.mjs` | **Debug 专用**；实际 schema 断言已是 15（错误提示文本仍有旧数字） | 生命周期动作与历史、放弃/恢复、子任务增删勾选；故障注入 | A10 复盘「已完成」覆盖一次生命周期完成和状态历史；最终 Release 未重跑放弃/恢复和子任务全路径 | 历史 Debug 证据保留；完整状态动作/子任务路径未宣称 Release 重跑 |
+| `inspect-m1-02-ui.mjs`、`inspect-m1-03-ui.mjs` | **Debug 专用**；实际 schema 断言为 15，本轮已将错误提示和头部注释中的旧 schema/migration 描述修正为 15，断言未改 | 生命周期动作与历史、放弃/恢复、子任务增删勾选；故障注入 | A10 复盘「已完成」覆盖一次生命周期完成和状态历史；最终 Release 未重跑放弃/恢复和子任务全路径 | 历史 Debug 证据保留；完整状态动作/子任务路径未宣称 Release 重跑 |
 | `verify-m3-toast.ps1`、M3 Toast 隔离专项 | **Debug 专用**；使用隔离 A/B 安装、Debug 通道、测试快捷方式和时钟 | Toast 默认关闭、授权披露、创建/替换/关闭本安装快捷方式；同通道安装冲突、后台写入超时 | 最终 Release 的 Windows 集成测试已覆盖默认关闭、开启前披露、创建快捷方式、真实定时 Toast、关闭清理；未在本轮捕获开启时即时测试通知 | 主验收路径已有 Release 证据；冲突/超时/隔离专项仅历史 Debug，不能写成 Release 重跑 |
 | M2 历史套件（`verify-m2-ui.ps1`、`inspect-m2-ui.mjs`、最小窗口、seed/probe） | **Debug 专用**；schema 15 断言已适配；seed 从 schema 8 升级 | 多日期计划、全局置顶/排序、自动排序、当前工作、跳过/待跟进、进度、四页面、最小窗口、关闭栏 | T1-04 Release 多项目/最小窗口/持久化，M1-01 Release 编辑，A10 断网安排今日/当前工作切换/跳过/待跟进；2026-12-14 M2 Debug 338 PASS / 1 SKIP | 核心路径已有 Release 等价证据；多日期/置顶/自动排序/真实拖动等高级场景仍为历史 Debug 证据 |
 | M3 历史套件（`verify-m3-ui.ps1`、`inspect-m3-ui.mjs`、probe、隔离/时钟专项） | **Debug 专用**；可控时钟、睡眠消息注入、短 tick 和隔离系统配置只在 Debug 可用；schema 15 断言已适配 | 到岗、复盘、5 分钟提醒、18:30 截止、跨重启续接、托盘/隐藏、Toast、开机启动、工作日历、睡眠恢复消息 | A10 断网复盘全流程；Release 真实断网后台提醒、托盘点击/退出、定时 Toast、开机启动与移动后修复；A42 真实整机睡眠仍为 NOT_VERIFIED | Release 覆盖核心交互；18:30 截止/注入时钟/恢复消息/睡眠等边界保留历史 Debug 或未验证；不写成全部 Release 重跑 |
@@ -195,7 +210,7 @@ A35 的证据根：`D:\WorkManager-test-data\M6-audit-20261215-01\a35\evidence`�
 | `inspect-release-ui.mjs`、`inspect-t1-02-ui.mjs`（T1 历史 Release 入口） | Release；**仍含 schema 13 断言**，不属于本轮 M1～M5 指定矩阵 | 诊断页、项目管理和 T1-02 UI | 后续 T1-04 Release 已覆盖项目管理和多项目批量 UI 主路径；未重新执行这两个旧入口 | **遗留工具项：**本轮未修正、未执行，不能写成通过；仅保留为已知历史入口边界 |
 | `verify-t1-04-ui.ps1` 及 T1-04 Release 检查器 | Release；schema 15 已适配 | 多项目批量、最小窗口、故障回滚、持久化、DB 探针 | 2026-12-15 最终 Release 107/11/13/15/71 全部通过 | 已作为最终 Release 门禁执行；无需重复 |
 
-**schema 断言核对：** 本轮没有机械替换 schema 常量。`inspect-m1-02-ui.mjs`、`inspect-m1-03-ui.mjs`、`inspect-m2-min-window.mjs` 的**实际断言**已是 15，只有失败提示文字仍写 schema 13；未把它当作断言失败，也未把提示文字修正说成产品验证。M2/M3/M4/M5 历史套件在 2026-12-14 的 schema 15 结果保留为 Debug 证据。`inspect-release-ui.mjs`、`inspect-t1-02-ui.mjs` 的 schema 13 断言是真实的过时工具问题，本轮未修、未执行，明确保留为边界。
+**schema 断言核对：** 没有机械替换 schema 常量。`inspect-m1-02-ui.mjs`、`inspect-m1-03-ui.mjs`、`inspect-m2-min-window.mjs` 的实际断言已是 15，本轮把失败提示文字从 schema 13 修正为 schema 15；`inspect-m2-ui.mjs` 的头部/A10 标签、`verify-m2-ui.ps1` 注释、`verify-m4-ui.ps1` 的 schema 描述、`probe-m2-db.py` 的支持版本说明/异常提示、`seed-m2-schema8.py` 的头部/升级说明（原 schema 8→13、0009/0010/0011、user_version=11 描述）和 README 中旧 schema/migration 文案，已按当前 migration 0001～0015（schema 15）修正；所有测试断言、夹具 SQL 和迁移夹具未改（`seed-m2-schema8.py` 仍只创建 schema 8）。M2/M3/M4/M5 历史套件在 2026-12-14 的 schema 15 结果保留为 Debug 证据。`inspect-release-ui.mjs`、`inspect-t1-02-ui.mjs` 的 schema 13 断言是已知的旧 T1 Release 入口边界，本轮未修改、未执行，明确保留为边界；README 已把这两个入口的实际 schema 期望文档化为 13。
 
 **结论：A36 覆盖审计通过（入口清单、通道分类、业务行为和 Release 等价证据已核对）；不代表全部历史脚本已在最终 Release 重跑。** 只依赖历史 Debug 或仍为 NOT_VERIFIED 的边界已逐项列出，不把 Debug 证据写成 Release 证据。
 
@@ -222,7 +237,7 @@ A35 的证据根：`D:\WorkManager-test-data\M6-audit-20261215-01\a35\evidence`�
 | A39 托盘退出 | 通过（Release） | 真实点击「退出」：进程结束，退出码 0，后台提醒随之停止 |
 | A40 隐藏期间提醒 | 通过（Release） | Toast 开启时窗口保持隐藏、Windows Toast 显示；Toast 关闭且窗口隐藏时，定时提醒重新显示主窗口并出现内嵌横幅（最终离线测试） |
 | A41 提醒时序 | 通过（Release 5 分钟节拍 + Debug 注入时钟） | 2026-12-15 Release 观察 07:50:29、07:55:29 及 08:20:01 等定时提醒；18:30 截止、完成后停止、跨重启续接等由 2026-12-14 M3 82/82 的注入时钟覆盖 |
-| A42 真实整机睡眠 | **NOT_VERIFIED** | 系统仅支持 S3（S1/S2/S0 低电量待机不支持，休眠未启用）；`powercfg /waketimers` 需要管理员权限，当前非管理员；没有用户现场监护，未让机器进入睡眠，未修改系统唤醒策略。真实睡眠/唤醒必须由用户现场手动执行，步骤见 [M6-遗留人工验证步骤](../../release/M6-遗留人工验证步骤.md)。已有 Debug 恢复消息注入/进程挂起证据只覆盖逻辑，不替代真实睡眠 |
+| A42 真实整机睡眠 | **NOT_VERIFIED** | 系统仅支持 S3（S1/S2/S0 低电量待机不支持，休眠未启用）；`powercfg /waketimers` 需要管理员权限；2026-12-15 用户明确表示本轮无法现场配合，未执行整机睡眠，未修改系统唤醒策略。真实睡眠/唤醒必须由用户现场手动执行，步骤见 [M6-遗留人工验证步骤](../../release/M6-遗留人工验证步骤.md)。已有 Debug 恢复消息注入/进程挂起证据只覆盖逻辑，不替代真实睡眠 |
 | A43 开机启动开关 | 通过（Release） | 默认关闭；真实开关写/删 `HKCU\...\Run\WorkManager`；开启时写入安装归属；重复开启保留同一安装 ID；关闭时清理；未修改其他 Run 值 |
 | A44 移动后修复自启 | 通过（Release） | A→B 移动后启动 B，日志出现 `autostart_path_repaired`，Run 值自动指向 B，owner 保留，其他 Run 值未变；随后真实关闭时清理 |
 | A45 Toast 默认关闭 | 通过（Release） | 初始无 WorkManager 快捷方式，设置中未开启 |
@@ -352,9 +367,9 @@ A35 的证据根：`D:\WorkManager-test-data\M6-audit-20261215-01\a35\evidence`�
 
 - `inspect-m1-01-ui.mjs`、`verify-m3-toast.ps1`、`inspect-m1-02-ui.mjs`、`inspect-m1-03-ui.mjs` 和 M2/M3/M4/M5 历史套件为 **Debug 专用入口**，本轮未运行；其等价 Release 证据和残余边界见 5.3 的覆盖矩阵。历史 Debug 结果仍按 2026-12-14 证据引用。
 - M2 的多日期/置顶/自动排序/真实拖动、M3 的受控时钟/睡眠消息注入/Toast 同通道冲突和超时、M4 的固定夹具/归档后快照、M5 的清理执行/失败回滚/五份轮转仍只有历史 Debug 证据或未被最终 Release 重跑；不写成 Release 通过。
-- `inspect-m1-02-ui.mjs`、`inspect-m1-03-ui.mjs`、`inspect-m2-min-window.mjs` 的实际 schema 断言已为 15，失败提示文字仍有旧 schema 数字；不把提示文字当作断言失败或通过证据。
+- `inspect-m1-02-ui.mjs`、`inspect-m1-03-ui.mjs`、`inspect-m2-min-window.mjs` 的实际 schema 断言为 15；A13 收口轮已把失败提示文字从旧 schema 数字修正为 15，未改变断言。
 - `inspect-release-ui.mjs`、`inspect-t1-02-ui.mjs` 仍含 schema 13 断言，本轮未修、未执行；它们是已知的旧 T1 Release 入口边界，不写成通过。
-- A13、A42 为 NOT_VERIFIED，不是“测试通过”；A48 未构造并发竞争场景，原验收未要求并发。
+- A13 已由管理员 ProcMon 采集完成（开发自测 PASS，运行时边界见 4.3）；A42 仍为 NOT_VERIFIED。A48 未构造并发竞争场景，原验收未要求并发。
 
 ---
 
@@ -380,14 +395,16 @@ A35 的证据根：`D:\WorkManager-test-data\M6-audit-20261215-01\a35\evidence`�
 | M6-B12（本轮测试工具） | 原生验证应用退出后 IPC 响应未返回（进程已先退出，exit JSON 为 0） | 只影响测试调用等待；应用正常退出、数据正确 |
 | M6-B13（最终收尾轮测试工具） | A10 第一次尝试用文本内容读取 `data-selected-project-count` 属性，等待“1”超时 | 改为读取属性值后重跑；`a10-offline-01` 证据保留，未改产品代码 |
 | M6-B14（最终收尾轮测试工具） | A10 第二次尝试断网流程 53/53 通过，但 PowerShell 5.1 以 ANSI 读取 UTF-8 JSON 导致外层汇总误判失败 | 汇总读取改用 `-Encoding UTF8`；`a10-offline-02` 原始记录保留；`a10-offline-03` 全部通过。未改产品代码 |
+| M6-B15（A13 收口轮文案） | M1-02/M1-03/M2 最小窗口失败提示仍写 schema 13；M2 头部/A10 标签、M2 探针支持说明/异常提示、seed-m2-schema8.py 的 8→13/0009～0011/user_version=11 说明、verify-m2/verify-m4 注释和 README 中仍有旧 schema/migration 描述 | 只修正文案、注释和错误提示到 schema 15 / migration 0009～0015；实际断言、夹具 SQL 和迁移夹具未改；Node/Python/PowerShell 语法与 `git diff --check` 通过；`inspect-release-ui.mjs`/`inspect-t1-02-ui.mjs` 的旧 schema 13 入口未动 |
+| M6-B16（A13 收口轮测试工具） | A13 第一次 UAC 被取消；第二次管理员采集成功，但测试脚本错误地把 `open_attachment` 的 `Result<()>` 返回值 `null` 判为失败，流程在打开附件后中止 | 失败证据和原始 PML/CSV 保留；修正测试检查后 dry-run 47/47、最终管理员采集 47/47；未改产品代码 |
 
 ---
 
 ## 11. 已知限制、未验证项与风险
 
 1. **M0-06-SUP-01 审计记录已同步，M0-06 仍未关闭：** 独立源代码审查对象为合并提交 `ab57bcf`，结论为通过并保留环境验证限制；同步时 PR #13 仍为 0 review / 0 comment，未新增 GitHub Review 或评论，也未重新执行全部测试。原「独立审计记录缺失」阻塞项已解除；M0-06 只读核验仍独立管理、尚未关闭。
-2. **A42 真实整机睡眠：NOT_VERIFIED。** 当前系统仅支持 S3（S1/S2/S0 低电量待机不支持，休眠未启用）；非管理员，`powercfg /waketimers` 需提升；没有用户现场监护，未让机器进入睡眠，也未修改唤醒策略。已有 Debug 恢复信号注入/进程挂起恢复只覆盖逻辑，不替代真实睡眠。用户现场步骤见 [M6-遗留人工验证步骤](../../release/M6-遗留人工验证步骤.md)。
-3. **A13 逐进程文件写入：NOT_VERIFIED。** 无 ProcMon/ETW 系统级跟踪；非管理员，ProcMon 不在 PATH，WPR 存在但内核 ETW 需要提升。目录快照和 WebView2 profile 路径只能作为间接证据。C 盘 `%LOCALAPPDATA%\EBWebView` 创建于 2024-07-15、最后修改 2026-12-04（早于 M6 测试）；观察时运行中的 WebView2 进程来自其他程序、使用不同 profile 目录，但这不是逐进程文件访问证据，不能据此声称 WorkManager 没有写入 C 盘。管理员步骤见 [M6-遗留人工验证步骤](../../release/M6-遗留人工验证步骤.md)。
+2. **A42 真实整机睡眠：NOT_VERIFIED。** 当前系统仅支持 S3（S1/S2/S0 低电量待机不支持，休眠未启用）；`powercfg /waketimers` 需提升；2026-12-15 用户明确表示本轮无法现场配合，未让机器进入睡眠，也未修改唤醒策略。已有 Debug 恢复信号注入/进程挂起恢复只覆盖逻辑，不替代真实睡眠。用户现场步骤见 [M6-遗留人工验证步骤](../../release/M6-遗留人工验证步骤.md)。
+3. **A13 已完成（开发自测通过），但系统/第三方运行时边界保留。** 2026-12-15 管理员 ProcMon 4.21 采集与完整流程 47/47 已完成；WorkManager 业务数据、数据库/WAL/SHM、备份、WebView2 Profile 和写探测均在 D，C 盘 `%LOCALAPPDATA%\EBWebView` 未被触碰，WorkManager 未在 C 盘写入业务数据。C 盘实际 `WriteFile` 14 件全部为 WeType 输入法日志/NVIDIA 驱动状态，进程加载了相应第三方模块；WebView2 运行时在继承的系统 TEMP 创建了一个 `DeleteOnClose` 瞬态文件（本次为 `E:\CodexData\temp`，非 C；普通用户环境通常对应 C 用户 Temp），退出后已不存在；D 盘 NTFS 元数据写入 592 件单列。若独立审计要求所有 WebView2 运行时临时文件也必须在 D，需另行产品修复并重建 Release；本轮未修改产品代码。详见 4.3 与 [A13 证据](M6-assets/final-20261215-02/a13-admin/README.md)。
 4. **A10 已完成，清理只验证预览：** 最终收尾轮断网完成 11 项全流程；清理功能只生成预览，没有点击确认或执行实际删除，符合本轮“清理只执行预览”的要求。离线启动/重启由第一轮真实断网核心子集覆盖；两轮合起来不重复执行已完成的子集。
 5. **A36 覆盖审计完成但并非全部历史脚本已重跑：** Debug 专用入口、仅历史 Debug 的边界以及 `inspect-release-ui.mjs`/`inspect-t1-02-ui.mjs` 旧 schema 13 入口均已在 5.3/9.3 明列；不把 Debug 证据写成 Release 证据。原始验收未要求的历史并发场景同样不扩大范围。
 6. **A17/A18/A20/A21/A22～A34 部分详细项复用旧证据：** 均为 2026-12-14 同一产品代码上的证据，部分为 Debug；最终重建二进制只重跑了 A16 完整性、A19 损坏库、A35、A29/A30/A31/A32 部分 Release 流程等。没有把旧测试写成本轮重新执行。
@@ -409,7 +426,8 @@ A35 的证据根：`D:\WorkManager-test-data\M6-audit-20261215-01\a35\evidence`�
 | 最终脱敏截图与说明 | [final-20261215/README.md](M6-assets/final-20261215/README.md) |
 | 2026-12-15 最终收尾轮 A10 汇总（JSON） | [final-20261215-02/a10-offline-summary.json](M6-assets/final-20261215-02/a10-offline-summary.json) |
 | 2026-12-15 最终收尾轮 A10 脱敏截图与说明 | [final-20261215-02/README.md](M6-assets/final-20261215-02/README.md)、`a10-*.png` |
-| A13/A42 能力限制证据（脱敏） | [final-20261215-02/capability-observations.json](M6-assets/final-20261215-02/capability-observations.json) |
+| 2026-12-15 A13 管理员 ProcMon 采集（脱敏阅读副本） | [final-20261215-02/a13-admin/README.md](M6-assets/final-20261215-02/a13-admin/README.md)、[a13-verdict.json](M6-assets/final-20261215-02/a13-admin/a13-verdict.json)、[a13-flow.json](M6-assets/final-20261215-02/a13-admin/a13-flow.json)、[a13-process-tree.json](M6-assets/final-20261215-02/a13-admin/a13-process-tree.json)、筛选事件 CSV 与截图 |
+| 上一轮 A13/A42 能力限制证据（历史快照；脱敏） | [final-20261215-02/capability-observations.json](M6-assets/final-20261215-02/capability-observations.json) |
 | 最终收尾轮证据哈希清单 | [final-20261215-02/SHA256SUMS](M6-assets/final-20261215-02/SHA256SUMS)、[final-20261215-02/RAW-EVIDENCE-SHA256SUMS.txt](M6-assets/final-20261215-02/RAW-EVIDENCE-SHA256SUMS.txt) |
 | 2026-12-14 历史证据（初始化自测快照） | `M6-assets/m6-01`～`m6-04` |
 
@@ -428,7 +446,8 @@ A35 的证据根：`D:\WorkManager-test-data\M6-audit-20261215-01\a35\evidence`�
 | 真实断网离线复核 | `D:\WorkManager-test-data\M6-audit-20261215-01\offline-test\evidence` |
 | A10 最终收尾轮真实断网全清单 | `D:\WorkManager-test-data\M6-final-20261215-02\a10-offline-03\evidence` |
 | A10 前两次测试工具失败（保留） | `D:\WorkManager-test-data\M6-final-20261215-02\a10-offline-01`、`a10-offline-02` |
-| A13/A42 能力原始证据 | `D:\WorkManager-test-data\M6-final-20261215-02\evidence\capability-observations.json` |
+| 上一轮 A13/A42 能力原始证据（历史快照） | `D:\WorkManager-test-data\M6-final-20261215-02\evidence\capability-observations.json` |
+| A13 管理员 ProcMon 采集原始证据 | `D:\WorkManager-test-data\M6-final-20261215-02\a13-admin\`（PML 446,702,494 字节、CSV 156,102,228 字节；原始清单 956 个文件，SHA-256 `F8C8C865D3B18EFE4FF1ED85A5D1ED84E9FEAA1B072234E38C47EB2C518E1DE1`） |
 | 最终收尾轮一次性脚本 | `D:\WorkManager-test-data\M6-final-20261215-02\scripts` |
 | 原生文件对话框 | `D:\WorkManager-test-data\M6-audit-20261215-01\native-dialog\evidence` |
 | DPI 复核 | `D:\WorkManager-test-data\M6-audit-20261215-01\dpi-test\evidence` |
@@ -446,10 +465,11 @@ A35 的证据根：`D:\WorkManager-test-data\M6-audit-20261215-01\a35\evidence`�
 
 ## 13. 是否具备交给独立审计的条件
 
-**最终收尾轮已完成开发侧可完成的验证与证据收口，材料可作为独立最终审计的输入；独立审计尚未进行，这不等于审计通过或用户验收通过。** 已完成的工作：
+**最终收尾轮与 A13 收口轮已完成开发侧可完成的验证与证据收口，材料可作为独立最终审计的输入；独立审计尚未进行，这不等于审计通过或用户验收通过。** 已完成的工作：
 
 - 最终 Release 构建、便携包、故障路径、目录移动；
 - A10 真实断网 11 项完整流程、断网启动/退出/重启、后台提醒；
+- A13 管理员 ProcMon 逐进程文件写入审计（完整流程 47/47，WorkManager 业务数据在 D；运行时边界单列）；
 - A35 真实 Debug 启动进程内故障注入；
 - 托盘菜单真实点击、Toast 实时显示、开机启动开关与移动后修复；
 - 原生 Windows 文件选择器；
@@ -460,11 +480,11 @@ A35 的证据根：`D:\WorkManager-test-data\M6-audit-20261215-01\a35\evidence`�
 
 **提交独立最终审计时必须连同以下未验证边界一并审阅：**
 
-1. A13 逐进程文件写入审计为 NOT_VERIFIED，需要管理员按步骤采集 ProcMon/ETW；当前只有间接目录和进程命令线观察。
+1. A13 已完成管理员 ProcMon 采集（开发自测通过）；WorkManager 业务数据在 D，C 盘实际写入为 WeType/NVIDIA 第三方运行时，WebView2 运行时在继承系统 TEMP 创建瞬态文件（本次非 C）、D 盘 NTFS 元数据写入均已单列。若独立审计要求 WebView2 运行时临时文件也必须在 D，需另行修复并重建 Release。
 2. A42 真实整机睡眠为 NOT_VERIFIED，需要用户现场手动睡眠/唤醒，不要求 RTC 自动唤醒；未修改系统唤醒策略。
 3. A36 覆盖审计已完成，但并非所有历史脚本都在最终 Release 重跑；仅 Debug 边界和旧 T1 schema 13 入口已明确列出。
 4. M0-06 只读核验仍独立管理、尚未关闭；M0-06-SUP-01 审计记录不替代它。PR #13 无新增 GitHub Review/评论。
-5. 用户本人验收尚未进行（操作清单和 A13/A42 人工步骤已提供）。
+5. 用户本人验收尚未进行（操作清单和 A42 人工步骤已提供；A13 已完成开发侧采集）。
 6. A17/A18/A20/A21 及部分 M5 清理/备份细节仍引用 2026-12-14 历史证据，未在最终重建二进制上全部重跑。
 
 **当前 PR：** OPEN、非 Draft、mergeable；未合并。**未创建 GitHub Release。** 以上状态由开发代理自测提供，不代替独立审计或用户验收。
@@ -484,4 +504,4 @@ A35 的证据根：`D:\WorkManager-test-data\M6-audit-20261215-01\a35\evidence`�
 推荐用户使用 ZIP 重新解压到自己的验收目录，并核对 SHA-256
 `7AD4BD63E60F2FB5FAFFA2431D0E996D99C3B80BB73F22A613BA6D6D90F85120`；不要把审计测试目录中的虚构数据当作正式使用数据。
 
-A13 逐进程文件写入审计和 A42 真实睡眠/唤醒的手工步骤见 [M6-遗留人工验证步骤](../../release/M6-遗留人工验证步骤.md)。A42 可使用 `D:\WorkManager-test-data\M6-final-20261215-02\a10-offline-01\app\WorkManager-portable-0.1.0\WorkManager.exe` 这个保留的虚构待复盘测试副本；只用隔离测试数据，不接触正式数据。
+A13 已完成管理员 ProcMon 采集，证据见 [A13 证据目录](M6-assets/final-20261215-02/a13-admin/README.md)。A42 真实睡眠/唤醒的手工步骤见 [M6-遗留人工验证步骤](../../release/M6-遗留人工验证步骤.md)。A42 可使用 `D:\WorkManager-test-data\M6-final-20261215-02\a10-offline-01\app\WorkManager-portable-0.1.0\WorkManager.exe` 这个保留的虚构待复盘测试副本（含 2026-12-14 待复盘记录）；若不在 2026-12-15 执行，需先为执行日上一工作日准备未完成复盘，且只用隔离测试数据，不接触正式数据。

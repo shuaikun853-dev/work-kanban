@@ -2,10 +2,10 @@
 #
 # 覆盖：
 # 1. 原生路径守卫通过后才创建隔离目录、复制 Debug EXE、启动实例；
-# 2. 首次启动创建 schema 13 隔离数据库后写入虚构历史/日报/周报数据；
+# 2. 首次启动创建 schema 15 隔离数据库后写入虚构历史/日报/周报数据；
 # 3. A1～A3、A5 真实 WebView2 界面联测（历史四种维度、日报、周报、月报）；
 # 4. A4 模拟 M5 工作档案清理（只删除 work_items）后重启，历史与报表仍可还原；
-# 5. 重启前后日报/周报/月报统计一致，只读探针核对 schema 13、快照唯一和稳定 ID。
+# 5. 重启前后日报/周报/月报统计一致，只读探针核对 schema 15、快照唯一和稳定 ID。
 #
 # 数据全部为虚构内容；只使用 D:\WorkManager-test-data 下的隔离目录。
 # 用法：pwsh -File scripts/verify/verify-m4-ui.ps1 [-Exe <path>] [-Root <dir>]
@@ -219,9 +219,9 @@ try {
     Assert-M3PathGuard -Kind 'evidence-dir-target' -Arguments @{ UatRoot = $Root; Path = $EvidenceDir } -Label 'M4 证据目录' | Out-Null
     Add-Check '原生路径守卫：数据库与证据目标' $true 'database/evidence'
 
-    # 1. 首次启动创建 schema 13 数据库；随后停止并写入虚构数据。
+    # 1. 首次启动创建 schema 15 数据库；随后停止并写入虚构数据。
     $first = Start-M4App
-    Add-Check '首次启动：Debug 实例身份与 schema 13 数据库' $true $Database
+    Add-Check '首次启动：Debug 实例身份与 schema 15 数据库' $true $Database
     Start-Sleep -Seconds 2
     Stop-M4App $first.Process
 

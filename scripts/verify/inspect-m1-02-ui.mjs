@@ -370,7 +370,7 @@ async function assertIsolatedDebugInstance() {
     failClosed('连接的不是 Debug 测试实例。已在创建测试数据和写入前停止。');
   }
   if (health.value.database?.schemaVersion !== 15) {
-    failClosed(`当前数据库不是 schema 13：${health.value.database?.schemaVersion}。已停止。`);
+    failClosed(`当前数据库不是 schema 15：${health.value.database?.schemaVersion}。已停止。`);
   }
   check('ipc.schemaVersion15', true, String(health.value.database.schemaVersion));
   const dataRootIdentity = identityOf(guard('uat-root', { Path: health.value.dataRoot }));
