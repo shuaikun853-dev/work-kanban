@@ -1,11 +1,11 @@
 # M0-06-SUP-01 测试与交付报告
 
 - 任务 ID：M0-06-SUP-01
-- 日期：2026-11-30 起；第四轮更新于 2026-12-01
-- 状态：第四轮补正后待审计
+- 日期：2026-11-30 起；第四轮更新于 2026-12-01；独立代码审查记录同步于 2026-12-15
+- 状态：独立代码审查通过（保留已披露的环境验证限制；见第 11 节）
 - 基线：`9171fe35a7e080097991f547efe37ff5a504257c`
 - 分支：`task/M0-06-t101-db-hardening`
-- 独立审计：未进行。本报告只记录开发自测。
+- 独立审计：审计统筹方已对实际合并提交 `ab57bcf7d619e14f6404aeb6a27815335a85fee0` 进行独立源代码审查并给出通过结论（2026-12-15 同步，见第 11 节）。本报告第 1～10 节保留开发自测历史，不追改为审计证据；本轮没有重新执行全部测试，也没有在 PR #13 新增 GitHub Review 或评论。
 
 ## 1. 修复前证据
 
@@ -176,3 +176,22 @@ P2-01：`AGENTS.md` 8.6、开发理念第 8 节和任务模板不再把 2026-11-
 `cargo test --workspace` 在 `src-tauri` 单元测试 4 passed 和一个 0 测试包之后，`workmanager-core` lib 为 45 passed / 1 failed / 1 ignored，随后 fail-fast，集成测试没有继续。唯一失败是 `subst_drive_to_c_volume_is_detected_by_handle_volume_identity`。本轮 Q: 为 `harddiskvolume6`，C: 为 `harddiskvolume3`。符号链接用例在这次完整命令里是 ignored，不是 failed，也不是 PASS。
 
 排除 SUBST 后的 110 passed 是各包结果相加：比第三轮的 105 多出本轮 5 个正式数据库文件测试。1 ignored 仍是符号链接用例，1 filtered 是被跳过的 SUBST 用例。这个命令不代替上面的完整 Workspace 命令。
+
+## 11. 独立代码审查补充记录（2026-12-15 同步）
+
+- 审查对象：实际合并提交 `ab57bcf7d619e14f6404aeb6a27815335a85fee0`（PR #13 合并提交）。本次同步时 `origin/main` 为 `6d67d56d598475885770947be7715a92568cfdeb`。
+- 结论来源：审计统筹方提供的独立源代码审查结论。本开发代理只做记录同步，没有把自身开发自测改写为独立审计，也没有在 PR #13 上新增或伪造 GitHub Review、评论。
+- **独立代码审查结论：通过，保留已披露的环境验证限制。**
+- 审查结论包括：
+  - Sidecar fail-closed 逻辑符合任务要求。
+  - Migration 写锁内重新读取 `user_version` 的实现正确。
+  - 并发 Migration 跳过已提交版本、继续未执行版本的逻辑正确。
+  - 跨进程测试设计能够验证真实 SQLite 写锁竞争。
+  - 未发现需要修改产品代码的 P0/P1 缺陷。
+  - 当前 main 中关键实现与审查提交一致。
+- 本次同步时的一致性核对：`crates/workmanager-core/src/database/mod.rs` 在 `ab57bcf` 与 `origin/main` 之间没有差异；`migrations.rs` 的差异仅为新增 migration 0003～0015 和 `LATEST_SCHEMA_VERSION` 从 2 更新为 15，未发现 Sidecar 或 Migration 执行逻辑被改写。该核对是文档同步时的 `git diff` 检查，不是重新进行独立审计。
+- 范围和限制：
+  - 这是独立**源代码审查**结论，不是重新执行全部测试；本报告第 1～10 节的历史测试结果保持不变，也不把本次审查描述成重新执行了测试。
+  - 符号链接（本机 os error 1314）、真实 Windows ACL Access Denied、SUBST 卷身份等已披露的环境验证限制继续保留；受控故障注入不写成真实 ACL 测试。
+  - 同步时 PR #13 仍为 0 review、0 comment；合并提交仍为 `ab57bcf`。本次同步没有修改 PR #13 的 GitHub Review 或评论状态。
+  - M0-06 的只读核验与本补充修复分开管理。本审计记录只对应 M0-06-SUP-01，**不关闭 M0-06，也不把 M0-06 写成完成**。

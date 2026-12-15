@@ -1,0 +1,47 @@
+{
+  "collectedAt": "2026-12-15T12:08:53.7834510+08:00",
+  "sourceRawEvidence": "D:\\WorkManager-test-data\\M6-final-20261215-02\\evidence\\capability-observations.json",
+  "a13": {
+    "status": "NOT_VERIFIED",
+    "isAdmin": false,
+    "procmonInPath": false,
+    "wprInPath": true,
+    "etwKernelCaptureAttempted": false,
+    "etwReason": "Kernel ETW capture requires administrator elevation; the current process is not elevated.",
+    "cDriveEbWebView": {
+      "exists": true,
+      "path": "%LOCALAPPDATA%\\EBWebView",
+      "creationTime": "2024-07-15T15:29:20.1195506+08:00",
+      "lastWriteTime": "2026-12-04T20:10:49.2809145+08:00",
+      "attributes": "Directory, NotContentIndexed"
+    },
+    "currentWorkManagerProcessCount": 0,
+    "currentWebView2ProcessCount": 12,
+    "currentWebView2ClientExeNames": [
+      "wetype_update.exe"
+    ],
+    "currentWebView2UniqueProfileDirCount": 2,
+    "currentWebView2ProcessesUsingLocalAppDataEbWebView": 0,
+    "limitations": [
+      "No per-process file create/write/delete/rename evidence was collected.",
+      "Directory metadata and current process command lines are indirect observations only.",
+      "The C-drive EBWebView directory predates the 2026-12-14/15 M6 Release tests, but this does not prove absence of writes by WorkManager."
+    ]
+  },
+  "a42": {
+    "status": "NOT_VERIFIED",
+    "isAdmin": false,
+    "actualSleepPerformed": false,
+    "availableSleepStates": [
+      "S3"
+    ],
+    "s1Supported": false,
+    "s2Supported": false,
+    "s0LowPowerIdleSupported": false,
+    "hibernateEnabled": false,
+    "wakeTimersExitCode": 1,
+    "wakeTimersOutputSummary": "Requires administrator elevation.",
+    "reason": "No user present for supervised sleep/wake; wake-timer inspection requires elevation.",
+    "systemWakePolicyModified": false
+  }
+}

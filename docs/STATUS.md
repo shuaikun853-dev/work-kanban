@@ -1,9 +1,9 @@
 # WorkManager 开发状态
 
-**更新日期** 2026-12-15（M6 最终复核已执行；状态仍登记「待测试」，未交给独立审计）\
+**更新日期** 2026-12-15（M6 最终收尾轮已执行；开发自测与证据收口状态登记为「待独立审计」，独立审计与用户验收尚未进行）\
 **开发计划：** [DEVELOPMENT_PLAN.md V3.2](development/DEVELOPMENT_PLAN.md)\
-**当前里程碑** M1、M2、M3、M4 已完成用户验收并合入 main。M5 第三轮最终独立审计通过；用户明确豁免单独手工验收并授权合并，PR #27 已合入 main `6d67d56d598475885770947be7715a92568cfdeb`。M5 未验证的 Release/Windows 实机边界转入 M6，不记为 M5 通过。M6 按用户 2026-12-14 整阶段授权在 `task/M6-01-portable-release` 连续执行 M6-01～M6-06：绿色便携 ZIP、schema 15 验证入口、目录移动、断网/写入审计、数据完整性与迁移回滚、附件清理备份、Windows 集成与历史套件重跑已完成开发自测；2026-12-15 最终复核已实测真实断网核心子集、托盘菜单真实点击、Toast 定时显示、原生文件对话框、DPI 100/125/150%、860×640 最小窗口（100%）与 A35 Debug 启动故障注入；真实整机睡眠、ProcMon 级逐进程审计、A36 部分入口、A10 断网完整清单和 M0-06-SUP-01 独立审计仍未完成。
-**总体状态** main 当前包含 M5 全部实现与 migration `0014_attachments`、`0015_focus_events_independent_retention`，schema 15；PR #27 Merge Commit `6d67d56d598475885770947be7715a92568cfdeb`。M6 开发自测结果：Release 构建 0、便携验证 107 项（91 PASS / 0 FAIL / 1 WARN / 15 INFO）、Release 故障路径 73 项（64 PASS / 0 FAIL / 9 INFO）、最终 Release 目录移动通过、T1-04 Release 107/11/13/15/71、M1-01 Release 34+25 检查通过、A35 Debug 真实启动故障注入通过、真实断网核心子集/备份恢复/后台提醒通过、原生文件对话框和 DPI 100/125/150% 通过；历史同产品代码的 M5 套件 142/142、M2 套件 338 PASS / 1 SKIP、M4 套件 83/83、M3 套件 82/82、迁移失败回滚、损坏库保护、强制结束后 WAL 恢复作为 2026-12-14 证据引用。最终候选 EXE SHA-256 `9BF5306A…`、ZIP `7AD4BD63…`。未完成：真实整机睡眠（A42）、ProcMon 级逐进程审计（A13）、A36 部分历史入口未在最终二进制重跑、A10 断网完整清单、M0-06-SUP-01 独立审计。详见 [M6-REPORT.md](testing/reports/M6-REPORT.md)。
+**当前里程碑** M1、M2、M3、M4 已完成用户验收并合入 main。M5 第三轮最终独立审计通过；用户明确豁免单独手工验收并授权合并，PR #27 已合入 main `6d67d56d598475885770947be7715a92568cfdeb`。M5 未验证的 Release/Windows 实机边界转入 M6，不记为 M5 通过。M6 在 `task/M6-01-portable-release` 完成最终收尾：最终 Release 便携包、目录移动、故障路径、T1-04/M1-01、A35、托盘/Toast/开机启动、原生文件对话框、DPI 与 860×640 已实测；2026-12-15 最终收尾轮补齐 A10 真实断网 11 项完整流程（真实 WLAN 关闭、断网 53 项与恢复后 23 项检查全通过），完成 A36 历史验证入口覆盖矩阵，M0-06-SUP-01 独立代码审查记录已同步。A13 ProcMon/ETW 逐进程审计和 A42 真实整机睡眠仍为 NOT_VERIFIED（非管理员、无用户现场），A48 保留历史 Debug + 正式 Sentinel 证据且原验收未要求并发。PR #28 保持 OPEN，未合并、未创建 GitHub Release；独立审计和用户验收均未进行。M0-06 原只读核验仍未关闭。
+**总体状态** main 当前包含 M5 全部实现与 migration `0014_attachments`、`0015_focus_events_independent_retention`，schema 15；PR #27 Merge Commit `6d67d56d598475885770947be7715a92568cfdeb`。M6 开发自测与证据收口结果：Release 构建 0、便携验证 107 项（91 PASS / 0 FAIL / 1 WARN / 15 INFO）、Release 故障路径 73 项（64 PASS / 0 FAIL / 9 INFO）、最终 Release 目录移动通过、T1-04 Release 107/11/13/15/71、M1-01 Release 34+25 检查通过、A35 Debug 真实启动故障注入通过、2026-12-15 最终收尾轮 A10 真实断网完整流程通过（断网 53 项 + 恢复网络后 23 项 + 编排 21 项，真实 Wi-Fi 关闭/恢复，未执行清理删除）、原生文件对话框与 DPI 100/125/150% 通过；历史同产品代码的 M5 套件 142/142、M2 套件 338 PASS / 1 SKIP、M4 套件 83/83、M3 套件 82/82 作为 2026-12-14 证据引用。最终候选 EXE SHA-256 `9BF5306A…`、ZIP `7AD4BD63…`。状态登记为「待独立审计」；独立审计、用户验收均未进行；A13/A42 保留 NOT_VERIFIED 与人工配合步骤；M0-06 只读核验仍未关闭。详见 [M6-REPORT.md](testing/reports/M6-REPORT.md)。
 
 ---
 
@@ -80,8 +80,8 @@
 
 - 代码已随 PR #13 由用户合并进 main `ab57bcf7d619e14f6404aeb6a27815335a85fee0`（2026-12-01T04:02:32Z），实现提交 `a8ae975`、复核提交 `9df44d1`，分支 HEAD `fcbb480`，并保留在本整合分支中。
 - 实现内容：正式数据库文件在打开 SQLite 前拒绝带 `FILE_ATTRIBUTE_REPARSE_POINT` 的非符号链接文件（`database-file-system-failed`）；Sidecar 使用 `symlink_metadata`，只有 `NotFound` 表示不存在，其余 I/O/权限错误、空文件删除失败均 fail-closed；每条 migration 在 `IMMEDIATE` 事务内重读 `user_version`，其他连接已提交的版本不再执行。目录 Junction 已实测；符号链接测试为 ignored / NOT_VERIFIED（本机 os error 1314），不是 PASS。
-- **审计状态：待审计 / 待核实。** [M0-06-SUP-01-REPORT.md](testing/reports/M0-06-SUP-01-REPORT.md) 写明“第四轮补正后待审计、独立审计未进行”；PR #13 正文写明“独立审计尚未进行”，该 PR 无 review、无评论；PR #10 / PR #11 文档中也没有 M0-06-SUP-01 的审计 PASS 记录。**用户合并 PR #13 不等于独立审计通过**，本文件不把合并写成审计结论。
-- 已知环境项：PR #13 记录 `cargo test --workspace` 在本机唯一失败为 `subst_drive_to_c_volume_is_detected_by_handle_volume_identity`（SUBST Q: 卷身份与 C: 不同），属环境问题；跳过该项的运行不能写成完整命令通过。
+- **审计状态：独立代码审查通过（保留已披露的环境验证限制）。** 审计统筹方对实际合并提交 `ab57bcf7d619e14f6404aeb6a27815335a85fee0` 进行独立源代码审查；结论与限制见 [M0-06-SUP-01-REPORT.md 第 11 节](testing/reports/M0-06-SUP-01-REPORT.md#11-独立代码审查补充记录2026-12-15-同步)。记录于 2026-12-15 同步；没有在 PR #13 新增 GitHub Review 或评论（仍为 0 review / 0 comment），也没有把源代码审查写成重新执行全部测试。**M0-06 只读核验与本补充任务分开管理，仍未关闭；本记录不关闭 M0-06。**
+- 已知环境项：PR #13 记录 `cargo test --workspace` 在本机唯一失败为 `subst_drive_to_c_volume_is_detected_by_handle_volume_identity`（SUBST Q: 卷身份与 C: 不同），属环境问题；跳过该项的运行不能写成完整命令通过。符号链接与真实 Windows ACL 限制同样保留。
 
 ### M1-02：工作事项状态流转与历史
 
@@ -144,7 +144,7 @@
 | M0-04 | T1-03/T1-04 按顺序处理 PR 和合并 | PR #8 已合并为 `1f91b68`。T1-04 已由用户合并为 PR #16（`5b2e19bf`）。本任务不重做该合并 |
 | M0-05 | PR #9 与 PR #14 的规则入库 | PR #9 合并于 `9171fe35`，PR #14 合并于 `7942461` |
 | M0-06 | 核验 T1-01 已有数据库初始化和异常保护 | 已形成只读核验结论，见 [PR #15](https://github.com/shuaikun853-dev/work-kanban/pull/15) |
-| M0-06-SUP-01 | T1-01 Sidecar fail-closed 与 Migration 写锁内版本重读 | 代码已随用户合并的 PR #13 进入 main `ab57bcf`。**独立审计无记录在案的 PASS 证据，保留待审计 / 待核实**；合并不等于审计通过。不替代 M0-06 只读核验 |
+| M0-06-SUP-01 | T1-01 Sidecar fail-closed 与 Migration 写锁内版本重读 | 代码已随用户合并的 PR #13 进入 main `ab57bcf`。**独立代码审查通过（保留已披露的环境验证限制）**，记录见 [M0-06-SUP-01-REPORT.md 第 11 节](testing/reports/M0-06-SUP-01-REPORT.md#11-独立代码审查补充记录2026-12-15-同步)；PR #13 未新增 GitHub Review 或评论。不替代 M0-06 只读核验 |
 | M1-01 | 工作事项查看与编辑 | **已验收、已合并。** 复审与验收基线 `e4f8d758`。[PR #18](https://github.com/shuaikun853-dev/work-kanban/pull/18) 合入 `f9c852aa` |
 | M1-02 | 生命周期状态与状态变化历史 | **已验收、已合并。** `4f5aa8a` 通过独立复核与实机辅助验收。[PR #19](https://github.com/shuaikun853-dev/work-kanban/pull/19) |
 | M1-03 | 轻量子任务 | **已验收、已合并。** `ff8ad38` 通过独立复核及用户验收。[PR #20](https://github.com/shuaikun853-dev/work-kanban/pull/20) |
@@ -152,7 +152,7 @@
 | M3 | 分支 task/M3-daily-review-reminders；R8 复核基线 e11107d；R8 代码/测试提交 75dd9e3、复核自检 993c68f；用户验收基线 8d1247b1c7a7679d0ff2838dca279e7cc8adc4f7 | **R8 独立复核通过；2026-12-10 用户验收通过；已合并 main。** PR #24 合并提交 `a07be52b73c44f37e6ab8904d71df129cd3bff40`；schema 11 → 12，migration `0012_daily_review_and_calendar` 已进入 main。R8：时钟 16/16、隔离 97/97（含 E2E 82/82、设置清理 4/4）、Toast 32/32。遗留未验证：真实托盘菜单点击、真实整机睡眠、Toast 桌面视觉、Release M3 提醒/托盘/Toast、M1/M2 检查器在 schema 12 上重跑；一次既有 short-resume 时序超时后重跑通过。详见 M3-REPORT.md 第 16、17 节 |
 | M4 | 历史查询与报表 | **第四轮最终独立复核通过；2026-12-11 用户验收通过；PR #25 已合并 main。** 合并提交 `bcf5cde069d334acf9f38a90e2d406c73e7afbd4`；分支 `task/M4-history-reports`，产品代码/测试基线 `c67ec6f`，schema 12 → 13，migration `0013_daily_report_snapshots`。独立门禁全部通过，Debug 真实 WebView2 E2E 83/83 PASS。遗留 Release 便携包、DPI、最小窗口和历史边界见 [M4-REPORT.md](testing/reports/M4-REPORT.md) 第 8、13 节；M5 未启动 |
 | M5 | 附件、清理与备份 | **第三轮最终独立审计通过；2026-12-14 用户明确豁免单独手工验收；PR #27 已合并。** Merge Commit `6d67d56d598475885770947be7715a92568cfdeb`；schema 13 → 15，包含 migration `0014_attachments` 与 `0015_focus_events_independent_retention`；用户已确认 DEC-039、DEC-041、DEC-042。独立实测 workspace 362 passed / 0 failed / 2 ignored、Node 163 passed、Debug WebView2 E2E 142/142 PASS。Release 便携包、真实断电/强制结束、Tauri 启动进程内故障注入、原生文件选择器、DPI/最小窗口及 M1～M4 schema 15 重跑未验证，移交 M6，不记为 M5 通过。详见 M5-REPORT.md 第 13 节 |
-| M6 | 发布与最终验收 | **2026-12-15 最终复核完成；状态仍为「待测试」，不具备直接交给独立审计的条件。** 固定基线 main `6d67d56d598475885770947be7715a92568cfdeb`；分支 `task/M6-01-portable-release`。已实机验证：最终 Release 的便携启动/目录移动/故障路径、真实断网核心子集与后台提醒、T1-04/M1-01 Release UI、A35 Debug 启动故障注入、托盘真实点击/退出、Toast 定时显示、开机启动真实开关与移动后修复、原生文件对话框、DPI 100/125/150% 与 860×640 最小窗口（100%）。未完成：真实整机睡眠、ProcMon 逐进程审计、A36 部分入口、A10 断网完整清单、M0-06-SUP-01 独立审计。详见 [M6-REPORT.md](testing/reports/M6-REPORT.md)；不把未验证项写成通过。 |
+| M6 | 发布与最终验收 | **2026-12-15 最终收尾轮完成；开发自测/证据收口状态「待独立审计」，独立审计与用户验收尚未进行。** 固定基线 main `6d67d56d598475885770947be7715a92568cfdeb`；分支 `task/M6-01-portable-release`。最终 Release 的便携/目录移动/故障路径、T1-04/M1-01 Release UI、A35、托盘/Toast/开机启动、原生文件对话框、DPI 与 860×640 已实测；A10 真实断网 11 项完整流程通过（断网 53 项 + 恢复后 23 项 + 编排 21 项，真实 Wi-Fi 关闭/恢复）；A36 历史入口矩阵已完成；M0-06-SUP-01 独立代码审查记录已同步。A13 与 A42 保持 NOT_VERIFIED，已提供管理员/用户现场步骤；A48 保留历史 Debug + 正式 Sentinel 证据，原验收未要求并发。详见 [M6-REPORT.md](testing/reports/M6-REPORT.md)；不把未验证项写成通过。 |
 
 ## 5. 尚未关闭的风险与决策
 
@@ -165,7 +165,7 @@
 3. **P2-01 残留风险：** 服务端历史没有清理，用户已于 2026-11-30 接受。它不再阻断 PR #8。
 4. **合并授权**后续任务按各自的提交记录单独取得用户合并授权。
 5. **T1-04 复选框视觉观察项**归档冲突时自动化截图中复选框外观为空，用户已知悉并接受，视觉状态沿用原验收记录。
-6. **M0-06-SUP-01 审计状态**代码已在 main；2026-12-15 核对 PR #13 正文为「独立审计尚未进行」，无 review/comment，M0-06-SUP-01-REPORT 仍为「待审计」。这是当前发布门槛阻塞项。
+6. **M0-06-SUP-01 独立代码审查记录已同步。** 审查对象为合并提交 `ab57bcf`，结论为通过并保留环境验证限制，见 [M0-06-SUP-01-REPORT.md 第 11 节](testing/reports/M0-06-SUP-01-REPORT.md#11-独立代码审查补充记录2026-12-15-同步)。PR #13 仍没有 GitHub Review 或评论；原「独立审计记录缺失」阻塞项已解除。M0-06 只读核验仍独立管理、尚未关闭。
 7. **M1-02 Release 回归未重跑：** 现用验证脚本的 schema 期望已由 M1-03 同步到 8，但 M1-02 最近两轮只在 Debug 构建上执行专项、故障注入 E2E 与 Rust/Bridge 回归；重叠定向补正本轮只重跑 Debug 首轮，未重跑重启轮/再次重启轮；Release 便携验证和 T1-02/T1-04 Release UI 端到端尚未在最新提交上复跑。
 8. **M1-02 A3 符号链接未验证：** 本机创建目录符号链接返回 `WinError 1314`，测试显式 SKIP；Junction（重解析 tag `0xA0000003`）已真实构造并验证拒绝。SKIP 不得写成 PASS。
 9. **M1-02 migration 0007 结构调整：** 该 migration 尚未合并或发布，本轮直接增加内部 `write_order` 列；已按旧 0007 初始化的开发库需要重建，正式用户从 schema 6 升级不受影响。
@@ -221,15 +221,12 @@ M5 的三类待决事项已于 2026-12-11 由用户全部确认，当前没有�
 
 ## 6. 下一步执行顺序
 
-1. M2 已完成独立复核、用户验收与合并收口，状态为「验收完成」；[PR #22](https://github.com/shuaikun853-dev/work-kanban/pull/22) 合入 main `4ac65db2f769976a76492408aab0e567d5566dbb`，main 已包含 M2 代码、migration `0011` 与 schema 11。M1-01 [PR #18](https://github.com/shuaikun853-dev/work-kanban/pull/18)，M1-02 [PR #19](https://github.com/shuaikun853-dev/work-kanban/pull/19)（`9d4835c`），M1-03 [PR #20](https://github.com/shuaikun853-dev/work-kanban/pull/20)（`c6ff0d8`）均已合入。
-2. M2 复核与验收记录：独立复核基线 `2d69e608`；R2 阻塞修复 `ddaaede`；复核实测 `ad8725d`（R1～R4 全部通过）；用户验收 2026-12-07 通过。详见 [M2-REPORT.md](testing/reports/M2-REPORT.md) 第 11、12 节。
-3. M3 每日复盘与提醒已完成实现、开发自测、阶段联测、R3～R8 整改、R8 独立复核和用户验收；PR #24 已于 2026-12-10 按用户授权合并至 main，合并提交 a07be52b73c44f37e6ab8904d71df129cd3bff40。R8 时钟 16/16、隔离专项 97/97（含 E2E 82/82）、Toast 32/32。migration 0012 已进入 main。M4 已于 2026-12-10 启动并完成开发自测、A1～A5 阶段联测、第一轮审计修复、第二轮审计修复、第三轮定向修复和第三轮独立审计 P2 定向修复，当前待第四轮（最终）独立复核。
-4. M3 整改后仍待留意：真实托盘菜单点击、真实整机睡眠、Toast 视觉未实测；一次既有 `short-resume` 时序超时后重跑通过；Release M3 提醒/托盘/Toast 未重跑；M1/M2 检查器未在 schema 12 重跑；T1-04 最小窗口已在 R4 复测 11/11 PASS（详见 [M3-REPORT.md](testing/reports/M3-REPORT.md) 第 11 节）。
-5. M0-06-SUP-01 是否补做独立审计由用户决定；在补做并记录 PASS 之前保持待审计 / 待核实。
-6. M2-05 标题栏验收包括右上角最小化、最大化／还原、关闭图标按钮、扩大点击区域和调大 WorkManager 标题字号（DEC-036），已由 Debug 实机、最小窗口检查与用户验收覆盖。
-7. 后续任务仍按阶段取得独立复核、用户验收和合并授权；AI 不擅自合并 PR。
-8. M4-01～M4-03 已完成第四轮最终独立复核、用户验收与合并收口；PR #25 已于 2026-12-11 合并至 main，合并提交 `bcf5cde069d334acf9f38a90e2d406c73e7afbd4`。独立门禁通过、Debug 真实 WebView2 E2E 83/83 PASS；Release 与历史遗留边界仍按 M4-REPORT 披露。
-9. M5 已于 2026-12-11 启动并完成开发自测与阶段联测，随后完成 M5-A01～A06 与第二轮遗留 P1/P2 定点修复（`489fcc3`）：`task/M5-attachments-cleanup-backup` 分支，schema 15（migration `0014_attachments`、`0015_focus_events_independent_retention`）；修复后 `cargo test -p workmanager-core` 303 passed / 0 failed / 2 ignored、workspace 362 passed / 0 failed / 2 ignored，前端 0 错误 0 警告 + 163 Bridge 测试，Windows PowerShell 5.1 Debug 真实 WebView2 E2E **142/142 PASS**（连续三次）。Release、真实断电与 Rust 启动进程内故障注入未验证。第三轮最终独立审计已于 2026-12-14 通过；用户验收进行中，PR #27 保持 OPEN、未合并。
+1. **当前（2026-12-15 最终收尾轮）：** M6 开发自测与证据收口完成，PR #28 保持 OPEN，等待独立最终审计和用户验收；独立审计与用户验收均尚未进行。AI 不合并 PR、不创建 GitHub Release、不宣布用户验收通过。
+2. A13（ProcMon/ETW 逐进程文件写入审计）保持 NOT_VERIFIED；需要管理员权限，按 [M6-遗留人工验证步骤.md](release/M6-遗留人工验证步骤.md) 执行后由审计方和用户确认。
+3. A42（真实整机睡眠/唤醒）保持 NOT_VERIFIED；需要用户现场监护，不要求 RTC 自动唤醒，按 [M6-遗留人工验证步骤.md](release/M6-遗留人工验证步骤.md) 执行。
+4. A36 历史验证入口覆盖矩阵已完成；仅 Debug 专属或历史证据覆盖的边界已在 [M6-REPORT.md](testing/reports/M6-REPORT.md) 明确标记，不得把 Debug 结果写成 Release 重跑。
+5. M0-06 只读核验仍独立管理、尚未关闭；M0-06-SUP-01 独立代码审查记录不替代或关闭 M0-06。
+6. 后续任何阶段仍按“独立审计、用户验收、用户明确合并授权”分别取得；不得合并 PR #28。
 
 ---
 
@@ -238,14 +235,14 @@ M5 的三类待决事项已于 2026-12-11 由用户全部确认，当前没有�
 - 代码写完 ≠ 测试通过。
 - 测试通过 ≠ 独立审计通过。
 - 独立审计通过 ≠ 用户验收通过。
-- **用户合并 PR ≠ 独立审计通过。** PR #13 的合并不构成 M0-06-SUP-01 的审计结论。
+- **用户合并 PR ≠ 独立审计通过。** PR #13 的合并本身不构成 M0-06-SUP-01 的审计结论；本次独立代码审查记录另见报告第 11 节，且不关闭 M0-06 只读核验。
 - **独立审计豁免 ≠ 独立审计通过。** T1-03 的审计门禁由用户豁免，不是审计通过。
 - **独立审计通过 ≠ 允许合并。** T1-04 审计与验收均通过，仍须用户明确授权后才能进入 main。
 - PR Open ≠ 已合并；分支上已有代码 ≠ main 已包含。
 - 未取得用户决定的方案只能标记为建议或待确认。
 - 所有状态变化必须同步更新 DEVELOPMENT_PLAN.md 和 STATUS.md，并保留历史证据。
 
-**当前结论** M1、M2、M3、M4 已完成用户验收并合入 main。M4 最终独立复核基线 `c67ec6f21aedb7a04aab39a416b70600f2a49746`，第四轮最终独立复核通过；用户于 2026-12-11 确认 M4 用户验收通过并授权合并 PR #25。PR #25 已以 Merge Commit 合并至 main，合并提交 `bcf5cde069d334acf9f38a90e2d406c73e7afbd4`。M5 已在 `task/M5-attachments-cleanup-backup` 完成开发自测与阶段联测，并按最终独立审计意见完成 M5-A01～A06 定向修复：schema 15（migration `0014_attachments`、`0015_focus_events_independent_retention`）、附件路径关联、保留清理、执行事件独立一年保留、SQLite 备份恢复与恢复中断自动恢复；第三轮最终独立审计复测 `cargo test --workspace` 362 passed / 0 failed / 2 ignored，前端 Node 163 passed / 0 failed、Svelte 0 errors / 0 warnings、构建通过；Windows PowerShell 5.1 Debug 真实 WebView2 E2E 142/142 PASS。M5 第三轮最终独立审计已于 2026-12-14 通过，当前用户验收进行中，PR #27 OPEN、未合并。Release 便携包、DPI/最小窗口、原生文件选择器真实对话框、真实断电/杀进程及既有 M1～M4 检查器在 schema 15 上的重跑仍按 [M5-REPORT.md](testing/reports/M5-REPORT.md) 第 11、12 节披露为未验证。
+**当前结论** M1～M4 已完成用户验收并合入 main；M5 第三轮最终独立审计通过，用户明确豁免单独手工验收并授权合并，PR #27 已合入 main `6d67d56d598475885770947be7715a92568cfdeb`。M6 在 `task/M6-01-portable-release` 完成最终收尾：最终 Release 便携/目录移动/故障路径、T1-04/M1-01 Release UI、A35、托盘/Toast/开机启动、原生文件对话框、DPI 100/125/150%、860×640、真实断网核心子集与后台提醒已完成；2026-12-15 最终收尾轮补齐 A10 真实断网 11 项全流程，完成 A36 历史入口矩阵，并同步 M0-06-SUP-01 独立代码审查记录。M6 状态登记为「待独立审计」；独立审计和用户验收均未进行，PR #28 OPEN、未合并、未创建正式 Release。A13、A42 保持 NOT_VERIFIED，需管理员/用户现场配合，步骤见 [M6-遗留人工验证步骤.md](release/M6-遗留人工验证步骤.md)；M0-06 只读核验仍未关闭。
 
 
 ## 8. M4 第四轮最终独立复核与用户验收（2026-12-11）

@@ -1,0 +1,111 @@
+{
+  "task": "M6 最终收尾轮（A10 / A13 / A36 / A42 / A48 与 M0-06-SUP-01 审计记录同步）",
+  "date": "2026-12-15",
+  "timeZone": "Asia/Shanghai",
+  "overallStatus": "待独立审计",
+  "independentAudit": "未进行",
+  "userAcceptance": "未进行",
+  "prNumber": 28,
+  "prState": "OPEN",
+  "prHeadAtStart": "d55ab5452626d56d8bba46148ce44c0bddb90320",
+  "artifact": {
+    "exeBytes": 13912576,
+    "exeSha256": "9BF5306ABA8B6C3220DA096FD21F1BE9DA9AB09BBE72F10ECE9E69F33D849337",
+    "zipBytes": 4928195,
+    "zipSha256": "7AD4BD63E60F2FB5FAFFA2431D0E996D99C3B80BB73F22A613BA6D6D90F85120"
+  },
+  "results": {
+    "M0-06-SUP-01": {
+      "status": "PASS",
+      "scope": "独立源代码审查（审计统筹方结论同步）",
+      "auditObject": "ab57bcf7d619e14f6404aeb6a27815335a85fee0",
+      "currentMainAtSync": "6d67d56d598475885770947be7715a92568cfdeb",
+      "limitationsRetained": [
+        "符号链接 os error 1314",
+        "真实 Windows ACL Access Denied 未实测",
+        "SUBST 卷身份环境限制"
+      ],
+      "notes": "未重新执行全部测试；未在 PR #13 新增 GitHub Review 或评论；M0-06 只读核验仍未关闭。"
+    },
+    "A10": {
+      "status": "PASS",
+      "evidenceRoot": "D:\\WorkManager-test-data\\M6-final-20261215-02\\a10-offline-03\\evidence",
+      "realWifiOff": true,
+      "wlanToggleBeforeOff": "On",
+      "wlanToggleAfterOff": "Off",
+      "pingFailedWhileOffline": true,
+      "mainChecks": 53,
+      "afterRestoreChecks": 23,
+      "orchestratorChecks": 21,
+      "networkRestored": true,
+      "cleanupExecuted": false,
+      "itemsCovered": [
+        "创建后编辑工作事项",
+        "多项目批量创建",
+        "当前工作切换",
+        "暂时跳过当前工作",
+        "每日复盘开始",
+        "每日复盘逐项确认",
+        "每日复盘完成",
+        "周报生成",
+        "月报生成",
+        "附件关联",
+        "数据清理预览"
+      ],
+      "earlierAttempts": [
+        {
+          "root": "D:\\WorkManager-test-data\\M6-final-20261215-02\\a10-offline-01",
+          "result": "测试工具失败：DOM 属性校验写成文本校验"
+        },
+        {
+          "root": "D:\\WorkManager-test-data\\M6-final-20261215-02\\a10-offline-02",
+          "result": "断网流程 53/53 通过；外围 PowerShell 汇总因 UTF-8 被按 ANSI 读取误判失败"
+        }
+      ]
+    },
+    "A13": {
+      "status": "NOT_VERIFIED",
+      "isAdmin": false,
+      "procmonInPath": false,
+      "kernelEtwCaptureAttempted": false,
+      "perProcessFileEventsCollected": false,
+      "cDriveEbWebView": {
+        "exists": true,
+        "path": "%LOCALAPPDATA%\\EBWebView",
+        "creationTime": "2024-07-15T15:29:20.1195506+08:00",
+        "lastWriteTime": "2026-12-04T20:10:49.2809145+08:00",
+        "predatesM6ReleaseTests": true
+      },
+      "notes": "只有间接目录与进程命令线观察，不能作为逐进程文件写入证据；管理员步骤见 docs/release/M6-遗留人工验证步骤.md。"
+    },
+    "A36": {
+      "status": "PASS",
+      "scope": "历史验证入口覆盖审计",
+      "notes": "入口清单、通道分类、业务行为和 Release 等价证据已核对；并非全部历史脚本已在最终 Release 重跑，Debug 专属与旧 T1 schema 13 入口作为边界保留。"
+    },
+    "A42": {
+      "status": "NOT_VERIFIED",
+      "isAdmin": false,
+      "actualSleepPerformed": false,
+      "availableSleepStates": [
+        "S3"
+      ],
+      "wakeTimersRequiresAdmin": true,
+      "systemWakePolicyModified": false,
+      "notes": "无用户现场监护，未执行整机睡眠；步骤见 docs/release/M6-遗留人工验证步骤.md。"
+    },
+    "A48": {
+      "status": "PASS",
+      "scope": "历史 Debug + 正式 Sentinel 证据",
+      "concurrentChannelScenarioTested": false,
+      "notes": "原验收未要求 Debug 与 Release 同时运行的竞争场景；保留已有历史证据并明确并发未验证边界。"
+    }
+  },
+  "pending": [
+    "独立最终审计",
+    "用户验收",
+    "A13 管理员 ProcMon/ETW 采集",
+    "A42 用户现场真实睡眠/唤醒",
+    "M0-06 只读核验（独立管理，未关闭）"
+  ]
+}
