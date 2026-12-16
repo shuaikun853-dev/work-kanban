@@ -315,4 +315,33 @@ mod acl {
         fs::write(paths.database_dir.join("probe.txt"), b"ok").expect("恢复后可写");
         fs::remove_file(paths.database_dir.join("probe.txt")).expect("清理探针");
     }
+
+    #[test]
+    fn unwritable_temp_directory_fails_closed_and_recovers_after_acl_restore() {
+        let dir = TestDir::new("fail-closed-unwritable-temp");
+        let paths = dir.release_paths();
+        assert!(paths.temp_dir.is_dir());
+
+        let acl = DenyWriteAcl::apply(&paths.temp_dir);
+        let result = paths.ensure_directories();
+        acl.restore();
+        drop(acl);
+
+        let error = result.expect_err("temp 目录不可写时必须 fail-closed");
+        assert!(
+            matches!(
+                error.code(),
+                "directory-not-writable" | "directory-create-failed" | "directory-inspect-failed"
+            ),
+            "错误码应表达 temp 目录不可写，实际：{} ({error})",
+            error.code()
+        );
+
+        // 恢复权限后必须重新可用；应用会在设置 TEMP/TMP 前先执行这里，失败即停止启动。
+        paths
+            .ensure_directories()
+            .expect("恢复 ACL 后 temp 目录应重新可写");
+        fs::write(paths.temp_dir.join("probe.txt"), b"ok").expect("恢复后可写");
+        fs::remove_file(paths.temp_dir.join("probe.txt")).expect("清理探针");
+    }
 }

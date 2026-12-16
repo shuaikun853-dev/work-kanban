@@ -492,6 +492,20 @@ impl PortablePaths {
         &self.database_file
     }
 
+    /// 把当前进程的 `TEMP`/`TMP` 指向便携 `data/temp`。
+    ///
+    /// 必须在创建 WebView2 等子进程之前调用（A13：WebView2 继承进程 TEMP 创建临时文件）。
+    /// 只修改当前进程环境，不修改 Windows 全局环境变量；目录创建与可写性由调用方先经
+    /// [`Self::ensure_directories`] 验证，失败时不会走到这里。
+    pub fn apply_process_temp_environment(&self) {
+        // SAFETY: 启动路径在创建任何线程/WebView2 子进程之前只调用一次；这里只写当前进程
+        // 环境块，子进程随后继承，不改动系统或用户级环境变量。
+        unsafe {
+            env::set_var("TEMP", &self.temp_dir);
+            env::set_var("TMP", &self.temp_dir);
+        }
+    }
+
     pub fn is_debug_test(&self) -> bool {
         self.mode == RuntimeMode::DebugTest
     }

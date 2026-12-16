@@ -31,28 +31,8 @@ use app_state::AppState;
 /// 应用名称（仅显示用途，不包含用户数据）。
 pub const APP_NAME: &str = "WorkManager";
 
-fn setup_app(app: &mut tauri::App) -> Result<(), Box<dyn Error>> {
-    // 1. 便携路径必须在创建任何 WebView2 窗口之前解析完成，否则 WebView2 可能
-    //    回落到 C 盘默认用户数据目录。
-    let paths = match PortablePaths::resolve_for_current_exe() {
-        Ok(paths) => paths,
-        Err(error) => startup_error::fatal(&format!(
-            "便携路径解析失败，已停止启动。\n\n错误码：{}\n{}",
-            error.code(),
-            error.message
-        )),
-    };
-
-    // 2. 创建并验证完整便携目录布局（含 WebView2 目录可写性）。
-    let paths = match paths.ensure_directories() {
-        Ok(()) => paths,
-        Err(error) => startup_error::fatal(&format!(
-            "便携数据目录不可用，已停止启动。\n\n错误码：{}\n{}",
-            error.code(),
-            error.message
-        )),
-    };
-
+fn setup_app(app: &mut tauri::App, paths: PortablePaths) -> Result<(), Box<dyn Error>> {
+    // 便携路径、目录布局与进程 TEMP/TMP 已在 run() 中、Tauri/WebView2 初始化之前完成。
     // 2.9 上次恢复若在替换数据库 / migration / 清理途中被强制结束，先用恢复前副本回到
     //     操作前状态；该检查必须早于正常数据库初始化、migration 和日报补齐（M5-A03）。
     let recovered_database = match BackupService::recover_interrupted_restore(&paths) {
@@ -235,6 +215,31 @@ fn setup_app(app: &mut tauri::App) -> Result<(), Box<dyn Error>> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // 1. 便携路径必须在创建任何 WebView2 窗口之前解析完成，否则 WebView2 可能
+    //    回落到 C 盘默认用户数据目录。
+    let paths = match PortablePaths::resolve_for_current_exe() {
+        Ok(paths) => paths,
+        Err(error) => startup_error::fatal(&format!(
+            "便携路径解析失败，已停止启动。\n\n错误码：{}\n{}",
+            error.code(),
+            error.message
+        )),
+    };
+
+    // 2. 创建并验证完整便携目录布局（含 WebView2 目录可写性）。
+    let paths = match paths.ensure_directories() {
+        Ok(()) => paths,
+        Err(error) => startup_error::fatal(&format!(
+            "便携数据目录不可用，已停止启动。\n\n错误码：{}\n{}",
+            error.code(),
+            error.message
+        )),
+    };
+
+    // 3. 在 Tauri/WebView2 初始化之前把当前进程的 TEMP/TMP 指向便携 data/temp；
+    //    WebView2 子进程继承该环境变量，不再在系统 TEMP 创建运行时临时文件。
+    paths.apply_process_temp_environment();
+
     let app = tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
             commands::get_database_health,
@@ -296,8 +301,8 @@ pub fn run() {
             commands::maintenance::create_backup,
             commands::maintenance::restore_backup,
         ])
-        .setup(|app| {
-            setup_app(app)?;
+        .setup(move |app| {
+            setup_app(app, paths)?;
             Ok(())
         })
         .build(tauri::generate_context!())
