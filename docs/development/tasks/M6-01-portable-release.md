@@ -8,10 +8,10 @@
 - **任务分支：** `task/M6-01-portable-release`
 - **固定开工基线：** main / `6d67d56d598475885770947be7715a92568cfdeb`
 - **前置条件：** M5 PR #27 已合并至 main。M5 第三轮最终独立审计通过；用户于 2026-12-14 明确豁免 M5 单独手工验收并授权合并。豁免不是 M5 用户验收通过。
-- **PR：** [#28](https://github.com/shuaikun853-dev/work-kanban/pull/28)，本 PR 承载整个 M6（M6-01～M6-06），当前未合并。
+- **PR：** [#28](https://github.com/shuaikun853-dev/work-kanban/pull/28)，本 PR 承载整个 M6（M6-01～M6-06）；用户于 2026-12-17 以 DEC-043 专项授权修复后合并并正式发布，合并提交/正式 Tag 与资产生效状态以 GitHub 实际记录为准。
 - **当前 schema：** 15（migration 0014、0015 已在 main）。
 
-> **2026-12-15 最终复核更新：** 本文件是 M6-01 任务说明及阶段执行记录。最终复核的 A1/A2 构建哈希和 A4 整目录移动证据已更新；M6-02～M6-06 的扩展复核结果以 [M6-REPORT.md](../../testing/reports/M6-REPORT.md) 为准。本文件原“本次范围/明确排除”是 M6-01 当时的边界，不限制后续 M6 阶段联测。
+> **2026-12-17 最终收口更新：** A13 WebView2 继承系统 TEMP 的根因已修复：在便携目录校验/创建成功后、Tauri/WebView2 首次初始化前，将当前进程的 `TEMP`/`TMP` 指向 EXE 同级 `data\temp`，子进程继承；不修改用户级/系统级环境变量。合并前最终候选 `9a2e5db` 已通过定向回归、全工作区测试、Release/便携/异常/整目录移动与进程环境自动化验证（证据 [final-20261217](../../testing/reports/M6-assets/final-20261217/README.md)）。用户以 [DEC-043](../../decisions/DECISIONS.md) 豁免本次修复后的重复独立审计与剩余人工验收并授权合并发布；豁免不记为 PASS。下方 A1～A7 已更新为 2026-12-17 候选结果；旧 2026-12-15/16 证据作为历史保留在 [M6-REPORT.md](../../testing/reports/M6-REPORT.md) 和历史提交中。
 
 ## 阶段执行授权（2026-12-14，取代原“单任务停止”规则）
 
@@ -69,13 +69,22 @@ Release 构建命令：`npm run tauri build -- --no-bundle`。现有产物为 `t
 
 | 编号 | 用户操作或检查 | 预期结果 | 状态 | 实际证据 |
 |---|---|---|---|---|
-| A1 | 从固定基线构建 Release | `npm run tauri -- build --no-bundle` 成功；记录版本、EXE 路径、大小和 SHA-256 | 通过 | 最终复核构建退出码 0，版本 0.1.0；`target/release/workmanager.exe` 13,912,576 字节，SHA-256 `9BF5306ABA8B6C3220DA096FD21F1BE9DA9AB09BBE72F10ECE9E69F33D849337`；Debug 最终复核构建退出码 0（A35 用） |
-| A2 | 检查绿色便携包 | 解压后有可直接双击的 EXE 和简短使用说明；不需要安装器；包内不包含用户数据或历史测试数据 | 通过 | 由 `scripts/release/build-portable.ps1` 生成；最终 ZIP 4,928,195 字节，SHA-256 `7AD4BD63E60F2FB5FAFFA2431D0E996D99C3B80BB73F22A613BA6D6D90F85120`；解压后仅 3 个文件（EXE、使用说明、第三方许可证说明），无 `data/`、无数据库、无日志；ZIP 内 EXE SHA-256 与构建产物一致 |
-| A3 | 首次启动便携包 | 在 D 盘隔离目录启动真实 Release EXE；自动创建 EXE 同级 `data/`、数据库和 WebView2 目录；数据库 schema 为 15；应用可正常打开和退出 | 通过 | `verify-release-portable.ps1` case1：`data/` 及 7 个子目录创建，`work.db` 282,624 字节，`user_version=15`、migration 1～15 名称全部匹配、integrity_check=ok、foreign_key_check 无违规；WebView2 目录 24 个条目；真实 quit_app 退出码 0 |
-| A4 | 整目录移动 | 在隔离目录路径 A 写入虚构数据并关闭应用；将整个应用目录移动到路径 B；从 B 启动后原数据可读、新数据可写且重启后仍存在；路径记录指向 B，不依赖 A | 通过 | 2026-12-15 最终 Release：A 创建 1 个项目、1 个工作事项、子任务、今日计划、当前工作、进度、附件和手动备份；A 退出码 0 后整目录移动到 B；B 可读上述数据、附件、备份和 WebView2 profile，新增工作事项后退出码 0；B 重启再验证退出码 0；A 路径消失且父目录为空；移动前后数据库字节/SHA-256 一致（F1AAEFB5…），附件磁盘文件哈希不变。原始证据见 `D:\WorkManager-test-data\M6-audit-20261215-01\move-test-2\evidence\move-summary.json` |
-| A5 | 便携路径边界 | 数据库、缓存、日志、临时、备份和 WebView2 数据均位于 B 下的 `data/`；没有因本次运行新增的 AppData、LocalAppData、系统 Temp 或其他盘回退 | 通过（范围为本次运行核查） | 应用自报 `dataRoot`/`databasePath`/`webview2DataDir` 均在 B；`data/{database,config,logs,cache,temp,backups}` 全部存在，WebView2 profile 位于 B 的 `data/cache/webview2/EBWebView`；`%LOCALAPPDATA%\com.workmanager.portable` 与 `%APPDATA%\com.workmanager.portable` 均不存在。AppData\Local\EBWebView 为验证前已存在的目录，来源未确认，已在 A6 WARN 中披露；完整 C 盘写入审计由 M6-02 负责 |
-| A6 | 现有 Release 便携验证 | `verify-release-portable.ps1` 在 schema 15 下真实执行；PASS/FAIL/WARN 按实际结果记录，不能把 WARN 写成 PASS | 通过（含 1 项 WARN） | 修正 `VerifyCommon.ps1` 的 schema 期望 13→15 并补 `0014_attachments`、`0015_focus_events_independent_retention`，未放宽其他断言；实跑 TOTAL=107、PASS=91、FAIL=0、WARN=1、INFO=15、OVERALL=PASS、退出码 0。WARN：`C:\Users\<user>\AppData\Local\EBWebView` 在验证前已存在（创建 2024-07-15，最后写入 2026-12-04），本次未变化，来源需人工确认；如实保留为 WARN |
-| A7 | 变更质量门禁 | 若改动代码/脚本，运行受影响测试、`cargo fmt --all -- --check`、`npm run check`、`npm run build` 和 `git diff --check`；无关门禁不为凑数量而重复执行 | 通过 | `cargo fmt --all -- --check`=0；`npm run check`=0（svelte-check 0 错误 0 警告、Design Token 49/49）；`npm run build`=0；`git diff --check`=0 |
+| A1 | 从固定基线构建 Release | `npm run tauri -- build --no-bundle` 成功；记录版本、EXE 路径、大小和 SHA-256 | 通过 | 2026-12-17 合并前候选 `9a2e5db` 构建退出码 0，版本 0.1.0；`target/release/workmanager.exe` 13,914,112 字节，SHA-256 `891F38C361EF7E9D9128C18E28D7A6857CF80552A40A1BB2CAD2D2C197E9EF53`。合并后正式构建哈希以 GitHub Release v0.1.0 为准 |
+| A2 | 检查绿色便携包 | 解压后有可直接双击的 EXE 和简短使用说明；不需要安装器；包内不包含用户数据或历史测试数据 | 通过 | 2026-12-17 `scripts/release/build-portable.ps1` 生成 `target/release/WorkManager-portable-0.1.0.zip`，4,928,635 字节，SHA-256 `B97A5C3F66475AD687990A5E453E986149375F64A8DAE2DA7DD572C9E9DF0E92`；解压后仅 `WorkManager-portable-0.1.0/` 下 3 个文件（EXE、使用说明、第三方许可证说明），无 `data/`、无数据库、无日志、无测试数据；ZIP 内 EXE 哈希与构建产物一致 |
+| A3 | 首次启动便携包 | 在 D 盘隔离目录启动真实 Release EXE；自动创建 EXE 同级 `data/`、数据库和 WebView2 目录；数据库 schema 为 15；应用可正常打开和退出 | 通过 | 2026-12-17 解压候选：`verify-release-portable.ps1` 退出码 0（107 = 91 PASS / 0 FAIL / 1 WARN / 15 INFO）；首次运行创建 `data` 及全部子目录，`work.db` 282,624 字节，user_version=15、15 条 migration、integrity_check=ok、外键 0 违规；应用正常退出码 0 |
+| A4 | 整目录移动 | 在隔离目录路径 A 写入虚构数据并关闭应用；将整个应用目录移动到路径 B；从 B 启动后原数据可读、新数据可写且重启后仍存在；路径记录指向 B，不依赖 A | 通过 | 2026-12-17 候选：`move-test` 40/40 必须检查通过；A 创建项目、工作事项、子任务、今日计划、当前工作、进度、附件和手动备份，退出码 0；A→B 后 B 读回全部并新增事项、退出码 0；B 重启再验证退出码 0；A 路径消失，dataRoot/databasePath/webview2DataDir 均指向 B，附件磁盘文件哈希不变。详见 [final-20261217/evidence.json](../../testing/reports/M6-assets/final-20261217/evidence.json) |
+| A5 | 便携路径边界 | 数据库、缓存、日志、临时、备份和 WebView2 数据均位于便携 `data/`；没有因本次运行新增的 AppData、LocalAppData、系统 Temp 或其他盘回退 | 通过（自动化进程环境与文件观察范围） | 2026-12-17 候选以**故意错误**的 D 盘继承 TEMP/TMP 启动：WorkManager 进程与 6/6 个 WebView2 子进程的 TEMP/TMP 均被产品指向 EXE 同级 `data/temp`；诱饵目录 0 文件；运行中 `data/temp` 观察到 1 个瞬态 UUID `.tmp`、退出后 0 文件；用户级/系统级环境变量不变；A→B 后同样 23/23 通过，路径自动跟随 B。未重采管理员级 ProcMon，按 DEC-043 豁免并披露；C 盘既有 `EBWebView` 仍按 A6 WARN 保留 |
+| A6 | 现有 Release 便携验证 | `verify-release-portable.ps1` 在 schema 15 下真实执行；PASS/FAIL/WARN 按实际结果记录，不能把 WARN 写成 PASS | 通过（含 1 项 WARN） | 2026-12-17 解压候选实跑退出码 0：TOTAL=107、PASS=91、FAIL=0、WARN=1、INFO=15、OVERALL=PASS；WARN 仍是验证前已存在且本次未变化的 `%LOCALAPPDATA%\EBWebView`，来源未归因，不写成 PASS |
+| A7 | 变更质量门禁 | 运行受影响测试、`cargo fmt --all -- --check`、`npm run check`、`npm run build` 和 `git diff --check` | 通过 | 2026-12-17：`cargo fmt --all -- --check`=0；`cargo check --workspace --all-targets`=0；`cargo test --workspace --no-fail-fast`=0（364 passed / 0 failed / 2 ignored）；`npm run check`=0（svelte-check 0 错误 0 警告，Node 契约/Design Token 163 项通过）；`npm run build`=0；`git diff --check`=0 |
+
+## 2026-12-17 A13 增补验收
+
+| 编号 | 用户操作或检查 | 预期结果 | 状态 | 实际证据 |
+|---|---|---|---|---|
+| A13-1 | 在错误继承 TEMP/TMP 下启动解压 Release；读取当前进程与 WebView2 子进程环境并观察目录 | 进程与子进程 TEMP/TMP 指向 EXE 同级 data/temp；诱饵目录无写入；便携 data/temp 出现并清理瞬态文件 | 通过（自动化） | WorkManager 1/1、WebView2 6/6 进程可读且 TEMP/TMP 均为便携 data/temp；诱饵 0 文件；便携 temp 1 个瞬态文件、退出后 0；23/23；证据 [final-20261217/README.md](../../testing/reports/M6-assets/final-20261217/README.md) |
+| A13-2 | 整目录 A→B 后重复上述环境/临时文件检查 | 使用 B 的新便携 data/temp，不回退 A 或继承的系统 TEMP | 通过（自动化） | 移动后 23/23；1/1 应用进程与 6/6 WebView2 子进程的 TEMP/TMP 均为 B 的 data/temp；诱饵 0 文件；便携 temp 1 个瞬态文件；数据库 schema 15/完整性 ok/外键 0 |
+| A13-3 | 已初始化隔离副本的 data/temp 被 ACL 拒绝写入时启动 | 启动前明确失败；不创建 WebView2；不改 TEMP/TMP 为先；数据库不变 | 通过（自动化） | 18/18；原生对话框「WorkManager 启动失败」，错误码 `directory-inspect-failed`（真实路径检查拒绝访问），退出码 1，0 个子进程，数据库哈希不变，应用仍为诱饵环境；ACL 已在 finally 恢复 |
+| A13-4 | 管理员级 ProcMon 全事件重采 | 可无交互执行；若须人工 UAC 则按用户决定豁免并如实披露 | 用户豁免（不是 PASS） | 当前会话非管理员；未进行需人工 UAC 的管理员级重采。按 DEC-043 使用当前权限下的 PEB 环境读取、临时文件观察、ACL 异常路径和既有证据；旧管理员采集的对象是 2026-12-15 旧候选，不写成新候选重跑 |
 
 ## 测试数据与安全约束
 

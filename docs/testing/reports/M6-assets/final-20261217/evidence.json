@@ -1,0 +1,144 @@
+{
+  "date": "2026-12-17",
+  "timezone": "Asia/Shanghai",
+  "authorization": "DEC-043 (M6 only)",
+  "preMergeHead": "9a2e5db4c3780dbeb65c0e537e2d634a7399b927",
+  "preMergeTree": "55a856296a0311e94c8ef332a51207bd84894b0b",
+  "skills": {
+    "ponytail": {
+      "level": "full",
+      "repository": "https://github.com/DietrichGebert/ponytail",
+      "path": "skills/ponytail/SKILL.md",
+      "readAtCommit": "c01848810e995f356b91dfcf5d1d24fa8c5dda67"
+    },
+    "mattPocockImplement": {
+      "repository": "https://github.com/mattpocock/skills",
+      "path": "skills/engineering/implement/SKILL.md",
+      "readAtCommit": "61703f8f71d668e40369940cc95e0d758d02e67b"
+    }
+  },
+  "candidateBuild": {
+    "version": "0.1.0",
+    "command": "npm run tauri -- build --no-bundle",
+    "exitCode": 0,
+    "exe": {
+      "path": "target/release/workmanager.exe",
+      "bytes": 13914112,
+      "sha256": "891F38C361EF7E9D9128C18E28D7A6857CF80552A40A1BB2CAD2D2C197E9EF53"
+    },
+    "zip": {
+      "path": "target/release/WorkManager-portable-0.1.0.zip",
+      "bytes": 4928635,
+      "sha256": "B97A5C3F66475AD687990A5E453E986149375F64A8DAE2DA7DD572C9E9DF0E92",
+      "topLevelDirectory": "WorkManager-portable-0.1.0",
+      "files": [
+        "WorkManager.exe",
+        "使用说明.txt",
+        "第三方许可证说明.txt"
+      ],
+      "unexpectedEntries": []
+    },
+    "note": "Hashes identify the pre-merge candidate used for the merge gate. After merge, rebuild from the final main merge commit and publish the actual hashes in GitHub Release v0.1.0."
+  },
+  "qualityGates": {
+    "cargoFmtCheck": {"exitCode": 0},
+    "cargoCheckWorkspaceAllTargets": {"exitCode": 0},
+    "cargoTestWorkspace": {"exitCode": 0, "passed": 364, "failed": 0, "ignored": 2},
+    "a13TargetedTests": {"exitCode": 0, "databaseFailClosed": 9, "processTempEnv": 1},
+    "npmCheck": {"exitCode": 0, "svelteCheckErrors": 0, "svelteCheckWarnings": 0, "nodeContractTestsPassed": 163},
+    "npmBuild": {"exitCode": 0},
+    "gitDiffCheck": {"exitCode": 0}
+  },
+  "releasePortable": {
+    "exitCode": 0,
+    "total": 107,
+    "pass": 91,
+    "fail": 0,
+    "warn": 1,
+    "info": 15,
+    "overall": "PASS",
+    "warnItem": "pre-existing C:\\Users\\...\\AppData\\Local\\EBWebView not changed by this run; source not attributed",
+    "database": {"userVersion": 15, "integrityCheck": "ok", "foreignKeyViolations": 0, "migrations": 15}
+  },
+  "releaseFaults": {
+    "exitCode": 0,
+    "total": 73,
+    "pass": 64,
+    "fail": 0,
+    "warn": 0,
+    "info": 9,
+    "overall": "PASS"
+  },
+  "a13TempBoundary": {
+    "purpose": "Launch candidate with deliberately wrong inherited TEMP/TMP on D; verify actual process and WebView2 environments plus portable transient files.",
+    "beforeMove": {
+      "pass": true,
+      "checkCount": 23,
+      "appProcessTempTmpEqualPortableTemp": true,
+      "webView2ProcessCount": 6,
+      "webView2ProcessesReadable": 6,
+      "allReadableWebView2TempTmpEqualPortableTemp": true,
+      "decoyFilesObserved": 0,
+      "portableTempTransientFilesObserved": 1,
+      "portableTempAfterExitFileCount": 0,
+      "globalUserAndMachineTempTmpUnchanged": true,
+      "dataDirectoriesCreated": ["backups", "cache", "config", "database", "logs", "temp"],
+      "nestedDirectoriesCreated": ["cache/webview2"],
+      "database": {"userVersion": 15, "integrityCheck": "ok", "foreignKeyViolations": 0, "migrations": 15}
+    },
+    "afterMove": {
+      "pass": true,
+      "checkCount": 23,
+      "appProcessTempTmpEqualNewPortableTemp": true,
+      "webView2ProcessCount": 6,
+      "webView2ProcessesReadable": 6,
+      "allReadableWebView2TempTmpEqualNewPortableTemp": true,
+      "decoyFilesObserved": 0,
+      "portableTempTransientFilesObserved": 1,
+      "portableTempAfterExitFileCount": 0,
+      "globalUserAndMachineTempTmpUnchanged": true,
+      "database": {"userVersion": 15, "integrityCheck": "ok", "foreignKeyViolations": 0, "migrations": 15}
+    }
+  },
+  "tempUnwritable": {
+    "pass": true,
+    "checkCount": 18,
+    "errorCode": "directory-inspect-failed",
+    "dialogTitle": "WorkManager 启动失败",
+    "exitCode": 1,
+    "childProcessesBeforeFailure": 0,
+    "appEnvironmentStillInheritedDecoyOnFailure": true,
+    "databaseUnchanged": true,
+    "aclRestored": true
+  },
+  "moveAndPersistence": {
+    "exitCode": 0,
+    "checks": 40,
+    "failedChecks": 0,
+    "aExitCode": 0,
+    "bExitCode": 0,
+    "bRestartExitCode": 0,
+    "aPathGone": true,
+    "dataRootJoinedB": true,
+    "webView2PathJoinedB": true,
+    "attachmentOriginalUnchanged": true,
+    "createdAndReadBack": ["project", "work item", "subtask", "daily plan", "current work", "work log", "attachment", "manual backup"],
+    "persistedAcrossMoveAndRestart": true
+  },
+  "offlineRegressionReuse": {
+    "date": "2026-12-16",
+    "codeCommit": "9a2e5db4c3780dbeb65c0e537e2d634a7399b927",
+    "candidateExeSha256": "15C63866238715C2A342FEC1DC76A6EC53D48473788B4F055A126DA5E6968D5B",
+    "offlineChecksPassed": 53,
+    "afterNetworkRestoreChecksPassed": 23,
+    "orchestrationChecksPassed": 21,
+    "pass": true,
+    "note": "Reused existing real WLAN-off evidence for the same fixed code commit. This 2026-12-17 round did not change Wi-Fi or network state."
+  },
+  "waivedNotReportedAsPass": [
+    "Repeat independent audit after A13 fix (user waiver; historical 2026-12-16 audit BLOCKED is preserved for old HEAD 6439b953)",
+    "Administrator-level ProcMon re-collection requiring UAC (current session non-admin; replaced by automated PEB environment probe and temp-file observation)",
+    "Manual remaining acceptance items including A42 manual sleep/wake/long sleep/observations, DPI/Toast/tray/native dialog/autostart/window drag/power-loss/disk unmount and user checklist",
+    "Full rerun of every historical M0-M5 suite on final rebuilt binary"
+  ]
+}

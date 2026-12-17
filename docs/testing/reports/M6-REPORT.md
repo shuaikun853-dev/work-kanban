@@ -1,5 +1,67 @@
 # M6 测试报告：发布与最终验收
 
+> **2026-12-17 当前状态：** M6 已按用户 2026-12-17 [DEC-043](../../decisions/DECISIONS.md) 专项授权与豁免收口，WorkManager V1（0.1.0）正式发布。当前技术核验以本节及第 15 节为准；下方原来的 2026-12-15/16 报告全部作为历史快照保留，不改写其原始版本、哈希与当时结论。
+
+## 15. 2026-12-17 最终收口（当前有效）
+
+### 15.1 用户专项授权、豁免与核验口径
+
+- 用户 2026-12-17 以 DEC-043 专项授权：修复 A13；修改必要代码/测试/文档；提交并推送现有 `task/M6-01-portable-release` 分支；在必要自动化验证通过后直接以 **Merge Commit** 合并 PR #28 到 `main`；从最终合并提交构建、核验正式绿色便携版，创建正式 Tag 与 GitHub Release 并上传 ZIP 和 SHA-256 校验文件。授权仅限本次 M6，不扩展其他任务；不强推、不绕过 PR 或 GitHub 保护。
+- **独立审计豁免：** 用户明确豁免本次修复后的重复独立审计，由自动化回归与代码自查完成最终技术核验。**这不是独立审计通过。** 2026-12-16 独立审计针对旧提交 `6439b953851b71f909a24db9749499bc1fb89c47` 的 A13 BLOCKED 结论保留为历史；旧管理员 ProcMon 采集针对旧候选 `9BF5306A…`，不写成新候选重跑。
+- **人工验收豁免：** 用户明确豁免 A42 人工睡眠/唤醒、五分钟真实长睡眠、人工观察提醒横幅/托盘、真实多次唤醒；DPI 100%/125%/150% 人工视觉、Toast 视觉、真实托盘菜单点击、原生文件对话框人工确认、开机启动人工验证、人工拖动窗口、人工断电、真实磁盘卸载、用户本人逐条操作验收清单及其他需本人操作的非核心验证。既有证据按其版本复用；未覆盖边界与豁免统一记为「用户豁免」，**不改成 PASS，也不宣称完整人工验收通过**。
+- **A10：** 沿用既有同一修复代码提交 `9a2e5db` 的 2026-12-16 真实验证（断网 53/53、网络恢复 23/23、总编排 21/21，`pass=true`）。本轮不要求用户关闭 Wi-Fi，**未主动改变本机网络状态**，未把旧运行写成 2026-12-17 重新执行。
+- **管理员级 ProcMon：** 当前会话非管理员，重新进行管理员级 ProcMon 全事件采集须人工确认 UAC；按 DEC-043 豁免该项重复采集并明确披露未重新完成管理员级全事件采集。使用当前权限可完成的真实 Release 进程/子进程环境读取、临时文件与目录观察、ACL 异常路径和整目录移动自动化证据。
+- **本轮未重做：** 未重新开展 M0～M5 全阶段审计或全量历史套件，未重新打开已关闭历史问题，未修改数据库 schema 或业务功能。未发现已确认的数据丢失、数据损坏、错误删除或新的跨盘应用数据写入。
+
+### 15.2 A13 根因与最小修复
+
+**旧缺陷（2026-12-16 独立审计确认）：** Windows `WebView2` 子进程继承应用进程的系统 `TEMP`，在 `E:\CodexData\temp`（非便携 `data\temp`）创建 `DeleteOnClose` 瞬态文件；普通用户环境的系统 TEMP 可能在 C 盘，违反 D 盘绿色便携路径要求。
+
+**修复（提交 `9a2e5db4c3780dbeb65c0e537e2d634a7399b927`）：**
+
+- `crates/workmanager-core/src/portable_paths.rs`：仅新增 `PortablePaths::apply_process_temp_environment()`，把当前进程 `TEMP`、`TMP` 设置为已解析、已校验的 EXE 同级绝对 `data\temp`。不新增依赖，不改写路径解析/信任边界/数据库/备份/附件逻辑。
+- `src-tauri/src/lib.rs`：把便携路径解析和 `ensure_directories()`（包含全部目录创建、真实存储位置校验及 `data\temp` 写探针）从 `.setup` 提前到 `run()`；**完成之后、`tauri::Builder::default()` 与 WebView2 首次初始化之前** 调用设置；`setup_app(app, paths)` 通过 move 闭包接收已验证路径，之后的事件循环、数据库、托盘、调度器逻辑保持原顺序。
+- **失败语义：** `ensure_directories()` 对 `data\temp` 写入探针；目录已被文件阻塞、真实路径检查失败或 ACL 拒绝写入时，在设置 `TEMP`/`TMP` 之前由既有 `startup_error::fatal` 显示「WorkManager 启动失败」并退出，不回退到系统 Temp、C 盘、AppData 或其他盘。
+- **线程安全与 Windows：** 使用 Rust 1.100 的 `std::env::set_var`（edition 2024 需 `unsafe`）；其标准库文档明确该函数在 Windows 的单线程与多线程程序中均 sound。实现仍放在任何 WebView2/子进程创建之前，并只写当前进程环境块；不调用系统/用户级环境 API，后续子进程自然继承，整目录移动后由新 EXE 位置重新解析并重新设置。
+- **回归测试：** 新增 `crates/workmanager-core/tests/process_temp_env.rs`（当前进程 TEMP/TMP 等于便携 temp，`cmd.exe` 子进程继承）；`database_fail_closed.rs` 新增 `data\temp` ACL 拒绝写时 `ensure_directories()` fail-closed、恢复 ACL 后可写的回归。早期 Red 记录（旧实现缺方法导致回归测试编译失败）保留在 `D:\WorkManager-test-data\M6-tempfix-red.log`；修复后 Green 及各阶段日志保留。
+
+### 15.3 本轮实际验证
+
+| 项目 | 实际结果（2026-12-17，合并前最终候选） | 原始证据 |
+|---|---|---|
+| 定向 Rust 回归 | 退出码 0；`database_fail_closed` 9/9（含新增 temp ACL）、`process_temp_env` 1/1 | `logs\cargo-test-workspace.log` 与定向输出 |
+| Rust 质量门禁 | `cargo fmt --all -- --check` 退出码 0；`cargo check --workspace --all-targets` 退出码 0；`cargo test --workspace --no-fail-fast` 退出码 0，**364 passed / 0 failed / 2 ignored** | `logs\cargo-check.log`、`logs\cargo-test-workspace.log` |
+| 前端 | `npm run check` 退出码 0：svelte-check 0 错误/0 警告；Node 契约与 Design Token 测试 163 项通过；Design Token 静态扫描 42 文件 0 违规。`npm run build` 退出码 0 | 本轮命令输出（`logs\npm-build.log`） |
+| Release 构建 | `npm run tauri -- build --no-bundle` 退出码 0（331.6 秒），版本 0.1.0；候选 EXE 13,914,112 字节，SHA-256 `891F38C361EF7E9D9128C18E28D7A6857CF80552A40A1BB2CAD2D2C197E9EF53` | `logs\build-release-candidate.log` |
+| 绿色便携包 | `build-portable.ps1` 退出码 0；ZIP 4,928,635 字节，SHA-256 `B97A5C3F66475AD687990A5E453E986149375F64A8DAE2DA7DD572C9E9DF0E92`；全新解压只含 `WorkManager-portable-0.1.0/` 下 EXE、使用说明、第三方许可证说明三文件；无 `data`、数据库、日志、测试数据；ZIP 内 EXE 哈希一致 | `logs\build-portable-candidate.log`、`target/release/WorkManager-portable-0.1.0.release.json` |
+| Release 便携验证（解压 ZIP 的 EXE） | 退出码 0；TOTAL=107、PASS=91、FAIL=0、WARN=1、INFO=15、OVERALL=PASS；首次运行/重启、schema 15、15 条 migration、integrity_check=ok、外键 0；WARN 仍为验证前已存在且本次未变化的 C 盘 `EBWebView`，来源未归因，不写成 PASS | `release-portable\summary.json` |
+| Release 启动异常路径（解压 ZIP 的 EXE） | 退出码 0；TOTAL=73、PASS=64、FAIL=0、WARN=0、INFO=9；损坏库、零字节库、data 被文件阻塞、work.db 为目录、数据库目录 ACL 拒绝与原文件保护均通过 | `release-faults\summary.json` |
+| A13 运行时进程环境 — 移动前 | 23/23 通过。测试故意将继承的 `TEMP`/`TMP` 设为 D 盘诱饵目录（**未预设正确便携 TEMP**）；真实 Release 启动后只读 PEB 探针显示 WorkManager 1/1 进程及 **6/6 个 WebView2 子进程**的 `TEMP`/`TMP` 均为 `...\data\temp`；诱饵目录 0 文件且元数据不变；便携 temp 观察到 1 个 `DeleteOnClose` UUID `.tmp` 瞬态文件，正常退出后 0 文件；用户级/系统级环境变量前后不变；data 下 backups/cache/config/database/logs/temp 及 cache\webview2 均创建；退出码 0；DB schema 15 / ok / 外键 0 | `temp-boundary-before-move-02\evidence\temp-boundary-summary.json`、同目录 `health.json`、日志 |
+| A13 运行时进程环境 — A→B 移动后 | 23/23 通过。移动后的 WorkManager 1/1 进程与 6/6 个 WebView2 子进程的 `TEMP`/`TMP` 均为 **B 路径下新的 `data\temp`**；诱饵 0 文件；B 的 `data\temp` 观察到 1 个瞬态 `.tmp`，退出后 0 文件；退出码 0；DB schema 15 / integrity ok / 外键 0；全局环境变量不变 | `temp-boundary-after-move\evidence\temp-boundary-summary.json` |
+| `data\temp` 不可写异常 | 18/18 通过。对已初始化隔离副本的 temp 目录施加当前用户拒绝写 ACL 后以错误继承 TEMP/TMP 启动：应用在创建 WebView2 前显示原生「WorkManager 启动失败」对话框，错误码 `directory-inspect-failed`（真实路径检查因 ACL 拒绝访问），明确说明便携数据目录不可用并指向 `data\temp`；退出码 1，0 个子进程，数据库字节/SHA-256 未变，应用进程仍保持继承的诱饵 TEMP/TMP（证明显式失败在设置环境前），ACL 在 finally 恢复且写能力恢复 | `temp-unwritable-test-02\evidence\temp-unwritable-summary.json`、`failure-stdout.log`、`failure-stderr.log` |
+| 整目录 A→B 移动与持久化 | `move-test` 40/40 必须检查通过；A 创建项目、工作事项、子任务、今日计划、当前工作、进度、附件和手动备份并退出 0；移后 B 通过真实 Release IPC 读回附件/数据，新增工作并退出 0；B 重启再次读回并退出 0；A 原路径消失，dataRoot/databasePath/webview2DataDir 均为 B；外部附件原件哈希前后不变 | `move-test\evidence\move-summary.json` |
+| 数据库 | 新建/移动/重启后的隔离数据库均 schema **15**、15 条 migration、`integrity_check=ok`、外键违规 **0**；无空库覆盖/新回退路径 | 各 summary 的 databaseProbe 与 `move-test` 阶段结果 |
+| A10 离线回归复用 | 同一修复代码提交 `9a2e5db` 的 2026-12-16 真实 WLAN 关闭验证：断网 53/53、恢复网络后 23/23、及外层检查 21/21 全通过，`pass=true`；本轮不改动 Wi-Fi 状态 | 历史原始根 `D:\WorkManager-test-data\M6-final-20261216-01\a10-offline-01\evidence\a10-offline-summary.json`（哈希 `15C63866…` 为当时候选构建，不冒充本轮重建 EXE） |
+| Git/包含内容 | `git diff --check 6439b95..HEAD` 退出码 0；提交范围仅 A13 修复 4 文件加文档/证据；ZIP 白名单检查通过；未包含密钥、个人数据库、附件、日志或源码 | Git 历史、`logs\build-portable-candidate.log` |
+
+**测试工具问题（非产品缺陷，原始记录保留）：** `temp-boundary-before-move` 首次运行仅因 PowerShell 将 Python 环境探针的 JSON 数组包装为 `{value,Count}` 导致形状断言失败；当时 6 个 WebView2 的实际 TEMP/TMP 已正确。修正结果展开后 `-02` 通过 23/23。`temp-unwritable-test` 首次把合法 fail-closed 错误集合写窄为只接受 `directory-not-writable`，产品实际返回同一既有集合中的 `directory-inspect-failed`；按单元测试同一集合修正后 `-02` 通过 18/18。两次均未修改产品代码或放宽真实行为，只修正验证脚本自身检查；未伪造成通过。
+
+### 15.4 候选与正式产物
+
+- 合并前最终候选（用于合并门禁）位于 `target/release/WorkManager-portable-0.1.0.zip` 与 `target/release/workmanager.exe`；EXE `891F38C361EF7E9D9128C18E28D7A6857CF80552A40A1BB2CAD2D2C197E9EF53`（13,914,112 字节），ZIP `B97A5C3F66475AD687990A5E453E986149375F64A8DAE2DA7DD572C9E9DF0E92`（4,928,635 字节）。本机重建可能造成哈希变化，**此两值仅标识合并前验证候选，不冒称合并后正式发布包**。
+- 按 DEC-043，PR #28 以 Merge Commit 合并后，从**最终 main 合并提交**重新执行 Release 构建与 `build-portable.ps1`，对最终 ZIP 再做解压启动冒烟、ZIP 三文件白名单/EXE 内哈希、数据库 schema 15/完整性/外键与 SHA-256 校验；正式 EXE/ZIP 的权威 SHA-256、最终 main 合并提交 SHA、Tag 与 Release 链接记录在 GitHub Release **v0.1.0**（中文说明、ZIP 与 `.sha256` 文件）及本 PR 的发布收口记录。正式版本保持 **0.1.0**，不擅自改版本号；Tag/Release 非 Draft、非 Pre-release。
+
+### 15.5 最终状态、豁免与剩余边界
+
+- **M6 状态：** 按用户 DEC-043 的专项授权、自动化验证和豁免收口；**用户豁免项目不记 PASS，独立审计未重新通过，A42 等人工覆盖边界仍如实披露。** WorkManager V1 0.1.0 可按授权用于个人日常使用；合并/正式发布实际状态、最终 SHA、Release URL、正式哈希与回下载复核见 GitHub 记录和最终交付表。
+- **已修复与确认：** A13 的 WebView2 继承系统 TEMP 根因已修复，并有真实 Release 进程/子进程环境与临时文件写入、移动后、不可写路径自动化证据；未再观察到应用/WebView2 临时文件写入诱饵或便携目录之外。核心 Release 启动、读写、备份/移动/重启持久化正常；schema 15 完整性和外键检查正常；未发现已确认的数据丢失/损坏/错误删除风险。
+- **仍保留的已知限制/风险：** 普通 SQLite 未加密；DEC-029 路径校验→写入 TOCTOU 残余窗口仍按既有决定跟踪、未声称彻底消除；C 盘既有 `%LOCALAPPDATA%\EBWebView` 目录来源未归因、验证中保留 WARN；未重复管理员级 ProcMon 全事件，不能宣称对系统/第三方运行时所有写入彻底归因（历史旧候选采集中有第三方输入法/GPU运行时自有写入与 NTFS 元数据）；A42 仅有历史真实短睡眠约 24 秒/唤醒记录，长睡眠/隐藏前状态/多次唤醒等未覆盖并已由用户豁免；DPI/Toast/托盘点击/原生对话框/开机启动/拖动/断电/卸载/逐条清单等人工项按用户豁免；历史 Debug 专用或旧 schema 入口边界、M0-06 只读核验未关闭等历史限制仍保留。DEC-043 仅适用本次 M6，不豁免其他任务或后续发现的真实数据安全/核心功能故障。
+- **证据索引：** [final-20261217 说明](M6-assets/final-20261217/README.md)、[机器可读摘要](M6-assets/final-20261217/evidence.json)；原始隔离根 `D:\WorkManager-test-data\M6-release-20261217-01\`（D 盘，仅虚构数据）；未访问真实目录 `D:\WorkManager`，未操作真实数据库/附件。
+
+---
+
+## 2026-12-15/16 历史报告快照（非当前状态；保留原始证据与当时结论）
+
 **阶段：** M6（M6-01～M6-06）
 **固定基线：** main `6d67d56d598475885770947be7715a92568cfdeb`（M5 PR #27 合并提交）
 **任务分支：** `task/M6-01-portable-release`（承载整个 M6）
