@@ -1,0 +1,100 @@
+{
+  "appName": "WorkManager",
+  "appVersion": "0.1.0",
+  "runtimeMode": "release",
+  "dataRoot": "D:\\WorkManager-test-data\\M6-final-20261215-02\\a13-admin\\app\\WorkManager-portable-0.1.0\\data",
+  "databasePath": "D:\\WorkManager-test-data\\M6-final-20261215-02\\a13-admin\\app\\WorkManager-portable-0.1.0\\data\\database\\work.db",
+  "webview2DataDir": "D:\\WorkManager-test-data\\M6-final-20261215-02\\a13-admin\\app\\WorkManager-portable-0.1.0\\data\\cache\\webview2",
+  "database": {
+    "status": "ok",
+    "schemaVersion": 15,
+    "latestSchemaVersion": 15,
+    "databasePath": "D:\\WorkManager-test-data\\M6-final-20261215-02\\a13-admin\\app\\WorkManager-portable-0.1.0\\data\\database\\work.db",
+    "databaseFileSizeBytes": 282624,
+    "integrityCheck": "ok",
+    "foreignKeyViolations": 0,
+    "journalMode": "wal",
+    "synchronous": 2,
+    "foreignKeys": true,
+    "busyTimeoutMs": 5000,
+    "tempStore": 2,
+    "appliedMigrations": [
+      {
+        "version": 1,
+        "name": "0001_initial_foundation",
+        "appliedAt": "2026-12-15T11:38:16Z"
+      },
+      {
+        "version": 2,
+        "name": "0002_projects",
+        "appliedAt": "2026-12-15T11:38:16Z"
+      },
+      {
+        "version": 3,
+        "name": "0003_work_items",
+        "appliedAt": "2026-12-15T11:38:16Z"
+      },
+      {
+        "version": 4,
+        "name": "0004_work_item_creation_groups",
+        "appliedAt": "2026-12-15T11:38:16Z"
+      },
+      {
+        "version": 5,
+        "name": "0005_work_item_work_link",
+        "appliedAt": "2026-12-15T11:38:16Z"
+      },
+      {
+        "version": 6,
+        "name": "0006_creation_group_source_project",
+        "appliedAt": "2026-12-15T11:38:16Z"
+      },
+      {
+        "version": 7,
+        "name": "0007_work_item_status_history",
+        "appliedAt": "2026-12-15T11:38:16Z"
+      },
+      {
+        "version": 8,
+        "name": "0008_subtasks",
+        "appliedAt": "2026-12-15T11:38:16Z"
+      },
+      {
+        "version": 9,
+        "name": "0009_daily_work_management",
+        "appliedAt": "2026-12-15T11:38:16Z"
+      },
+      {
+        "version": 10,
+        "name": "0010_work_item_history_daily_events",
+        "appliedAt": "2026-12-15T11:38:16Z"
+      },
+      {
+        "version": 11,
+        "name": "0011_daily_plan_restore_watermark",
+        "appliedAt": "2026-12-15T11:38:16Z"
+      },
+      {
+        "version": 12,
+        "name": "0012_daily_review_and_calendar",
+        "appliedAt": "2026-12-15T11:38:16Z"
+      },
+      {
+        "version": 13,
+        "name": "0013_daily_report_snapshots",
+        "appliedAt": "2026-12-15T11:38:16Z"
+      },
+      {
+        "version": 14,
+        "name": "0014_attachments",
+        "appliedAt": "2026-12-15T11:38:16Z"
+      },
+      {
+        "version": 15,
+        "name": "0015_focus_events_independent_retention",
+        "appliedAt": "2026-12-15T11:38:16Z"
+      }
+    ],
+    "checkedAt": "2026-12-15T11:39:53Z"
+  }
+}

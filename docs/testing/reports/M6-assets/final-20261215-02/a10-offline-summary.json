@@ -1,0 +1,177 @@
+{
+    "startedAt":  "2026-12-15T12:07:27.6252696+08:00",
+    "root":  "D:\\WorkManager-test-data\\M6-final-20261215-02\\a10-offline-03",
+    "zipPath":  "D:\\工作事项看板\\target\\release\\WorkManager-portable-0.1.0.zip",
+    "expectedZipSha256":  "7AD4BD63E60F2FB5FAFFA2431D0E996D99C3B80BB73F22A613BA6D6D90F85120",
+    "expectedExeSha256":  "9BF5306ABA8B6C3220DA096FD21F1BE9DA9AB09BBE72F10ECE9E69F33D849337",
+    "checks":  {
+                   "zipSha256Matches":  true,
+                   "exeSha256Matches":  true,
+                   "initHealthOk":  true,
+                   "initRuntimeRelease":  true,
+                   "initSchema15":  true,
+                   "initExitZero":  true,
+                   "mainProcessStarted":  true,
+                   "preofflineRuntimeRelease":  true,
+                   "wlanOffCommandExitZero":  true,
+                   "wlanToggleOff":  true,
+                   "pingFailedWhileOffline":  true,
+                   "offlineFlowExitZero":  true,
+                   "offlineFlowAllPassed":  true,
+                   "offlineAppExitZero":  true,
+                   "networkRestored":  true,
+                   "offlineProbeIntegrity":  true,
+                   "verifyProcessStarted":  true,
+                   "afterRestoreFlowExitZero":  true,
+                   "afterRestoreFlowAllPassed":  true,
+                   "afterRestoreAppExitZero":  true,
+                   "finalProbeIntegrity":  true
+               },
+    "stages":  {
+                   "initExit":  {
+                                    "exitCode":  0,
+                                    "invokeExitCode":  0,
+                                    "invokeOutput":  "{\"command\":\"quit_app\",\"ok\":true,\"value\":null}"
+                                },
+                   "seed":  {
+                                "exitCode":  0,
+                                "output":  "SEED_A10_OK={\"schemaVersion\": 15, \"today\": \"2026-12-15\", \"previousWorkday\": \"2026-12-14\", \"projectId\": \"a10a0000-0000-4000-8000-000000000001\", \"plannedItemIds\": [\"a10a0000-0000-4000-8000-000000000011\", \"a10a0000-0000-4000-8000-000000000012\"], \"expiredItemId\": \"a10a0000-0000-4000-8000-000000000031\", \"expiredTitle\": \"A10断网清理预览到期档案\", \"expiredEnteredOn\": \"2026-08-15\"}"
+                            },
+                   "wlanOff":  {
+                                   "exitCode":  0,
+                                   "output":  "{\r\n    \"requested\":  \"Off\",\r\n    \"toggleBefore\":  \"On\",\r\n    \"toggleAfter\":  \"Off\",\r\n    \"toggled\":  true,\r\n    \"pingBefore\":  {\r\n                       \"success\":  true,\r\n                       \"output\":  \"Pinging 223.5.5.5 with 32 bytes of data:\\r\\nReply from 223.5.5.5: bytes=32 time=23ms TTL=50\\r\\n\\r\\nPing statistics for 223.5.5.5:\\r\\n    Packets: Sent = 1, Received = 1, Lost = 0 (0% loss),\\r\\nApproximate round trip times in milli-seconds:\\r\\n    Minimum = 23ms, Maximum = 23ms, Average = 23ms\"\r\n                   },\r\n    \"pingAfter\":  {\r\n                      \"success\":  false,\r\n                      \"output\":  \"Pinging 223.5.5.5 with 32 bytes of data:\\r\\nGeneral failure.\\r\\n\\r\\nPing statistics for 223.5.5.5:\\r\\n    Packets: Sent = 1, Received = 0, Lost = 1 (100% loss),\"\r\n                  },\r\n    \"success\":  true\r\n}",
+                                   "parsed":  {
+                                                  "requested":  "Off",
+                                                  "toggleBefore":  "On",
+                                                  "toggleAfter":  "Off",
+                                                  "toggled":  true,
+                                                  "pingBefore":  {
+                                                                     "success":  true,
+                                                                     "output":  "Pinging 223.5.5.5 with 32 bytes of data:\r\nReply from 223.5.5.5: bytes=32 time=23ms TTL=50\r\n\r\nPing statistics for 223.5.5.5:\r\n    Packets: Sent = 1, Received = 1, Lost = 0 (0% loss),\r\nApproximate round trip times in milli-seconds:\r\n    Minimum = 23ms, Maximum = 23ms, Average = 23ms"
+                                                                 },
+                                                  "pingAfter":  {
+                                                                    "success":  false,
+                                                                    "output":  "Pinging 223.5.5.5 with 32 bytes of data:\r\nGeneral failure.\r\n\r\nPing statistics for 223.5.5.5:\r\n    Packets: Sent = 1, Received = 0, Lost = 1 (100% loss),"
+                                                                },
+                                                  "success":  true
+                                              }
+                               },
+                   "pingOff":  {
+                                   "exitCode":  1,
+                                   "output":  "Pinging 223.5.5.5 with 32 bytes of data:\r\nGeneral failure.\r\n\r\nPing statistics for 223.5.5.5:\r\n    Packets: Sent = 1, Received = 0, Lost = 1 (100% loss),"
+                               },
+                   "offlineFlow":  {
+                                       "exitCode":  0,
+                                       "output":  "PASS runtime.release - release\r\nPASS runtime.schema15 - 15\r\nPASS runtime.integrity - ok\r\nPASS runtime.foreignKeys - 0\r\nPASS runtime.dataRoot - D:\\WorkManager-test-data\\M6-final-20261215-02\\a10-offline-03\\app\\WorkManager-portable-0.1.0\\data\r\nPASS flow.businessDate - 2026-12-15\r\nPASS setup.projects\r\nPASS ui.createDialogButton\r\nPASS ui.createTitleInput\r\nPASS ui.createProject.afd3\r\nPASS ui.createSave.clicked\r\nPASS a10.create.singleCount - 1\r\nPASS ui.editOpen.2b4e\r\nPASS a10.edit.saveClicked\r\nPASS a10.edit.persisted\r\nPASS ui.createDialogButton\r\nPASS ui.createTitleInput\r\nPASS ui.createProject.afd3\r\nPASS ui.createProject.755f\r\nPASS ui.createSave.clicked\r\nPASS a10.batch.twoCopies - [\"ee843b09-0020-405e-ada7-b3ebf9f5afd3\",\"b495a280-eaa9-484c-8dec-7168208f755f\"]\r\nPASS a10.attachment.record\r\nPASS a10.attachment.filePreserved - 269fa88103622d7b1e9e1011be2c4307964ab3098a5ead24fda4a35776eabe0f\r\nPASS a10.attachment.list\r\nPASS ui.editOpen.2b4e\r\nPASS a10.attachment.uiVisible\r\nPASS ui.editClose\r\nPASS setup.plannedToday\r\nPASS a10.focus.startClicked\r\nPASS a10.focus.switchButton\r\nPASS a10.focus.switchOption\r\nPASS a10.focus.skipClicked\r\nPASS a10.focus.skipClearsCurrent\r\nPASS a10.focus.skipKeepsItemInProgress\r\nPASS a10.focus.skipAddsFollowUp\r\nPASS a10.review.startClicked\r\nPASS a10.review.seededPlanItems - [\"A10断网复盘事项甲\",\"A10断网复盘事项乙\"]\r\nPASS a10.review.confirm.completed\r\nPASS a10.review.confirm.progressed\r\nPASS a10.review.completeClicked\r\nPASS a10.review.completed\r\nPASS a10.review.lifecycleApplied\r\nPASS a10.review.dailyReport\r\nPASS a10.report.weekApi\r\nPASS a10.report.monthApi\r\nPASS ui.report.weekTab\r\nPASS ui.report.monthTab\r\nPASS a10.cleanup.previewApi\r\nPASS ui.cleanup.previewButton\r\nPASS a10.cleanup.previewUi\r\nPASS a10.cleanup.noDeleteResult\r\nPASS a10.cleanup.previewDoesNotDelete\r\nPASS runtime.finalIntegrity\r\n{\r\n  \"stage\": \"main\",\r\n  \"checks\": [\r\n    {\r\n      \"name\": \"runtime.release\",\r\n      \"pass\": true,\r\n      \"detail\": \"release\"\r\n    },\r\n    {\r\n      \"name\": \"runtime.schema15\",\r\n      \"pass\": true,\r\n      \"detail\": \"15\"\r\n    },\r\n    {\r\n      \"name\": \"runtime.integrity\",\r\n      \"pass\": true,\r\n      \"detail\": \"ok\"\r\n    },\r\n    {\r\n      \"name\": \"runtime.foreignKeys\",\r\n      \"pass\": true,\r\n      \"detail\": \"0\"\r\n    },\r\n    {\r\n      \"name\": \"runtime.dataRoot\",\r\n      \"pass\": true,\r\n      \"detail\": \"D:\\\\WorkManager-test-data\\\\M6-final-20261215-02\\\\a10-offline-03\\\\app\\\\WorkManager-portable-0.1.0\\\\data\"\r\n    },\r\n    {\r\n      \"name\": \"flow.businessDate\",\r\n      \"pass\": true,\r\n      \"detail\": \"2026-12-15\"\r\n    },\r\n    {\r\n      \"name\": \"setup.projects\",\r\n      \"pass\": true,\r\n      \"detail\": \"\"\r\n    },\r\n    {\r\n      \"name\": \"ui.createDialogButton\",\r\n      \"pass\": true,\r\n      \"detail\": \"\"\r\n    },\r\n    {\r\n      \"name\": \"ui.createTitleInput\",\r\n      \"pass\": true,\r\n      \"detail\": \"\"\r\n    },\r\n    {\r\n      \"name\": \"ui.createProject.afd3\",\r\n      \"pass\": true,\r\n      \"detail\": \"\"\r\n    },\r\n    {\r\n      \"name\": \"ui.createSave.clicked\",\r\n      \"pass\": true,\r\n      \"detail\": \"\"\r\n    },\r\n    {\r\n      \"name\": \"a10.create.singleCount\",\r\n      \"pass\": true,\r\n      \"detail\": \"1\"\r\n    },\r\n    {\r\n      \"name\": \"ui.editOpen.2b4e\",\r\n      \"pass\": true,\r\n      \"detail\": \"\"\r\n    },\r\n    {\r\n      \"name\": \"a10.edit.saveClicked\",\r\n      \"pass\": true,\r\n      \"detail\": \"\"\r\n    },\r\n    {\r\n      \"name\": \"a10.edit.persisted\",\r\n      \"pass\": true,\r\n      \"detail\": \"\"\r\n    },\r\n    {\r\n      \"name\": \"ui.createDialogButton\",\r\n      \"pass\": true,\r\n      \"detail\": \"\"\r\n    },\r\n    {\r\n      \"name\": \"ui.createTitleInput\",\r\n      \"pass\": true,\r\n      \"detail\": \"\"\r\n    },\r\n    {\r\n      \"name\": \"ui.createProject.afd3\",\r\n      \"pass\": true,\r\n      \"detail\": \"\"\r\n    },\r\n    {\r\n      \"name\": \"ui.createProject.755f\",\r\n      \"pass\": true,\r\n      \"detail\": \"\"\r\n    },\r\n    {\r\n      \"name\": \"ui.createSave.clicked\",\r\n      \"pass\": true,\r\n      \"detail\": \"\"\r\n    },\r\n    {\r\n      \"name\": \"a10.batch.twoCopies\",\r\n      \"pass\": true,\r\n      \"detail\": \"[\\\"ee843b09-0020-405e-ada7-b3ebf9f5afd3\\\",\\\"b495a280-eaa9-484c-8dec-7168208f755f\\\"]\"\r\n    },\r\n    {\r\n      \"name\": \"a10.attachment.record\",\r\n      \"pass\": true,\r\n      \"detail\": \"\"\r\n    },\r\n    {\r\n      \"name\": \"a10.attachment.filePreserved\",\r\n      \"pass\": true,\r\n      \"detail\": \"269fa88103622d7b1e9e1011be2c4307964ab3098a5ead24fda4a35776eabe0f\"\r\n    },\r\n    {\r\n      \"name\": \"a10.attachment.list\",\r\n      \"pass\": true,\r\n      \"detail\": \"\"\r\n    },\r\n    {\r\n      \"name\": \"ui.editOpen.2b4e\",\r\n      \"pass\": true,\r\n      \"detail\": \"\"\r\n    },\r\n    {\r\n      \"name\": \"a10.attachment.uiVisible\",\r\n      \"pass\": true,\r\n      \"detail\": \"\"\r\n    },\r\n    {\r\n      \"name\": \"ui.editClose\",\r\n      \"pass\": true,\r\n      \"detail\": \"\"\r\n    },\r\n    {\r\n      \"name\": \"setup.plannedToday\",\r\n      \"pass\": true,\r\n      \"detail\": \"\"\r\n    },\r\n    {\r\n      \"name\": \"a10.focus.startClicked\",\r\n      \"pass\": true,\r\n      \"detail\": \"\"\r\n    },\r\n    {\r\n      \"name\": \"a10.focus.switchButton\",\r\n      \"pass\": true,\r\n      \"detail\": \"\"\r\n    },\r\n    {\r\n      \"name\": \"a10.focus.switchOption\",\r\n      \"pass\": true,\r\n      \"detail\": \"\"\r\n    },\r\n    {\r\n      \"name\": \"a10.focus.skipClicked\",\r\n      \"pass\": true,\r\n      \"detail\": \"\"\r\n    },\r\n    {\r\n      \"name\": \"a10.focus.skipClearsCurrent\",\r\n      \"pass\": true,\r\n      \"detail\": \"\"\r\n    },\r\n    {\r\n      \"name\": \"a10.focus.skipKeepsItemInProgress\",\r\n      \"pass\": true,\r\n      \"detail\": \"\"\r\n    },\r\n    {\r\n      \"name\": \"a10.focus.skipAddsFollowUp\",\r\n      \"pass\": true,\r\n      \"detail\": \"\"\r\n    },\r\n    {\r\n      \"name\": \"a10.review.startClicked\",\r\n      \"pass\": true,\r\n      \"detail\": \"\"\r\n    },\r\n    {\r\n      \"name\": \"a10.review.seededPlanItems\",\r\n      \"pass\": true,\r\n      \"detail\": \"[\\\"A10断网复盘事项甲\\\",\\\"A10断网复盘事项乙\\\"]\"\r\n    },\r\n    {\r\n      \"name\": \"a10.review.confirm.completed\",\r\n      \"pass\": true,\r\n      \"detail\": \"\"\r\n    },\r\n    {\r\n      \"name\": \"a10.review.confirm.progressed\",\r\n      \"pass\": true,\r\n      \"detail\": \"\"\r\n    },\r\n    {\r\n      \"name\": \"a10.review.completeClicked\",\r\n      \"pass\": true,\r\n      \"detail\": \"\"\r\n    },\r\n    {\r\n      \"name\": \"a10.review.completed\",\r\n      \"pass\": true,\r\n      \"detail\": \"\"\r\n    },\r\n    {\r\n      \"name\": \"a10.review.lifecycleApplied\",\r\n      \"pass\": true,\r\n      \"detail\": \"\"\r\n    },\r\n    {\r\n      \"name\": \"a10.review.dailyReport\",\r\n      \"pass\": true,\r\n      \"detail\": \"\"\r\n    },\r\n    {\r\n      \"name\": \"a10.report.weekApi\",\r\n      \"pass\": true,\r\n      \"detail\": \"\"\r\n    },\r\n    {\r\n      \"name\": \"a10.report.monthApi\",\r\n      \"pass\": true,\r\n      \"detail\": \"\"\r\n    },\r\n    {\r\n      \"name\": \"ui.report.weekTab\",\r\n      \"pass\": true,\r\n      \"detail\": \"\"\r\n    },\r\n    {\r\n      \"name\": \"ui.report.monthTab\",\r\n      \"pass\": true,\r\n      \"detail\": \"\"\r\n    },\r\n    {\r\n      \"name\": \"a10.cleanup.previewApi\",\r\n      \"pass\": true,\r\n      \"detail\": \"\"\r\n    },\r\n    {\r\n      \"name\": \"ui.cleanup.previewButton\",\r\n      \"pass\": true,\r\n      \"detail\": \"\"\r\n    },\r\n    {\r\n      \"name\": \"a10.cleanup.previewUi\",\r\n      \"pass\": true,\r\n      \"detail\": \"\"\r\n    },\r\n    {\r\n      \"name\": \"a10.cleanup.noDeleteResult\",\r\n      \"pass\": true,\r\n      \"detail\": \"\"\r\n    },\r\n    {\r\n      \"name\": \"a10.cleanup.previewDoesNotDelete\",\r\n      \"pass\": true,\r\n      \"detail\": \"\"\r\n    },\r\n    {\r\n      \"name\": \"runtime.finalIntegrity\",\r\n      \"pass\": true,\r\n      \"detail\": \"\"\r\n    }\r\n  ],\r\n  \"allPassed\": true,\r\n  \"error\": null\r\n}"
+                                   },
+                   "mainExit":  {
+                                    "exitCode":  0,
+                                    "invokeExitCode":  0,
+                                    "invokeOutput":  "{\"command\":\"quit_app\",\"ok\":true,\"value\":null}"
+                                },
+                   "wlanOn":  {
+                                  "exitCode":  0,
+                                  "output":  "{\r\n    \"requested\":  \"On\",\r\n    \"toggleBefore\":  \"Off\",\r\n    \"toggleAfter\":  \"On\",\r\n    \"toggled\":  true,\r\n    \"pingBefore\":  {\r\n                       \"success\":  false,\r\n                       \"output\":  \"Pinging 223.5.5.5 with 32 bytes of data:\\r\\nGeneral failure.\\r\\n\\r\\nPing statistics for 223.5.5.5:\\r\\n    Packets: Sent = 1, Received = 0, Lost = 1 (100% loss),\"\r\n                   },\r\n    \"pingAfter\":  {\r\n                      \"success\":  true,\r\n                      \"output\":  \"Pinging 223.5.5.5 with 32 bytes of data:\\r\\nReply from 223.5.5.5: bytes=32 time=24ms TTL=50\\r\\n\\r\\nPing statistics for 223.5.5.5:\\r\\n    Packets: Sent = 1, Received = 1, Lost = 0 (0% loss),\\r\\nApproximate round trip times in milli-seconds:\\r\\n    Minimum = 24ms, Maximum = 24ms, Average = 24ms\"\r\n                  },\r\n    \"success\":  true\r\n}",
+                                  "parsed":  {
+                                                 "requested":  "On",
+                                                 "toggleBefore":  "Off",
+                                                 "toggleAfter":  "On",
+                                                 "toggled":  true,
+                                                 "pingBefore":  {
+                                                                    "success":  false,
+                                                                    "output":  "Pinging 223.5.5.5 with 32 bytes of data:\r\nGeneral failure.\r\n\r\nPing statistics for 223.5.5.5:\r\n    Packets: Sent = 1, Received = 0, Lost = 1 (100% loss),"
+                                                                },
+                                                 "pingAfter":  {
+                                                                   "success":  true,
+                                                                   "output":  "Pinging 223.5.5.5 with 32 bytes of data:\r\nReply from 223.5.5.5: bytes=32 time=24ms TTL=50\r\n\r\nPing statistics for 223.5.5.5:\r\n    Packets: Sent = 1, Received = 1, Lost = 0 (0% loss),\r\nApproximate round trip times in milli-seconds:\r\n    Minimum = 24ms, Maximum = 24ms, Average = 24ms"
+                                                               },
+                                                 "success":  true
+                                             }
+                              },
+                   "pingOn":  {
+                                  "exitCode":  0,
+                                  "output":  "Pinging 223.5.5.5 with 32 bytes of data:\r\nReply from 223.5.5.5: bytes=32 time=28ms TTL=50\r\n\r\nPing statistics for 223.5.5.5:\r\n    Packets: Sent = 1, Received = 1, Lost = 0 (0% loss),\r\nApproximate round trip times in milli-seconds:\r\n    Minimum = 28ms, Maximum = 28ms, Average = 28ms"
+                              },
+                   "restoreAttempts":  [
+                                           {
+                                               "attempt":  1,
+                                               "enable":  {
+                                                              "exitCode":  0,
+                                                              "output":  "{\r\n    \"requested\":  \"On\",\r\n    \"toggleBefore\":  \"Off\",\r\n    \"toggleAfter\":  \"On\",\r\n    \"toggled\":  true,\r\n    \"pingBefore\":  {\r\n                       \"success\":  false,\r\n                       \"output\":  \"Pinging 223.5.5.5 with 32 bytes of data:\\r\\nGeneral failure.\\r\\n\\r\\nPing statistics for 223.5.5.5:\\r\\n    Packets: Sent = 1, Received = 0, Lost = 1 (100% loss),\"\r\n                   },\r\n    \"pingAfter\":  {\r\n                      \"success\":  true,\r\n                      \"output\":  \"Pinging 223.5.5.5 with 32 bytes of data:\\r\\nReply from 223.5.5.5: bytes=32 time=24ms TTL=50\\r\\n\\r\\nPing statistics for 223.5.5.5:\\r\\n    Packets: Sent = 1, Received = 1, Lost = 0 (0% loss),\\r\\nApproximate round trip times in milli-seconds:\\r\\n    Minimum = 24ms, Maximum = 24ms, Average = 24ms\"\r\n                  },\r\n    \"success\":  true\r\n}",
+                                                              "parsed":  {
+                                                                             "requested":  "On",
+                                                                             "toggleBefore":  "Off",
+                                                                             "toggleAfter":  "On",
+                                                                             "toggled":  true,
+                                                                             "pingBefore":  {
+                                                                                                "success":  false,
+                                                                                                "output":  "Pinging 223.5.5.5 with 32 bytes of data:\r\nGeneral failure.\r\n\r\nPing statistics for 223.5.5.5:\r\n    Packets: Sent = 1, Received = 0, Lost = 1 (100% loss),"
+                                                                                            },
+                                                                             "pingAfter":  {
+                                                                                               "success":  true,
+                                                                                               "output":  "Pinging 223.5.5.5 with 32 bytes of data:\r\nReply from 223.5.5.5: bytes=32 time=24ms TTL=50\r\n\r\nPing statistics for 223.5.5.5:\r\n    Packets: Sent = 1, Received = 1, Lost = 0 (0% loss),\r\nApproximate round trip times in milli-seconds:\r\n    Minimum = 24ms, Maximum = 24ms, Average = 24ms"
+                                                                                           },
+                                                                             "success":  true
+                                                                         }
+                                                          },
+                                               "ping":  {
+                                                            "exitCode":  0,
+                                                            "output":  "Pinging 223.5.5.5 with 32 bytes of data:\r\nReply from 223.5.5.5: bytes=32 time=28ms TTL=50\r\n\r\nPing statistics for 223.5.5.5:\r\n    Packets: Sent = 1, Received = 1, Lost = 0 (0% loss),\r\nApproximate round trip times in milli-seconds:\r\n    Minimum = 28ms, Maximum = 28ms, Average = 28ms"
+                                                        }
+                                           }
+                                       ],
+                   "dbProbeAfterOffline":  {
+                                               "exitCode":  0,
+                                               "output":  "PROBE_A10_OK={\"schemaVersion\": 15, \"integrityCheck\": \"ok\", \"foreignKeyViolationCount\": 0, \"counts\": {\"projects\": 3, \"work_items\": 6, \"daily_plans\": 2, \"daily_plan_items\": 4, \"daily_reviews\": 1, \"daily_review_items\": 2, \"daily_report_snapshots\": 3, \"work_logs\": 0, \"attachments\": 1}, \"reviews\": [{\"workDate\": \"2026-12-14\", \"status\": \"completed\"}]}"
+                                           },
+                   "afterRestoreFlow":  {
+                                            "exitCode":  0,
+                                            "output":  "PASS runtime.release - release\r\nPASS runtime.schema15 - 15\r\nPASS runtime.integrity - ok\r\nPASS runtime.foreignKeys - 0\r\nPASS runtime.dataRoot - D:\\WorkManager-test-data\\M6-final-20261215-02\\a10-offline-03\\app\\WorkManager-portable-0.1.0\\data\r\nPASS verify.integrity\r\nPASS verify.foreignKeys\r\nPASS verify.editedItem\r\nPASS verify.batchCopies\r\nPASS verify.currentWorkCleared\r\nPASS verify.followUpPersisted\r\nPASS verify.attachmentPersisted\r\nPASS verify.reviewCompleted\r\nPASS verify.reviewLifecycle\r\nPASS verify.dailyReport\r\nPASS verify.weekReport\r\nPASS verify.monthReport\r\nPASS verify.cleanupPreviewStillReadOnly\r\nPASS ui.createDialogButton\r\nPASS ui.createTitleInput\r\nPASS ui.createProject.afd3\r\nPASS ui.createSave.clicked\r\nPASS verify.postRestoreCreate\r\n{\r\n  \"stage\": \"verify\",\r\n  \"checks\": [\r\n    {\r\n      \"name\": \"runtime.release\",\r\n      \"pass\": true,\r\n      \"detail\": \"release\"\r\n    },\r\n    {\r\n      \"name\": \"runtime.schema15\",\r\n      \"pass\": true,\r\n      \"detail\": \"15\"\r\n    },\r\n    {\r\n      \"name\": \"runtime.integrity\",\r\n      \"pass\": true,\r\n      \"detail\": \"ok\"\r\n    },\r\n    {\r\n      \"name\": \"runtime.foreignKeys\",\r\n      \"pass\": true,\r\n      \"detail\": \"0\"\r\n    },\r\n    {\r\n      \"name\": \"runtime.dataRoot\",\r\n      \"pass\": true,\r\n      \"detail\": \"D:\\\\WorkManager-test-data\\\\M6-final-20261215-02\\\\a10-offline-03\\\\app\\\\WorkManager-portable-0.1.0\\\\data\"\r\n    },\r\n    {\r\n      \"name\": \"verify.integrity\",\r\n      \"pass\": true,\r\n      \"detail\": \"\"\r\n    },\r\n    {\r\n      \"name\": \"verify.foreignKeys\",\r\n      \"pass\": true,\r\n      \"detail\": \"\"\r\n    },\r\n    {\r\n      \"name\": \"verify.editedItem\",\r\n      \"pass\": true,\r\n      \"detail\": \"\"\r\n    },\r\n    {\r\n      \"name\": \"verify.batchCopies\",\r\n      \"pass\": true,\r\n      \"detail\": \"\"\r\n    },\r\n    {\r\n      \"name\": \"verify.currentWorkCleared\",\r\n      \"pass\": true,\r\n      \"detail\": \"\"\r\n    },\r\n    {\r\n      \"name\": \"verify.followUpPersisted\",\r\n      \"pass\": true,\r\n      \"detail\": \"\"\r\n    },\r\n    {\r\n      \"name\": \"verify.attachmentPersisted\",\r\n      \"pass\": true,\r\n      \"detail\": \"\"\r\n    },\r\n    {\r\n      \"name\": \"verify.reviewCompleted\",\r\n      \"pass\": true,\r\n      \"detail\": \"\"\r\n    },\r\n    {\r\n      \"name\": \"verify.reviewLifecycle\",\r\n      \"pass\": true,\r\n      \"detail\": \"\"\r\n    },\r\n    {\r\n      \"name\": \"verify.dailyReport\",\r\n      \"pass\": true,\r\n      \"detail\": \"\"\r\n    },\r\n    {\r\n      \"name\": \"verify.weekReport\",\r\n      \"pass\": true,\r\n      \"detail\": \"\"\r\n    },\r\n    {\r\n      \"name\": \"verify.monthReport\",\r\n      \"pass\": true,\r\n      \"detail\": \"\"\r\n    },\r\n    {\r\n      \"name\": \"verify.cleanupPreviewStillReadOnly\",\r\n      \"pass\": true,\r\n      \"detail\": \"\"\r\n    },\r\n    {\r\n      \"name\": \"ui.createDialogButton\",\r\n      \"pass\": true,\r\n      \"detail\": \"\"\r\n    },\r\n    {\r\n      \"name\": \"ui.createTitleInput\",\r\n      \"pass\": true,\r\n      \"detail\": \"\"\r\n    },\r\n    {\r\n      \"name\": \"ui.createProject.afd3\",\r\n      \"pass\": true,\r\n      \"detail\": \"\"\r\n    },\r\n    {\r\n      \"name\": \"ui.createSave.clicked\",\r\n      \"pass\": true,\r\n      \"detail\": \"\"\r\n    },\r\n    {\r\n      \"name\": \"verify.postRestoreCreate\",\r\n      \"pass\": true,\r\n      \"detail\": \"\"\r\n    }\r\n  ],\r\n  \"allPassed\": true,\r\n  \"error\": null\r\n}"
+                                        },
+                   "verifyExit":  {
+                                      "exitCode":  0,
+                                      "invokeExitCode":  0,
+                                      "invokeOutput":  "{\"command\":\"quit_app\",\"ok\":true,\"value\":null}"
+                                  },
+                   "dbProbeAfterRestore":  {
+                                               "exitCode":  0,
+                                               "output":  "PROBE_A10_OK={\"schemaVersion\": 15, \"integrityCheck\": \"ok\", \"foreignKeyViolationCount\": 0, \"counts\": {\"projects\": 3, \"work_items\": 7, \"daily_plans\": 2, \"daily_plan_items\": 4, \"daily_reviews\": 1, \"daily_review_items\": 2, \"daily_report_snapshots\": 3, \"work_logs\": 0, \"attachments\": 1}, \"reviews\": [{\"workDate\": \"2026-12-14\", \"status\": \"completed\"}]}"
+                                           }
+               },
+    "evidence":  {
+
+                 },
+    "error":  null,
+    "actualZipSha256":  "7AD4BD63E60F2FB5FAFFA2431D0E996D99C3B80BB73F22A613BA6D6D90F85120",
+    "actualExeSha256":  "9BF5306ABA8B6C3220DA096FD21F1BE9DA9AB09BBE72F10ECE9E69F33D849337",
+    "businessDate":  "2026-12-15",
+    "previousWorkday":  "2026-12-14",
+    "watchdogPid":  29864,
+    "finishedAt":  "2026-12-15T12:07:48.7317365+08:00",
+    "pass":  true,
+    "failedChecks":  [
+
+                     ],
+    "evidenceFiles":  [
+                          "a10-01-pending-created-edited-batch.png",
+                          "a10-02-attachment-linked.png",
+                          "a10-03-current-work-switched.png",
+                          "a10-04-review-dialog.png",
+                          "a10-05b-follow-up.png",
+                          "a10-05-overview-after-review.png",
+                          "a10-06-report-week.png",
+                          "a10-07-report-month.png",
+                          "a10-08-cleanup-preview.png",
+                          "a10-09-after-network-restored.png",
+                          "a10-after-restore.json",
+                          "a10-context.json",
+                          "a10-offline-main.json",
+                          "a10-state.json",
+                          "init-stderr.log",
+                          "init-stdout.log",
+                          "main-stderr.log",
+                          "main-stdout.log",
+                          "verify-stderr.log",
+                          "verify-stdout.log"
+                      ]
+}

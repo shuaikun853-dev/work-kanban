@@ -881,6 +881,8 @@ D:\WorkManager\data\cache\webview2\
 所有临时文件必须显式创建在 D 盘 `data/temp`，不得直接使用系统默认 Temp
 路径。
 
+**2026-12-17 实现补记（A13）：** 应用在便携路径解析、完整目录校验与创建成功之后，且在 `tauri::Builder`/WebView2 首次初始化之前，将当前进程的 `TEMP`、`TMP` 设置为 EXE 同级的绝对 `data/temp` 路径；WebView2 等子进程继承此环境，不修改 Windows 用户级或系统级环境变量。目录校验失败时在设置环境变量前 fail-closed；整目录移动后由新 EXE 位置重新解析。
+
 ### 8.4 Windows 系统集成例外
 
 -   开机启动可能写入 Windows 注册表。

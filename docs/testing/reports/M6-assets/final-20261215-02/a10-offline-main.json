@@ -1,0 +1,272 @@
+{
+  "stage": "main",
+  "checks": [
+    {
+      "name": "runtime.release",
+      "pass": true,
+      "detail": "release"
+    },
+    {
+      "name": "runtime.schema15",
+      "pass": true,
+      "detail": "15"
+    },
+    {
+      "name": "runtime.integrity",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "runtime.foreignKeys",
+      "pass": true,
+      "detail": "0"
+    },
+    {
+      "name": "runtime.dataRoot",
+      "pass": true,
+      "detail": "D:\\WorkManager-test-data\\M6-final-20261215-02\\a10-offline-03\\app\\WorkManager-portable-0.1.0\\data"
+    },
+    {
+      "name": "flow.businessDate",
+      "pass": true,
+      "detail": "2026-12-15"
+    },
+    {
+      "name": "setup.projects",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "ui.createDialogButton",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "ui.createTitleInput",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "ui.createProject.afd3",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "ui.createSave.clicked",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a10.create.singleCount",
+      "pass": true,
+      "detail": "1"
+    },
+    {
+      "name": "ui.editOpen.2b4e",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a10.edit.saveClicked",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a10.edit.persisted",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "ui.createDialogButton",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "ui.createTitleInput",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "ui.createProject.afd3",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "ui.createProject.755f",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "ui.createSave.clicked",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a10.batch.twoCopies",
+      "pass": true,
+      "detail": "[\"ee843b09-0020-405e-ada7-b3ebf9f5afd3\",\"b495a280-eaa9-484c-8dec-7168208f755f\"]"
+    },
+    {
+      "name": "a10.attachment.record",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a10.attachment.filePreserved",
+      "pass": true,
+      "detail": "269fa88103622d7b1e9e1011be2c4307964ab3098a5ead24fda4a35776eabe0f"
+    },
+    {
+      "name": "a10.attachment.list",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "ui.editOpen.2b4e",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a10.attachment.uiVisible",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "ui.editClose",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "setup.plannedToday",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a10.focus.startClicked",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a10.focus.switchButton",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a10.focus.switchOption",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a10.focus.skipClicked",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a10.focus.skipClearsCurrent",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a10.focus.skipKeepsItemInProgress",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a10.focus.skipAddsFollowUp",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a10.review.startClicked",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a10.review.seededPlanItems",
+      "pass": true,
+      "detail": "[\"A10断网复盘事项甲\",\"A10断网复盘事项乙\"]"
+    },
+    {
+      "name": "a10.review.confirm.completed",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a10.review.confirm.progressed",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a10.review.completeClicked",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a10.review.completed",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a10.review.lifecycleApplied",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a10.review.dailyReport",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a10.report.weekApi",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a10.report.monthApi",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "ui.report.weekTab",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "ui.report.monthTab",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a10.cleanup.previewApi",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "ui.cleanup.previewButton",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a10.cleanup.previewUi",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a10.cleanup.noDeleteResult",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "a10.cleanup.previewDoesNotDelete",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "runtime.finalIntegrity",
+      "pass": true,
+      "detail": ""
+    }
+  ],
+  "allPassed": true,
+  "error": null
+}

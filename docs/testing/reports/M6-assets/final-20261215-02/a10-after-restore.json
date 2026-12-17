@@ -1,0 +1,122 @@
+{
+  "stage": "verify",
+  "checks": [
+    {
+      "name": "runtime.release",
+      "pass": true,
+      "detail": "release"
+    },
+    {
+      "name": "runtime.schema15",
+      "pass": true,
+      "detail": "15"
+    },
+    {
+      "name": "runtime.integrity",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "runtime.foreignKeys",
+      "pass": true,
+      "detail": "0"
+    },
+    {
+      "name": "runtime.dataRoot",
+      "pass": true,
+      "detail": "D:\\WorkManager-test-data\\M6-final-20261215-02\\a10-offline-03\\app\\WorkManager-portable-0.1.0\\data"
+    },
+    {
+      "name": "verify.integrity",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "verify.foreignKeys",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "verify.editedItem",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "verify.batchCopies",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "verify.currentWorkCleared",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "verify.followUpPersisted",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "verify.attachmentPersisted",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "verify.reviewCompleted",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "verify.reviewLifecycle",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "verify.dailyReport",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "verify.weekReport",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "verify.monthReport",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "verify.cleanupPreviewStillReadOnly",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "ui.createDialogButton",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "ui.createTitleInput",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "ui.createProject.afd3",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "ui.createSave.clicked",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "verify.postRestoreCreate",
+      "pass": true,
+      "detail": ""
+    }
+  ],
+  "allPassed": true,
+  "error": null
+}

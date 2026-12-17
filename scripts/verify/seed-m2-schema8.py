@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""M2 schema 8 升级夹具（A10：从 schema 8 升级到 schema 13）。
+"""M2 schema 8 升级夹具（A10：从 schema 8 升级到当前 schema 15）。
 
 在专用测试根目录 `D:\\WorkManager-test-data` 下新建一个隔离数据根目录，按仓库真实
 migration 0001～0008 SQL 创建 schema 8 SQLite 数据库，并写入虚构数据：
@@ -11,9 +11,9 @@ migration 0001～0008 SQL 创建 schema 8 SQLite 数据库，并写入虚构数�
 - 2 条子任务（一条已勾选、一条未勾选）；
 - 1 个创建组与 2 条成员关系（记录 source_project_id）。
 
-该数据库不包含 schema 9/10/11 的每日工作管理表。真实 Debug 应用启动时执行 0009/0010/0011
-migration，用于验证 A10「现有事项、状态历史、子任务、创建组/批量副本原样保留；
-user_version=11；无数据丢失」。
+该数据库不包含 0009～0015 新增的每日工作管理、历史/日报事件、报表和附件表。真实 Debug
+应用启动时执行 0009～0015 migration，用于验证 A10「现有事项、状态历史、子任务、创建组/
+批量副本原样保留；user_version=15；无数据丢失」。
 
 安全边界：
 - 只允许在 `D:\\WorkManager-test-data` 下创建数据库；

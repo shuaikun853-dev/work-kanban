@@ -1,0 +1,292 @@
+{
+  "mainPid": 22192,
+  "allDescendantPids": [
+    13264,
+    19276,
+    20268,
+    27820,
+    32964,
+    33232,
+    38396
+  ],
+  "webView2Pids": [
+    13264,
+    19276,
+    20268,
+    27820,
+    33232,
+    38396
+  ],
+  "targetFilePids": [
+    13264,
+    19276,
+    20268,
+    22192,
+    27820,
+    33232,
+    38396
+  ],
+  "otherDescendantPids": [
+    32964
+  ],
+  "excludedWebView2Pids": [
+    14116,
+    14148,
+    14280,
+    14288,
+    14892,
+    14904,
+    14912,
+    14992,
+    15028,
+    15140,
+    15192,
+    15364
+  ],
+  "nodes": [
+    {
+      "processId": 13264,
+      "name": "msedgewebview2.exe",
+      "parentProcessId": 38396,
+      "parentName": "msedgewebview2.exe",
+      "executablePath": "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\158.0.4370.61\\msedgewebview2.exe",
+      "commandLine": "\"C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\158.0.4370.61\\msedgewebview2.exe\" --type=gpu-process --gpu-recent-crash-count=0 --noerrdialogs --user-data-dir=\"D:\\WorkManager-test-data\\M6-final-20261215-02\\a13-admin\\app\\WorkManager-portable-0.1.0\\data\\cache\\webview2\\EBWebView\" --webview-exe-name=WorkManager.exe --webview-exe-version=0.1.0 --embedded-browser-webview=1 --embedded-browser-webview-dpi-awareness=2 --gpu-preferences=WAAAAAAAAABgAACBAAAAAAAAAAAAAGAAQAAAAAAAAAADAAAAAAAAADgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAKAAAAAAAAAAoAAAAAAAAAAgAAAAAAAAAEAAAAAIAAAABAAAAAAAAAAgAAAAAAAAACAAAAAAAAAA= --startup-read-main-dll --metrics-shmem-handle=2144,i,12660174243169730304,9021143765489385043,262144 --field-trial-handle=2188,i,13602556983908561552,4014992029297301374,262144 --disable-features=msPdfOOUI,msSmartScreenProtection,msWebOOUI --variations-seed-version --pseudonymization-salt-handle=2352,i,2125281821879038255,7303059501679153923,4 --trace-process-track-uuid=3190708988185955192 --mojo-platform-channel-handle=1972 /prefetch:2",
+      "userDataDir": "D:\\WorkManager-test-data\\M6-final-20261215-02\\a13-admin\\app\\WorkManager-portable-0.1.0\\data\\cache\\webview2\\EBWebView",
+      "isWorkManager": false,
+      "isWebView2": true,
+      "isOtherDescendant": false,
+      "firstSeenUtc": "2026-12-15T11:39:40.3571139Z",
+      "lastSeenUtc": "2026-12-15T11:39:53.6713645Z",
+      "observedSnapshots": 18
+    },
+    {
+      "processId": 19276,
+      "name": "msedgewebview2.exe",
+      "parentProcessId": 38396,
+      "parentName": "msedgewebview2.exe",
+      "executablePath": "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\158.0.4370.61\\msedgewebview2.exe",
+      "commandLine": "\"C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\158.0.4370.61\\msedgewebview2.exe\" --type=utility --utility-sub-type=network.mojom.NetworkService --lang=zh-CN --service-sandbox-type=none --noerrdialogs --user-data-dir=\"D:\\WorkManager-test-data\\M6-final-20261215-02\\a13-admin\\app\\WorkManager-portable-0.1.0\\data\\cache\\webview2\\EBWebView\" --webview-exe-name=WorkManager.exe --webview-exe-version=0.1.0 --embedded-browser-webview=1 --embedded-browser-webview-dpi-awareness=2 --startup-read-main-dll --metrics-shmem-handle=2728,i,309567224898464497,4557945523254725112,524288 --field-trial-handle=2188,i,13602556983908561552,4014992029297301374,262144 --disable-features=msPdfOOUI,msSmartScreenProtection,msWebOOUI --variations-seed-version --pseudonymization-salt-handle=2352,i,2125281821879038255,7303059501679153923,4 --trace-process-track-uuid=3190708989122997041 --mojo-platform-channel-handle=2708 /prefetch:3",
+      "userDataDir": "D:\\WorkManager-test-data\\M6-final-20261215-02\\a13-admin\\app\\WorkManager-portable-0.1.0\\data\\cache\\webview2\\EBWebView",
+      "isWorkManager": false,
+      "isWebView2": true,
+      "isOtherDescendant": false,
+      "firstSeenUtc": "2026-12-15T11:39:40.3571139Z",
+      "lastSeenUtc": "2026-12-15T11:39:52.9401336Z",
+      "observedSnapshots": 17
+    },
+    {
+      "processId": 20268,
+      "name": "msedgewebview2.exe",
+      "parentProcessId": 38396,
+      "parentName": "msedgewebview2.exe",
+      "executablePath": "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\158.0.4370.61\\msedgewebview2.exe",
+      "commandLine": "\"C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\158.0.4370.61\\msedgewebview2.exe\" --type=crashpad-handler --user-data-dir=D:\\WorkManager-test-data\\M6-final-20261215-02\\a13-admin\\app\\WorkManager-portable-0.1.0\\data\\cache\\webview2\\EBWebView /prefetch:4 --monitor-self-annotation=ptype=crashpad-handler --user-stream-region=324,65568 --database=D:\\WorkManager-test-data\\M6-final-20261215-02\\a13-admin\\app\\WorkManager-portable-0.1.0\\data\\cache\\webview2\\EBWebView\\Crashpad --annotation=IsOfficialBuild=1 --annotation=channel= --annotation=chromium-version=158.0.8127.108 \"--annotation=exe=C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\158.0.4370.61\\msedgewebview2.exe\" --annotation=plat=Win64 \"--annotation=prod=Edge WebView2\" --annotation=ver=158.0.4370.61 --initial-client-data=0x184,0x188,0x18c,0x160,0x194,0x7ffaa01f4670,0x7ffaa01f4680,0x7ffaa01f4690",
+      "userDataDir": "D:\\WorkManager-test-data\\M6-final-20261215-02\\a13-admin\\app\\WorkManager-portable-0.1.0\\data\\cache\\webview2\\EBWebView",
+      "isWorkManager": false,
+      "isWebView2": true,
+      "isOtherDescendant": false,
+      "firstSeenUtc": "2026-12-15T11:39:40.3571139Z",
+      "lastSeenUtc": "2026-12-15T11:39:53.6713645Z",
+      "observedSnapshots": 18
+    },
+    {
+      "processId": 22192,
+      "name": "WorkManager.exe",
+      "parentProcessId": 11872,
+      "parentName": null,
+      "executablePath": "D:\\WorkManager-test-data\\M6-final-20261215-02\\a13-admin\\app\\WorkManager-portable-0.1.0\\WorkManager.exe",
+      "commandLine": "\"D:\\WorkManager-test-data\\M6-final-20261215-02\\a13-admin\\app\\WorkManager-portable-0.1.0\\WorkManager.exe\"",
+      "userDataDir": null,
+      "isWorkManager": true,
+      "isWebView2": false,
+      "isOtherDescendant": false,
+      "firstSeenUtc": "2026-12-15T11:39:38.5931991Z",
+      "lastSeenUtc": "2026-12-15T11:39:52.9401336Z",
+      "observedSnapshots": 19
+    },
+    {
+      "processId": 27820,
+      "name": "msedgewebview2.exe",
+      "parentProcessId": 38396,
+      "parentName": "msedgewebview2.exe",
+      "executablePath": "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\158.0.4370.61\\msedgewebview2.exe",
+      "commandLine": "\"C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\158.0.4370.61\\msedgewebview2.exe\" --type=utility --utility-sub-type=storage.mojom.StorageService --lang=zh-CN --service-sandbox-type=service --noerrdialogs --user-data-dir=\"D:\\WorkManager-test-data\\M6-final-20261215-02\\a13-admin\\app\\WorkManager-portable-0.1.0\\data\\cache\\webview2\\EBWebView\" --webview-exe-name=WorkManager.exe --webview-exe-version=0.1.0 --embedded-browser-webview=1 --embedded-browser-webview-dpi-awareness=2 --startup-read-main-dll --metrics-shmem-handle=1976,i,139561512137891158,16264913484758793269,524288 --field-trial-handle=2188,i,13602556983908561552,4014992029297301374,262144 --disable-features=msPdfOOUI,msSmartScreenProtection,msWebOOUI --variations-seed-version --pseudonymization-salt-handle=2352,i,2125281821879038255,7303059501679153923,4 --trace-process-track-uuid=3190708990060038890 --mojo-platform-channel-handle=2480 /prefetch:8",
+      "userDataDir": "D:\\WorkManager-test-data\\M6-final-20261215-02\\a13-admin\\app\\WorkManager-portable-0.1.0\\data\\cache\\webview2\\EBWebView",
+      "isWorkManager": false,
+      "isWebView2": true,
+      "isOtherDescendant": false,
+      "firstSeenUtc": "2026-12-15T11:39:40.3571139Z",
+      "lastSeenUtc": "2026-12-15T11:39:52.9401336Z",
+      "observedSnapshots": 17
+    },
+    {
+      "processId": 32964,
+      "name": "notepad.exe",
+      "parentProcessId": 22192,
+      "parentName": "WorkManager.exe",
+      "executablePath": "C:\\WINDOWS\\system32\\NOTEPAD.EXE",
+      "commandLine": "\"C:\\WINDOWS\\system32\\NOTEPAD.EXE\" D:\\WorkManager-test-data\\M6-final-20261215-02\\a13-admin\\files\\a13-fake-attachment.txt",
+      "userDataDir": null,
+      "isWorkManager": false,
+      "isWebView2": false,
+      "isOtherDescendant": true,
+      "firstSeenUtc": "2026-12-15T11:39:43.1254144Z",
+      "lastSeenUtc": "2026-12-15T11:39:54.5124392Z",
+      "observedSnapshots": 16
+    },
+    {
+      "processId": 33232,
+      "name": "msedgewebview2.exe",
+      "parentProcessId": 38396,
+      "parentName": "msedgewebview2.exe",
+      "executablePath": "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\158.0.4370.61\\msedgewebview2.exe",
+      "commandLine": "\"C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\158.0.4370.61\\msedgewebview2.exe\" --type=renderer --noerrdialogs --user-data-dir=\"D:\\WorkManager-test-data\\M6-final-20261215-02\\a13-admin\\app\\WorkManager-portable-0.1.0\\data\\cache\\webview2\\EBWebView\" --webview-exe-name=WorkManager.exe --webview-exe-version=0.1.0 --embedded-browser-webview=1 --embedded-browser-webview-dpi-awareness=2 --autoplay-policy=no-user-gesture-required --remote-debugging-port=9741 --video-capture-use-gpu-memory-buffer --lang=zh-CN --device-scale-factor=1 --num-raster-threads=4 --enable-main-frame-before-activation --renderer-client-id=5 --ssd-no-pressure-read-main-dll --launch-time-ticks=123948519043 --metrics-shmem-handle=4160,i,17220497831071129570,4947560644908080425,1048576 --field-trial-handle=2188,i,13602556983908561552,4014992029297301374,262144 --disable-features=msPdfOOUI,msSmartScreenProtection,msWebOOUI --variations-seed-version --pseudonymization-salt-handle=2352,i,2125281821879038255,7303059501679153923,4 --trace-process-track-uuid=3190708990997080739 --mojo-platform-channel-handle=4176 /prefetch:1",
+      "userDataDir": "D:\\WorkManager-test-data\\M6-final-20261215-02\\a13-admin\\app\\WorkManager-portable-0.1.0\\data\\cache\\webview2\\EBWebView",
+      "isWorkManager": false,
+      "isWebView2": true,
+      "isOtherDescendant": false,
+      "firstSeenUtc": "2026-12-15T11:39:41.3867315Z",
+      "lastSeenUtc": "2026-12-15T11:39:52.9401336Z",
+      "observedSnapshots": 16
+    },
+    {
+      "processId": 38396,
+      "name": "msedgewebview2.exe",
+      "parentProcessId": 22192,
+      "parentName": "WorkManager.exe",
+      "executablePath": "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\158.0.4370.61\\msedgewebview2.exe",
+      "commandLine": "\"C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\158.0.4370.61\\msedgewebview2.exe\" --embedded-browser-webview=1 --webview-exe-name=WorkManager.exe --webview-exe-version=0.1.0 --user-data-dir=\"D:\\WorkManager-test-data\\M6-final-20261215-02\\a13-admin\\app\\WorkManager-portable-0.1.0\\data\\cache\\webview2\\EBWebView\" --noerrdialogs --embedded-browser-webview-dpi-awareness=2 --autoplay-policy=no-user-gesture-required --disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --remote-debugging-port=9741 --lang=zh-CN --mojo-named-platform-channel-pipe=22192.3480.5625143267151365096",
+      "userDataDir": "D:\\WorkManager-test-data\\M6-final-20261215-02\\a13-admin\\app\\WorkManager-portable-0.1.0\\data\\cache\\webview2\\EBWebView",
+      "isWorkManager": false,
+      "isWebView2": true,
+      "isOtherDescendant": false,
+      "firstSeenUtc": "2026-12-15T11:39:40.3571139Z",
+      "lastSeenUtc": "2026-12-15T11:39:53.6713645Z",
+      "observedSnapshots": 18
+    }
+  ],
+  "edges": [
+    {
+      "childPid": 13264,
+      "childName": "msedgewebview2.exe",
+      "parentPid": 38396,
+      "parentName": "msedgewebview2.exe"
+    },
+    {
+      "childPid": 19276,
+      "childName": "msedgewebview2.exe",
+      "parentPid": 38396,
+      "parentName": "msedgewebview2.exe"
+    },
+    {
+      "childPid": 20268,
+      "childName": "msedgewebview2.exe",
+      "parentPid": 38396,
+      "parentName": "msedgewebview2.exe"
+    },
+    {
+      "childPid": 22192,
+      "childName": "WorkManager.exe",
+      "parentPid": 11872,
+      "parentName": ""
+    },
+    {
+      "childPid": 27820,
+      "childName": "msedgewebview2.exe",
+      "parentPid": 38396,
+      "parentName": "msedgewebview2.exe"
+    },
+    {
+      "childPid": 32964,
+      "childName": "notepad.exe",
+      "parentPid": 22192,
+      "parentName": "WorkManager.exe"
+    },
+    {
+      "childPid": 33232,
+      "childName": "msedgewebview2.exe",
+      "parentPid": 38396,
+      "parentName": "msedgewebview2.exe"
+    },
+    {
+      "childPid": 38396,
+      "childName": "msedgewebview2.exe",
+      "parentPid": 22192,
+      "parentName": "WorkManager.exe"
+    }
+  ],
+  "excludedWebView2": [
+    {
+      "processId": 14116,
+      "name": "msedgewebview2.exe",
+      "commandLine": "\"C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\158.0.4370.61\\msedgewebview2.exe\" --embedded-browser-webview=1 --webview-exe-name=wetype_update.exe --webview-exe-version=3.0.1.35 --user-data-dir=\"C:\\Users\\<user>\\AppData\\LocalLow\\Tencent\\WeType\\webview\\voice_summary\\full\\EBWebView\" --noerrdialogs --mojo-named-platform-channel-pipe=5552.12332.578751467388675371",
+      "parentProcessId": 5552
+    },
+    {
+      "processId": 14148,
+      "name": "msedgewebview2.exe",
+      "commandLine": "\"C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\158.0.4370.61\\msedgewebview2.exe\" --embedded-browser-webview=1 --webview-exe-name=wetype_update.exe --webview-exe-version=3.0.1.35 --user-data-dir=\"C:\\Users\\<user>\\AppData\\LocalLow\\Tencent\\WeType\\webview\\voice_summary\\mini\\EBWebView\" --noerrdialogs --mojo-named-platform-channel-pipe=5552.12332.4103423063773483191",
+      "parentProcessId": 5552
+    },
+    {
+      "processId": 14280,
+      "name": "msedgewebview2.exe",
+      "commandLine": "\"C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\158.0.4370.61\\msedgewebview2.exe\" --type=crashpad-handler --user-data-dir=C:\\Users\\<user>\\AppData\\LocalLow\\Tencent\\WeType\\webview\\voice_summary\\mini\\EBWebView /prefetch:4 --monitor-self-annotation=ptype=crashpad-handler --user-stream-region=340,65568 --database=C:\\Users\\<user>\\AppData\\LocalLow\\Tencent\\WeType\\webview\\voice_summary\\mini\\EBWebView\\Crashpad --annotation=IsOfficialBuild=1 --annotation=channel= --annotation=chromium-version=158.0.8127.108 \"--annotation=exe=C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\158.0.4370.61\\msedgewebview2.exe\" --annotation=plat=Win64 \"--annotation=prod=Edge WebView2\" --annotation=ver=158.0.4370.61 --initial-client-data=0x190,0x194,0x198,0x18c,0x1a0,0x7ffaa01f4670,0x7ffaa01f4680,0x7ffaa01f4690",
+      "parentProcessId": 14148
+    },
+    {
+      "processId": 14288,
+      "name": "msedgewebview2.exe",
+      "commandLine": "\"C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\158.0.4370.61\\msedgewebview2.exe\" --type=crashpad-handler --user-data-dir=C:\\Users\\<user>\\AppData\\LocalLow\\Tencent\\WeType\\webview\\voice_summary\\full\\EBWebView /prefetch:4 --monitor-self-annotation=ptype=crashpad-handler --user-stream-region=316,65568 --database=C:\\Users\\<user>\\AppData\\LocalLow\\Tencent\\WeType\\webview\\voice_summary\\full\\EBWebView\\Crashpad --annotation=IsOfficialBuild=1 --annotation=channel= --annotation=chromium-version=158.0.8127.108 \"--annotation=exe=C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\158.0.4370.61\\msedgewebview2.exe\" --annotation=plat=Win64 \"--annotation=prod=Edge WebView2\" --annotation=ver=158.0.4370.61 --initial-client-data=0x184,0x188,0x18c,0x160,0x194,0x7ffaa01f4670,0x7ffaa01f4680,0x7ffaa01f4690",
+      "parentProcessId": 14116
+    },
+    {
+      "processId": 14892,
+      "name": "msedgewebview2.exe",
+      "commandLine": "\"C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\158.0.4370.61\\msedgewebview2.exe\" --type=renderer --noerrdialogs --user-data-dir=\"C:\\Users\\<user>\\AppData\\LocalLow\\Tencent\\WeType\\webview\\voice_summary\\mini\\EBWebView\" --webview-exe-name=wetype_update.exe --webview-exe-version=3.0.1.35 --embedded-browser-webview=1 --video-capture-use-gpu-memory-buffer --lang=zh-CN --device-scale-factor=1 --num-raster-threads=4 --enable-main-frame-before-activation --renderer-client-id=5 --ssd-no-pressure-read-main-dll --launch-time-ticks=26950679 --metrics-shmem-handle=4048,i,7445413557602572786,12040654419663874633,1048576 --field-trial-handle=2368,i,1190978335294412771,17185777146693111363,262144 --variations-seed-version --pseudonymization-salt-handle=2372,i,9023655637165097219,8686019117211943104,4 --trace-process-track-uuid=3190708990997080739 --mojo-platform-channel-handle=4068 /prefetch:1",
+      "parentProcessId": 14148
+    },
+    {
+      "processId": 14904,
+      "name": "msedgewebview2.exe",
+      "commandLine": "\"C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\158.0.4370.61\\msedgewebview2.exe\" --type=utility --utility-sub-type=network.mojom.NetworkService --lang=zh-CN --service-sandbox-type=none --noerrdialogs --user-data-dir=\"C:\\Users\\<user>\\AppData\\LocalLow\\Tencent\\WeType\\webview\\voice_summary\\full\\EBWebView\" --webview-exe-name=wetype_update.exe --webview-exe-version=3.0.1.35 --embedded-browser-webview=1 --startup-read-main-dll --metrics-shmem-handle=2372,i,9341021384703711427,1251154976882847454,524288 --field-trial-handle=2508,i,17566944429677094817,11007238721697692422,262144 --variations-seed-version --pseudonymization-salt-handle=2516,i,6050670104487924564,14430628096196084418,4 --trace-process-track-uuid=3190708989122997041 --mojo-platform-channel-handle=2544 /prefetch:3",
+      "parentProcessId": 14116
+    },
+    {
+      "processId": 14912,
+      "name": "msedgewebview2.exe",
+      "commandLine": "\"C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\158.0.4370.61\\msedgewebview2.exe\" --type=gpu-process --gpu-recent-crash-count=0 --noerrdialogs --user-data-dir=\"C:\\Users\\<user>\\AppData\\LocalLow\\Tencent\\WeType\\webview\\voice_summary\\full\\EBWebView\" --webview-exe-name=wetype_update.exe --webview-exe-version=3.0.1.35 --embedded-browser-webview=1 --gpu-preferences=WAAAAAAAAABgAACBAAAAAAAAAAAAAGAAQAAAAAAAAAADAAAAAAAAADgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAKAAAAAAAAAAoAAAAAAAAAAgAAAAAAAAAEAAAAAIAAAABAAAAAAAAAAgAAAAAAAAACAAAAAAAAAA= --startup-read-main-dll --metrics-shmem-handle=2076,i,8332003554044172481,6129405639029362509,262144 --field-trial-handle=2508,i,17566944429677094817,11007238721697692422,262144 --variations-seed-version --pseudonymization-salt-handle=2516,i,6050670104487924564,14430628096196084418,4 --trace-process-track-uuid=3190708988185955192 --mojo-platform-channel-handle=2504 /prefetch:2",
+      "parentProcessId": 14116
+    },
+    {
+      "processId": 14992,
+      "name": "msedgewebview2.exe",
+      "commandLine": "\"C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\158.0.4370.61\\msedgewebview2.exe\" --type=gpu-process --gpu-recent-crash-count=0 --noerrdialogs --user-data-dir=\"C:\\Users\\<user>\\AppData\\LocalLow\\Tencent\\WeType\\webview\\voice_summary\\mini\\EBWebView\" --webview-exe-name=wetype_update.exe --webview-exe-version=3.0.1.35 --embedded-browser-webview=1 --gpu-preferences=WAAAAAAAAABgAACBAAAAAAAAAAAAAGAAQAAAAAAAAAADAAAAAAAAADgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAKAAAAAAAAAAoAAAAAAAAAAgAAAAAAAAAEAAAAAIAAAABAAAAAAAAAAgAAAAAAAAACAAAAAAAAAA= --startup-read-main-dll --metrics-shmem-handle=2124,i,12478154552037641874,7765978172744084866,262144 --field-trial-handle=2368,i,1190978335294412771,17185777146693111363,262144 --variations-seed-version --pseudonymization-salt-handle=2372,i,9023655637165097219,8686019117211943104,4 --trace-process-track-uuid=3190708988185955192 --mojo-platform-channel-handle=2284 /prefetch:2",
+      "parentProcessId": 14148
+    },
+    {
+      "processId": 15028,
+      "name": "msedgewebview2.exe",
+      "commandLine": "\"C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\158.0.4370.61\\msedgewebview2.exe\" --type=utility --utility-sub-type=network.mojom.NetworkService --lang=zh-CN --service-sandbox-type=none --noerrdialogs --user-data-dir=\"C:\\Users\\<user>\\AppData\\LocalLow\\Tencent\\WeType\\webview\\voice_summary\\mini\\EBWebView\" --webview-exe-name=wetype_update.exe --webview-exe-version=3.0.1.35 --embedded-browser-webview=1 --startup-read-main-dll --metrics-shmem-handle=2588,i,12054843889646379059,9668936410432242147,524288 --field-trial-handle=2368,i,1190978335294412771,17185777146693111363,262144 --variations-seed-version --pseudonymization-salt-handle=2372,i,9023655637165097219,8686019117211943104,4 --trace-process-track-uuid=3190708989122997041 --mojo-platform-channel-handle=2688 /prefetch:3",
+      "parentProcessId": 14148
+    },
+    {
+      "processId": 15140,
+      "name": "msedgewebview2.exe",
+      "commandLine": "\"C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\158.0.4370.61\\msedgewebview2.exe\" --type=utility --utility-sub-type=storage.mojom.StorageService --lang=zh-CN --service-sandbox-type=service --noerrdialogs --user-data-dir=\"C:\\Users\\<user>\\AppData\\LocalLow\\Tencent\\WeType\\webview\\voice_summary\\full\\EBWebView\" --webview-exe-name=wetype_update.exe --webview-exe-version=3.0.1.35 --embedded-browser-webview=1 --startup-read-main-dll --metrics-shmem-handle=2232,i,71018869988024003,3772543602046669422,524288 --field-trial-handle=2508,i,17566944429677094817,11007238721697692422,262144 --variations-seed-version --pseudonymization-salt-handle=2516,i,6050670104487924564,14430628096196084418,4 --trace-process-track-uuid=3190708990060038890 --mojo-platform-channel-handle=3008 /prefetch:8",
+      "parentProcessId": 14116
+    },
+    {
+      "processId": 15192,
+      "name": "msedgewebview2.exe",
+      "commandLine": "\"C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\158.0.4370.61\\msedgewebview2.exe\" --type=utility --utility-sub-type=storage.mojom.StorageService --lang=zh-CN --service-sandbox-type=service --noerrdialogs --user-data-dir=\"C:\\Users\\<user>\\AppData\\LocalLow\\Tencent\\WeType\\webview\\voice_summary\\mini\\EBWebView\" --webview-exe-name=wetype_update.exe --webview-exe-version=3.0.1.35 --embedded-browser-webview=1 --startup-read-main-dll --metrics-shmem-handle=2908,i,13367086156912264155,10872325504798789910,524288 --field-trial-handle=2368,i,1190978335294412771,17185777146693111363,262144 --variations-seed-version --pseudonymization-salt-handle=2372,i,9023655637165097219,8686019117211943104,4 --trace-process-track-uuid=3190708990060038890 --mojo-platform-channel-handle=2720 /prefetch:8",
+      "parentProcessId": 14148
+    },
+    {
+      "processId": 15364,
+      "name": "msedgewebview2.exe",
+      "commandLine": "\"C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\158.0.4370.61\\msedgewebview2.exe\" --type=renderer --noerrdialogs --user-data-dir=\"C:\\Users\\<user>\\AppData\\LocalLow\\Tencent\\WeType\\webview\\voice_summary\\full\\EBWebView\" --webview-exe-name=wetype_update.exe --webview-exe-version=3.0.1.35 --embedded-browser-webview=1 --video-capture-use-gpu-memory-buffer --lang=zh-CN --device-scale-factor=1 --num-raster-threads=4 --enable-main-frame-before-activation --renderer-client-id=5 --ssd-no-pressure-read-main-dll --launch-time-ticks=26981730 --metrics-shmem-handle=4124,i,15536762279257527943,10597621240856065510,1048576 --field-trial-handle=2508,i,17566944429677094817,11007238721697692422,262144 --variations-seed-version --pseudonymization-salt-handle=2516,i,6050670104487924564,14430628096196084418,4 --trace-process-track-uuid=3190708990997080739 --mojo-platform-channel-handle=4136 /prefetch:1",
+      "parentProcessId": 14116
+    }
+  ]
+}

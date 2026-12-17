@@ -1,0 +1,97 @@
+{
+  "task": "M6-02",
+  "verified_at": "2026-12-14T04:20:00Z",
+  "goal": "Confirm offline operation, no personal-data upload, and app-managed writes stay on the D portable directory",
+  "environment": {
+    "os": "Windows 10 10.0.19045",
+    "exe": "target/release/workmanager.exe",
+    "exe_sha256": "14ACDFE3DD6A755C3D915AFA38563FFE0A812A1AA3D9BA75C1A9E654B02DF291",
+    "webview2_runtime": "158.0.4370.61",
+    "user_temp_dir": "E:\\CodexData\\temp (system TEMP redirected to E:, not C:)"
+  },
+  "A09_A10_runtime": {
+    "status": "PARTIAL",
+    "why_partial": "The machine network was not disconnected and the firewall was not modified (out of authorized scope). Offline behaviour is evidenced by dependency analysis plus runtime request capture, not by a link-down test.",
+    "flows_executed_against_release_exe": [
+      "app start",
+      "get_database_health",
+      "list_projects",
+      "create_project",
+      "create_work_item",
+      "plan_work_item",
+      "append_work_log",
+      "get_workspace_snapshot",
+      "get_review_snapshot",
+      "get_app_settings",
+      "quit_app"
+    ],
+    "all_flows_ok": true,
+    "app_exit_code": 0
+  },
+  "A11_no_remote_dependency": {
+    "status": "PASS",
+    "cargo_tree_normal_exit": 0,
+    "reqwest_or_hyper_in_resolved_normal_graph": false,
+    "note": "reqwest/hyper appear in Cargo.lock only as tauri's Android/iOS target dependency; cargo tree -e normal for this target contains neither.",
+    "csp_connect_src": "ipc: http://ipc.localhost",
+    "index_html_external_assets": 0
+  },
+  "A12_no_upload": {
+    "status": "PASS",
+    "runtime_requests_total": 28,
+    "runtime_request_authorities": {
+      "http://ipc.localhost": 27,
+      "http://tauri.localhost": 1
+    },
+    "runtime_external_network_requests": 0,
+    "tauri_localhost_request": "GET http://tauri.localhost/favicon.ico (app's own local asset protocol, not network)",
+    "telemetry_or_account_code": "none found"
+  },
+  "A13_write_observation": {
+    "status": "PASS",
+    "method": "before/after top-level snapshot of %LOCALAPPDATA%, %APPDATA%, %TEMP% during a real Release run, plus WebView2 child process command lines",
+    "new_entries_localappdata": 0,
+    "new_entries_roaming_appdata": 0,
+    "new_entries_temp_attributable_to_app": 0,
+    "unattributed_temp_entry": "openpyxl.wvgi6xax (created during window; not produced by WorkManager flows, which use no Python)",
+    "webview2_child_processes": 6,
+    "webview2_user_data_dir": "D:\\WorkManager-test-data\\m6-02-<stamp>\\WorkManager-portable-0.1.0\\data\\cache\\webview2\\EBWebView",
+    "webview2_children_using_c_drive": 0,
+    "limits": "No ProcMon/ETW per-process file attribution was performed; observation is directory-snapshot based and cannot prove absence of every transient OS-level write."
+  },
+  "A14_app_data_on_d": {
+    "status": "PASS",
+    "data_root": "D:\\WorkManager-test-data\\m6-02-<stamp>\\WorkManager-portable-0.1.0\\data",
+    "database": "data\\database\\work.db",
+    "backups": "data\\backups",
+    "config": "data\\config",
+    "logs": "data\\logs",
+    "cache_webview2": "data\\cache\\webview2",
+    "temp": "data\\temp",
+    "c_drive_fallback_dirs_absent": [
+      "C:\\Users\\<user>\\AppData\\Local\\com.workmanager.portable",
+      "C:\\Users\\<user>\\AppData\\Roaming\\com.workmanager.portable"
+    ],
+    "preexisting_c_drive_dir_disclosed": "C:\\Users\\<user>\\AppData\\Local\\EBWebView (created 2024-07-15, unchanged during runs; source unconfirmed)"
+  },
+  "A15_fail_closed": {
+    "status": "PASS",
+    "case_data_path_is_file": {
+      "setup": "placed a regular file named data beside the EXE",
+      "window_title_observed": "WorkManager 启动失败",
+      "exit_code": 1,
+      "data_dir_created": false,
+      "c_fallback_created": false
+    },
+    "case_data_dir_not_writable": {
+      "setup": "pre-created data dir with a reversible deny-write ACL for the current user, then restored",
+      "window_title_observed": "WorkManager 启动失败",
+      "exit_code": 1,
+      "database_created": false,
+      "c_fallback_created": false,
+      "acl_restored": true,
+      "write_after_restore": true
+    }
+  },
+  "dec029": "Accepted TOCTOU residual risk unchanged; no path-security refactor attempted in M6."
+}

@@ -1,0 +1,15 @@
+{
+  "processId": 22192,
+  "startedAtUtc": "2026-12-15T11:39:51.0917497Z",
+  "hiddenObserved": true,
+  "overflowOpened": true,
+  "found": true,
+  "iconName": "WorkManager · 1 项复盘待处理",
+  "iconIndex": 16,
+  "defaultAction": "按",
+  "iconRect": "1522,988,52,52",
+  "reopened": true,
+  "visibleAfter": true,
+  "error": null,
+  "finishedAtUtc": "2026-12-15T11:39:52.1659675Z"
+}

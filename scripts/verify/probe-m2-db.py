@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""M2 UAT 数据库只读探针（schema 8 / schema 13）。
+"""M2 UAT 数据库只读探针（schema 8 / schema 15）。
 
 用标准库 sqlite3 以 `mode=ro` 只读方式检查独立 UAT 便携目录中的数据库，输出机器可读
 JSON 供阶段联测与 A10 升级验证使用：
 
-- schema 版本（升级前 8 / 升级后 11）、完整性、journal_mode、schema_migrations；
+- schema 版本（升级前 8 / 升级后 15）、完整性、journal_mode、schema_migrations；
 - work_items 数量、生命周期分布、评分/截止日期/工作链接计数；
 - pinned_rank（只输出事项 ID 与 rank，不输出标题）；
 - daily_plans / daily_plan_items 每日期顺序（只输出 ID 与 sort_order，不输出标题快照）；
@@ -44,7 +44,7 @@ from urllib.parse import quote
 
 from t1_04_path_guard import PathGuardError, assert_guarded_path
 
-SUPPORTED_SCHEMA_VERSIONS = (8, 14)
+SUPPORTED_SCHEMA_VERSIONS = (8, 15)
 SCHEMA8_TABLES = {
     "schema_migrations",
     "settings",
@@ -376,7 +376,7 @@ def build_report(connection: sqlite3.Connection) -> dict:
     if schema_version not in SUPPORTED_SCHEMA_VERSIONS:
         raise ProbeError(
             f"user_version={schema_version} 不在 M2 探针支持范围 "
-            f"{SUPPORTED_SCHEMA_VERSIONS}（升级前 8 / 当前 14）"
+            f"{SUPPORTED_SCHEMA_VERSIONS}（升级前 8 / 当前 15）"
         )
 
     tables = table_names(connection)

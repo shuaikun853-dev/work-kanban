@@ -1,0 +1,20 @@
+{
+  "createdAt": "2026-12-15T04:07:39.199Z",
+  "businessDate": "2026-12-15",
+  "previousWorkday": "2026-12-14",
+  "projectAId": "ee843b09-0020-405e-ada7-b3ebf9f5afd3",
+  "projectBId": "b495a280-eaa9-484c-8dec-7168208f755f",
+  "editedItemId": "397e86a9-da5c-4de9-9dc0-e52496f02b4e",
+  "editedTitle": "A10断网已编辑事项",
+  "editedDescription": "断网下通过真实界面编辑并保存的虚构事项",
+  "batchTitle": "A10断网多项目批量副本",
+  "copyAId": "ddd08354-60d7-43ad-b1d1-a8f86005ff36",
+  "copyBId": "476ed2a7-720e-4416-9bd3-3d400165dac1",
+  "attachmentId": "3d13cb0e-42b9-4fcc-a8a9-dd202507351a",
+  "attachmentPath": "D:\\WorkManager-test-data\\M6-final-20261215-02\\a10-offline-03\\files\\a10-offline-attachment.txt",
+  "attachmentHash": "269fa88103622d7b1e9e1011be2c4307964ab3098a5ead24fda4a35776eabe0f",
+  "expiredItemId": "a10a0000-0000-4000-8000-000000000031",
+  "expiredTitle": "A10断网清理预览到期档案",
+  "reviewItem1Id": "a10a0000-0000-4000-8000-000000000011",
+  "reviewItem2Id": "a10a0000-0000-4000-8000-000000000012"
+}

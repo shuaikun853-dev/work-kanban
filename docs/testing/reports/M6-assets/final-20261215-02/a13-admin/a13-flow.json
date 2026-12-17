@@ -1,0 +1,325 @@
+{
+  "startedAt": "2026-12-15T11:39:38.684Z",
+  "finishedAt": "2026-12-15T11:39:54.935Z",
+  "checks": [
+    {
+      "name": "runtime.release",
+      "pass": true,
+      "detail": "release"
+    },
+    {
+      "name": "runtime.schema15",
+      "pass": true,
+      "detail": "15"
+    },
+    {
+      "name": "runtime.latestSchema15",
+      "pass": true,
+      "detail": "15"
+    },
+    {
+      "name": "runtime.integrity",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "runtime.foreignKeys",
+      "pass": true,
+      "detail": "0"
+    },
+    {
+      "name": "runtime.dataRoot",
+      "pass": true,
+      "detail": "D:\\WorkManager-test-data\\M6-final-20261215-02\\a13-admin\\app\\WorkManager-portable-0.1.0\\data"
+    },
+    {
+      "name": "runtime.databasePath",
+      "pass": true,
+      "detail": "D:\\WorkManager-test-data\\M6-final-20261215-02\\a13-admin\\app\\WorkManager-portable-0.1.0\\data\\database\\work.db"
+    },
+    {
+      "name": "setup.project",
+      "pass": true,
+      "detail": "9523cbe9-65d3-42cd-a485-8adb22aa9b2a"
+    },
+    {
+      "name": "ui.create.dialogButton",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "ui.create.titleInput",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "ui.create.project.9b2a",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "ui.create.save",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "setup.itemA",
+      "pass": true,
+      "detail": "1"
+    },
+    {
+      "name": "ui.create.dialogButton",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "ui.create.titleInput",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "ui.create.project.9b2a",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "ui.create.save",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "setup.itemB",
+      "pass": true,
+      "detail": "1"
+    },
+    {
+      "name": "ui.edit.open",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "ui.edit.saveClicked",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "ui.edit.persisted",
+      "pass": true,
+      "detail": "A13审计工作甲（已编辑）|pending"
+    },
+    {
+      "name": "attachment.added",
+      "pass": true,
+      "detail": "a2531a9b-352f-4da7-ab55-dfefd77e6414"
+    },
+    {
+      "name": "attachment.listed",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "attachment.openRequested",
+      "pass": true,
+      "detail": "open_attachment command succeeded"
+    },
+    {
+      "name": "attachment.originalUnchanged",
+      "pass": true,
+      "detail": "7D9BB397029BA9B85269A5E6A45D68C889E872B66DA250848E147042D7A9B85B"
+    },
+    {
+      "name": "flow.businessDate",
+      "pass": true,
+      "detail": "2026-12-15"
+    },
+    {
+      "name": "focus.startClicked",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "focus.switchButton",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "focus.switchOption",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "focus.skipButton",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "focus.skipClearsCurrent",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "focus.skipAddsFollowUp",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "focus.startKeepsAInProgress",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "backup.created",
+      "pass": true,
+      "detail": "[{\"fileName\":\"workmanager-backup-20261215T113947091-ef8d.db\",\"sizeBytes\":282624,\"modifiedAt\":\"2026-12-15T11:39:47.102Z\",\"isPreRestore\":false}]"
+    },
+    {
+      "name": "backup.withinPortableData",
+      "pass": true,
+      "detail": "D:\\WorkManager-test-data\\M6-final-20261215-02\\a13-admin\\app\\WorkManager-portable-0.1.0\\data\\backups"
+    },
+    {
+      "name": "cleanup.previewButton",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "cleanup.noDeleteResult",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "cleanup.previewReadOnly",
+      "pass": true,
+      "detail": "{\"workItems\":1,\"workLogs\":0,\"historyEvents\":1,\"attachments\":0,\"subtasks\":0,\"creationGroupMembers\":0,\"emptyCreationGroups\":0,\"dailyPlans\":0,\"dailyReviewItems\":0,\"expiredFocusEvents\":0,\"reportSnapshots\":0,\"total\":2}"
+    },
+    {
+      "name": "tray.closeClicked",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "tray.hiddenObserved",
+      "pass": true,
+      "detail": "{\"processId\":22192,\"startedAtUtc\":\"2026-12-15T11:39:51.0917497Z\",\"hiddenObserved\":true,\"overflowOpened\":true,\"found\":true,\"iconName\":\"WorkManager · 1 项复盘待处理\",\"iconIndex\":16,\"defaultAction\":\"按\",\"iconRect\":\"1522,988,52,52\",\"reopened\":true,\"visibleAfter\":true,\"error\":null,\"finishedAtUtc\":\"2026-12-15T11:39:52.1659675Z\"}"
+    },
+    {
+      "name": "tray.iconFound",
+      "pass": true,
+      "detail": "{\"processId\":22192,\"startedAtUtc\":\"2026-12-15T11:39:51.0917497Z\",\"hiddenObserved\":true,\"overflowOpened\":true,\"found\":true,\"iconName\":\"WorkManager · 1 项复盘待处理\",\"iconIndex\":16,\"defaultAction\":\"按\",\"iconRect\":\"1522,988,52,52\",\"reopened\":true,\"visibleAfter\":true,\"error\":null,\"finishedAtUtc\":\"2026-12-15T11:39:52.1659675Z\"}"
+    },
+    {
+      "name": "tray.defaultAction",
+      "pass": true,
+      "detail": "{\"processId\":22192,\"startedAtUtc\":\"2026-12-15T11:39:51.0917497Z\",\"hiddenObserved\":true,\"overflowOpened\":true,\"found\":true,\"iconName\":\"WorkManager · 1 项复盘待处理\",\"iconIndex\":16,\"defaultAction\":\"按\",\"iconRect\":\"1522,988,52,52\",\"reopened\":true,\"visibleAfter\":true,\"error\":null,\"finishedAtUtc\":\"2026-12-15T11:39:52.1659675Z\"}"
+    },
+    {
+      "name": "tray.helperExit",
+      "pass": true,
+      "detail": "0"
+    },
+    {
+      "name": "reopen.integrity",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "reopen.foreignKeys",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "final.state",
+      "pass": true,
+      "detail": "{\"workspaceCurrentWork\":null,\"followUps\":[{\"workItemId\":\"674f3cf0-2efe-4bf4-9d1c-205042c441e1\",\"title\":\"A13审计工作乙\",\"projectName\":\"A13逐进程审计项目\",\"lifecycleStatus\":\"in_progress\",\"lastSkippedAt\":\"2026-12-15T11:39:46.914Z\",\"pendingEventCount\":1}],\"itemA\":{\"id\":\"e3cfa63e-54ae-4f1b-87bc-a556b64703f9\",\"title\":\"A13审计工作甲（已编辑）\",\"lifecycleStatus\":\"in_progress\",\"description\":\"A13逐进程文件审计虚构描述\",\"projectId\":\"9523cbe9-65d3-42cd-a485-8adb22aa9b2a\"},\"itemB\":{\"id\":\"674f3cf0-2efe-4bf4-9d1c-205042c441e1\",\"title\":\"A13审计工作乙\",\"lifecycleStatus\":\"in_progress\"},\"attachmentCount\":1,\"backupCount\":1,\"cleanupCounts\":{\"workItems\":1,\"workLogs\":0,\"historyEvents\":1,\"attachments\":0,\"subtasks\":0,\"creationGroupMembers\":0,\"emptyCreationGroups\":0,\"dailyPlans\":0,\"dailyReviewItems\":0,\"expiredFocusEvents\":0,\"reportSnapshots\":0,\"total\":2}}"
+    },
+    {
+      "name": "attachment.originalUnchangedAfter",
+      "pass": true,
+      "detail": "7D9BB397029BA9B85269A5E6A45D68C889E872B66DA250848E147042D7A9B85B"
+    }
+  ],
+  "allPassed": true,
+  "error": null,
+  "state": {
+    "startedAt": "2026-12-15T11:39:38.684Z",
+    "projectId": "9523cbe9-65d3-42cd-a485-8adb22aa9b2a",
+    "itemAId": "e3cfa63e-54ae-4f1b-87bc-a556b64703f9",
+    "itemBId": "674f3cf0-2efe-4bf4-9d1c-205042c441e1",
+    "attachmentId": "a2531a9b-352f-4da7-ab55-dfefd77e6414",
+    "openAttachment": null,
+    "businessDate": "2026-12-15",
+    "backupDir": "D:\\WorkManager-test-data\\M6-final-20261215-02\\a13-admin\\app\\WorkManager-portable-0.1.0\\data\\backups",
+    "backupEntries": [
+      {
+        "fileName": "workmanager-backup-20261215T113947091-ef8d.db",
+        "sizeBytes": 282624,
+        "modifiedAt": "2026-12-15T11:39:47.102Z",
+        "isPreRestore": false
+      }
+    ],
+    "trayHelperExitCode": 0,
+    "trayHelper": {
+      "processId": 22192,
+      "startedAtUtc": "2026-12-15T11:39:51.0917497Z",
+      "hiddenObserved": true,
+      "overflowOpened": true,
+      "found": true,
+      "iconName": "WorkManager · 1 项复盘待处理",
+      "iconIndex": 16,
+      "defaultAction": "按",
+      "iconRect": "1522,988,52,52",
+      "reopened": true,
+      "visibleAfter": true,
+      "error": null,
+      "finishedAtUtc": "2026-12-15T11:39:52.1659675Z"
+    },
+    "final": {
+      "workspaceCurrentWork": null,
+      "followUps": [
+        {
+          "workItemId": "674f3cf0-2efe-4bf4-9d1c-205042c441e1",
+          "title": "A13审计工作乙",
+          "projectName": "A13逐进程审计项目",
+          "lifecycleStatus": "in_progress",
+          "lastSkippedAt": "2026-12-15T11:39:46.914Z",
+          "pendingEventCount": 1
+        }
+      ],
+      "itemA": {
+        "id": "e3cfa63e-54ae-4f1b-87bc-a556b64703f9",
+        "title": "A13审计工作甲（已编辑）",
+        "lifecycleStatus": "in_progress",
+        "description": "A13逐进程文件审计虚构描述",
+        "projectId": "9523cbe9-65d3-42cd-a485-8adb22aa9b2a"
+      },
+      "itemB": {
+        "id": "674f3cf0-2efe-4bf4-9d1c-205042c441e1",
+        "title": "A13审计工作乙",
+        "lifecycleStatus": "in_progress"
+      },
+      "attachmentCount": 1,
+      "backupCount": 1,
+      "cleanupCounts": {
+        "workItems": 1,
+        "workLogs": 0,
+        "historyEvents": 1,
+        "attachments": 0,
+        "subtasks": 0,
+        "creationGroupMembers": 0,
+        "emptyCreationGroups": 0,
+        "dailyPlans": 0,
+        "dailyReviewItems": 0,
+        "expiredFocusEvents": 0,
+        "reportSnapshots": 0,
+        "total": 2
+      }
+    }
+  },
+  "quit": {
+    "status": 0,
+    "signal": null,
+    "stdout": "{\"quitRequested\":true,\"port\":9741}\n",
+    "stderr": "",
+    "error": null
+  }
+}

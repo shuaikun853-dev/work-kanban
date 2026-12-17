@@ -588,7 +588,7 @@ try {
 
     $initialProbe = Invoke-Probe $Database 'initial'
     if ($null -ne $initialProbe) {
-        Add-Check '初始 schema 为 12' ($initialProbe.schemaVersion -eq 12) "$($initialProbe.schemaVersion)"
+        Add-Check '初始 schema 为 15' ($initialProbe.schemaVersion -eq 15) "$($initialProbe.schemaVersion)"
         Add-Check '初始 migration 含 0012' ($initialProbe.hasMigration0012 -eq $true) "$($initialProbe.migrationCount)"
         Add-Check '初始无复盘记录' ($initialProbe.reviews.Count -eq 0) "$($initialProbe.reviews.Count)"
         Add-Check '初始官方日历已导入' ($initialProbe.calendarCounts.official -gt 80) "$($initialProbe.calendarCounts.official)"
